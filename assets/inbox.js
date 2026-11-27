@@ -1450,6 +1450,308 @@
    * will not answer rather than erroring, so a missing like count means "we
    * were refused", and showing 0 would be inventing a fact.
    */
+  /**
+   * What this person has come to this business about, across every
+   * conversation — not only the one on screen.
+   *
+   * WHY IT IS WORTH A PANEL. The API records a subject as a THREAD rather
+   * than a label on a message: it opens, later messages advance it, and it
+   * ends with an outcome. So "they have asked twice and nobody settled it"
+   * is a thing a screen can show, where per-message labels could only ever
+   * show a list of per-message labels.
+   *
+   * COLLAPSIBLE, AND IT MATTERS HERE. This sits directly under the assign
+   * and status strip, which is already busy. The header carries the counts,
+   * so a collapsed panel still answers "is there history here" without
+   * costing a single line of the transcript.
+   *
+   * DRAWN SYNCHRONOUSLY, FILLED LATER. The panel goes into the DOM in its
+   * final position straight away and the fetch fills it when it answers.
+   * Awaiting first would let the message list render ahead of it and drop
+   * the panel below the transcript.
+   */
+  function renderTopicHistory(conversation) {
+    const box = document.getElementById('topicHistory');
+    if (!box) return;
+
+    box.innerHTML = '';
+    box.hidden = true;
+    if (!conversation || !conversation.refId) return;
+
+    const refId = conversation.refId;
+
+    const head = document.createElement('button');
+    head.type = 'button';
+    head.className = 'topic-head';
+
+    const caret = document.createElement('span');
+    caret.className = 'topic-caret';
+    caret.textContent = '▼';
+    head.appendChild(caret);
+
+    const title = document.createElement('h3');
+    title.textContent = 'What they have come to you about';
+    head.appendChild(title);
+
+    const count = document.createElement('span');
+    count.className = 'topic-count';
+    count.textContent = 'loading…';
+    head.appendChild(count);
+
+    const body = document.createElement('div');
+    body.className = 'topic-body';
+    const loading = document.createElement('div');
+    loading.className = 'topic-empty';
+    loading.textContent = 'Loading…';
+    body.appendChild(loading);
+
+    box.appendChild(head);
+    box.appendChild(body);
+    box.dataset.open = 'true';
+    box.hidden = false;
+
+    head.addEventListener('click', function () {
+      box.dataset.open = box.dataset.open === 'true' ? 'false' : 'true';
+    });
+
+    window.api
+      .request('/conversations/' + encodeURIComponent(refId) + '/topics')
+      .then(function (result) {
+        /*
+         * A SLOW ANSWER FOR A THREAD NOBODY IS LOOKING AT ANY MORE must not
+         * overwrite the one they are. Two conversations opened quickly leave
+         * two requests in flight, and without this the first to return last
+         * wins.
+         */
+        if (!openConversation || openConversation.refId !== refId) return;
+        fillTopicHistory(box, body, count, (result.data && result.data.topics) || []);
+      })
+      .catch(function () {
+        if (!openConversation || openConversation.refId !== refId) return;
+        /*
+         * A FAILURE SAYS SO AND STOPS. Leaving "Loading…" up for ever reads
+         * as a slow network rather than a broken panel, so an agent waits
+         * instead of getting on with the conversation.
+         */
+        count.textContent = '';
+        loading.textContent = 'Could not load their history.';
+      });
+  }
+
+  function fillTopicHistory(box, body, count, topics) {
+    body.innerHTML = '';
+
+    if (!topics.length) {
+      count.textContent = 'nothing yet';
+      /* Collapsed, because an empty panel should cost no attention. */
+      box.dataset.open = 'false';
+      const empty = document.createElement('div');
+      empty.className = 'topic-empty';
+      empty.textContent =
+        'Nothing recorded yet — subjects are noted from the next reply onwards.';
+      body.appendChild(empty);
+      return;
+    }
+
+    /*
+     * LIVE FIRST, because that is what the agent is about to answer. The API
+     * already orders each group by most recent activity.
+     */
+    const live = topics.filter(function (t) { return t.status === 'open'; });
+    const done = topics.filter(function (t) { return t.status !== 'open'; });
+    const again = topics.filter(function (t) { return t.reopened; }).length;
+
+    const parts = [];
+    if (live.length) parts.push(live.length + ' open');
+    if (done.length) parts.push(done.length + ' earlier');
+    if (again) parts.push(again + ' raised again');
+    count.textContent = parts.join(' · ');
+
+    /*
+     * OPEN WHEN THERE IS SOMETHING LIVE OR SOMETHING RAISED AGAIN, collapsed
+     * when it is only settled history. The panel should earn the space it
+     * takes above a transcript somebody came here to read.
+     */
+    box.dataset.open = live.length || again ? 'true' : 'false';
+
+    if (live.length) {
+      if (done.length) body.appendChild(topicSeparator('Still open'));
+      live.forEach(function (topic) { body.appendChild(topicRow(topic)); });
+    }
+    if (done.length) {
+      if (live.length) body.appendChild(topicSeparator('Earlier'));
+      done.forEach(function (topic) { body.appendChild(topicRow(topic)); });
+    }
+  }
+
+  function topicSeparator(label) {
+    const sep = document.createElement('div');
+    sep.className = 'topic-sep';
+    sep.textContent = label;
+    return sep;
+  }
+
+  function topicRow(topic) {
+    const row = document.createElement('div');
+    row.className = 'topic-row is-' + (topic.status || 'open');
+
+    const subject = document.createElement('span');
+    subject.className = 'topic-subject';
+    subject.textContent = topic.subject || '(no subject recorded)';
+    row.appendChild(subject);
+
+    const meta = document.createElement('span');
+    meta.className = 'topic-meta';
+
+    /*
+     * THE ONE BADGE KEPT. Somebody raising a subject for the second time is
+     * a different conversation from somebody raising it for the first, and
+     * that is the single fact on this panel worth interrupting a scan for.
+     */
+    if (topic.reopened) {
+      const again = document.createElement('span');
+      again.className = 'topic-again';
+      again.textContent = 'Raised again';
+      meta.appendChild(again);
+    }
+
+    const category = document.createElement('span');
+    category.className = 'topic-category';
+    category.textContent = (topic.category || '').replace(/_/g, ' ');
+    meta.appendChild(category);
+
+    const outcome = document.createElement('span');
+    outcome.className = 'topic-outcome';
+    outcome.textContent = topicOutcomeLabel(topic) + ' · ' + shortWhen(topic.lastActiveAt);
+    outcome.title = when(topic.lastActiveAt);
+    meta.appendChild(outcome);
+
+    /*
+     * ONE OUTCOME CONTROL PER SUBJECT, and only while it is live.
+     *
+     * The conversation's own Status dropdown used to close every subject at
+     * once, as "resolved". Watched live, that recorded a wedding card
+     * enquiry the business had just refused as resolved, and the customer
+     * came back about it seven minutes later. "Am I finished with this
+     * inbox item" and "did this person get what they came for" are
+     * different questions and now have different controls.
+     *
+     * HIDDEN WITHOUT THE PERMISSION rather than shown and then refused: the
+     * API answers 403, and a control that only ever errors is worse than no
+     * control.
+     */
+    if (topic.status === 'open' && permissions.indexOf('conversations.manage') !== -1) {
+      const actions = document.createElement('span');
+      actions.className = 'topic-actions';
+      actions.appendChild(outcomeButton(topic, 'fulfilled', 'Resolved'));
+      actions.appendChild(outcomeButton(topic, 'unfulfilled', 'Not resolved'));
+      meta.appendChild(actions);
+    }
+
+    row.appendChild(meta);
+
+    if (topic.reopened && topic.continuesSubject) {
+      const chain = document.createElement('span');
+      chain.className = 'topic-chain';
+      chain.textContent = '↳ continues “' + topic.continuesSubject + '”';
+      row.appendChild(chain);
+    }
+
+    return row;
+  }
+
+  /**
+   * One outcome button for one subject.
+   *
+   * REDRAWS FROM THE SERVER rather than patching the row in place. The
+   * close can be a no-op — somebody else may have recorded an outcome on
+   * another screen — and a row edited optimistically would then show a
+   * result that never happened.
+   */
+  function outcomeButton(topic, status, label) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'topic-action';
+    button.textContent = label;
+
+    button.addEventListener('click', function () {
+      const conversation = openConversation;
+      if (!conversation) return;
+
+      button.disabled = true;
+      void window.api
+        .request(
+          '/conversations/' +
+            encodeURIComponent(conversation.refId) +
+            '/topics/' +
+            encodeURIComponent(topic.refId) +
+            '/outcome',
+          { method: 'POST', body: { status: status } },
+        )
+        .then(function () {
+          if (openConversation && openConversation.refId === conversation.refId) {
+            renderTopicHistory(conversation);
+          }
+        })
+        .catch(function (error) {
+          button.disabled = false;
+          /*
+           * SAID ON THE ROW THAT FAILED. A toast somewhere else leaves the
+           * subject looking untouched with no explanation beside it.
+           */
+          const note = document.createElement('span');
+          note.className = 'topic-chain';
+          note.textContent =
+            'Could not save: ' + (error && error.message ? error.message : 'unknown error');
+          button.parentNode.parentNode.appendChild(note);
+        });
+    });
+
+    return button;
+  }
+
+  /**
+   * What an outcome is called on screen.
+   *
+   * `lapsed` BECOMES "WENT QUIET", and a colleague's resolution is named
+   * rather than folded into "resolved". Measured on this product's own
+   * traffic, not one inbound message in 452 contains a farewell — so almost
+   * every finished subject finished by going quiet, and a panel full of the
+   * word "lapsed" would read to an agent as a panel full of failures. It is
+   * not one: it means nobody knows how it ended.
+   */
+  function topicOutcomeLabel(topic) {
+    if (topic.status === 'open') return 'open';
+    if (topic.status === 'lapsed') return 'went quiet';
+    if (topic.status === 'unfulfilled') return 'not resolved';
+    if (topic.closedReason === 'staff_decided') return 'resolved by a colleague';
+    return 'resolved';
+  }
+
+  /**
+   * How long ago, in as few characters as a dense row can spare.
+   *
+   * The full timestamp stays on the element's title, so the short form never
+   * costs anybody the exact time — it just stops a date pushing the subject
+   * off the row.
+   */
+  function shortWhen(value) {
+    if (!value) return 'unknown';
+    const then = new Date(value).getTime();
+    if (Number.isNaN(then)) return 'unknown';
+
+    const minutes = Math.round((Date.now() - then) / 60000);
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return minutes + 'm ago';
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return hours + 'h ago';
+    const days = Math.round(hours / 24);
+    if (days < 31) return days + 'd ago';
+    const months = Math.round(days / 30);
+    if (months < 12) return months + 'mo ago';
+    return Math.round(months / 12) + 'y ago';
+  }
+
   function renderMentionContext(conversation) {
     var existing = document.getElementById('mentionContext');
     if (existing) existing.remove();
@@ -1989,6 +2291,8 @@
       // The tagged post sits above the thread, not inside it: it is what the
       // whole conversation is ABOUT, not one message in it.
       if (!older) renderMentionContext(conversation);
+      /* Their whole history with this business, above the transcript. */
+      if (!older) renderTopicHistory(conversation);
       const list = data.messages || [];
       if (list.length === 0 && !older) {
         messages.appendChild(Object.assign(document.createElement('p'), {

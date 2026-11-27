@@ -788,3 +788,101 @@ details.panel[open] > summary::before { content: '\25BE  '; }
   border-radius: 6px;
   background: var(--panel-muted, transparent);
 }
+
+/* ---------------------------------------------------------------------------
+   What a customer has come to us about.
+
+   A DENSE LIST, NOT A STACK OF CARDS. This sits directly under the assign and
+   status row, which is already a busy strip, so it has to read as one compact
+   block an agent can take in at a glance and skip past. Status is carried by a
+   colour bar at the left edge rather than by a pill on every row: pills on
+   every line turn the panel into a wall of badges and the subject — the only
+   part anybody is actually reading — stops being the thing the eye lands on.
+
+   `lapsed` IS NEUTRAL GREY, deliberately. Measured on this product's own
+   traffic, not one inbound message in 452 contains a farewell, so almost every
+   finished subject ends by going quiet. Colouring that like a failure would
+   paint most of the panel red and teach agents to ignore it.
+--------------------------------------------------------------------------- */
+.topic-history {
+  border: 1px solid var(--line); border-radius: 8px;
+  margin: 10px 0; background: var(--panel); overflow: hidden;
+}
+
+.topic-head {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 8px 12px; background: none; border: 0; cursor: pointer;
+  font: inherit; color: inherit; text-align: left;
+}
+.topic-head:hover { background: #fafbfc; }
+.topic-head h3 {
+  margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--muted); flex: 1 1 auto; min-width: 0;
+}
+.topic-count { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.topic-caret {
+  font-size: 10px; color: var(--muted); transition: transform 0.15s ease;
+}
+.topic-history[data-open='false'] .topic-caret { transform: rotate(-90deg); }
+.topic-history[data-open='false'] .topic-body { display: none; }
+
+.topic-body { border-top: 1px solid var(--line); }
+.topic-empty { padding: 10px 12px; font-size: 13px; color: var(--muted); }
+
+.topic-sep {
+  padding: 5px 12px; font-size: 11px; font-weight: 600; color: var(--muted);
+  letter-spacing: 0.03em; text-transform: uppercase;
+  background: #fafbfc; border-top: 1px solid var(--line);
+}
+.topic-body > .topic-sep:first-child { border-top: 0; }
+
+.topic-row {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  padding: 7px 12px 7px 9px; border-top: 1px solid #f0f2f5;
+  border-left: 3px solid transparent;
+}
+.topic-row:first-child { border-top: 0; }
+.topic-row.is-open { border-left-color: var(--accent); }
+.topic-row.is-fulfilled { border-left-color: var(--ok); }
+.topic-row.is-unfulfilled { border-left-color: var(--bad); }
+.topic-row.is-lapsed { border-left-color: var(--line); }
+
+.topic-subject {
+  flex: 1 1 200px; min-width: 0; font-size: 14px; color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.topic-row.is-open .topic-subject { font-weight: 600; }
+
+.topic-meta {
+  display: flex; align-items: baseline; gap: 8px;
+  font-size: 12px; color: var(--muted); white-space: nowrap;
+}
+.topic-category { text-transform: lowercase; }
+.topic-outcome { color: var(--muted); }
+.topic-row.is-unfulfilled .topic-outcome { color: var(--bad); }
+
+/* The one badge kept, because it changes how the message should be read:
+   somebody raising a subject a second time is not a new customer question. */
+.topic-again {
+  display: inline-block; padding: 1px 7px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+  background: #fdf3e4; color: var(--warn); border: 1px solid #f3e2c3;
+}
+.topic-chain {
+  flex-basis: 100%; margin-left: 0; font-size: 12px; color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* One outcome control per subject, because the conversation's Status answers
+   a different question: "am I finished with this inbox item", not "did this
+   person get what they came for". Quiet until hovered — these sit on every
+   live row and must not compete with the subject for attention. */
+.topic-actions { display: inline-flex; gap: 4px; }
+.topic-action {
+  padding: 1px 8px; border-radius: 999px; cursor: pointer;
+  font-size: 11px; font-weight: 600; line-height: 1.6;
+  background: transparent; color: var(--muted);
+  border: 1px solid var(--line);
+}
+.topic-action:hover:not(:disabled) { background: #fafbfc; color: var(--ink); }
+.topic-action:disabled { opacity: 0.5; cursor: default; }

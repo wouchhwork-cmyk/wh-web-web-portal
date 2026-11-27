@@ -107,6 +107,21 @@
           </span>
         </div>
 
+        <!--
+          What this person has come to this business about, across every
+          conversation they have had with it — not just this one.
+
+          BELOW THE CONTROLS, ABOVE THE MESSAGES. The title, the assistant
+          state and the assign/status row are one header block and a panel
+          of content wedged into the middle of them splits it — the first
+          placement put this between the state strip and the Status
+          dropdown, and the dropdown stopped being findable. Context
+          belongs after the controls and before the transcript, because an
+          agent needs to know "they have asked twice already" BEFORE
+          reading the newest message, not after.
+        -->
+        <div id="topicHistory" class="topic-history" hidden></div>
+
         <div class="foot">
           <button class="secondary" id="loadOlder" hidden>Load older messages</button>
         </div>
