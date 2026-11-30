@@ -1451,6 +1451,154 @@
    * were refused", and showing 0 would be inventing a fact.
    */
   /**
+   * What the BUSINESS wants from this conversation.
+   *
+   * THE OTHER HALF OF THE RECORD. The topics panel above says what the
+   * customer came for; this says what we were trying to get, and — more
+   * usefully — what came of it. An agent who can see that the assistant has
+   * already asked this person for a phone number twice will not ask a third
+   * time, which is the whole point of writing it down.
+   *
+   * DELIBERATELY QUIETER than the customer's own subjects, and below them.
+   * A panel about what we want sitting above a panel about what they want
+   * would have the priorities backwards on screen as well as in the product.
+   */
+  function renderGoalPanel(conversation) {
+    const box = document.getElementById('goalPanel');
+    if (!box) return;
+
+    box.innerHTML = '';
+    box.hidden = true;
+    if (!conversation || !conversation.refId) return;
+
+    const refId = conversation.refId;
+
+    window.api
+      .request('/conversations/' + encodeURIComponent(refId) + '/goals')
+      .then(function (result) {
+        /* A slow answer for a thread nobody is looking at any more must not
+           overwrite the one they are. */
+        if (!openConversation || openConversation.refId !== refId) return;
+        fillGoalPanel(box, (result.data && result.data) || {});
+      })
+      .catch(function () {
+        /* SILENT, UNLIKE THE TOPICS PANEL. That one answers a question the
+           agent asked by opening the conversation; this is a detail about
+           our own machinery, and an error strip about it would cost more
+           attention than the panel is worth. */
+      });
+  }
+
+  function fillGoalPanel(box, payload) {
+    const goals = payload.goals || [];
+    const live = goals.filter(function (g) {
+      return ['pending', 'ready', 'queued', 'active'].indexOf(g.state) !== -1;
+    });
+
+    const head = document.createElement('button');
+    head.type = 'button';
+    head.className = 'topic-head';
+
+    const caret = document.createElement('span');
+    caret.className = 'topic-caret';
+    caret.textContent = '▼';
+    head.appendChild(caret);
+
+    const title = document.createElement('h3');
+    title.textContent = 'What we want from this conversation';
+    head.appendChild(title);
+
+    const count = document.createElement('span');
+    count.className = 'topic-count';
+    count.textContent = live.length ? live.length + ' in progress' : 'nothing active';
+    head.appendChild(count);
+
+    const body = document.createElement('div');
+    body.className = 'topic-body';
+
+    /* THE DEFAULT INTENTION, stated and not stored. It can never be met,
+       never declines and never expires, so a row for it would pollute every
+       count the real ones exist to produce — but it is the frame they sit
+       inside, and leaving it off screen would make a specific goal look like
+       the point of the conversation. */
+    if (payload.baseline) {
+      const baseline = document.createElement('div');
+      baseline.className = 'goal-baseline';
+      baseline.textContent = 'Always: ' + payload.baseline;
+      body.appendChild(baseline);
+    }
+
+    goals.forEach(function (goal) { body.appendChild(goalRow(goal)); });
+
+    box.appendChild(head);
+    box.appendChild(body);
+    /* Open only when something is in progress. Settled history is worth
+       keeping and not worth a line of the transcript. */
+    box.dataset.open = live.length ? 'true' : 'false';
+    box.hidden = false;
+
+    head.addEventListener('click', function () {
+      box.dataset.open = box.dataset.open === 'true' ? 'false' : 'true';
+    });
+  }
+
+  function goalRow(goal) {
+    const row = document.createElement('div');
+    row.className = 'goal-row is-' + (goal.state || 'pending');
+
+    const label = document.createElement('span');
+    label.className = 'goal-label';
+    label.textContent = goal.label || '(unnamed goal)';
+    row.appendChild(label);
+
+    const meta = document.createElement('span');
+    meta.className = 'goal-meta';
+    meta.textContent = goalStateLabel(goal) + ' · ' + shortWhen(goal.lastOfferedAt || goal.createdAt);
+    meta.title = when(goal.lastOfferedAt || goal.createdAt);
+    row.appendChild(meta);
+
+    /* WHY WE WANTED IT, from the figures frozen when it was raised. A fresh
+       balance here would show a different number from the one the assistant
+       was told to announce, and the two would be irreconcilable. */
+    if (goal.why) {
+      const why = document.createElement('span');
+      why.className = 'goal-why';
+      why.textContent = goal.why;
+      row.appendChild(why);
+    }
+
+    return row;
+  }
+
+  /**
+   * What a goal's state is called on screen.
+   *
+   * `abandoned` READS "STOPPED ASKING", never "refused". Silence is not
+   * refusal — somebody can simply be busy — and a screen that calls it a
+   * refusal puts words in the customer's mouth that they never said.
+   *
+   * `queued` IS THE HONEST ONE. Instagram does not let a business open a
+   * message thread and has no template route, so there is genuinely nothing
+   * to do but wait for them to write. Saying "waiting for them to write"
+   * rather than "pending" is the difference between a person understanding
+   * the queue and filing a bug about it.
+   */
+  function goalStateLabel(goal) {
+    switch (goal.state) {
+      case 'active': return 'being raised';
+      case 'ready': return 'ready';
+      case 'pending': return 'waiting on checks';
+      case 'queued': return 'waiting for them to write';
+      case 'met': return 'done';
+      case 'declined': return 'they said no';
+      case 'abandoned': return 'stopped asking';
+      case 'expired': return 'too late to matter';
+      case 'blocked': return 'not possible';
+      default: return goal.state || 'unknown';
+    }
+  }
+
+  /**
    * What this person has come to this business about, across every
    * conversation — not only the one on screen.
    *
@@ -1615,6 +1763,23 @@
       meta.appendChild(again);
     }
 
+    /*
+     * WHERE IT IS HEADING, AND ONLY WHEN THAT IS NEWS.
+     *
+     * `in_progress` is the overwhelming majority and says nothing a reader
+     * does not already assume, so printing it would be noise on every row
+     * and would bury the two that matter. A thread nobody has judged yet
+     * has no trajectory at all and gets nothing — an empty value is honest
+     * where "in progress" would claim a reading that was never taken.
+     */
+    const heading = topicTrajectoryLabel(topic.trajectory);
+    if (heading) {
+      const badge = document.createElement('span');
+      badge.className = 'topic-heading is-' + topic.trajectory;
+      badge.textContent = heading;
+      meta.appendChild(badge);
+    }
+
     const category = document.createElement('span');
     category.className = 'topic-category';
     category.textContent = (topic.category || '').replace(/_/g, ' ');
@@ -1668,6 +1833,20 @@
    * another screen — and a row edited optimistically would then show a
    * result that never happened.
    */
+  /*
+   * The words a colleague reads, not the words the database stores.
+   *
+   * ONLY THE TWO THAT CHANGE WHAT SOMEBODY DOES. "Going wrong" is worth
+   * crossing a room for; "about to land" is worth not interrupting. The
+   * other two states are the ordinary course of things and are left blank
+   * deliberately — a badge on every row is a badge nobody reads.
+   */
+  function topicTrajectoryLabel(trajectory) {
+    if (trajectory === 'escalating') return 'Going wrong';
+    if (trajectory === 'closing') return 'About to land';
+    return null;
+  }
+
   function outcomeButton(topic, status, label) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -2116,6 +2295,28 @@
         assistantState.appendChild(why);
       }
 
+      /*
+       * WHAT HAS FINISHED SINCE THIS WAS RAISED.
+       *
+       * The handoff is a work item a colleague owes, and it is NOT cleared
+       * by the customer saying they are happy — the refund may still be
+       * unissued. But somebody looking at the queue could not tell that the
+       * customer had written "they called me and refunded it, all sorted"
+       * without reading the whole conversation again, so the queue now says
+       * so and leaves the decision where it was.
+       */
+      if (state.settledSince) {
+        const settled = document.createElement('span');
+        settled.className = 'hint settled-since';
+        settled.textContent =
+          'customer since said this is sorted — "' +
+          state.settledSince.subject +
+          '", ' +
+          when(state.settledSince.at);
+        assistantState.appendChild(pill('check before clearing', 'ok'));
+        assistantState.appendChild(settled);
+      }
+
       assistantState.appendChild(
         action('mark as handled', function () {
           void switchFor(person, '/needs-human', { needsHuman: false }, message);
@@ -2293,6 +2494,8 @@
       if (!older) renderMentionContext(conversation);
       /* Their whole history with this business, above the transcript. */
       if (!older) renderTopicHistory(conversation);
+      /* What we want from them, below what they want from us. */
+      if (!older) renderGoalPanel(conversation);
       const list = data.messages || [];
       if (list.length === 0 && !older) {
         messages.appendChild(Object.assign(document.createElement('p'), {

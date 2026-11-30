@@ -155,11 +155,27 @@
     </div>
     <div id="settingsMessage"></div>
 
+    <!--
+      SAVED ON ITS OWN, below the page save and plainly separate. Each goal
+      is its own resource behind its own permission, so folding it into the
+      page save would let a failure on one discard edits to the other.
+    -->
+    <section class="panel" id="assistantGoals">
+      <h2>What the assistant collects</h2>
+      <p class="muted">
+        Details the assistant can ask a customer for, and when it asks. What it
+        actually says is fixed &mdash; you choose what is needed and the timing.
+      </p>
+      <div id="goalRows"></div>
+      <div id="goalsMessage"></div>
+    </section>
+
     <datalist id="linkLabelOptions"></datalist>
   </main>
 
   <script src="config.js"></script>
   <script src="assets/api.js"></script>
   <script src="assets/settings.js"></script>
+  <script src="assets/assistant-goals.js"></script>
 </body>
 </html>

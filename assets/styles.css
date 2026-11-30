@@ -886,3 +886,145 @@ details.panel[open] > summary::before { content: '\25BE  '; }
 }
 .topic-action:hover:not(:disabled) { background: #fafbfc; color: var(--ink); }
 .topic-action:disabled { opacity: 0.5; cursor: default; }
+
+/* What the business wants from the conversation. Deliberately quieter than
+   the customer's own subjects: an agent should see it, and should never read
+   it as the point of the conversation. */
+.goal-baseline {
+  padding: 7px 12px; font-size: 13px; color: var(--muted);
+  border-top: 1px solid var(--line); background: #fafbfc;
+}
+.goal-row {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  padding: 7px 12px 7px 9px; border-top: 1px solid #f0f2f5;
+  border-left: 3px solid transparent;
+}
+.goal-row.is-active, .goal-row.is-ready, .goal-row.is-pending { border-left-color: var(--accent); }
+.goal-row.is-met { border-left-color: var(--ok); }
+.goal-row.is-declined { border-left-color: var(--bad); }
+.goal-row.is-queued { border-left-color: var(--warn); }
+.goal-row.is-abandoned, .goal-row.is-expired, .goal-row.is-blocked {
+  border-left-color: var(--line);
+}
+.goal-label { flex: 1 1 180px; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.goal-meta {
+  display: flex; align-items: baseline; gap: 8px;
+  font-size: 12px; color: var(--muted); white-space: nowrap;
+}
+.goal-why { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+
+/* --- Is the model answering (platform admin) -------------------------- */
+
+/*
+ * THE STRIP IS THE FEATURE; THE PANEL IS THE FOOTNOTE.
+ *
+ * On 29 Nov the chat model returned 503 on every call until a customer
+ * complained, and the only trace was a WARN in a log file. A panel further
+ * down the page would have gone just as unread, so this sits above everything
+ * else in the document and is drawn on every load — healthy or not. A reader
+ * learns where it is while it is green, which is the only reason they will
+ * notice it the one time it is red.
+ */
+.model-alert {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border-left: 6px solid var(--line);
+  background: var(--panel);
+}
+.model-alert-head { font-size: 15px; font-weight: 700; }
+.model-alert-why { margin-top: 4px; font-size: 13px; opacity: 0.85; }
+
+.model-alert.is-loading { color: var(--muted); border-left-color: var(--line); }
+.model-alert.is-clear {
+  background: #e7f6f0; color: var(--ok); border-left-color: var(--ok);
+}
+.model-alert.is-unconfigured {
+  background: #fdf3e4; color: var(--warn); border-left-color: var(--warn);
+}
+
+/*
+ * Solid, not the pale wash the pills use. Every other state on this page is a
+ * tint, and a tint is what an eye skims past — which is precisely what
+ * happened to the WARN line in the log.
+ */
+.model-alert.is-raised {
+  background: var(--bad);
+  color: #fff;
+  border-left-color: #7a1710;
+  box-shadow: 0 2px 10px rgba(180, 35, 24, 0.28);
+  animation: model-alert-pulse 2.4s ease-in-out infinite;
+}
+.model-alert.is-raised .model-alert-head { font-size: 17px; }
+.model-alert.is-raised .model-alert-why { opacity: 0.92; }
+
+@keyframes model-alert-pulse {
+  0%, 100% { box-shadow: 0 2px 10px rgba(180, 35, 24, 0.28); }
+  50% { box-shadow: 0 2px 18px rgba(180, 35, 24, 0.55); }
+}
+/* Movement is an accessibility cost, and the colour already carries the
+   message — so the pulse is the part that goes, not the banner. */
+@media (prefers-reduced-motion: reduce) {
+  .model-alert.is-raised { animation: none; }
+}
+
+/*
+ * Striped, like the unknown meter above, and for the same reason: "this page
+ * could not read its own data" is not a position on the healthy-to-broken
+ * scale. Painting it green would be a claim with nothing behind it, and red
+ * would cry wolf about the provider when the fault is here.
+ */
+.model-alert.is-stale {
+  color: var(--ink);
+  border-left-color: var(--muted);
+  background: repeating-linear-gradient(
+    45deg, #eef0f3, #eef0f3 6px, #f6f7f9 6px, #f6f7f9 12px
+  );
+}
+
+.mh-inuse { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mh-inuse-model { font-size: 15px; font-weight: 600; }
+
+/* A model with any failure at all, findable by eye in a long table. */
+.mh-has-failures td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+
+/* --- where a subject is heading ----------------------------------------
+ *
+ * TWO STATES ONLY, because a badge on every row is a badge nobody reads.
+ * `in_progress` is the overwhelming majority and tells a reader nothing
+ * they did not assume; a thread nobody has judged has no trajectory at all.
+ * So only the two that change what somebody does get any ink.
+ */
+.topic-heading {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+
+/* Loud on purpose. This is the one that should pull a colleague's eye
+   away from whatever else they were reading. */
+.topic-heading.is-escalating {
+  background: var(--bad);
+  color: #fff;
+}
+
+/* Quiet on purpose. "About to land" is a reason NOT to interrupt, and a
+   badge that shouts would do the opposite of what it says. */
+.topic-heading.is-closing {
+  background: color-mix(in srgb, var(--good) 18%, transparent);
+  color: var(--good);
+}
+
+/* The customer's own verdict, beside a handoff that is still somebody's to clear. */
+.settled-since { margin-left: 6px; color: var(--ok); }
+
+/* One assistant goal and its settings, saved on its own. */
+.goal-card { border: 1px solid var(--line, #e3e6ea); border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+.goal-card h3 { margin: 0 0 10px; font-size: 15px; }
+.goal-note { margin: 6px 0 0; font-size: 12px; }
+.goal-details { display: flex; flex-wrap: wrap; gap: 14px; }
+.check { display: inline-flex; align-items: center; gap: 6px; }

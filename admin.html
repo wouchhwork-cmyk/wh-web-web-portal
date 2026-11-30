@@ -16,6 +16,20 @@
   </header>
 
   <main>
+    <!--
+      FIRST IN THE DOCUMENT, ABOVE EVERYTHING, AND THAT IS THE FEATURE.
+
+      On 29 Nov the model answered 503 on every call for long enough that a
+      customer complained, and the only trace anywhere was a WARN in a log
+      file. A panel further down this page would have gone just as unread. This
+      strip renders on every load whether or not anything is wrong, so a reader
+      learns where to look while it is green and cannot miss it when it is not.
+      Filled by assets/model-health.js; the panel below carries the detail.
+    -->
+    <div id="modelAlert" class="model-alert is-loading" role="status" aria-live="polite">
+      <div class="model-alert-text">Checking whether the model provider is answering&hellip;</div>
+    </div>
+
     <div class="tiles" id="tiles"></div>
 
     <div class="panel">
@@ -259,6 +273,59 @@
       <div id="chatMessage"></div>
     </div>
 
+    <div class="panel" id="modelHealthPanel">
+      <h2>Is the model answering</h2>
+      <p class="hint">
+        The panel above decides what the assistant is <em>told</em>; this one says whether anyone
+        is <strong>listening</strong>. Every call the service makes is recorded before it goes out,
+        so a call that never came back is counted here too &mdash;
+        <span class="pill unknown">unknown</span> means we stopped listening, not that the provider
+        refused, and for &ldquo;is it up&rdquo; both are failures.
+      </p>
+      <p class="hint">
+        Counts and timings only, across every business &mdash; no prompt, reply, customer name or
+        business name appears here. Failures are shown by <strong>code</strong>: the provider's own
+        words carry its organisation id, our usage against the cap and its billing links, and
+        those stay in the log for whoever is actually debugging it.
+      </p>
+
+      <div class="row" style="margin-bottom:4px">
+        <div style="flex:0 0 auto">
+          <button class="secondary" id="mhRefresh">Refresh now</button>
+        </div>
+        <div style="flex:1 1 auto; text-align:right; color:var(--muted); font-size:13px"
+             id="mhUpdated"></div>
+      </div>
+
+      <div id="mhInUse"></div>
+      <div class="tiles" id="mhTiles" style="margin-top:14px"></div>
+
+      <h3 style="margin-top:20px">Every model called, <span id="mhWindow">recently</span></h3>
+      <p class="hint">
+        <strong>p95 is the number customers feel.</strong> A median that looks fine next to a tail
+        of twenty seconds is a provider that is answering, slowly, to somebody who has given up.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Provider</th><th>Model</th><th>For</th><th>Calls</th><th>OK</th><th>Failed</th>
+            <th>Unknown</th><th>In flight</th><th>p50</th><th>p95</th><th>Tokens</th><th>Last call</th>
+          </tr>
+        </thead>
+        <tbody id="mhModelRows"><tr><td colspan="12">Loading&hellip;</td></tr></tbody>
+      </table>
+
+      <h3 style="margin-top:20px">What went wrong</h3>
+      <table>
+        <thead>
+          <tr><th>Failure code</th><th>Calls</th></tr>
+        </thead>
+        <tbody id="mhFailureRows"><tr><td colspan="2">Loading&hellip;</td></tr></tbody>
+      </table>
+
+      <div id="mhMessage"></div>
+    </div>
+
     <div class="panel" id="staffPanel">
       <h2>Wouchh staff</h2>
       <p class="hint">
@@ -332,6 +399,7 @@
   <script src="config.js"></script>
   <script src="assets/api.js"></script>
   <script src="assets/admin.js"></script>
+  <script src="assets/model-health.js"></script>
   <script src="assets/rate-limits.js"></script>
   <script src="assets/staff.js"></script>
 </body>
