@@ -1028,3 +1028,6 @@ details.panel[open] > summary::before { content: '\25BE  '; }
 .goal-note { margin: 6px 0 0; font-size: 12px; }
 .goal-details { display: flex; flex-wrap: wrap; gap: 14px; }
 .check { display: inline-flex; align-items: center; gap: 6px; }
+
+/* What we made of a tag, under its heading. */
+.mention-note { margin-top: 2px; }

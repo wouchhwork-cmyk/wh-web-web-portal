@@ -74,6 +74,17 @@
 
   /* ---------------------------------------------------------------- list -- */
 
+  /*
+   * The same pill the rest of the portal uses, declared here because this
+   * page builds its own rows rather than sharing the inbox's renderer.
+   */
+  function pill(label, kind) {
+    var span = document.createElement('span');
+    span.className = 'pill ' + (kind || 'none');
+    span.textContent = String(label).replace(/_/g, ' ');
+    return span;
+  }
+
   function mentionRow(conversation) {
     var context = conversation.mentionContext || {};
 
@@ -116,8 +127,36 @@
       main.appendChild(text('div', conversation.subject));
     }
 
+    /*
+     * WHAT WE MADE OF THIS TAG, before anything else on the row.
+     *
+     * A business is tagged far more often than it is talked about, and
+     * most of it is reach — so the useful thing to show first is which of
+     * these is worth opening. Absent until it has been read, which is a
+     * real state: tags captured before this existed were never assessed,
+     * and showing them as "ignore" would claim a judgement nobody made.
+     */
+    var assessment = context.assessment || null;
+    if (assessment && assessment.significance) {
+      var tone =
+        assessment.significance === 'needs_attention'
+          ? 'warning'
+          : assessment.significance === 'worth_knowing'
+            ? 'ok'
+            : 'none';
+      main.appendChild(pill(assessment.significance, tone));
+      if (assessment.note) {
+        main.appendChild(text('div', assessment.note, 'hint mention-note'));
+      }
+    }
+
     var meta = [];
     if (context.ownerUsername) meta.push('on @' + context.ownerUsername + "'s post");
+    /* What the people under the post are doing, which is the question a
+       tag raises and the thread itself cannot answer. */
+    if (assessment && assessment.commentIntent) {
+      meta.push('comments: ' + assessment.commentIntent);
+    }
     var likes = count(context.likeCount, 'like', 'likes');
     if (likes) meta.push(likes);
     var comments = count(context.commentCount, 'comment', 'comments');
