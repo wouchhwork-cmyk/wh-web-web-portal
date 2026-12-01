@@ -439,6 +439,14 @@ tbody tr:hover { background: #fafbfc; }
   border-radius: 0 6px 6px 0;
   max-width: 420px;
 }
+/*
+ * WHAT WE MADE OF A MESSAGE, told apart from what was SENT on it.
+ *
+ * Same block, different edge: the two sit one under the other on a message
+ * with media, and reading them as one paragraph would blur our conclusion
+ * into the evidence for it.
+ */
+.turn-reading { border-left-color: var(--accent, #6b7fd7); }
 .media-summary { margin: 4px 0 0; font-size: 13px; line-height: 1.45; }
 .media-transcript {
   margin: 2px 0 0;

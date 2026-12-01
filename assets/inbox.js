@@ -759,6 +759,58 @@
     return box;
   }
 
+  /*
+   * WHAT THIS TURN WAS UNDERSTOOD TO MEAN.
+   *
+   * ABSENT IS A REAL STATE and is drawn as nothing at all: a message read
+   * before we kept this, or one skipped as having nothing to read, has no
+   * judgement to show — and inventing "neutral" for it would claim a reading
+   * nobody made.
+   *
+   * The subject lines are rendered one per line because that is what they
+   * are: the model writes one line per subject it touched, and running them
+   * together loses which is which.
+   */
+  function readingNode(message) {
+    var reading = message.reading;
+    if (!reading) return null;
+
+    var box = document.createElement('div');
+    box.className = 'media-description turn-reading';
+
+    var label = document.createElement('small');
+    label.className = 'hint';
+    label.textContent = 'read by AI';
+    box.appendChild(label);
+
+    if (reading.mood) {
+      var mood = document.createElement('p');
+      mood.className = 'media-summary';
+      mood.textContent = 'mood: ' + reading.mood;
+      box.appendChild(mood);
+    }
+
+    if (reading.topics) {
+      quoted(box, 'subjects', String(reading.topics));
+    }
+
+    /*
+     * ONLY FOR A TAG, where these were the judgement that mattered. An
+     * ordinary message has no post to assess, and showing empty fields for
+     * one would say we looked and found nothing.
+     */
+    if (reading.postSignificance) {
+      var sig = document.createElement('p');
+      sig.className = 'media-summary';
+      sig.textContent = 'this tag: ' + String(reading.postSignificance).replace(/_/g, ' ');
+      box.appendChild(sig);
+    }
+    if (reading.postNote) quoted(box, 'what it is', String(reading.postNote));
+    if (reading.commentIntent) quoted(box, 'commenters are', String(reading.commentIntent));
+
+    return box;
+  }
+
   /** One verbatim block of a description, under what kind of thing it is. */
   function quoted(box, label, text) {
     if (!text) return;
@@ -1127,6 +1179,18 @@
       const attachmentDetails = detailsPanel('everything Meta sent about this file', attachment.platformDetails);
       if (attachmentDetails) left.appendChild(attachmentDetails);
     });
+
+    /*
+     * WHAT WE MADE OF THE MESSAGE, under what was sent on it.
+     *
+     * The description above says what the PICTURE was; this says what the
+     * TURN was taken to mean. Both are wanted when checking the assistant:
+     * one is the evidence, the other the conclusion drawn from it — and
+     * until now only the evidence was ever shown, so a reading could be
+     * wrong in a way nobody could see.
+     */
+    var read = readingNode(message);
+    if (read) left.appendChild(read);
     const meta = document.createElement('small');
     meta.className = 'hint';
     // WHO sent it, where the API knows: a shared inbox needs to show which
