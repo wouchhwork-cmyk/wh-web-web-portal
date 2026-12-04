@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-portal="enterprise">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign in</title>
+  <link rel="stylesheet" href="/shared/styles.css" />
+</head>
+<body>
+<script type="module">
+  // The business's door. On its own domain; it offers no route to the platform
+  // console and the console offers none back.
+  import { makeSession } from '/shared/session.js';
+  import { renderSignIn } from '/shared/signin.js';
+  import { el } from '/shared/ui.js';
+
+  renderSignIn({
+    portal: 'enterprise',
+    session: makeSession('enterprise'),
+    title: 'Wouchh',
+    subtitle: 'Your conversations, in one place.',
+    home: 'pages/overview.html',
+    // Only the business's door offers these. Ours has no account to create.
+    footer: [
+      el('p', { style: 'margin:0 0 6px;font-size:13px' }, [
+        'No account yet? ', el('a', { href: 'signup.html', text: 'Create a business' }),
+      ]),
+      el('p', { style: 'margin:0;font-size:13px' }, [
+        'Invited by a colleague? ', el('a', { href: 'accept-invite.html', text: 'Use your code' }),
+      ]),
+    ],
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,660 @@
+/**
+ * The repository, answered from fixtures.
+ *
+ * Every method returns what the API returns — a `{ data, meta }` envelope's
+ * `data` for a single thing, and `{ items, pagination }` for a list — after a
+ * small delay, because a screen that never sees a pending state is a screen
+ * whose loading and empty cases are untested until the day they are real.
+ *
+ * Writes mutate the in-memory copy so a flow can be walked end to end
+ * (change a setting, see it on the next screen). Nothing persists past a
+ * reload, which is correct: a prototype that remembers is a prototype people
+ * start to trust.
+ */
+
+import * as F from './fixtures.js';
+
+const LATENCY_MS = 180;
+const PAGE = 20;
+
+const wait = () => new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
+const clone = (value) => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
+
+/**
+ * Paginates in memory the way the API paginates in SQL: an opaque cursor, a
+ * bounded page, and `hasMore` decided by the server rather than inferred by the
+ * client from a short page.
+ */
+function page(items, cursor, limit = PAGE) {
+  const start = cursor ? Number.parseInt(cursor, 10) || 0 : 0;
+  const slice = items.slice(start, start + limit);
+  const next = start + limit;
+  return {
+    items: clone(slice),
+    pagination: {
+      limit,
+      nextCursor: next < items.length ? String(next) : null,
+      hasMore: next < items.length,
+    },
+  };
+}
+
+/** Mirrors the API's error envelope closely enough that screens handle both. */
+class FixtureError extends Error {
+  constructor(code, message, status = 400) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const notFound = (what) => new FixtureError(`${what}_NOT_FOUND`, `No ${what.toLowerCase().replace(/_/g, ' ')} with that reference.`, 404);
+
+/* Challenges and selection tokens the server would be holding. */
+const pending = new Map();
+let signedInAsStaff = false;
+
+const isEmail = (value) => typeof value === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value.trim());
+
+const slugify = (name) =>
+  name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
+
+/** Masked the way the API masks it: enough to recognise, useless to harvest. */
+function mask(destination) {
+  const value = String(destination || '');
+  if (value.includes('@')) {
+    const [name, domain] = value.split('@');
+    return `${name.slice(0, 1)}${'*'.repeat(Math.max(1, name.length - 1))}@${domain}`;
+  }
+  return `${'*'.repeat(Math.max(0, value.length - 3))}${value.slice(-3)}`;
+}
+
+function employmentsOf(account) {
+  return account.enterpriseRefIds.map((refId) => {
+    const enterprise = F.ENTERPRISES.find((e) => e.refId === refId);
+    return {
+      enterpriseRefId: refId,
+      name: enterprise.name,
+      slug: enterprise.slug,
+      employeeKind: 'owner',
+    };
+  });
+}
+
+/**
+ * The `authenticated` outcome, plus the actor a client would then read from
+ * /auth/me. Returned together here only to save the prototype a round trip —
+ * the HTTP source will make the second call for real.
+ */
+function authenticated(account, enterpriseRefId) {
+  signedInAsStaff = Boolean(account.staff);
+  const enterprise = F.ENTERPRISES.find((e) => e.refId === enterpriseRefId) ?? null;
+  const me = clone(
+    account.staff ? (enterprise ? F.ME.staffInEnterprise : F.ME.staff) : F.ME.enterprise,
+  );
+  me.enterprise = clone(enterprise);
+  return {
+    outcome: 'authenticated',
+    accessToken: 'fixture-access-token',
+    expiresInSeconds: 900,
+    enterprise: enterprise
+      ? { enterpriseRefId: enterprise.refId, name: enterprise.name, slug: enterprise.slug, employeeKind: 'owner' }
+      : null,
+    me,
+  };
+}
+
+/* Mutable copies, so writes in one screen are visible in the next. */
+const state = {
+  conversations: clone(F.CONVERSATIONS),
+  customers: clone(F.CUSTOMERS),
+  employees: clone(F.EMPLOYEES),
+  roles: clone(F.ROLES),
+  features: clone(F.FEATURES),
+  channels: clone(F.CHANNELS),
+  credentials: clone(F.AI_CREDENTIALS),
+  aiSettings: clone(F.AI_SETTINGS),
+  platformEnterprises: clone(F.PLATFORM_ENTERPRISES),
+  messages: clone(F.MESSAGES),
+};
+
+export const source = {
+  kind: 'fixtures',
+
+  /* --- auth ------------------------------------------------------------- */
+
+  auth: {
+    /**
+     * /auth/login: email OR mobile, plus a password. Three outcomes, returned
+     * as a discriminated union — the caller branches on `outcome` and can
+     * never misread one shape for another.
+     *
+     * The failure is deliberately identical for an unknown address and a wrong
+     * password. Telling them apart is an account-enumeration oracle, and the
+     * API gives one answer for both.
+     */
+    async login({ email, mobile, password }) {
+      await wait();
+      if (!email && !mobile) {
+        throw new FixtureError('VALIDATION_FAILED', 'Send exactly one of email or mobile.', 422);
+      }
+      if (email && mobile) {
+        throw new FixtureError('VALIDATION_FAILED', 'Send exactly one of email or mobile, not both.', 422);
+      }
+      if (!password) throw new FixtureError('VALIDATION_FAILED', 'A password is required.', 422);
+
+      const account = F.ACCOUNTS.find((a) => a.email === String(email || '').toLowerCase());
+      if (!account || account.password !== password) {
+        throw new FixtureError('AUTH_INVALID_CREDENTIALS', 'That email and password do not match.', 401);
+      }
+
+      if (account.outcome === 'verification_required') {
+        pending.set('ver-0001', account);
+        return {
+          outcome: 'verification_required',
+          verificationRefId: 'ver-0001',
+          deliveryChannel: 'email',
+          maskedDestination: mask(account.email),
+          expiresInSeconds: 600,
+        };
+      }
+
+      if (account.outcome === 'enterprise_selection_required') {
+        pending.set('sel-0001', account);
+        return {
+          outcome: 'enterprise_selection_required',
+          selectionToken: 'sel-0001',
+          enterprises: employmentsOf(account),
+        };
+      }
+
+      return authenticated(account, account.enterpriseRefIds[0] ?? null);
+    },
+
+    /** /auth/verify — a spent challenge, then whichever outcome follows it. */
+    async verify({ verificationRefId, code }) {
+      await wait();
+      const account = pending.get(verificationRefId);
+      if (!account) throw new FixtureError('VERIFICATION_NOT_FOUND', 'That challenge has expired. Start again.', 404);
+      if (code !== F.OTP) {
+        throw new FixtureError('AUTH_CODE_INVALID', `That code is not right. The prototype accepts ${F.OTP}.`, 401);
+      }
+      pending.delete(verificationRefId);
+      if (account.enterpriseRefIds.length > 1) {
+        pending.set('sel-0001', account);
+        return { outcome: 'enterprise_selection_required', selectionToken: 'sel-0001', enterprises: employmentsOf(account) };
+      }
+      return authenticated(account, account.enterpriseRefIds[0] ?? null);
+    },
+
+    async resend({ email, purpose }) {
+      await wait();
+      return { maskedDestination: mask(email), purpose, expiresInSeconds: 600 };
+    },
+
+    /**
+     * /auth/select-enterprise. One business is still a choice the SERVER makes:
+     * this is what scopes the token, and a session that skipped it holds an
+     * unscoped one that 403s on every tenant route.
+     */
+    async selectEnterprise({ selectionToken, enterpriseRefId }) {
+      await wait();
+      const account = pending.get(selectionToken);
+      if (!account) throw new FixtureError('AUTH_SESSION_REVOKED', 'That selection has expired. Sign in again.', 401);
+      if (!account.enterpriseRefIds.includes(enterpriseRefId)) {
+        throw new FixtureError('PERMISSION_DENIED', 'You are not employed by that business.', 403);
+      }
+      pending.delete(selectionToken);
+      return authenticated(account, enterpriseRefId);
+    },
+
+    /** /auth/switch-enterprise — exists in the API, had no screen until now. */
+    async switchEnterprise(enterpriseRefId) {
+      await wait();
+      const enterprise = F.ENTERPRISES.find((e) => e.refId === enterpriseRefId);
+      if (!enterprise) throw notFound('ENTERPRISE');
+      return authenticated({ staff: signedInAsStaff, enterpriseRefIds: [enterpriseRefId] }, enterpriseRefId);
+    },
+
+    /** The businesses the current session may switch to. */
+    async switchableEnterprises() {
+      await wait();
+      return clone(F.ENTERPRISES);
+    },
+
+    async me(portal) {
+      await wait();
+      return clone(portal === 'staff' ? F.ME.staff : F.ME.enterprise);
+    },
+
+    /**
+     * /enterprises/signup. One transaction creates the business, the owner
+     * identity and the employment — and issues NO session. Signup always ends
+     * in a verification challenge, so the screen must not pretend otherwise.
+     */
+    async signup({ business, owner }) {
+      await wait();
+      const problems = [];
+      if (!business?.name || business.name.trim().length < 2) problems.push({ field: 'business.name', issue: 'at least two characters' });
+      if (!isEmail(business?.email)) problems.push({ field: 'business.email', issue: 'expected an email address' });
+      if (!owner?.firstName) problems.push({ field: 'owner.firstName', issue: 'required' });
+      /* The schema's own refine: an owner needs a way to be reached. */
+      if (!owner?.email && !owner?.mobile) problems.push({ field: 'owner.email', issue: 'the owner needs an email address, a mobile number, or both' });
+      if (owner?.email && !isEmail(owner.email)) problems.push({ field: 'owner.email', issue: 'expected an email address' });
+      if (!owner?.password || owner.password.length < 10) problems.push({ field: 'owner.password', issue: 'a password must be at least 10 characters' });
+      if (business?.slug && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(business.slug)) {
+        problems.push({ field: 'business.slug', issue: 'lower-case letters, digits and single hyphens only' });
+      }
+      if (problems.length) {
+        const error = new FixtureError('VALIDATION_FAILED', 'Some details need fixing.', 422);
+        error.details = problems;
+        throw error;
+      }
+      if (F.ENTERPRISES.some((e) => e.slug === (business.slug || slugify(business.name)))) {
+        throw new FixtureError('ENTERPRISE_SLUG_TAKEN', 'A business already uses that address.', 409);
+      }
+
+      const destination = owner.email || owner.mobile?.number;
+      pending.set('ver-signup', {
+        email: owner.email || '',
+        enterpriseRefIds: [F.ENTERPRISES[0].refId],
+        staff: false,
+      });
+      return {
+        enterpriseRefId: 'ent-new-0000',
+        slug: business.slug || slugify(business.name),
+        identityRefId: 'idn-new-0000',
+        employeeRefId: 'emp-new-0000',
+        verificationRefId: 'ver-signup',
+        maskedDestination: mask(destination),
+      };
+    },
+
+    /**
+     * /auth/accept-invite. Proving the address and choosing a password happen
+     * TOGETHER: a spent code with no password set would leave an account
+     * nobody can ever enter.
+     */
+    async acceptInvite({ email, code, password }) {
+      await wait();
+      if (!isEmail(email)) throw new FixtureError('VALIDATION_FAILED', 'Enter the address the invitation was sent to.', 422);
+      if (code !== F.OTP) throw new FixtureError('AUTH_CODE_INVALID', `That code is not right. The prototype accepts ${F.OTP}.`, 401);
+      if (!password || password.length < 10) {
+        throw new FixtureError('VALIDATION_FAILED', 'A password must be at least 10 characters.', 422);
+      }
+      return authenticated({ email, enterpriseRefIds: [F.ENTERPRISES[0].refId], staff: false }, F.ENTERPRISES[0].refId);
+    },
+
+    async countries() {
+      await wait();
+      return clone(F.COUNTRIES);
+    },
+
+    async logout() {
+      await wait();
+      signedInAsStaff = false;
+      return { ok: true };
+    },
+  },
+
+  /* --- inbox ------------------------------------------------------------ */
+
+  inbox: {
+    async list({ status = null, kind = null, assignedToMe = false, cursor = null } = {}) {
+      await wait();
+      let rows = state.conversations;
+      if (status) rows = rows.filter((c) => c.status === status);
+      if (kind) rows = rows.filter((c) => c.conversationKind === kind);
+      if (assignedToMe) rows = rows.filter((c) => c.assignedTo?.refId === F.ME.enterprise.employeeRefId);
+      return page(rows, cursor);
+    },
+    async thread(refId, { cursor = null } = {}) {
+      await wait();
+      const conversation = state.conversations.find((c) => c.refId === refId);
+      if (!conversation) throw notFound('CONVERSATION');
+      const messages = state.messages[refId] || [];
+      return {
+        conversation: clone(conversation),
+        messages: clone(messages),
+        pagination: { limit: PAGE, nextCursor: null, hasMore: false },
+      };
+    },
+    async topics(refId) {
+      await wait();
+      return clone(F.TOPICS[refId] || []);
+    },
+    async goals(refId) {
+      await wait();
+      return clone(F.GOALS[refId] || []);
+    },
+    async reply(refId, { body }) {
+      await wait();
+      const conversation = state.conversations.find((c) => c.refId === refId);
+      if (!conversation) throw notFound('CONVERSATION');
+      /*
+       * The same refusal the API gives. A fixture that accepts a reply the
+       * server would reject hides exactly the case the screen must handle.
+       */
+      if (!conversation.canReply) {
+        throw new FixtureError(
+          conversation.replyBlockedReason || 'REPLY_NOT_ALLOWED',
+          'This thread cannot be replied to.',
+          409,
+        );
+      }
+      if (!body) throw new FixtureError('VALIDATION_FAILED', 'Write something first.', 422);
+      const message = {
+        refId: `msg-${Math.random().toString(36).slice(2, 8)}`,
+        direction: 'outbound',
+        body,
+        sentAt: new Date().toISOString(),
+        authorName: 'You',
+        deliveryStatus: 'sent',
+        attachments: [],
+      };
+      (state.messages[refId] ||= []).push(message);
+      conversation.messageCount += 1;
+      conversation.lastMessageAt = message.sentAt;
+      conversation.unreadCount = 0;
+      return clone(message);
+    },
+    async setStatus(refId, status) {
+      await wait();
+      const conversation = state.conversations.find((c) => c.refId === refId);
+      if (!conversation) throw notFound('CONVERSATION');
+      conversation.status = status;
+      conversation.canReply = status === 'open' && conversation.replyBlockedReason !== 'REPLY_WINDOW_EXPIRED';
+      return clone(conversation);
+    },
+    async assign(refId, employeeRefId) {
+      await wait();
+      const conversation = state.conversations.find((c) => c.refId === refId);
+      if (!conversation) throw notFound('CONVERSATION');
+      const employee = state.employees.find((e) => e.refId === employeeRefId);
+      conversation.assignedTo = employee ? { refId: employee.refId, name: employee.name } : null;
+      return clone(conversation);
+    },
+    async calls({ cursor = null } = {}) {
+      await wait();
+      return page(F.AI_CALLS, cursor);
+    },
+  },
+
+  /* --- catalogue -------------------------------------------------------- */
+
+  customers: {
+    async list({ cursor = null, query = '' } = {}) {
+      await wait();
+      const term = query.trim().toLowerCase();
+      const rows = term
+        ? state.customers.filter((c) => (c.displayName || '').toLowerCase().includes(term))
+        : state.customers;
+      return page(rows, cursor);
+    },
+    async get(refId) {
+      await wait();
+      const row = state.customers.find((c) => c.refId === refId);
+      if (!row) throw notFound('CUSTOMER');
+      return clone(row);
+    },
+  },
+
+  posts: {
+    async list({ cursor = null } = {}) {
+      await wait();
+      return page(F.POSTS, cursor);
+    },
+  },
+
+  /* --- team ------------------------------------------------------------- */
+
+  team: {
+    async employees({ cursor = null } = {}) {
+      await wait();
+      return page(state.employees, cursor);
+    },
+    async invite({ name, email, roleRefId }) {
+      await wait();
+      if (!email) throw new FixtureError('VALIDATION_FAILED', 'An email is required.', 422);
+      const role = state.roles.find((r) => r.refId === roleRefId);
+      const employee = {
+        refId: `emp-${Math.random().toString(36).slice(2, 8)}`,
+        name: name || email,
+        email,
+        status: 'invited',
+        roles: role ? [role.name] : [],
+        lastActiveAt: null,
+      };
+      state.employees.push(employee);
+      return clone(employee);
+    },
+    async setStatus(refId, status) {
+      await wait();
+      const employee = state.employees.find((e) => e.refId === refId);
+      if (!employee) throw notFound('EMPLOYEE');
+      employee.status = status;
+      return clone(employee);
+    },
+    async roles() {
+      await wait();
+      return clone(state.roles);
+    },
+    async permissions() {
+      await wait();
+      return clone(F.PERMISSIONS);
+    },
+    async saveRole({ refId, name, description, permissions }) {
+      await wait();
+      if (refId) {
+        const role = state.roles.find((r) => r.refId === refId);
+        if (!role) throw notFound('ROLE');
+        if (role.isSystem) throw new FixtureError('ROLE_IS_SYSTEM', 'A built-in role cannot be changed.', 409);
+        Object.assign(role, { name, description, permissions });
+        return clone(role);
+      }
+      const role = { refId: `rol-${Math.random().toString(36).slice(2, 8)}`, name, description, isSystem: false, employeeCount: 0, permissions };
+      state.roles.push(role);
+      return clone(role);
+    },
+  },
+
+  /* --- the business ----------------------------------------------------- */
+
+  enterprise: {
+    async features() {
+      await wait();
+      return clone(state.features);
+    },
+    async requestFeature(key) {
+      await wait();
+      const feature = state.features.find((f) => f.key === key);
+      if (!feature) throw notFound('FEATURE');
+      feature.requested = true;
+      return clone(feature);
+    },
+    async channels() {
+      await wait();
+      return clone(state.channels);
+    },
+    async providers() {
+      await wait();
+      return clone(F.PROVIDERS);
+    },
+    async disconnect(refId) {
+      await wait();
+      const channel = state.channels.find((c) => c.refId === refId);
+      if (!channel) throw notFound('CHANNEL');
+      channel.status = 'disconnected';
+      channel.scopes = [];
+      return clone(channel);
+    },
+    /**
+     * What the business sees of its own AI configuration: names and providers,
+     * never hints. A business must not be able to enumerate the platform's
+     * keys from its own settings screen.
+     */
+    async aiSettings(enterpriseRefId) {
+      await wait();
+      const chosen = state.aiSettings[enterpriseRefId] || null;
+      return clone({
+        chosen,
+        options: state.credentials
+          .filter((c) => c.status === 'active')
+          .map((c) => ({ refId: c.refId, name: c.name, provider: c.provider })),
+        providers: F.AI_PROVIDERS,
+      });
+    },
+    async chooseAi(enterpriseRefId, { credentialRefId, model }) {
+      await wait();
+      if (credentialRefId === null) {
+        delete state.aiSettings[enterpriseRefId];
+        return { chosen: null };
+      }
+      const credential = state.credentials.find((c) => c.refId === credentialRefId && c.status === 'active');
+      if (!credential) throw notFound('AI_CREDENTIAL');
+      state.aiSettings[enterpriseRefId] = {
+        credentialRefId,
+        credentialName: credential.name,
+        provider: credential.provider,
+        model: model || null,
+        effectiveModel: model || credential.model,
+        chosenKeyUnavailable: false,
+        updatedAt: new Date().toISOString(),
+        updatedBy: 'You (employee)',
+      };
+      return clone({ chosen: state.aiSettings[enterpriseRefId] });
+    },
+  },
+
+  rewards: {
+    async dashboard() {
+      await wait();
+      return clone(F.REWARD_DASHBOARD);
+    },
+    async programs({ cursor = null } = {}) {
+      await wait();
+      return page(F.REWARD_PROGRAMS, cursor);
+    },
+  },
+
+  /* --- the platform console --------------------------------------------- */
+
+  platform: {
+    async overview() {
+      await wait();
+      return clone(F.PLATFORM_OVERVIEW);
+    },
+    async enterprises({ cursor = null, status = null } = {}) {
+      await wait();
+      const rows = status ? state.platformEnterprises.filter((e) => e.status === status) : state.platformEnterprises;
+      return page(rows, cursor);
+    },
+    async enterprise(refId) {
+      await wait();
+      const row = state.platformEnterprises.find((e) => e.refId === refId);
+      if (!row) throw notFound('ENTERPRISE');
+      return clone(row);
+    },
+    async setEnterpriseStatus(refId, status) {
+      await wait();
+      const row = state.platformEnterprises.find((e) => e.refId === refId);
+      if (!row) throw notFound('ENTERPRISE');
+      row.status = status;
+      return clone(row);
+    },
+    async setFeature(refId, key, enabled) {
+      await wait();
+      const row = state.platformEnterprises.find((e) => e.refId === refId);
+      if (!row) throw notFound('ENTERPRISE');
+      row.features = enabled
+        ? [...new Set([...row.features, key])]
+        : row.features.filter((f) => f !== key);
+      return clone(row);
+    },
+    async featureCatalogue() {
+      await wait();
+      return clone(F.FEATURES.map(({ key, name, description }) => ({ key, name, description })));
+    },
+    async staff() {
+      await wait();
+      return clone(F.STAFF);
+    },
+    async staffRoles() {
+      await wait();
+      return clone(F.STAFF_ROLES);
+    },
+
+    /* AI credentials. The secret goes in and never comes back out. */
+    async credentials() {
+      await wait();
+      return clone(state.credentials);
+    },
+    async createCredential({ name, provider, model, secret }) {
+      await wait();
+      if (!name || !provider || !secret) {
+        throw new FixtureError('VALIDATION_FAILED', 'A name, a provider and a key are all required.', 422);
+      }
+      if (state.credentials.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+        throw new FixtureError('AI_CREDENTIAL_NAME_TAKEN', 'A key with that name already exists.', 409);
+      }
+      const created = {
+        refId: `aic-${Math.random().toString(36).slice(2, 8)}`,
+        name,
+        provider,
+        model: model || null,
+        hint: secret.slice(-4),
+        status: 'active',
+        inUseBy: 0,
+        createdAt: new Date().toISOString(),
+      };
+      state.credentials.push(created);
+      return clone(created);
+    },
+    async updateCredential(refId, { name, model, status }) {
+      await wait();
+      const credential = state.credentials.find((c) => c.refId === refId);
+      if (!credential) throw notFound('AI_CREDENTIAL');
+      if (name !== undefined) credential.name = name;
+      if (model !== undefined) credential.model = model || null;
+      if (status !== undefined) credential.status = status;
+      return clone(credential);
+    },
+    /** In place, keeping the id: every business points at this row. */
+    async rotateCredential(refId, { secret }) {
+      await wait();
+      const credential = state.credentials.find((c) => c.refId === refId);
+      if (!credential) throw notFound('AI_CREDENTIAL');
+      if (!secret) throw new FixtureError('VALIDATION_FAILED', 'Paste the new key.', 422);
+      credential.hint = secret.slice(-4);
+      return clone(credential);
+    },
+    async aiSettings(enterpriseRefId) {
+      await wait();
+      return clone({
+        chosen: state.aiSettings[enterpriseRefId] || null,
+        /* Staff see the hint; the business does not. */
+        options: state.credentials.map((c) => ({ refId: c.refId, name: c.name, provider: c.provider, hint: c.hint, status: c.status })),
+        providers: F.AI_PROVIDERS,
+      });
+    },
+    async assignAiSettings(enterpriseRefId, input) {
+      await wait();
+      return source.enterprise.chooseAi(enterpriseRefId, input).then((result) => {
+        if (result.chosen) result.chosen.updatedBy = 'Platform Admin (staff)';
+        return result;
+      });
+    },
+    async chatSettings() {
+      await wait();
+      return clone(F.CHAT_SETTINGS);
+    },
+    async modelHealth() {
+      await wait();
+      return clone(F.MODEL_HEALTH);
+    },
+    async rateLimits() {
+      await wait();
+      return clone(F.RATE_LIMITS);
+    },
+  },
+};

@@ -1,0 +1,455 @@
+/**
+ * The dummy data.
+ *
+ * SHAPED LIKE THE API, NOT LIKE THE SCREENS. Field names, nesting and nulls
+ * follow the real responses (`toConversationSummary` in inbox.controller.ts,
+ * `AiCredentialView`, `/auth/me`), because the point of fixtures that match is
+ * that swapping them for HTTP changes a config flag and nothing else. Where a
+ * fixture and a real response disagree, the fixture is wrong.
+ *
+ * It lives only in the browser. Nothing here is ever written to a database —
+ * the dev database holds real traffic and keeps holding only real traffic.
+ *
+ * Three things are modelled deliberately rather than happily:
+ *   - nulls the API really returns (an unnamed customer, an unassigned thread,
+ *     counts the platform refused),
+ *   - a conversation that CANNOT be replied to, because the reply window is a
+ *     server decision the screen has to honour rather than discover,
+ *   - a business whose chosen AI key has been disabled, which is the state the
+ *     settings screen exists to make visible.
+ */
+
+const now = Date.now();
+const ago = (minutes) => new Date(now - minutes * 60000).toISOString();
+
+/* --- who is signed in ----------------------------------------------------- */
+
+export const ENTERPRISES = [
+  { refId: 'ent-0001-aaaa', name: 'Brew & Bloom', slug: 'brew-and-bloom', status: 'active' },
+  { refId: 'ent-0002-bbbb', name: 'Northside Dental', slug: 'northside-dental', status: 'active' },
+  { refId: 'ent-0003-cccc', name: 'Kite Surf Co', slug: 'kite-surf-co', status: 'suspended' },
+];
+
+/** Every permission code the catalogue seeds, as /roles/permissions returns it. */
+export const PERMISSIONS = [
+  { code: 'conversations.view', description: 'See the inbox and read threads', scope: 'enterprise' },
+  { code: 'conversations.reply', description: 'Send replies to customers', scope: 'enterprise' },
+  { code: 'conversations.assign', description: 'Assign threads to colleagues', scope: 'enterprise' },
+  { code: 'conversations.moderate', description: 'Hide or delete comments', scope: 'enterprise' },
+  { code: 'customers.view', description: 'See customer records', scope: 'enterprise' },
+  { code: 'customers.manage', description: 'Edit customers and their contacts', scope: 'enterprise' },
+  { code: 'posts.view', description: 'See published posts', scope: 'enterprise' },
+  { code: 'employees.view', description: 'See the team', scope: 'enterprise' },
+  { code: 'employees.manage', description: 'Invite and deactivate colleagues', scope: 'enterprise' },
+  { code: 'roles.view', description: 'See roles and their permissions', scope: 'enterprise' },
+  { code: 'roles.manage', description: 'Create roles and assign them', scope: 'enterprise' },
+  { code: 'connections.view', description: 'See connected channels', scope: 'enterprise' },
+  { code: 'connections.manage', description: 'Connect and disconnect channels', scope: 'enterprise' },
+  { code: 'enterprise.view', description: 'See business settings', scope: 'enterprise' },
+  { code: 'enterprise.manage', description: 'Change business settings', scope: 'enterprise' },
+  { code: 'rewards.view', description: 'See reward programs', scope: 'enterprise' },
+  { code: 'rewards.manage', description: 'Create and change reward programs', scope: 'enterprise' },
+];
+
+const ALL_CODES = PERMISSIONS.map((p) => p.code);
+
+export const ME = {
+  enterprise: {
+    actorKind: 'employee',
+    isPlatformAdmin: false,
+    isImpersonated: false,
+    enterprise: ENTERPRISES[0],
+    employeeRefId: 'emp-0001-aaaa',
+    permissions: ALL_CODES,
+  },
+  /*
+   * Staff inside the enterprise portal: no employeeRefId, and the permission
+   * list is still the business's. Platform access REACHES a tenant's surface;
+   * it does not entitle a feature. The screens have to tell these apart, which
+   * is why staff get a fixture of their own rather than a flag on the first.
+   */
+  staffInEnterprise: {
+    actorKind: 'staff',
+    isPlatformAdmin: true,
+    isImpersonated: false,
+    enterprise: ENTERPRISES[0],
+    employeeRefId: null,
+    permissions: ALL_CODES,
+  },
+  staff: {
+    actorKind: 'staff',
+    isPlatformAdmin: true,
+    isImpersonated: false,
+    enterprise: null,
+    employeeRefId: null,
+    permissions: [],
+  },
+};
+
+/**
+ * The accounts the prototype accepts, one per login outcome.
+ *
+ * /auth/login has THREE outcomes and they are a discriminated union, not one
+ * shape with optional fields — so a screen cannot misread which it got. Each
+ * account below reaches a different branch, because a front door that only ever
+ * demonstrates the happy one is a front door whose other two are untested.
+ */
+export const ACCOUNTS = [
+  {
+    email: 'owner@brewandbloom.test',
+    password: 'prototype123',
+    outcome: 'authenticated',
+    enterpriseRefIds: ['ent-0001-aaaa'],
+    note: 'One business, already verified — straight in.',
+  },
+  {
+    email: 'multi@wouchh.test',
+    password: 'prototype123',
+    outcome: 'enterprise_selection_required',
+    enterpriseRefIds: ['ent-0001-aaaa', 'ent-0002-bbbb', 'ent-0003-cccc'],
+    note: 'Employed by three businesses — must choose one.',
+  },
+  {
+    email: 'new@wouchh.test',
+    password: 'prototype123',
+    outcome: 'verification_required',
+    enterpriseRefIds: ['ent-0002-bbbb'],
+    note: 'Never verified this address — a code is sent first.',
+  },
+  {
+    email: 'admin@wouchh.test',
+    password: 'prototype123',
+    outcome: 'authenticated',
+    staff: true,
+    enterpriseRefIds: [],
+    note: 'Platform staff. No enterprise scope until they pick one.',
+  },
+];
+
+/** The code every fixture challenge accepts. */
+export const OTP = '000000';
+
+/**
+ * A short country list. THE REAL ONE COMES FROM THE API —
+ * `GET /enterprises/settings/options` returns the canonical ISO list the
+ * settings endpoint validates against, precisely so a client does not hardcode
+ * one that drifts. This is a stand-in until the HTTP source is written.
+ */
+export const COUNTRIES = [
+  { code: 'IN', name: 'India' },
+  { code: 'GB', name: 'United Kingdom' },
+  { code: 'US', name: 'United States' },
+  { code: 'AE', name: 'United Arab Emirates' },
+  { code: 'SG', name: 'Singapore' },
+];
+
+/* --- the inbox ------------------------------------------------------------ */
+
+function customer(refId, displayName, extra = {}) {
+  return {
+    refId,
+    displayName,
+    avatarUrl: null,
+    followsUs: extra.followsUs ?? null,
+    isVerified: extra.isVerified ?? false,
+    followerCount: extra.followerCount ?? null,
+    assistant: {
+      needsHuman: extra.needsHuman ?? false,
+      needsHumanReason: extra.needsHumanReason ?? null,
+      paused: extra.paused ?? false,
+      resumesAt: extra.resumesAt ?? null,
+      settledSince: extra.settledSince ?? null,
+    },
+  };
+}
+
+export const CONVERSATIONS = [
+  {
+    refId: 'cnv-0001',
+    conversationKind: 'direct_message',
+    platform: 'instagram',
+    status: 'open',
+    canReply: true,
+    canModerateComments: false,
+    replyBlockedReason: null,
+    subject: 'Do you do oat milk?',
+    mentionContext: null,
+    customer: customer('cus-0001', 'Priya Raman', { followsUs: true, followerCount: 820 }),
+    assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' },
+    unreadCount: 2,
+    messageCount: 6,
+    lastMessageAt: ago(4),
+  },
+  {
+    refId: 'cnv-0002',
+    conversationKind: 'comment_thread',
+    platform: 'instagram',
+    status: 'open',
+    canReply: true,
+    canModerateComments: true,
+    replyBlockedReason: null,
+    subject: 'this place saved my morning ☕',
+    mentionContext: null,
+    customer: customer('cus-0002', null, { isVerified: false }),
+    assignedTo: null,
+    unreadCount: 1,
+    messageCount: 2,
+    lastMessageAt: ago(37),
+  },
+  {
+    /*
+     * A mention on somebody else's post. canModerateComments is false even
+     * though it is a comment thread: Instagram allows moderation only to the
+     * owner of the media, and the projector left postId null.
+     */
+    refId: 'cnv-0003',
+    conversationKind: 'comment_thread',
+    platform: 'instagram',
+    status: 'open',
+    canReply: true,
+    canModerateComments: false,
+    replyBlockedReason: null,
+    subject: '@brewandbloom has the best flat white in town',
+    mentionContext: {
+      mentionKind: 'comment_mention',
+      post: { caption: 'Sunday coffee crawl', permalink: null, authorName: 'Dani L.', likeCount: null },
+      parent: null,
+    },
+    customer: customer('cus-0003', 'Dani L.', { followerCount: 11400, isVerified: true }),
+    assignedTo: null,
+    unreadCount: 0,
+    messageCount: 1,
+    lastMessageAt: ago(92),
+  },
+  {
+    /* The window closed. The screen must disable the box, not discover a 409. */
+    refId: 'cnv-0004',
+    conversationKind: 'direct_message',
+    platform: 'instagram',
+    status: 'open',
+    canReply: false,
+    canModerateComments: false,
+    replyBlockedReason: 'REPLY_WINDOW_EXPIRED',
+    subject: 'Lost property — a blue scarf?',
+    mentionContext: null,
+    customer: customer('cus-0004', 'Tom Whitfield', {
+      needsHuman: true,
+      needsHumanReason: 'Asked for a refund the assistant could not promise',
+      settledSince: { subject: 'Refund for the 12th', category: 'billing', at: ago(300) },
+    }),
+    assignedTo: { refId: 'emp-0001-aaaa', name: 'You' },
+    unreadCount: 0,
+    messageCount: 14,
+    lastMessageAt: ago(2880),
+  },
+  {
+    refId: 'cnv-0005',
+    conversationKind: 'direct_message',
+    platform: 'instagram',
+    status: 'resolved',
+    canReply: false,
+    canModerateComments: false,
+    replyBlockedReason: 'CONVERSATION_RESOLVED',
+    subject: 'Booking for six on Friday',
+    mentionContext: null,
+    customer: customer('cus-0005', 'Aisha Noor', { paused: true, resumesAt: ago(-45) }),
+    assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' },
+    unreadCount: 0,
+    messageCount: 9,
+    lastMessageAt: ago(5000),
+  },
+];
+
+export const MESSAGES = {
+  'cnv-0001': [
+    { refId: 'msg-1a', direction: 'inbound', body: 'Hi! Do you do oat milk?', sentAt: ago(22), authorName: 'Priya Raman', deliveryStatus: null, attachments: [] },
+    { refId: 'msg-1b', direction: 'outbound', body: 'We do — oat, soy and almond, no extra charge.', sentAt: ago(18), authorName: 'Assistant', deliveryStatus: 'sent', attachments: [] },
+    { refId: 'msg-1c', direction: 'inbound', body: 'Amazing. Are you open on bank holidays?', sentAt: ago(4), authorName: 'Priya Raman', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0002': [
+    { refId: 'msg-2a', direction: 'inbound', body: 'this place saved my morning ☕', sentAt: ago(37), authorName: null, deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0003': [
+    { refId: 'msg-3a', direction: 'inbound', body: '@brewandbloom has the best flat white in town', sentAt: ago(92), authorName: 'Dani L.', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0004': [
+    { refId: 'msg-4a', direction: 'inbound', body: 'I think I left a blue scarf on Saturday', sentAt: ago(3000), authorName: 'Tom Whitfield', deliveryStatus: null, attachments: [{ refId: 'att-1', kind: 'image', describedAs: { summary: 'A blue knitted scarf on a wooden chair', transcript: null, visibleText: null } }] },
+    { refId: 'msg-4b', direction: 'outbound', body: 'Let me check with the team and come back to you.', sentAt: ago(2950), authorName: 'You', deliveryStatus: 'sent', attachments: [] },
+    { refId: 'msg-4c', direction: 'inbound', body: 'All sorted, found it at home!', sentAt: ago(2880), authorName: 'Tom Whitfield', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0005': [
+    { refId: 'msg-5a', direction: 'inbound', body: 'Table for six on Friday?', sentAt: ago(5100), authorName: 'Aisha Noor', deliveryStatus: null, attachments: [] },
+    { refId: 'msg-5b', direction: 'outbound', body: 'Booked you in for 7pm.', sentAt: ago(5000), authorName: 'Sam Okafor', deliveryStatus: 'sent', attachments: [] },
+  ],
+};
+
+/** What the assistant understood, per thread. */
+export const TOPICS = {
+  'cnv-0001': [
+    { refId: 'top-1', subject: 'Milk alternatives', category: 'product_question', status: 'closed', openedAt: ago(22), closedAt: ago(18), outcome: 'answered' },
+    { refId: 'top-2', subject: 'Bank holiday opening hours', category: 'opening_hours', status: 'open', openedAt: ago(4), closedAt: null, outcome: null },
+  ],
+  'cnv-0004': [
+    { refId: 'top-3', subject: 'Refund for the 12th', category: 'billing', status: 'closed', openedAt: ago(3000), closedAt: ago(300), outcome: 'resolved_by_customer' },
+    { refId: 'top-4', subject: 'Lost property', category: 'other', status: 'open', openedAt: ago(3000), closedAt: null, outcome: null },
+  ],
+};
+
+export const GOALS = {
+  'cnv-0001': [
+    { definitionKey: 'capture_contact', label: 'Capture a contact', status: 'satisfied', satisfiedAt: ago(18), evidence: 'Instagram handle on file' },
+    { definitionKey: 'offer_booking', label: 'Offer a booking', status: 'pending', satisfiedAt: null, evidence: null },
+  ],
+};
+
+/* --- customers ------------------------------------------------------------ */
+
+export const CUSTOMERS = [
+  { refId: 'cus-0001', displayName: 'Priya Raman', platform: 'instagram', conversationCount: 3, lastSeenAt: ago(4), needsHuman: false, contacts: [{ kind: 'email', value: 'p****@example.com', verified: true }] },
+  { refId: 'cus-0002', displayName: null, platform: 'instagram', conversationCount: 1, lastSeenAt: ago(37), needsHuman: false, contacts: [] },
+  { refId: 'cus-0003', displayName: 'Dani L.', platform: 'instagram', conversationCount: 1, lastSeenAt: ago(92), needsHuman: false, contacts: [] },
+  { refId: 'cus-0004', displayName: 'Tom Whitfield', platform: 'instagram', conversationCount: 5, lastSeenAt: ago(2880), needsHuman: true, contacts: [{ kind: 'phone', value: '+44 ***** ***391', verified: false }] },
+  { refId: 'cus-0005', displayName: 'Aisha Noor', platform: 'instagram', conversationCount: 2, lastSeenAt: ago(5000), needsHuman: false, contacts: [] },
+];
+
+/* --- posts ---------------------------------------------------------------- */
+
+export const POSTS = [
+  { refId: 'pst-0001', platform: 'instagram', caption: 'New single origin landed this morning', permalink: 'https://instagram.com/p/aaa', publishedAt: ago(600), commentCount: 12, likeCount: 243 },
+  { refId: 'pst-0002', platform: 'instagram', caption: 'Closed Monday for a staff day', permalink: 'https://instagram.com/p/bbb', publishedAt: ago(4300), commentCount: 3, likeCount: 88 },
+  { refId: 'pst-0003', platform: 'instagram', caption: null, permalink: 'https://instagram.com/p/ccc', publishedAt: ago(9000), commentCount: 0, likeCount: 31 },
+];
+
+/* --- team ----------------------------------------------------------------- */
+
+export const EMPLOYEES = [
+  { refId: 'emp-0001-aaaa', name: 'You', email: 'you@brewandbloom.test', status: 'active', roles: ['Owner'], lastActiveAt: ago(1) },
+  { refId: 'emp-0002-bbbb', name: 'Sam Okafor', email: 'sam@brewandbloom.test', status: 'active', roles: ['Agent'], lastActiveAt: ago(55) },
+  { refId: 'emp-0003-cccc', name: 'Jo Mara', email: 'jo@brewandbloom.test', status: 'invited', roles: ['Agent'], lastActiveAt: null },
+  { refId: 'emp-0004-dddd', name: 'Chris Bell', email: 'chris@brewandbloom.test', status: 'disabled', roles: [], lastActiveAt: ago(40000) },
+];
+
+export const ROLES = [
+  { refId: 'rol-0001', name: 'Owner', description: 'Everything', isSystem: true, employeeCount: 1, permissions: ALL_CODES },
+  { refId: 'rol-0002', name: 'Agent', description: 'Reads and replies, changes nothing else', isSystem: false, employeeCount: 2, permissions: ['conversations.view', 'conversations.reply', 'conversations.assign', 'customers.view', 'posts.view'] },
+  {
+    /* Read-without-write: the case the feature gate could not express. */
+    refId: 'rol-0003', name: 'Analyst', description: 'Sees everything, touches nothing', isSystem: false, employeeCount: 0,
+    permissions: ['conversations.view', 'customers.view', 'posts.view', 'rewards.view'],
+  },
+];
+
+/* --- entitlements --------------------------------------------------------- */
+
+export const FEATURES = [
+  { key: 'inbox', name: 'Inbox', enabled: true, requestable: false, description: 'Conversations from connected channels' },
+  { key: 'assistant', name: 'Assistant', enabled: true, requestable: false, description: 'Drafted and automatic replies' },
+  { key: 'understanding', name: 'Understanding', enabled: true, requestable: false, description: 'Topics, goals and what was understood' },
+  { key: 'rewards', name: 'Rewards', enabled: false, requestable: true, description: 'Loyalty programs and benefits' },
+  { key: 'media_analysis', name: 'Media analysis', enabled: true, requestable: false, description: 'Descriptions of images and video' },
+];
+
+/* --- channels ------------------------------------------------------------- */
+
+export const PROVIDERS = [
+  { key: 'meta', name: 'Meta', platforms: ['instagram', 'facebook'], available: true },
+];
+
+export const CHANNELS = [
+  { refId: 'chn-0001', platform: 'instagram', handle: '@brewandbloom', status: 'connected', connectedAt: ago(20000), tokenExpiresAt: ago(-60 * 24 * 40), scopes: ['instagram_manage_messages', 'instagram_manage_comments'] },
+  { refId: 'chn-0002', platform: 'facebook', handle: 'Brew & Bloom', status: 'disconnected', connectedAt: ago(90000), tokenExpiresAt: null, scopes: [] },
+];
+
+/* --- rewards -------------------------------------------------------------- */
+
+export const REWARD_PROGRAMS = [
+  { refId: 'rwp-0001', name: 'Tenth coffee free', status: 'active', triggerKey: 'visit_count', benefitCount: 1, beneficiaryCount: 214, version: 3, updatedAt: ago(1400) },
+  { refId: 'rwp-0002', name: 'Birthday pastry', status: 'draft', triggerKey: 'birthday', benefitCount: 1, beneficiaryCount: 0, version: 1, updatedAt: ago(220) },
+];
+
+export const REWARD_DASHBOARD = {
+  activePrograms: 1,
+  beneficiaries: 214,
+  awardedThisMonth: 47,
+  outstandingObligations: 63,
+};
+
+/* --- the platform console ------------------------------------------------- */
+
+export const PLATFORM_OVERVIEW = {
+  enterprises: { total: 3, active: 2, suspended: 1 },
+  conversationsToday: 182,
+  repliesToday: 96,
+  assistantDrafts: 61,
+  failedCalls: 2,
+};
+
+export const PLATFORM_ENTERPRISES = [
+  { refId: 'ent-0001-aaaa', name: 'Brew & Bloom', slug: 'brew-and-bloom', status: 'active', employeeCount: 4, channelCount: 2, createdAt: ago(60000), features: ['inbox', 'assistant', 'understanding', 'media_analysis'] },
+  { refId: 'ent-0002-bbbb', name: 'Northside Dental', slug: 'northside-dental', status: 'active', employeeCount: 9, channelCount: 1, createdAt: ago(42000), features: ['inbox', 'understanding'] },
+  { refId: 'ent-0003-cccc', name: 'Kite Surf Co', slug: 'kite-surf-co', status: 'suspended', employeeCount: 2, channelCount: 0, createdAt: ago(21000), features: ['inbox'] },
+];
+
+export const STAFF = [
+  { refId: 'stf-0001', name: 'Platform Admin', email: 'admin@wouchh.test', status: 'active', roles: ['Platform admin'], lastActiveAt: ago(3) },
+  { refId: 'stf-0002', name: 'Rhea Kapoor', email: 'rhea@wouchh.test', status: 'active', roles: ['Support'], lastActiveAt: ago(400) },
+];
+
+export const STAFF_ROLES = [
+  { refId: 'srl-0001', name: 'Platform admin', description: 'Every platform surface' },
+  { refId: 'srl-0002', name: 'Support', description: 'Read a tenant, change nothing' },
+];
+
+/**
+ * AI credentials, as AiCredentialView returns them: a four-character hint and
+ * never a secret. `inUseBy` is why rotation is an update in place.
+ */
+export const AI_CREDENTIALS = [
+  { refId: 'aic-0001', name: 'Gemini — shared pool', provider: 'gemini', model: 'gemini-2.5-flash', hint: '4f2a', status: 'active', inUseBy: 1, createdAt: ago(30000) },
+  { refId: 'aic-0002', name: 'Gemini — Northside', provider: 'gemini', model: null, hint: '9c71', status: 'active', inUseBy: 1, createdAt: ago(12000) },
+  { refId: 'aic-0003', name: 'OpenAI — trial (expired)', provider: 'openai', model: 'gpt-4o-mini', hint: '0b38', status: 'disabled', inUseBy: 1, createdAt: ago(80000) },
+];
+
+export const AI_PROVIDERS = [
+  { id: 'gemini', name: 'Gemini', models: ['gemini-2.5-flash', 'gemini-2.5-pro'] },
+  { id: 'openai', name: 'OpenAI', models: ['gpt-4o-mini', 'gpt-4o'] },
+];
+
+/**
+ * Per-business AI settings, keyed by enterprise refId.
+ *
+ * Kite Surf Co points at a credential that has since been disabled —
+ * `chosenKeyUnavailable`. The business is silently running on the platform
+ * default, and this flag is the only way anyone finds out.
+ */
+export const AI_SETTINGS = {
+  'ent-0001-aaaa': { credentialRefId: 'aic-0001', credentialName: 'Gemini — shared pool', provider: 'gemini', model: null, effectiveModel: 'gemini-2.5-flash', chosenKeyUnavailable: false, updatedAt: ago(5000), updatedBy: 'Platform Admin (staff)' },
+  'ent-0002-bbbb': { credentialRefId: 'aic-0002', credentialName: 'Gemini — Northside', provider: 'gemini', model: 'gemini-2.5-pro', effectiveModel: 'gemini-2.5-pro', chosenKeyUnavailable: false, updatedAt: ago(900), updatedBy: 'Rhea Kapoor (staff)' },
+  'ent-0003-cccc': { credentialRefId: 'aic-0003', credentialName: 'OpenAI — trial (expired)', provider: 'openai', model: null, effectiveModel: null, chosenKeyUnavailable: true, updatedAt: ago(40000), updatedBy: 'Platform Admin (staff)' },
+};
+
+export const CHAT_SETTINGS = {
+  provider: 'gemini',
+  model: 'gemini-2.5-flash',
+  temperature: 0.4,
+  maxOutputTokens: 800,
+  keyHint: '1d90',
+  updatedAt: ago(7000),
+};
+
+export const MODEL_HEALTH = [
+  { provider: 'gemini', model: 'gemini-2.5-flash', callsLastHour: 311, failures: 2, p50Ms: 740, p95Ms: 2180, lastFailureAt: ago(26) },
+  { provider: 'openai', model: 'gpt-4o-mini', callsLastHour: 0, failures: 0, p50Ms: null, p95Ms: null, lastFailureAt: null },
+];
+
+export const RATE_LIMITS = [
+  { platform: 'instagram', bucket: 'messages', used: 184, limit: 1000, resetsAt: ago(-38) },
+  { platform: 'instagram', bucket: 'comments', used: 902, limit: 1000, resetsAt: ago(-12) },
+];
+
+/** The enterprise-scoped observability screen: what the assistant actually ran. */
+export const AI_CALLS = [
+  { refId: 'aic-call-1', purpose: 'reply_draft', provider: 'gemini', model: 'gemini-2.5-flash', status: 'done', promptTokens: 2104, completionTokens: 88, latencyMs: 820, conversationRefId: 'cnv-0001', createdAt: ago(18) },
+  { refId: 'aic-call-2', purpose: 'turn_analysis', provider: 'gemini', model: 'gemini-2.5-flash', status: 'done', promptTokens: 1870, completionTokens: 142, latencyMs: 1130, conversationRefId: 'cnv-0001', createdAt: ago(19) },
+  { refId: 'aic-call-3', purpose: 'media_analysis', provider: 'gemini', model: 'gemini-2.5-flash', status: 'failed', promptTokens: 0, completionTokens: 0, latencyMs: 30000, conversationRefId: 'cnv-0004', createdAt: ago(2990) },
+];

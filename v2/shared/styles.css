@@ -1,0 +1,244 @@
+/*
+ * One stylesheet, both portals.
+ *
+ * DELIBERATELY PLAIN. This prototype exists to exercise the API in depth, and
+ * every hour spent here is an hour not spent on a flow. What it does buy is
+ * consistency: a handful of tokens and primitives so twenty screens look like
+ * one product rather than twenty, which matters when the point is to SEE
+ * whether a flow makes sense.
+ *
+ * The one visual job that is not cosmetic: the two portals must never be
+ * mistaken for each other. Staff act across every business, so the staff
+ * console carries a different accent and a permanent banner — a person who
+ * thinks they are in one business while editing the platform is the mistake
+ * worth designing against.
+ */
+
+:root {
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --line: #e3e3e7;
+  --ink: #1b1b1f;
+  --ink-soft: #5f6168;
+  --ink-faint: #8b8d95;
+
+  --accent: #2f5bd8;
+  --accent-soft: #eaefff;
+  --good: #11794b;
+  --good-soft: #e6f4ed;
+  --warn: #8a5a00;
+  --warn-soft: #fdf3e0;
+  --bad: #b3261e;
+  --bad-soft: #fdeceb;
+
+  --radius: 8px;
+  --gap: 16px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* The staff console, visibly not a business's portal. */
+[data-portal='staff'] {
+  --accent: #6b3fa0;
+  --accent-soft: #f1ebf9;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 var(--font);
+}
+
+a { color: var(--accent); }
+
+/* --- the shell --------------------------------------------------------- */
+
+.app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+
+.side {
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  padding: 20px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.brand {
+  font-weight: 650;
+  padding: 0 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.brand small {
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.side nav a {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+.side nav a:hover { background: var(--bg); }
+.side nav a[aria-current='page'] { background: var(--accent-soft); color: var(--accent); font-weight: 550; }
+
+.side .foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 12px; font-size: 13px; }
+.side .foot .who { color: var(--ink); font-weight: 550; }
+.side .foot .sub { color: var(--ink-faint); font-size: 12px; }
+
+.main { padding: 24px 28px 64px; min-width: 0; }
+
+.page-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.page-head h1 { font-size: 21px; margin: 0; }
+.page-head .spacer { flex: 1; }
+.page-sub { color: var(--ink-soft); margin: 0 0 20px; max-width: 70ch; }
+
+/*
+ * A banner that cannot be dismissed, on every staff screen. Being in the wrong
+ * console is the expensive mistake here, not an ugly bar.
+ */
+.reach {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  font-size: 13px;
+  margin-bottom: 18px;
+}
+
+/* --- surfaces ---------------------------------------------------------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+  margin-bottom: var(--gap);
+}
+.card > h2 { font-size: 15px; margin: 0 0 4px; }
+.card > .hint { color: var(--ink-soft); font-size: 13px; margin: 0 0 14px; }
+
+.grid { display: grid; gap: var(--gap); }
+.grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.stat .n { font-size: 24px; font-weight: 600; }
+.stat .k { color: var(--ink-soft); font-size: 13px; }
+
+/* --- table ------------------------------------------------------------- */
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th {
+  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+  font-weight: 600;
+  padding: 0 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+tbody tr.clickable:hover { background: var(--bg); cursor: pointer; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); font-size: 13px; }
+
+.empty { color: var(--ink-faint); padding: 28px 10px; text-align: center; }
+
+/* --- badges ------------------------------------------------------------ */
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 550;
+  background: var(--bg);
+  color: var(--ink-soft);
+  border: 1px solid var(--line);
+}
+.badge.good { background: var(--good-soft); color: var(--good); border-color: transparent; }
+.badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.badge.bad  { background: var(--bad-soft);  color: var(--bad);  border-color: transparent; }
+.badge.info { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+
+/* --- forms ------------------------------------------------------------- */
+
+label { display: block; font-size: 13px; font-weight: 550; margin-bottom: 5px; }
+.field { margin-bottom: 14px; }
+.field .help { color: var(--ink-faint); font-size: 12px; margin-top: 4px; }
+
+input, select, textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  background: var(--surface);
+  color: var(--ink);
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+button {
+  font: inherit;
+  font-weight: 550;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+button.quiet { background: var(--surface); color: var(--ink); border-color: var(--line); }
+button.danger { background: var(--bad); border-color: var(--bad); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.row { display: flex; gap: 8px; align-items: center; }
+
+/* --- messages ---------------------------------------------------------- */
+
+.note { border-radius: 6px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; }
+.note.bad { background: var(--bad-soft); color: var(--bad); }
+.note.good { background: var(--good-soft); color: var(--good); }
+.note.warn { background: var(--warn-soft); color: var(--warn); }
+
+/* --- sign in ----------------------------------------------------------- */
+
+.signin { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.signin .card { width: 100%; max-width: 380px; margin: 0; }
+.signin h1 { font-size: 19px; margin: 0 0 2px; }
+.signin .sub { color: var(--ink-soft); font-size: 13px; margin: 0 0 20px; }
+
+/*
+ * The fixture banner. Loud on purpose: every number on every screen is
+ * invented, and a prototype that looks like live data is how an invented
+ * number ends up in a decision.
+ */
+.fixture-flag {
+  position: fixed;
+  right: 10px;
+  bottom: 10px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  z-index: 50;
+}

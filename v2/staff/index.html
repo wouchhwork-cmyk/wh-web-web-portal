@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-portal="staff">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign in · Platform</title>
+  <link rel="stylesheet" href="/shared/styles.css" />
+</head>
+<body>
+<script type="module">
+  // Our door, not a customer's.
+  //
+  // Separate domain, separate origin, separate session namespace, and a
+  // different accent from the first pixel. There is deliberately no landing
+  // page in front of it and no account to create: everybody who belongs here
+  // was given an account by us, and a page describing this console to a
+  // stranger would only help somebody who should not have found it.
+  import { makeSession } from '/shared/session.js';
+  import { renderSignIn } from '/shared/signin.js';
+
+  renderSignIn({
+    portal: 'staff',
+    session: makeSession('staff'),
+    title: 'Wouchh platform',
+    subtitle: 'Internal console. Every business is visible from here.',
+    home: 'pages/overview.html',
+  });
+</script>
+</body>
+</html>
