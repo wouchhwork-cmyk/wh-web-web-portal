@@ -253,13 +253,55 @@ section.band + section.band { border-top: 0; }
 .three h3 { font-size: 16px; margin: 0 0 6px; }
 .three p { margin: 0; color: var(--ink-soft); font-size: 14px; }
 
-/* A product and what it includes, so a second can sit below the first. */
-.product + .product { margin-top: 36px; padding-top: 36px; border-top: 1px solid var(--line); }
-.product-head { margin-bottom: 22px; }
-.product-head h3 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.015em; }
-.product-head p { margin: 0; color: var(--ink-soft); font-size: 15px; }
-.product .three { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 40px; }
-.product .three h3 { font-size: 15px; }
+/*
+ * Product cards.
+ *
+ * auto-fill with a bounded max, not auto-fit: with one product, auto-fit would
+ * stretch the single card the full width of the section and it would stop
+ * looking like a card at all. This keeps it card-sized and lets the second one
+ * sit beside it whenever there is a second one.
+ */
+.pcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 420px));
+  gap: 20px;
+  justify-content: start;
+}
+
+.pcard {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 26px 24px 24px;
+  display: flex;
+  flex-direction: column;
+}
+.pcard h3 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.02em; }
+.pcard-line { margin: 0 0 18px; color: var(--ink-soft); font-size: 15px; }
+
+.pcard-list { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 10px; }
+.pcard-list li {
+  position: relative;
+  padding-left: 24px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+/* A tick drawn in CSS rather than a character, so it keeps its weight and
+   colour wherever the font falls back to. */
+.pcard-list li::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 5px;
+  width: 5px;
+  height: 9px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.pcard-cta { align-self: flex-start; margin-top: auto; }
 
 /* --- the footer ----------------------------------------------------------- */
 

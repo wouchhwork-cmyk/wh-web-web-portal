@@ -1,20 +1,16 @@
 /**
  * The business-facing landing page.
  *
- * ONE TOP BAR holds everything a visitor navigates with: the logo at the far
- * left, the section links beside it, and the account actions pinned right. It
- * is sticky, because the sign-in and sign-up buttons are the only two things
- * on this page that matter and they should never require scrolling back.
+ * THREE THINGS AND A FOOTER: the banners, who we integrate with, and what we
+ * sell. Everything that used to be a section here is a page of its own now,
+ * reachable from the bar and the footer.
  *
- * WHAT IT CLAIMS IS WHAT THE BACKEND ACTUALLY DOES. Every line maps to
- * something that exists: conversations projected from Meta comments and DMs,
- * topics and goals recorded per thread, a reply window the platform enforces,
- * handoffs that only a person clears. No pricing, no tiers, no invented
- * numbers — a claim on a public page is a claim somebody has to stand behind.
+ * WHAT IT CLAIMS IS WHAT THE BACKEND ACTUALLY DOES. No pricing, no tiers, no
+ * invented numbers, and nothing about a part of the product still being
+ * decided — a claim on a public page is one somebody has to stand behind.
  *
- * It offers three doors and no others: sign in, create a business, accept an
- * invitation. The platform console is not among them, is not named here, and
- * is not reachable from this origin at all.
+ * The platform console is not named here and is not reachable from this
+ * origin at all.
  */
 
 import { el, mount } from './ui.js';
@@ -23,16 +19,30 @@ import { bannerScroller } from './scroller.js';
 import { siteTopBar, siteFooter } from './site.js';
 import { logoStrip } from './strip.js';
 
+/*
+ * What is offered, as cards.
+ *
+ * ONE PRODUCT IS VISIBLE TODAY, and the array is the only thing that decides
+ * that — a second card is a line here, not a rebuild of the section. That is
+ * the whole reason this is a list rather than a block of markup.
+ *
+ * The Eye is the watching-and-understanding half: everything being said about
+ * a business, and what it means. What it does beyond that is not settled, so
+ * the card says nothing about it. A card is a promise, and the parts still
+ * being decided do not belong on one.
+ */
 const PRODUCTS = [
   {
-    name: 'Wouchh',
-    line: 'The whole thing: watch, understand, and answer.',
+    name: 'The Eye',
+    line: 'Everything being said about you, and what it means.',
     includes: [
-      ['One inbox', 'Comments, mentions and direct messages from Instagram and Facebook in one place, as conversations with a person attached rather than a wall of notifications.'],
-      ['What each one is about', 'Every thread carries the subjects it raised and how each one ended, so picking it up a day later does not mean reading it from the top.'],
-      ['Replies you can stand behind', 'The assistant drafts, answers the ordinary questions, and asks for a person when it should. What it promised is recorded beside the thread.'],
-      ['Your team, with real roles', 'Who may read and who may reply are separate permissions, so a colleague can be given the inbox without being given your voice.'],
+      'Every comment, mention and message in one place',
+      'What each conversation is about, and how it ended',
+      'Who is talking about you, and how often',
+      'Nothing to set up beyond connecting a channel',
     ],
+    href: '/products.html',
+    cta: 'See what it shows you',
   },
 ];
 
@@ -84,15 +94,15 @@ mount(document.body, [
   el('section.plainband', { id: 'products' }, [
     el('div.wrap', [
       el('p.eyebrow', 'Products'),
-      ...PRODUCTS.map((product) =>
-        el('div.product', [
-          el('div.product-head', [
-            el('h3', product.name),
-            el('p', product.line),
-          ]),
-          el('div.three', product.includes.map(([title, body]) =>
-            el('div', [el('h3', title), el('p', body)]))),
-        ])),
+      el('div.pcards', PRODUCTS.map((product) =>
+        el('article.pcard', [
+          el('h3', product.name),
+          el('p.pcard-line', product.line),
+          el('ul.pcard-list', product.includes.map((item) => el('li', item))),
+          product.href
+            ? el('a.btn.line.pcard-cta', { href: product.href, text: product.cta || 'Learn more' })
+            : null,
+        ]))),
     ]),
   ]),
 
