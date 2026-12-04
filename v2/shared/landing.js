@@ -21,6 +21,7 @@ import { el, mount } from './ui.js';
 import { usingFixtures } from './data/index.js';
 import { bannerScroller } from './scroller.js';
 import { siteTopBar, siteFooter } from './site.js';
+import { logoStrip } from './strip.js';
 
 const PRODUCTS = [
   {
@@ -33,22 +34,6 @@ const PRODUCTS = [
       ['Your team, with real roles', 'Who may read and who may reply are separate permissions, so a colleague can be given the inbox without being given your voice.'],
     ],
   },
-];
-
-const STEPS = [
-  ['Connect your channels', 'Authorise Instagram or Facebook once. Nothing is read until you do, and you can disconnect at any time.'],
-  ['Conversations start arriving', 'Existing threads are brought in, and new comments and messages land as they happen.'],
-  ['The assistant reads and drafts', 'It records what each thread is about, answers what it safely can, and hands over when it should not.'],
-  ['Your team picks up the rest', 'Assign, reply, and see what was already promised — with the handoffs the assistant raised at the top of the list.'],
-];
-
-const LIMITS = [
-  ['It only sees what the platform shows us.',
-   'A post somebody else owns has no link we can resolve, and a count the platform refuses is shown as unknown rather than as zero.'],
-  ['Replies have a window.',
-   'Meta decides how long you may answer a direct message. When it closes, the portal says so instead of letting you type into a refusal.'],
-  ['A handoff is cleared by a person.',
-   'When the assistant asks for help, a customer saying “all sorted” is evidence beside that request — never a reason to close it on your behalf.'],
 ];
 
 /*
@@ -67,6 +52,26 @@ const BANNERS = [
   { src: '/shared/banners/banner-4.svg', alt: 'Customer retentions, coming soon — rewards and benefits tracked as obligations you owe, never as money we hold', href: '#products' },
 ];
 
+/*
+ * The platforms, and which of them actually works today.
+ *
+ * ONLY INSTAGRAM IS LIVE, and the rest carry "Coming soon" rather than being
+ * left to imply otherwise — a strip of logos reads as a list of things that
+ * work, and a business choosing this product because it saw a WhatsApp mark
+ * has been misled by a decoration.
+ *
+ * The marks are placeholders, and their filenames say so. Each real logo is a
+ * trademark with its own brand guidelines; swap in files from each platform's
+ * official brand resources once somebody has read those terms.
+ */
+const PLATFORMS = [
+  { name: 'Instagram', src: '/shared/logos/placeholder-instagram.svg' },
+  { name: 'Facebook', src: '/shared/logos/placeholder-facebook.svg', soon: true },
+  { name: 'TikTok', src: '/shared/logos/placeholder-tiktok.svg', soon: true },
+  { name: 'WhatsApp', src: '/shared/logos/placeholder-whatsapp.svg', soon: true },
+  { name: 'X', src: '/shared/logos/placeholder-x.svg', soon: true },
+];
+
 /* --- the page ------------------------------------------------------------ */
 
 mount(document.body, [
@@ -74,45 +79,7 @@ mount(document.body, [
 
   bannerScroller({ slides: BANNERS, label: 'What Wouchh does' }),
 
-  el('div', { id: 'top' }, [
-    el('section.hero', [
-      el('div.wrap', [
-        el('h1', 'Everything being said about you, and what it means.'),
-        el('p.sell',
-          'Your Instagram and Facebook conversations in one place — read, understood and ' +
-          'answered, with a record of what was promised to whom.'),
-        el('div.cta', [
-          el('a.btn.solid.big', { href: '/signup.html', text: 'Create a business account' }),
-          el('a.btn.line.big', { href: '/signin.html', text: 'Log in' }),
-          el('span.aside', 'Invited by a colleague? '),
-          el('a', { href: '/accept-invite.html', text: 'Use your code', style: 'font-size:13px' }),
-        ]),
-      ]),
-    ]),
-  ]),
-
-  el('section.band', { id: 'about' }, [
-    el('div.wrap', [
-      el('p.eyebrow', 'About'),
-      el('div.three', [
-        el('div', { style: 'grid-column: span 2' }, [
-          el('h3', 'A business should not have to go looking.'),
-          el('p',
-            'Customers ask questions in comments, tag you in posts you cannot see, and send ' +
-            'messages that expire if nobody answers in time. Across two platforms and several ' +
-            'people, the cost is not the replying — it is working out what has already been ' +
-            'said, by whom, and what was promised. Wouchh keeps that record so your team does ' +
-            'not have to hold it in their heads.'),
-        ]),
-        el('div', [
-          el('h3', 'Who it is for'),
-          el('p',
-            'Businesses whose customers talk to them on Instagram and Facebook, and whose ' +
-            'replies are handled by more than one person.'),
-        ]),
-      ]),
-    ]),
-  ]),
+  logoStrip({ label: 'Integrations with', items: PLATFORMS }),
 
   el('section.plainband', { id: 'products' }, [
     el('div.wrap', [
@@ -126,47 +93,6 @@ mount(document.body, [
           el('div.three', product.includes.map(([title, body]) =>
             el('div', [el('h3', title), el('p', body)]))),
         ])),
-    ]),
-  ]),
-
-  el('section.band', { id: 'how' }, [
-    el('div.wrap', [
-      el('p.eyebrow', 'How it works'),
-      el('ol.steps', STEPS.map(([title, body]) =>
-        el('li', [el('div', [el('strong', title), el('span', body)])]))),
-    ]),
-  ]),
-
-  /*
-   * The limits, on the front page rather than discovered in month two. These
-   * are the three questions every customer eventually asks, and answering them
-   * here is cheaper than answering them one support ticket at a time.
-   */
-  el('section.plainband', { id: 'limits' }, [
-    el('div.wrap', [
-      el('p.eyebrow', 'What it will not do'),
-      el('div.three', LIMITS.map(([title, body]) =>
-        el('div.card', [el('h2', title), el('p.hint', { text: body, style: 'margin:0' })]))),
-    ]),
-  ]),
-
-  el('section.band', { id: 'contact' }, [
-    el('div.wrap', [
-      el('p.eyebrow', 'Contact'),
-      el('div.three', [
-        el('div', [el('h3', 'Already a customer'), el('p', [
-          'Sign in and use the portal. ',
-          el('a', { href: '/signin.html', text: 'Log in' }), '.',
-        ])]),
-        el('div', [el('h3', 'New here'), el('p', [
-          'Create the business and its first account. ',
-          el('a', { href: '/signup.html', text: 'Sign up' }), '.',
-        ])]),
-        el('div', [el('h3', 'Invited'), el('p', [
-          'Use the code a colleague sent you. ',
-          el('a', { href: '/accept-invite.html', text: 'Accept an invitation' }), '.',
-        ])]),
-      ]),
     ]),
   ]),
 

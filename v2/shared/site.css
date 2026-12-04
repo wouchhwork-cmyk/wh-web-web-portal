@@ -1,9 +1,9 @@
 /*
- * The landing page only.
+ * The public site: landing page, prose pages, stubs.
  *
- * Everything else in the portal is a dense working surface. This is the one
- * screen read by somebody who has not decided yet, so it gets room to breathe
- * and nothing else gets any.
+ * Everything behind the sign-in is a dense working surface and uses
+ * styles.css. This is the half read by somebody who has not decided yet, so it
+ * gets room to breathe and nothing else gets any.
  */
 
 :root { --wrap: 1100px; }
@@ -20,12 +20,7 @@
   backdrop-filter: saturate(140%) blur(8px);
   border-bottom: 1px solid var(--line);
 }
-.topbar .wrap {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-  height: 60px;
-}
+.topbar .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
 
 .logo {
   display: flex;
@@ -60,11 +55,12 @@
   font-weight: 500;
 }
 .topbar nav a:hover { background: var(--bg); color: var(--ink); }
+.topbar nav a[aria-current='page'] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 
 .topbar .spacer { flex: 1; }
 .topbar .account { display: flex; gap: 8px; align-items: center; }
 
-/* One button style, two weights. Used in the bar and in the hero. */
+/* One button, three weights. Used in the bar and on the prose pages. */
 .btn {
   display: inline-block;
   padding: 8px 15px;
@@ -88,9 +84,9 @@
 .scroller { position: relative; background: var(--bg); }
 
 /*
- * A real scrolling element. scroll-snap does the holding, the browser does the
- * gestures, and the scrollbar is hidden rather than disabled — the track still
- * scrolls by touch, trackpad, wheel and keyboard.
+ * A real scrolling element. scroll-snap does the holding and the browser does
+ * the gestures; the scrollbar is hidden rather than disabled, so the track
+ * still scrolls by touch, trackpad, wheel and keyboard.
  */
 .scroller-track {
   display: flex;
@@ -103,17 +99,10 @@
 .scroller-track::-webkit-scrollbar { display: none; }
 .scroller-track:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
 
-.slide {
-  position: relative;
-  flex: 0 0 100%;
-  margin: 0;
-  scroll-snap-align: center;
-}
+.slide { position: relative; flex: 0 0 100%; margin: 0; scroll-snap-align: center; }
 .slide img {
   display: block;
   width: 100%;
-  /* Taller, and tied to the viewport so it stays a banner rather than a
-     letterbox on a wide screen or a strip on a laptop. */
   height: clamp(340px, 44vw, 620px);
   object-fit: cover;
   user-select: none;
@@ -168,24 +157,84 @@
 .scroller .dot:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* Touch has no hover, so the arrows would never appear. The dots and the swipe
-   are enough there, and two floating buttons over a small image are not. */
+   are enough there, and two floating buttons over the image are not. */
 @media (hover: none) {
   .scroller .arrow { display: none; }
 }
 
-/* --- sections ------------------------------------------------------------ */
+/* --- the integrations strip ----------------------------------------------- */
 
-.hero { padding: 76px 0 52px; }
-.hero h1 {
-  font-size: 42px;
-  line-height: 1.12;
-  margin: 0 0 16px;
-  letter-spacing: -0.025em;
-  max-width: 17ch;
+.strip-band { background: var(--surface); border-bottom: 1px solid var(--line); }
+.strip-band .wrap { padding-block: 44px; }
+
+.strip-inner { display: flex; align-items: center; gap: 40px; }
+
+/* Reads as a sentence the logos finish, so it is set like one: full size,
+   sentence case, no tracking. */
+.strip-label {
+  margin: 0;
+  flex: 0 0 auto;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  white-space: nowrap;
 }
-.hero p.sell { font-size: 18px; color: var(--ink-soft); margin: 0 0 30px; max-width: 54ch; }
-.hero .cta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.hero .cta .aside { color: var(--ink-faint); font-size: 13px; }
+
+/* The viewport clips, and fades at both ends so items enter and leave rather
+   than appearing and vanishing at a hard edge. */
+.strip-viewport {
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 auto;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 64px, #000 calc(100% - 64px), transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 64px, #000 calc(100% - 64px), transparent);
+}
+
+.strip-track {
+  display: flex;
+  width: max-content;
+  animation: strip-slide var(--strip-seconds, 34s) linear infinite;
+}
+.strip-viewport:hover .strip-track,
+.strip-viewport:focus-within .strip-track { animation-play-state: paused; }
+
+@keyframes strip-slide {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+.strip-row {
+  display: flex;
+  align-items: center;
+  gap: 56px;
+  margin: 0;
+  padding: 0 28px 0 0;
+  list-style: none;
+}
+.strip-item { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+.strip-item img { display: block; border-radius: 13px; }
+.strip-name { font-weight: 600; font-size: 19px; color: var(--ink); }
+
+.badge.soon {
+  background: var(--bg);
+  color: var(--ink-faint);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 9px;
+}
+
+/* Asked for stillness: no animation, and the row becomes something the person
+   scrolls themselves rather than something that moves at them. */
+@media (prefers-reduced-motion: reduce) {
+  .strip-track { animation: none; }
+  .strip-viewport { overflow-x: auto; scrollbar-width: none; }
+  .strip-viewport::-webkit-scrollbar { display: none; }
+  .strip-track > [aria-hidden='true'] { display: none; }
+}
+
+/* --- sections ------------------------------------------------------------- */
 
 section.band { background: var(--surface); border-block: 1px solid var(--line); }
 section.band + section.band { border-top: 0; }
@@ -204,63 +253,18 @@ section.band + section.band { border-top: 0; }
 .three h3 { font-size: 16px; margin: 0 0 6px; }
 .three p { margin: 0; color: var(--ink-soft); font-size: 14px; }
 
-.steps { counter-reset: step; display: grid; gap: 18px; }
-.steps li { list-style: none; display: flex; gap: 14px; align-items: flex-start; }
-.steps li::before {
-  counter-increment: step;
-  content: counter(step);
-  flex: 0 0 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-  display: grid;
-  place-items: center;
-  font-size: 13px;
-  font-weight: 700;
-}
-.steps strong { display: block; }
-.steps span { color: var(--ink-soft); font-size: 14px; }
-.steps ol, .steps ul { margin: 0; padding: 0; }
-
-/* A product and what it includes, so a second one can sit below the first. */
+/* A product and what it includes, so a second can sit below the first. */
 .product + .product { margin-top: 36px; padding-top: 36px; border-top: 1px solid var(--line); }
 .product-head { margin-bottom: 22px; }
 .product-head h3 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.015em; }
 .product-head p { margin: 0; color: var(--ink-soft); font-size: 15px; }
-.product .three h3 { font-size: 15px; }
-/* Two columns, so four items land as a clean 2x2 instead of 3 and a stray. */
 .product .three { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 40px; }
-@media (max-width: 860px) { .product .three { grid-template-columns: 1fr; } }
+.product .three h3 { font-size: 15px; }
 
-footer.sitefoot { color: var(--ink-faint); font-size: 13px; }
-footer.sitefoot .wrap {
-  padding-block: 24px 56px;
-  display: flex;
-  gap: 18px;
-  flex-wrap: wrap;
-  align-items: center;
-  border-top: 1px solid var(--line);
-}
-footer.sitefoot a { color: var(--ink-soft); text-decoration: none; }
-footer.sitefoot a:hover { text-decoration: underline; }
-footer.sitefoot .spacer { flex: 1; }
+/* --- the footer ----------------------------------------------------------- */
 
-@media (max-width: 860px) {
-  .topbar nav { display: none; }
-  .three { grid-template-columns: 1fr; }
-  .hero { padding-top: 48px; }
-  .hero h1 { font-size: 31px; }
-}
-
-/* --- the footer ---------------------------------------------------------- */
-
-footer.sitefoot {
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  margin-top: 0;
-}
-footer.sitefoot .wrap { padding-block: 48px 56px; display: block; border: 0; }
+footer.sitefoot { background: var(--surface); border-top: 1px solid var(--line); }
+footer.sitefoot .wrap { padding-block: 48px 56px; }
 
 .footgrid {
   display: grid;
@@ -301,12 +305,7 @@ footer.sitefoot .wrap { padding-block: 48px 56px; display: block; border: 0; }
 .footbar a:hover { text-decoration: underline; }
 .footbar .sep { opacity: 0.5; }
 
-@media (max-width: 860px) {
-  .footgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
-  .footbrand { grid-column: 1 / -1; }
-}
-
-/* --- prose pages (privacy, terms, careers) -------------------------------- */
+/* --- prose pages (privacy, terms, careers) and stubs ---------------------- */
 
 .legal .wrap { padding-block: 56px 72px; max-width: 820px; }
 .legal h1 { font-size: 34px; margin: 0 0 6px; letter-spacing: -0.02em; }
@@ -327,3 +326,26 @@ footer.sitefoot .wrap { padding-block: 48px 56px; display: block; border: 0; }
 }
 .legal .role h3 { margin: 0 0 4px; }
 .legal .role p { margin: 0; color: var(--ink-soft); font-size: 14px; }
+
+.legal.stub .wrap { padding-block: 64px 96px; }
+.legal.stub .lead { margin-bottom: 20px; }
+
+/* --- narrow --------------------------------------------------------------- */
+
+@media (max-width: 860px) {
+  .topbar nav { display: none; }
+  .three, .product .three { grid-template-columns: 1fr; }
+  .footgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+  .footbrand { grid-column: 1 / -1; }
+}
+
+@media (max-width: 760px) {
+  .strip-inner { flex-direction: column; align-items: flex-start; gap: 16px; }
+  .strip-viewport { width: 100%; }
+}
+
+/* Three actions fit a laptop bar and a phone's not at all. The demo goes
+   first: it is also reachable from Contact and the footer. */
+@media (max-width: 680px) {
+  .btn.demo { display: none; }
+}

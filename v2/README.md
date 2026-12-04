@@ -90,7 +90,9 @@ v2/
     session.js       per-portal token + actor storage
     api.js           the real HTTP client (unused today)
     ui.js            DOM helpers — el(), table, form, badge, toast
-    site.js          public-site chrome: top bar, footer, legal page frame
+    site.js          public-site chrome: top bar, footer, prose + stub frames
+    strip.js         the integrations marquee
+    logos/           placeholder platform marks (SVG, generated)
     site.css         public-site styles (landing + prose pages)
     landing.js       the landing page itself
     scroller.js      the banner scroller
@@ -108,6 +110,7 @@ v2/
     signin.html                sign in
     signup.html                create a business and its owner
     accept-invite.html         a colleague's code → password → in
+    about.html  products.html  contact.html  demo.html   stubs, deliberately empty
     privacy.html               what is collected, why, and who else sees it
     terms.html                 how the service behaves and what it does not promise
     careers.html               placeholder, with no invented roles or address
@@ -120,10 +123,18 @@ v2/
   server.js     two static servers, no dependencies
 ```
 
-The banner artwork is **generated SVG, served from this origin** — a landing
+The banner artwork and the platform marks are **generated SVG, served from
+this origin** — a landing
 page should not be fetching images from somebody else's host, and a prototype
 should not carry a licence nobody checked. Replace the files in
-`shared/banners/`; the scroller renders whatever `BANNERS` lists.
+`shared/banners/`; the scroller renders whatever `BANNERS` lists. The platform
+marks in `shared/logos/` are named `placeholder-*` on purpose: each real logo is
+a trademark with its own brand guidelines, so those files must come from each
+platform's official brand resources once somebody has read the terms.
+
+Only Instagram is live. Every other platform in the strip carries **Coming
+soon** rather than being left to imply otherwise — a row of logos reads as a
+list of things that work.
 
 Links inside a portal are **absolute** (`/pages/inbox.html`, `/shared/ui.js`):
 each portal is served at the root of its own origin, so a relative path would

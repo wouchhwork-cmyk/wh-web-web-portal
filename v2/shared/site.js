@@ -13,10 +13,17 @@
 import { el, mount } from './ui.js';
 import { makeSession } from './session.js';
 
+/**
+ * Each of these is its own page now, not a jump to a strip of the home page.
+ *
+ * A nav item that scrolls rather than navigates has no URL to send anybody,
+ * nothing to put in a search result, and nowhere for the content to grow — all
+ * three of which are reasons these became pages.
+ */
 export const SECTIONS = [
-  { id: 'about', text: 'About' },
-  { id: 'products', text: 'Products' },
-  { id: 'contact', text: 'Contact' },
+  { href: '/about.html', text: 'About' },
+  { href: '/products.html', text: 'Products' },
+  { href: '/contact.html', text: 'Contact' },
 ];
 
 /**
@@ -30,7 +37,13 @@ export function siteTopBar({ home = '/' } = {}) {
     el('div.wrap', [
       el('a.logo', { href: home }, [el('span.mark', 'W'), el('span', 'Wouchh')]),
 
-      el('nav', SECTIONS.map((s) => el('a', { href: `${home}#${s.id}`, text: s.text }))),
+      el('nav', SECTIONS.map((section) =>
+        el('a', {
+          href: section.href,
+          text: section.text,
+          // So the page you are on is marked, the same way the portal's nav does it.
+          'aria-current': location.pathname === section.href ? 'page' : null,
+        }))),
 
       el('div.spacer'),
 
@@ -42,7 +55,14 @@ export function siteTopBar({ home = '/' } = {}) {
             el('a.btn.plain', { href: '/signin.html?signout=1', text: 'Sign out' }),
           ]
         : [
-            el('a.btn.line', { href: '/signin.html', text: 'Log in' }),
+            /*
+             * Three actions, three weights, so the bar reads as a choice
+             * rather than a row of equal buttons: Log in is for people who
+             * already decided, the demo is for people who have not, and Sign
+             * up is the one we are asking for.
+             */
+            el('a.btn.plain', { href: '/signin.html', text: 'Log in' }),
+            el('a.btn.line.demo', { href: '/demo.html', text: 'Book a free demo' }),
             el('a.btn.solid', { href: '/signup.html', text: 'Sign up' }),
           ]),
     ]),
@@ -53,17 +73,16 @@ const COLUMNS = [
   {
     heading: 'Product',
     links: [
-      { href: '/#about', text: 'About' },
-      { href: '/#products', text: 'Products' },
-      { href: '/#how', text: 'How it works' },
-      { href: '/#limits', text: 'What it will not do' },
+      { href: '/about.html', text: 'About' },
+      { href: '/products.html', text: 'Products' },
     ],
   },
   {
     heading: 'Company',
     links: [
       { href: '/careers.html', text: 'Careers' },
-      { href: '/#contact', text: 'Contact' },
+      { href: '/contact.html', text: 'Contact' },
+      { href: '/help.html', text: 'Help' },
     ],
   },
   {
@@ -89,7 +108,7 @@ export function siteFooter() {
       el('div.footgrid', [
         el('div.footbrand', [
           el('a.logo', { href: '/' }, [el('span.mark', 'W'), el('span', 'Wouchh')]),
-          el('p', 'Everything being said about your business, in one place — read, understood and answered.'),
+          el('p', 'New age products for new age brands.'),
         ]),
         ...COLUMNS.map((column) =>
           el('div.footcol', [
@@ -108,6 +127,34 @@ export function siteFooter() {
         el('a', { href: '/terms.html', text: 'Terms' }),
       ]),
     ]),
+  ]);
+}
+
+/**
+ * A page that exists but has not been written.
+ *
+ * DELIBERATELY SAYS SO. The alternative — a heading with nothing under it — is
+ * indistinguishable from a page that failed to load, and somebody always
+ * reports it as a bug. This says the words are coming and offers the way on.
+ */
+export function renderStubPage({ title, lead }) {
+  document.documentElement.dataset.portal = 'enterprise';
+  document.title = `${title} · Wouchh`;
+
+  mount(document.body, [
+    siteTopBar(),
+    el('article.legal.stub', [
+      el('div.wrap', [
+        el('h1', title),
+        lead ? el('p.lead', lead) : null,
+        el('div.note.warn', { style: 'max-width:60ch' },
+          'Not written yet. This page exists so the link works and so there is somewhere for the content to go.'),
+        el('p', { style: 'margin-top:20px' }, [
+          el('a.btn.line', { href: '/', text: '← Back to the home page' }),
+        ]),
+      ]),
+    ]),
+    siteFooter(),
   ]);
 }
 
