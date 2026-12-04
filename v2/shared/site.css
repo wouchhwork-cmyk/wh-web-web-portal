@@ -301,7 +301,7 @@ section.band + section.band { border-top: 0; }
   transform: rotate(45deg);
 }
 
-.pcard-cta { align-self: flex-start; margin-top: auto; }
+.pcard-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
 
 /* --- the footer ----------------------------------------------------------- */
 

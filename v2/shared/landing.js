@@ -23,26 +23,40 @@ import { logoStrip } from './strip.js';
  * What is offered, as cards.
  *
  * ONE PRODUCT IS VISIBLE TODAY, and the array is the only thing that decides
- * that — a second card is a line here, not a rebuild of the section. That is
- * the whole reason this is a list rather than a block of markup.
+ * that — a second card is a line here, not a rebuild of the section.
  *
- * The Eye is the watching-and-understanding half: everything being said about
- * a business, and what it means. What it does beyond that is not settled, so
- * the card says nothing about it. A card is a promise, and the parts still
- * being decided do not belong on one.
+ * EVERY CLAIM BELOW IS A FIELD THAT EXISTS. The emotional reading is not
+ * marketing language bolted onto a list of messages: the backend records a
+ * mood per turn (happy, neutral, unhappy, unclear), a reading of how the turn
+ * went (moving, resolving, struggling), and a trajectory for the thread
+ * (in progress, closing, escalating, stalled).
+ *
+ * THE FOURTH MOOD IS THE ONE WORTH SELLING. `unclear` is the default, and it
+ * is there because most inbound messages are three words or fewer, where
+ * short-text sentiment accuracy collapses. A classifier with nowhere to put
+ * "I cannot tell" does not abstain, it guesses — and a confident wrong mood
+ * is what has a business reply cheerfully into a conversation going badly.
+ * Saying so on the card is more honest AND a better pitch than claiming to
+ * read everyone perfectly.
+ *
+ * What The Eye does beyond watching and understanding is not settled, so the
+ * card says nothing about it. A card is a promise.
  */
 const PRODUCTS = [
   {
     name: 'The Eye',
-    line: 'Everything being said about you, and what it means.',
+    line: 'Look past what your customers said, to how they felt saying it.',
     includes: [
-      'Every comment, mention and message in one place',
-      'What each conversation is about, and how it ended',
-      'Who is talking about you, and how often',
+      'How each person seemed, turn by turn — and an honest “not sure” when it cannot tell',
+      'Which conversations are going well, which are struggling, and which are getting worse',
+      'What every thread was really about, and how it ended',
+      'Who talks about you, how often, and what they keep coming back to',
       'Nothing to set up beyond connecting a channel',
     ],
-    href: '/products.html',
-    cta: 'See what it shows you',
+    actions: [
+      { href: '/demo.html', text: 'Book a free demo', kind: 'solid' },
+      { href: '/products.html', text: 'See what it shows you', kind: 'line' },
+    ],
   },
 ];
 
@@ -99,9 +113,8 @@ mount(document.body, [
           el('h3', product.name),
           el('p.pcard-line', product.line),
           el('ul.pcard-list', product.includes.map((item) => el('li', item))),
-          product.href
-            ? el('a.btn.line.pcard-cta', { href: product.href, text: product.cta || 'Learn more' })
-            : null,
+          el('div.pcard-actions', (product.actions || []).map((action) =>
+            el(`a.btn.${action.kind || 'line'}`, { href: action.href, text: action.text }))),
         ]))),
     ]),
   ]),
