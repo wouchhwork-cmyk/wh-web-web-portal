@@ -45,7 +45,7 @@ import { logoStrip } from './strip.js';
 const PRODUCTS = [
   {
     name: 'The Eye',
-    line: 'Look past what your customers said, to how they felt saying it.',
+    line: 'Look past the interaction, into the feeling underneath it.',
     includes: [
       'How each person seemed, turn by turn — and an honest “not sure” when it cannot tell',
       'Which conversations are going well, which are struggling, and which are getting worse',
@@ -53,10 +53,7 @@ const PRODUCTS = [
       'Who talks about you, how often, and what they keep coming back to',
       'Nothing to set up beyond connecting a channel',
     ],
-    actions: [
-      { href: '/demo.html', text: 'Book a free demo', kind: 'solid' },
-      { href: '/products.html', text: 'See what it shows you', kind: 'line' },
-    ],
+    actions: [{ href: '/demo.html', text: 'Book a free demo', kind: 'solid' }],
   },
 ];
 

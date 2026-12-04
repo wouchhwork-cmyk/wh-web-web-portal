@@ -277,7 +277,34 @@ section.band + section.band { border-top: 0; }
   flex-direction: column;
 }
 .pcard h3 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.02em; }
-.pcard-line { margin: 0 0 18px; color: var(--ink-soft); font-size: 15px; }
+/*
+ * The one line on the card that is doing persuasion rather than description,
+ * so it is the one line that gets treated as display type: larger, tighter,
+ * and inked with the accent rather than the body grey. Everything under it
+ * stays plain, which is what lets this carry.
+ */
+.pcard-line {
+  margin: 0 0 22px;
+  font-size: 19px;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  font-weight: 500;
+  /*
+   * Vertical, not horizontal. A left-to-right sweep restarts at the left edge
+   * of every wrapped line, so a two-line sentence reads as a few words
+   * randomly highlighted. Top-to-bottom crosses the whole block once however
+   * it wraps.
+   */
+  background: linear-gradient(180deg, var(--ink) 0%, var(--accent) 125%);
+  -webkit-background-clip: text;
+          background-clip: text;
+  color: transparent;
+}
+/* A gradient that will not paint is an invisible sentence, so anything that
+   cannot clip to text keeps ordinary ink. */
+@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+  .pcard-line { background: none; color: var(--ink); }
+}
 
 .pcard-list { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 10px; }
 .pcard-list li {
