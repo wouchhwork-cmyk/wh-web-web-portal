@@ -363,7 +363,270 @@
     window.location.href = 'index.html';
   });
 
+  /* ------------------------------------------------------------------ *
+   * How media is described.
+   *
+   * The instruction and the model behind every description, and the state of
+   * the queue that produces them. Both fields matter for different reasons:
+   * the prompt decides what every description SAYS, the model decides what
+   * every description COSTS.
+   * ------------------------------------------------------------------ */
+  const mediaMessage = document.getElementById('mediaMessage');
+
+  /** The statuses, in the order a reader follows them through the pipeline. */
+  const QUEUE_STATUSES = ['pending', 'in_flight', 'done', 'failed', 'unavailable'];
+
+  function renderMediaTiles(data) {
+    const byStatus = data.queue.byStatus || {};
+    const tiles = [
+      ['Media seen', data.queue.total],
+      ['Described', byStatus.done || 0],
+      ['Waiting', (byStatus.pending || 0) + (byStatus.failed || 0)],
+      ['In flight', byStatus.in_flight || 0],
+      ['Given up', byStatus.unavailable || 0],
+      ['Tokens used', data.spend.totalTokens],
+    ];
+
+    const container = document.getElementById('mediaTiles');
+    container.innerHTML = '';
+    tiles.forEach(function (tile) {
+      const box = document.createElement('div');
+      box.className = 'tile';
+      box.innerHTML = '<div class="n"></div><div class="k"></div>';
+      box.querySelector('.n').textContent = tile[1];
+      box.querySelector('.k').textContent = tile[0];
+      container.appendChild(box);
+    });
+  }
+
+  /** One row per media kind, so a format that always fails is visible as one. */
+  function renderMediaQueue(data) {
+    const body = document.getElementById('mediaQueueRows');
+    body.innerHTML = '';
+
+    const byKind = {};
+    (data.queue.byKind || []).forEach(function (row) {
+      byKind[row.kind] = byKind[row.kind] || {};
+      byKind[row.kind][row.status] = row.count;
+    });
+
+    const kinds = Object.keys(byKind).sort();
+    if (kinds.length === 0) {
+      const empty = document.createElement('tr');
+      empty.innerHTML = '<td colspan="6">No media has been queued yet.</td>';
+      body.appendChild(empty);
+      return;
+    }
+
+    kinds.forEach(function (kind) {
+      const tr = document.createElement('tr');
+      const cells = [kind].concat(
+        QUEUE_STATUSES.map(function (status) {
+          return String(byKind[kind][status] || 0);
+        }),
+      );
+      cells.forEach(function (text) {
+        const td = document.createElement('td');
+        td.textContent = text;
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+  }
+
+  function renderMediaAnalysis(data) {
+    document.getElementById('mediaModel').value = data.model || '';
+    document.getElementById('mediaPrompt').value = data.prompt || '';
+    document.getElementById('mediaVersion').value = String(data.promptVersion);
+    renderMediaTiles(data);
+    renderMediaQueue(data);
+
+    /*
+     * An idle queue has two very different explanations, and only one of them
+     * is a problem. Saying which costs a line and saves an investigation.
+     */
+    if (!data.enabled) {
+      show(
+        mediaMessage,
+        'info',
+        'Gemini is switched off in this environment, so nothing is being described. ' +
+          'The queue keeps collecting and will run once it is enabled.',
+      );
+    }
+  }
+
+  async function loadMediaAnalysis() {
+    try {
+      renderMediaAnalysis((await window.api.request('/platform/media-analysis')).data);
+    } catch (error) {
+      handle(error, mediaMessage);
+    }
+  }
+
+  async function saveMediaAnalysis() {
+    const button = document.getElementById('mediaSave');
+    button.disabled = true;
+    try {
+      const result = await window.api.request('/platform/media-analysis', {
+        method: 'PUT',
+        body: {
+          model: document.getElementById('mediaModel').value.trim(),
+          prompt: document.getElementById('mediaPrompt').value.trim(),
+        },
+      });
+      renderMediaAnalysis(result.data);
+      show(
+        mediaMessage,
+        'ok',
+        'Saved. Media described from now on uses this; descriptions already made are untouched.',
+      );
+    } catch (error) {
+      handle(error, mediaMessage);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  document.getElementById('mediaSave').addEventListener('click', saveMediaAnalysis);
+
+  /* ------------------------------------------------------------------ *
+   * How the assistant replies.
+   *
+   * Three fields, and the first two are a pair: a model id belongs to the
+   * provider that serves it, so changing provider without changing model is
+   * a save that looks fine here and fails on the next draft.
+   * ------------------------------------------------------------------ */
+  const chatMessage = document.getElementById('chatMessage');
+
+  /** Every provider the API knows, labelled with whether it can run here. */
+  function renderProviders(data) {
+    const select = document.getElementById('chatProvider');
+    const available = data.availableProviders || [];
+    const known = [['openai', 'OpenAI'], ['gemini', 'Gemini']];
+
+    select.innerHTML = '';
+    known.forEach(function (entry) {
+      const option = document.createElement('option');
+      option.value = entry[0];
+      option.textContent =
+        available.indexOf(entry[0]) === -1 ? entry[1] + ' (no key in this environment)' : entry[1];
+      select.appendChild(option);
+    });
+    select.value = data.provider;
+  }
+
+  /**
+   * Where each key comes from, since the key itself never arrives here.
+   *
+   * The last four characters of a console-held key are enough to answer "is
+   * the one I pasted still in there?" without the page ever holding a
+   * credential that a screenshot could leak.
+   */
+  function renderKeyNotes(data) {
+    const keys = data.keys || {};
+    [['openai', 'OpenAI'], ['gemini', 'Gemini']].forEach(function (entry) {
+      const note = document.getElementById(
+        'chatKey' + entry[0].charAt(0).toUpperCase() + entry[0].slice(1) + 'Note',
+      );
+      const state = keys[entry[0]] || { source: 'none', hint: null };
+      if (state.source === 'console') {
+        note.textContent = 'A key is stored here, ending ' + (state.hint || '????') + '.';
+      } else if (state.source === 'environment') {
+        note.textContent = 'Using the key from this environment. Paste one here to override it.';
+      } else {
+        note.textContent = 'No key anywhere — ' + entry[1] + ' cannot answer.';
+      }
+    });
+  }
+
+  function renderChatSettings(data) {
+    renderProviders(data);
+    document.getElementById('chatAutoReply').checked = data.autoReply === true;
+    document.getElementById('chatModelOpenai').value = (data.models && data.models.openai) || '';
+    document.getElementById('chatModelGemini').value = (data.models && data.models.gemini) || '';
+    renderKeyNotes(data);
+    document.getElementById('chatFallback').value = data.fallbackMessage || '';
+    document.getElementById('chatHold').value = data.mediaHoldMessage || '';
+    document.getElementById('chatPrompt').value = data.prompt || '';
+    document.getElementById('chatVersion').value = String(data.promptVersion);
+
+    /*
+     * A silent assistant has two very different explanations and only one is
+     * a problem. Saying which costs a line and saves an investigation.
+     */
+    if (!data.enabled) {
+      show(
+        chatMessage,
+        'info',
+        'The chosen provider has no key in this environment, so no draft will be written. ' +
+          'The setting is saved either way.',
+      );
+    }
+  }
+
+  async function loadChatSettings() {
+    try {
+      renderChatSettings((await window.api.request('/platform/chat')).data);
+    } catch (error) {
+      handle(error, chatMessage);
+    }
+  }
+
+  async function saveChatSettings() {
+    const button = document.getElementById('chatSave');
+    button.disabled = true;
+    try {
+      const result = await window.api.request('/platform/chat', {
+        method: 'PUT',
+        body: {
+          provider: document.getElementById('chatProvider').value,
+          models: {
+            openai: document.getElementById('chatModelOpenai').value.trim(),
+            gemini: document.getElementById('chatModelGemini').value.trim(),
+          },
+          /*
+           * Only when there is something to say. A blank box means "leave the
+           * stored key alone" — the page cannot put one back, so sending a
+           * blank would wipe a working key on every save of the prompt. The
+           * tick-box is the only way to remove one, and sends null.
+           */
+          apiKeys: collectKeys(),
+          autoReply: document.getElementById('chatAutoReply').checked,
+          fallbackMessage: document.getElementById('chatFallback').value.trim(),
+          mediaHoldMessage: document.getElementById('chatHold').value.trim(),
+          prompt: document.getElementById('chatPrompt').value.trim(),
+        },
+      });
+      renderChatSettings(result.data);
+      ['Openai', 'Gemini'].forEach(function (name) {
+        document.getElementById('chatKey' + name).value = '';
+        document.getElementById('chatKey' + name + 'Clear').checked = false;
+      });
+      show(chatMessage, 'ok', 'Saved. Replies written from now on use this.');
+    } catch (error) {
+      handle(error, chatMessage);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  /** Absent, null or a new key — the three states the API keeps apart. */
+  function collectKeys() {
+    const keys = {};
+    [['openai', 'Openai'], ['gemini', 'Gemini']].forEach(function (entry) {
+      const typed = document.getElementById('chatKey' + entry[1]).value.trim();
+      const clear = document.getElementById('chatKey' + entry[1] + 'Clear').checked;
+      if (clear) keys[entry[0]] = null;
+      else if (typed) keys[entry[0]] = typed;
+    });
+    return keys;
+  }
+
+  document.getElementById('chatSave').addEventListener('click', saveChatSettings);
+
   loadHeader();
   loadOverview();
   loadList(false);
+  loadMediaAnalysis();
+  loadChatSettings();
 })();

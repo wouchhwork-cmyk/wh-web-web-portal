@@ -50,15 +50,132 @@
         </div>
       </div>
 
-      <div class="actions">
-        <button id="save">Save</button>
+      <div class="row">
+        <div>
+          <label for="country">Country</label>
+          <select id="country"></select>
+          <span class="field-note">
+            Where this business operates. It decides what a phone number MEANS: somebody who
+            types &ldquo;9876543210&rdquo; has given ten digits, not a number, and the same ten
+            digits belong to a different person in a different country. This is the business
+            saying which &mdash; nothing guesses it, and a number given with its own country
+            code is always believed over this.
+          </span>
+        </div>
       </div>
-      <div id="settingsMessage"></div>
+
     </div>
+
+    <div class="panel">
+      <h2>What customers see</h2>
+      <p class="hint">
+        Everything in this panel is written for people outside the business. It is what goes into
+        a message sent on your behalf and anywhere else a customer meets you &mdash; so write it
+        the way you would say it to them, not the way it appears on paperwork.
+      </p>
+
+      <div class="row">
+        <div style="flex:1 1 100%">
+          <label for="displayName">Name customers see</label>
+          <input id="displayName" type="text" maxlength="160" placeholder="McDonald&rsquo;s" />
+          <span class="field-note">
+            Your business is registered as one thing and known as another. This is the known one.
+            Leave it empty and messages fall back to the registered name.
+          </span>
+        </div>
+      </div>
+
+      <div class="row">
+        <div style="flex:1 1 100%">
+          <label style="display:flex;align-items:center;gap:8px">
+            <input type="checkbox" id="autoReply" />
+            Let the assistant reply to customers by itself
+          </label>
+          <span class="field-note">
+            <strong>Off by default, and it sends real messages.</strong> With this on, a customer
+            who writes to you gets an answer written by the assistant, in your name, without
+            anybody here reading it first &mdash; drawn from this profile, the conversation, and
+            what we recorded about any photos in it. It answers each incoming message once.
+            Every automatic reply is marked as one in the inbox and recorded in the audit trail.
+            Leave it off to keep using <em>Draft with AI</em>, which writes a reply for you to
+            read and send yourself.
+          </span>
+        </div>
+      </div>
+
+      <div class="row">
+        <div style="flex:1 1 100%">
+          <label for="about">About</label>
+          <textarea id="about" rows="6" maxlength="5000"
+            placeholder="Hey, we&rsquo;re McDonald&rsquo;s &mdash; a chain of fast food restaurants. Our aloo tikki burger and strawberry ice cream are house favourites."></textarea>
+          <span class="field-note">
+            Who you are and what you are known for, in your own words. Up to 5,000 characters
+            &mdash; <span id="aboutCount">0</span> used.
+          </span>
+        </div>
+      </div>
+
+      <div class="row">
+        <div style="flex:1 1 100%">
+          <label>Links</label>
+          <span class="field-note">
+            Anywhere you want customers to go: ordering, directions, your app, whatever is useful.
+            The name is what they read &mdash; so it is a name, not the address again. Pick a
+            suggestion or type your own.
+          </span>
+          <div id="linkRows"></div>
+          <button type="button" id="addLink" class="secondary slot-add" title="Add a link">+</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div style="flex:1 1 100%">
+          <label>Contact</label>
+          <span class="field-note">
+            How a customer reaches a person. Add more than one if you need to &mdash; by region,
+            or orders separately from support. A phone number needs its country code, because the
+            person reading it cannot guess the country.
+          </span>
+          <div id="contactRows"></div>
+          <button type="button" id="addContact" class="secondary slot-add" title="Add a contact">+</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!--
+      ONE SAVE FOR THE WHOLE PAGE, outside both panels so it plainly belongs
+      to neither. The panels split what is read by the product from what is
+      read by a customer, which is a reading aid; the save is one request
+      either way, and two buttons invited the question "which one did I
+      press?" every time.
+    -->
+    <div class="actions page-actions">
+      <button id="save">Save</button>
+    </div>
+    <div id="settingsMessage"></div>
+
+    <!--
+      SAVED ON ITS OWN, below the page save and plainly separate. Each goal
+      is its own resource behind its own permission, so folding it into the
+      page save would let a failure on one discard edits to the other.
+    -->
+    <section class="panel" id="assistantGoals">
+      <h2>What the assistant collects</h2>
+      <p class="muted">
+        Details the assistant can ask a customer for, and when it asks. What it
+        actually says is fixed &mdash; you choose what is needed and the timing.
+      </p>
+      <div id="goalRows"></div>
+      <div id="goalsMessage"></div>
+    </section>
+
+    <datalist id="linkLabelOptions"></datalist>
   </main>
 
   <script src="config.js"></script>
   <script src="assets/api.js"></script>
   <script src="assets/settings.js"></script>
+  <script src="assets/assistant-goals.js"></script>
 </body>
 </html>

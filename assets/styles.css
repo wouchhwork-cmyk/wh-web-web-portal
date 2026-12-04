@@ -391,3 +391,651 @@ tbody tr:hover { background: #fafbfc; }
 /* A note that is a caveat, not a hint: the external destination records intent
  * and forwards nothing yet, and that has to read differently from help text. */
 .field-note.warn { color: var(--bad); }
+
+/*
+ * A link or contact is a row of fields plus the minus that removes it — the
+ * same shape as a reward row, because they are the same idea: a list the
+ * business grows itself. Boxed so several read as a list rather than as one
+ * long wrap of inputs.
+ */
+.pair-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  border: 1px solid var(--line, #e3e3e3);
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 8px;
+}
+/* The name is narrower than the address: one is two words, the other a URL. */
+.pair-row > .pair-label { flex: 1 1 180px; }
+.pair-row > .pair-value { flex: 3 1 260px; }
+.pair-row > .pair-remove { flex: 0 0 auto; }
+.pair-row input { width: 100%; }
+
+/* Sized to its glyph, like the other row buttons, rather than claiming a field. */
+.pair-remove { padding: 7px 11px; line-height: 1; font-size: 15px; }
+
+/* An empty list should say so, rather than looking like something failed. */
+.pair-empty { margin: 0 0 8px; }
+
+/* The page's own save, which belongs to no single panel. */
+.page-actions { margin-top: 4px; }
+
+/*
+ * What a piece of media was, in words.
+ *
+ * Set apart from the message text: it is OUR description of what a customer
+ * sent, not something they wrote, and an agent must never read it as their
+ * words. The transcript inside it is the exception — that IS what was said —
+ * so it is quoted.
+ */
+.media-description {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--line, #e3e3e3);
+  background: var(--panel-alt, #fafafa);
+  border-radius: 0 6px 6px 0;
+  max-width: 420px;
+}
+/*
+ * WHAT WE MADE OF A MESSAGE, told apart from what was SENT on it.
+ *
+ * Same block, different edge: the two sit one under the other on a message
+ * with media, and reading them as one paragraph would blur our conclusion
+ * into the evidence for it.
+ */
+.turn-reading { border-left-color: var(--accent, #6b7fd7); }
+.media-summary { margin: 4px 0 0; font-size: 13px; line-height: 1.45; }
+.media-transcript {
+  margin: 2px 0 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--line, #e3e3e3);
+  font-size: 13px;
+  font-style: italic;
+  color: var(--muted, #666);
+  /* On-screen text and a shot list carry their own line breaks, and a
+     receipt run onto one line is a receipt nobody can read. */
+  white-space: pre-wrap;
+}
+
+/* Which of the three this block is: heard, read, or scene by scene. A
+   quotation with no label leaves a reader guessing whether a date was
+   spoken aloud or printed on the thing they were sent. */
+.media-part {
+  display: block;
+  margin-top: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10px;
+}
+
+/* --- what the assistant was asked ------------------------------------- */
+
+/*
+ * Numbers read right-aligned or they do not read at all: 2171 above 412
+ * above 88 is a column you can scan, and the same three ragged-left is a
+ * list you have to parse one row at a time.
+ */
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* The rows somebody is actually looking for. A failure that renders in the
+   same ink as a success is a failure nobody finds. */
+.outcome-bad { color: var(--warn); font-weight: 600; }
+
+/*
+ * A second line under a message, for what the ASSISTANT did rather than what
+ * was said. These used to be appended to the same middot run as the
+ * direction, the author and the timestamp, and five facts in one sentence
+ * read as none.
+ */
+.assistant-note {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.assistant-note .pill { margin-right: 6px; }
+
+/* A button that is really a link: used inline in prose, where a button
+   shaped like a button would read as an action on the whole message. */
+.linklike {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.prompt-view pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px;
+  font-size: 12px;
+  background: #fbfbfc;
+}
+/*
+ * PROSE, NOT A PAYLOAD. One dialog shows two different things: a prompt,
+ * which is structured XML and only reads correctly in a monospace column,
+ * and the assistant's notes, which are sentences about a customer. A
+ * paragraph set in 12px monospace reads as a log line nobody is meant to
+ * look at, which is the opposite of what these are for.
+ */
+.prompt-view pre.as-prose {
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  background: var(--panel);
+}
+/* --- one customer's record, fact by fact ----------------------------- */
+
+.detail-section { margin-top: 16px; }
+.detail-section:first-child { margin-top: 4px; }
+.detail-section h4 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+/*
+ * Label and value on one line, with the label a fixed column so the values
+ * line up — a record somebody is CHECKING is read down the right-hand side,
+ * and ragged values make that a search rather than a scan.
+ */
+.detail-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.detail-row:last-child { border-bottom: 0; }
+.detail-label {
+  flex: 0 0 180px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.prompt-exact { color: var(--ok); }
+.prompt-drifted { color: var(--warn); }
+
+/* --- the inbox: two panes, not a stack ------------------------------- */
+
+/*
+ * THE PAGE WAS A COLUMN OF PANELS. Filters, then the conversation list,
+ * then the thread, then the composer — so opening a conversation pushed the
+ * list off the top of the screen and answering meant scrolling back up to
+ * find out who you were answering. An inbox is two things side by side: the
+ * list you pick from and the thread you are in.
+ */
+.inbox-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+/*
+ * EACH PANE SCROLLS ITSELF. One scrollbar for the whole page means the list
+ * and the thread cannot be read at the same time, which is the one thing
+ * this layout is for. `sticky` keeps the aside in view while a long thread
+ * moves underneath it.
+ */
+.inbox-aside {
+  position: sticky;
+  top: 18px;
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+}
+.inbox-aside .panel { margin-bottom: 12px; }
+
+.inbox-thread { min-width: 0; }
+
+/*
+ * BELOW 1000px THERE IS NO SECOND COLUMN TO HAVE. Two panes on a phone are
+ * two unusably narrow panes, so it goes back to a stack — and the aside
+ * stops being sticky, because a sticky element taller than the viewport
+ * traps the scroll.
+ */
+@media (max-width: 1000px) {
+  .inbox-grid { grid-template-columns: 1fr; }
+  .inbox-aside { position: static; max-height: none; overflow: visible; }
+}
+
+/* --- a conversation in the list -------------------------------------- */
+
+.conv {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 2px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.conv:last-child { border-bottom: 0; }
+.conv:hover { background: var(--bg); }
+
+/* The one you are reading. Without it, a list you have scrolled is a list
+   you have lost your place in. */
+.conv.is-open { background: #eef3fb; }
+.conv.is-open .conv-name { color: var(--accent); }
+
+.conv-face {
+  width: 34px; height: 34px; border-radius: 50%;
+  flex: 0 0 34px; object-fit: cover; background: var(--bg);
+}
+.conv-body { min-width: 0; flex: 1 1 auto; }
+.conv-name {
+  display: block; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.conv-snippet {
+  display: block; color: var(--muted); font-size: 13px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.conv-meta { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.conv-side { flex: 0 0 auto; text-align: right; }
+.conv-when { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+/* --- a message in the thread ----------------------------------------- */
+
+/*
+ * THEIRS AND OURS, TOLD APART BY SHAPE. Every message rendered identically,
+ * so a thread read as one voice and you had to read the direction word to
+ * know who said what.
+ */
+/*
+ * THE THREAD SCROLLS, NOT THE PAGE. With the composer below it, a thread
+ * that grew the page meant the reply box walked off the bottom of the screen
+ * on any long conversation — you scrolled to read, then scrolled back to
+ * answer.
+ */
+#messages {
+  max-height: calc(100vh - 340px);
+  min-height: 220px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+@media (max-width: 1000px) {
+  #messages { max-height: none; overflow: visible; }
+}
+
+.msg { display: flex; margin: 10px 0; }
+.msg-bubble {
+  max-width: min(680px, 82%);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 9px 12px;
+  background: var(--panel);
+}
+.msg.outbound { justify-content: flex-end; }
+.msg.outbound .msg-bubble { background: #eef3fb; border-color: #d6e2f5; }
+.msg.internal .msg-bubble { background: #fdf7e6; border-color: #f0e3bd; }
+.msg-text { white-space: pre-wrap; word-break: break-word; }
+
+/* The controls for one message, kept quiet until they are wanted. */
+.msg-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.msg-actions .pill { margin: 0; }
+
+/* A folded diagnostic should look like one, not like a heading competing
+   with the conversation above it. */
+details.panel > summary {
+  cursor: pointer;
+  list-style: none;
+}
+details.panel > summary::-webkit-details-marker { display: none; }
+details.panel > summary::before { content: '\25B8  '; color: var(--muted); }
+details.panel[open] > summary::before { content: '\25BE  '; }
+
+/* --- the prompt, over the conversation it belongs to ------------------ */
+
+/*
+ * A COLUMN SO THE BODY CAN SCROLL. The dialog stops at 86vh and clips what
+ * it cannot show, and for a long time only the prompt view scrolled —
+ * because its content is a <pre> with its own max-height. A customer record
+ * is ordinary elements, so a record with enough contacts and identifiers on
+ * it simply ran off the bottom with no way to reach the rest.
+ *
+ * The head stays put (it holds the close button, which must not scroll out
+ * of reach) and the body below it takes the remaining space and scrolls.
+ * `min-height: 0` is the part that makes it work: a flex child defaults to
+ * min-content, so without it the body refuses to shrink and overflows the
+ * dialog exactly as before.
+ */
+.prompt-dialog {
+  width: min(900px, 92vw);
+  max-height: 86vh;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0;
+  background: var(--panel);
+  color: var(--ink);
+  overflow: hidden;
+}
+/*
+ * [open] IS LOAD-BEARING. A closed <dialog> is hidden by the browser's own
+ * `display: none`, and setting `display: flex` on the element unconditionally
+ * overrides it — which renders both dialogs inline on the page as an empty
+ * box with a Copy and a Close button in it. Caught the moment this shipped.
+ */
+.prompt-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.prompt-dialog > .prompt-dialog-head { flex: 0 0 auto; }
+.prompt-dialog > .prompt-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.prompt-dialog::backdrop { background: rgba(17, 24, 39, 0.45); }
+
+/*
+ * The head stays put while the prompt scrolls under it. A prompt runs to
+ * thousands of characters, and a title that scrolls away takes with it the
+ * one line that says whether what you are reading is what actually ran.
+ */
+.prompt-dialog-head {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.prompt-dialog-head h3 { margin: 0 0 2px; font-size: 15px; }
+.prompt-dialog-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+
+.prompt-dialog .prompt-view { padding: 0 18px 18px; }
+.prompt-dialog .prompt-view pre { max-height: 64vh; margin-top: 14px; }
+
+/* Live or polling, at a glance. Green is not decoration here: it is the
+   difference between "quiet" and "broken", which otherwise look identical. */
+.live-live::before { content: '● '; color: var(--ok); }
+.live-connecting::before { content: '● '; color: var(--muted); }
+.live-polling::before { content: '● '; color: var(--warn); }
+
+/* --- who is waiting, and whether the assistant is talking -------------- */
+
+/*
+ * A row of state and the controls that change it, directly under the thread
+ * heading. Wraps rather than scrolls: the labels are words, not columns, and
+ * a control pushed off the edge is a control nobody uses.
+ */
+.assistant-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 6px 0 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-muted, transparent);
+}
+
+/* ---------------------------------------------------------------------------
+   What a customer has come to us about.
+
+   A DENSE LIST, NOT A STACK OF CARDS. This sits directly under the assign and
+   status row, which is already a busy strip, so it has to read as one compact
+   block an agent can take in at a glance and skip past. Status is carried by a
+   colour bar at the left edge rather than by a pill on every row: pills on
+   every line turn the panel into a wall of badges and the subject — the only
+   part anybody is actually reading — stops being the thing the eye lands on.
+
+   `lapsed` IS NEUTRAL GREY, deliberately. Measured on this product's own
+   traffic, not one inbound message in 452 contains a farewell, so almost every
+   finished subject ends by going quiet. Colouring that like a failure would
+   paint most of the panel red and teach agents to ignore it.
+--------------------------------------------------------------------------- */
+.topic-history {
+  border: 1px solid var(--line); border-radius: 8px;
+  margin: 10px 0; background: var(--panel); overflow: hidden;
+}
+
+.topic-head {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 8px 12px; background: none; border: 0; cursor: pointer;
+  font: inherit; color: inherit; text-align: left;
+}
+.topic-head:hover { background: #fafbfc; }
+.topic-head h3 {
+  margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--muted); flex: 1 1 auto; min-width: 0;
+}
+.topic-count { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.topic-caret {
+  font-size: 10px; color: var(--muted); transition: transform 0.15s ease;
+}
+.topic-history[data-open='false'] .topic-caret { transform: rotate(-90deg); }
+.topic-history[data-open='false'] .topic-body { display: none; }
+
+.topic-body { border-top: 1px solid var(--line); }
+.topic-empty { padding: 10px 12px; font-size: 13px; color: var(--muted); }
+
+.topic-sep {
+  padding: 5px 12px; font-size: 11px; font-weight: 600; color: var(--muted);
+  letter-spacing: 0.03em; text-transform: uppercase;
+  background: #fafbfc; border-top: 1px solid var(--line);
+}
+.topic-body > .topic-sep:first-child { border-top: 0; }
+
+.topic-row {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  padding: 7px 12px 7px 9px; border-top: 1px solid #f0f2f5;
+  border-left: 3px solid transparent;
+}
+.topic-row:first-child { border-top: 0; }
+.topic-row.is-open { border-left-color: var(--accent); }
+.topic-row.is-fulfilled { border-left-color: var(--ok); }
+.topic-row.is-unfulfilled { border-left-color: var(--bad); }
+.topic-row.is-lapsed { border-left-color: var(--line); }
+
+.topic-subject {
+  flex: 1 1 200px; min-width: 0; font-size: 14px; color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.topic-row.is-open .topic-subject { font-weight: 600; }
+
+.topic-meta {
+  display: flex; align-items: baseline; gap: 8px;
+  font-size: 12px; color: var(--muted); white-space: nowrap;
+}
+.topic-category { text-transform: lowercase; }
+.topic-outcome { color: var(--muted); }
+.topic-row.is-unfulfilled .topic-outcome { color: var(--bad); }
+
+/* The one badge kept, because it changes how the message should be read:
+   somebody raising a subject a second time is not a new customer question. */
+.topic-again {
+  display: inline-block; padding: 1px 7px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+  background: #fdf3e4; color: var(--warn); border: 1px solid #f3e2c3;
+}
+.topic-chain {
+  flex-basis: 100%; margin-left: 0; font-size: 12px; color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* One outcome control per subject, because the conversation's Status answers
+   a different question: "am I finished with this inbox item", not "did this
+   person get what they came for". Quiet until hovered — these sit on every
+   live row and must not compete with the subject for attention. */
+.topic-actions { display: inline-flex; gap: 4px; }
+.topic-action {
+  padding: 1px 8px; border-radius: 999px; cursor: pointer;
+  font-size: 11px; font-weight: 600; line-height: 1.6;
+  background: transparent; color: var(--muted);
+  border: 1px solid var(--line);
+}
+.topic-action:hover:not(:disabled) { background: #fafbfc; color: var(--ink); }
+.topic-action:disabled { opacity: 0.5; cursor: default; }
+
+/* What the business wants from the conversation. Deliberately quieter than
+   the customer's own subjects: an agent should see it, and should never read
+   it as the point of the conversation. */
+.goal-baseline {
+  padding: 7px 12px; font-size: 13px; color: var(--muted);
+  border-top: 1px solid var(--line); background: #fafbfc;
+}
+.goal-row {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  padding: 7px 12px 7px 9px; border-top: 1px solid #f0f2f5;
+  border-left: 3px solid transparent;
+}
+.goal-row.is-active, .goal-row.is-ready, .goal-row.is-pending { border-left-color: var(--accent); }
+.goal-row.is-met { border-left-color: var(--ok); }
+.goal-row.is-declined { border-left-color: var(--bad); }
+.goal-row.is-queued { border-left-color: var(--warn); }
+.goal-row.is-abandoned, .goal-row.is-expired, .goal-row.is-blocked {
+  border-left-color: var(--line);
+}
+.goal-label { flex: 1 1 180px; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.goal-meta {
+  display: flex; align-items: baseline; gap: 8px;
+  font-size: 12px; color: var(--muted); white-space: nowrap;
+}
+.goal-why { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+
+/* --- Is the model answering (platform admin) -------------------------- */
+
+/*
+ * THE STRIP IS THE FEATURE; THE PANEL IS THE FOOTNOTE.
+ *
+ * On 29 Nov the chat model returned 503 on every call until a customer
+ * complained, and the only trace was a WARN in a log file. A panel further
+ * down the page would have gone just as unread, so this sits above everything
+ * else in the document and is drawn on every load — healthy or not. A reader
+ * learns where it is while it is green, which is the only reason they will
+ * notice it the one time it is red.
+ */
+.model-alert {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border-left: 6px solid var(--line);
+  background: var(--panel);
+}
+.model-alert-head { font-size: 15px; font-weight: 700; }
+.model-alert-why { margin-top: 4px; font-size: 13px; opacity: 0.85; }
+
+.model-alert.is-loading { color: var(--muted); border-left-color: var(--line); }
+.model-alert.is-clear {
+  background: #e7f6f0; color: var(--ok); border-left-color: var(--ok);
+}
+.model-alert.is-unconfigured {
+  background: #fdf3e4; color: var(--warn); border-left-color: var(--warn);
+}
+
+/*
+ * Solid, not the pale wash the pills use. Every other state on this page is a
+ * tint, and a tint is what an eye skims past — which is precisely what
+ * happened to the WARN line in the log.
+ */
+.model-alert.is-raised {
+  background: var(--bad);
+  color: #fff;
+  border-left-color: #7a1710;
+  box-shadow: 0 2px 10px rgba(180, 35, 24, 0.28);
+  animation: model-alert-pulse 2.4s ease-in-out infinite;
+}
+.model-alert.is-raised .model-alert-head { font-size: 17px; }
+.model-alert.is-raised .model-alert-why { opacity: 0.92; }
+
+@keyframes model-alert-pulse {
+  0%, 100% { box-shadow: 0 2px 10px rgba(180, 35, 24, 0.28); }
+  50% { box-shadow: 0 2px 18px rgba(180, 35, 24, 0.55); }
+}
+/* Movement is an accessibility cost, and the colour already carries the
+   message — so the pulse is the part that goes, not the banner. */
+@media (prefers-reduced-motion: reduce) {
+  .model-alert.is-raised { animation: none; }
+}
+
+/*
+ * Striped, like the unknown meter above, and for the same reason: "this page
+ * could not read its own data" is not a position on the healthy-to-broken
+ * scale. Painting it green would be a claim with nothing behind it, and red
+ * would cry wolf about the provider when the fault is here.
+ */
+.model-alert.is-stale {
+  color: var(--ink);
+  border-left-color: var(--muted);
+  background: repeating-linear-gradient(
+    45deg, #eef0f3, #eef0f3 6px, #f6f7f9 6px, #f6f7f9 12px
+  );
+}
+
+.mh-inuse { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mh-inuse-model { font-size: 15px; font-weight: 600; }
+
+/* A model with any failure at all, findable by eye in a long table. */
+.mh-has-failures td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+
+/* --- where a subject is heading ----------------------------------------
+ *
+ * TWO STATES ONLY, because a badge on every row is a badge nobody reads.
+ * `in_progress` is the overwhelming majority and tells a reader nothing
+ * they did not assume; a thread nobody has judged has no trajectory at all.
+ * So only the two that change what somebody does get any ink.
+ */
+.topic-heading {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+
+/* Loud on purpose. This is the one that should pull a colleague's eye
+   away from whatever else they were reading. */
+.topic-heading.is-escalating {
+  background: var(--bad);
+  color: #fff;
+}
+
+/* Quiet on purpose. "About to land" is a reason NOT to interrupt, and a
+   badge that shouts would do the opposite of what it says. */
+.topic-heading.is-closing {
+  background: color-mix(in srgb, var(--good) 18%, transparent);
+  color: var(--good);
+}
+
+/* The customer's own verdict, beside a handoff that is still somebody's to clear. */
+.settled-since { margin-left: 6px; color: var(--ok); }
+
+/* One assistant goal and its settings, saved on its own. */
+.goal-card { border: 1px solid var(--line, #e3e6ea); border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+.goal-card h3 { margin: 0 0 10px; font-size: 15px; }
+.goal-note { margin: 6px 0 0; font-size: 12px; }
+.goal-details { display: flex; flex-wrap: wrap; gap: 14px; }
+.check { display: inline-flex; align-items: center; gap: 6px; }
+
+/* What we made of a tag, under its heading. */
+.mention-note { margin-top: 2px; }
