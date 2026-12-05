@@ -79,7 +79,7 @@ function askForDetails(error, values = {}) {
         field('Phone number', el('div.row', [
           dialPicker({ value: values.countryCode || 'IN' }),
           input('number', { type: 'tel', value: values.number || '', required: true, placeholder: '9876543210' }),
-        ]), problem('mobile') || 'Digits only — the country comes from the picker.'),
+        ]), problem('mobile') || 'Open the country list to search any country by name or code. Digits only in the number.'),
 
         field('Website', input('websiteUrl', { type: 'url', value: values.websiteUrl || '', placeholder: 'https://' }),
           problem('websiteUrl') || 'Optional. It tells us what you sell before we call.'),

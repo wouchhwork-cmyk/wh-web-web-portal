@@ -256,7 +256,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   display: flex;
   align-items: baseline;
   gap: 6px;
-  min-width: 124px;
+  min-width: 148px;
   padding: 8px 10px;
   background: var(--surface);
   color: var(--ink);
@@ -266,6 +266,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   font-weight: 450;
   text-align: left;
 }
+.dial-toggle:hover { border-color: var(--ink-faint); }
 .dial-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .dial-code { font-weight: 600; }
 /* The name is the part that varies in length, so it is the part that gives. */
@@ -275,8 +276,21 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 96px;
+  max-width: 88px;
 }
+/*
+ * Pushed to the right edge and never allowed to wrap. This is the only thing
+ * on the closed control that says it opens — a button styled like a field
+ * reads as a label without it.
+ */
+.dial-caret {
+  margin-left: auto;
+  padding-left: 4px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  flex: 0 0 auto;
+}
+.dial-toggle:hover .dial-caret { color: var(--ink); }
 
 .dial-panel {
   position: absolute;

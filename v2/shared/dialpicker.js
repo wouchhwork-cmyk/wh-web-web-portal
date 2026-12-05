@@ -28,6 +28,22 @@ function labelOf(country) {
   return `${country.dial} ${country.name}`;
 }
 
+/**
+ * What the closed button shows — and the caret is the load-bearing part.
+ *
+ * Without it this reads as a label, not a control. The first person to see it
+ * asked why there was only one country: a native `<select>` carries an arrow
+ * the platform draws for free, and a button styled like a field has to draw
+ * its own or nothing says it opens.
+ */
+function face(country) {
+  return [
+    el('span.dial-code', country.dial),
+    el('span.dial-name', country.name),
+    el('span.dial-caret', { 'aria-hidden': 'true' }, '▾'),
+  ];
+}
+
 export function dialPicker({ name = 'countryCode', value = 'IN' } = {}) {
   const chosen = byCode.get(value) || DIAL_CODES[0];
 
@@ -36,7 +52,8 @@ export function dialPicker({ name = 'countryCode', value = 'IN' } = {}) {
     type: 'button',
     'aria-haspopup': 'listbox',
     'aria-expanded': 'false',
-  }, [el('span.dial-code', chosen.dial), el('span.dial-name', chosen.name)]);
+    title: 'Choose a country',
+  }, face(chosen));
 
   const search = el('input.dial-search', {
     type: 'text',
@@ -106,7 +123,7 @@ export function dialPicker({ name = 'countryCode', value = 'IN' } = {}) {
 
   function choose(country) {
     hidden.value = country.code;
-    toggle.replaceChildren(el('span.dial-code', country.dial), el('span.dial-name', country.name));
+    toggle.replaceChildren(...face(country));
     close();
     toggle.focus();
   }
