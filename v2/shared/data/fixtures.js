@@ -93,36 +93,43 @@ export const ME = {
  * shape with optional fields — so a screen cannot misread which it got. Each
  * account below reaches a different branch, because a front door that only ever
  * demonstrates the happy one is a front door whose other two are untested.
+ *
+ * TRIVIAL CREDENTIALS, AND THEY MUST STAY THAT WAY. `1234` would not survive
+ * the real password rule for a second — which is exactly the point. These
+ * only work against `fixtures.source.js`, which compares two strings and
+ * talks to nothing; the moment `CONFIG.dataSource` is `'http'` this file is
+ * not loaded and none of them exist. A fixture password that LOOKED real is
+ * the one somebody eventually tries somewhere real.
  */
 export const ACCOUNTS = [
   {
-    email: 'owner@brewandbloom.test',
-    password: 'prototype123',
+    email: 'a@a.com',
+    password: '1234',
     outcome: 'authenticated',
     enterpriseRefIds: ['ent-0001-aaaa'],
-    note: 'One business, already verified — straight in.',
+    note: 'One business, already verified — straight in. The usual one to use.',
   },
   {
-    email: 'multi@wouchh.test',
-    password: 'prototype123',
+    email: 'multi@a.com',
+    password: '1234',
     outcome: 'enterprise_selection_required',
     enterpriseRefIds: ['ent-0001-aaaa', 'ent-0002-bbbb', 'ent-0003-cccc'],
     note: 'Employed by three businesses — must choose one.',
   },
   {
-    email: 'new@wouchh.test',
-    password: 'prototype123',
+    email: 'new@a.com',
+    password: '1234',
     outcome: 'verification_required',
     enterpriseRefIds: ['ent-0002-bbbb'],
     note: 'Never verified this address — a code is sent first.',
   },
   {
-    email: 'admin@wouchh.test',
-    password: 'prototype123',
+    email: 'staff@a.com',
+    password: '1234',
     outcome: 'authenticated',
     staff: true,
     enterpriseRefIds: [],
-    note: 'Platform staff. No enterprise scope until they pick one.',
+    note: 'Platform staff, for the staff portal on its own origin.',
   },
 ];
 
@@ -155,7 +162,7 @@ export const COUNTRIES = [
 export const ONBOARDING_REQUESTS = [
   {
     referenceId: 'onb-0001',
-    email: 'already@wouchh.test',
+    email: 'already@a.com',
     businessName: 'Brew & Bloom',
     mobile: { countryCode: 'IN', number: '9876543210' },
     websiteUrl: 'https://brewandbloom.test',
@@ -176,7 +183,7 @@ export const ONBOARDING_REQUESTS = [
 export const DEMO_REQUESTS = [
   {
     referenceId: 'dem-0001',
-    email: 'already@wouchh.test',
+    email: 'already@a.com',
     name: 'Priya Raman',
     businessName: 'Brew & Bloom',
     mobile: { countryCode: 'IN', number: '9876543210' },
@@ -447,7 +454,7 @@ export const PLATFORM_ENTERPRISES = [
 ];
 
 export const STAFF = [
-  { refId: 'stf-0001', name: 'Platform Admin', email: 'admin@wouchh.test', status: 'active', roles: ['Platform admin'], lastActiveAt: ago(3) },
+  { refId: 'stf-0001', name: 'Platform Admin', email: 'staff@a.com', status: 'active', roles: ['Platform admin'], lastActiveAt: ago(3) },
   { refId: 'stf-0002', name: 'Rhea Kapoor', email: 'rhea@wouchh.test', status: 'active', roles: ['Support'], lastActiveAt: ago(400) },
 ];
 

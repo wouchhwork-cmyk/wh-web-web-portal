@@ -21,6 +21,7 @@
  */
 
 import { el, mount, form, field, input, select, button, note, label } from './ui.js';
+import { dialPicker } from './dialpicker.js';
 import { data } from './data/index.js';
 
 export function renderSignIn({ portal, session, title, subtitle, home, footer }) {
@@ -54,15 +55,17 @@ export function renderSignIn({ portal, session, title, subtitle, home, footer })
     const mobileField = field(
       'Mobile',
       el('div.row', [
-        input('countryCode', { placeholder: 'IN', maxlength: 2, style: 'width:72px;text-transform:uppercase' }),
+        dialPicker({ value: 'IN' }),
         input('number', { type: 'tel', placeholder: '98765 43210', autocomplete: 'tel' }),
       ]),
       /*
        * A number without a country is meaningless, and assuming one silently
-       * creates a second account for the same person. The API refuses it; so
-       * does the field.
+       * creates a second account for the same person. The API refuses it, and
+       * the picker makes it unskippable — it is always on a real country, so
+       * the old free-text box that could be left blank, or filled with two
+       * letters that are not a country, is gone.
        */
-      'A country is required unless the number starts with +.',
+      'Open the country list to search any country by name or code.',
     );
     mobileField.hidden = true;
 
@@ -92,7 +95,7 @@ export function renderSignIn({ portal, session, title, subtitle, home, footer })
           const credential =
             using === 'email'
               ? { email: values.email }
-              : { mobile: { number: values.number, countryCode: values.countryCode?.toUpperCase() || undefined } };
+              : { mobile: { number: values.number, countryCode: values.countryCode } };
           try {
             handle(await data.auth.login({ ...credential, password: values.password }), values.email);
           } catch (err) {

@@ -165,9 +165,24 @@ the server makes and the screen has to honour rather than re-derive.
 | staff/* vs enterprise/* | Different accent, permanent banner, separate session namespace. Being in the wrong console is the expensive mistake. |
 
 Four fixture accounts exist so each login outcome can be walked, not just the
-happy one — `owner@brewandbloom.test` (straight in), `multi@wouchh.test` (must
-choose a business), `new@wouchh.test` (code first), `admin@wouchh.test` (staff).
-The password is `prototype123` and every code is `000000`.
+happy one. **The password is `1234` for all of them** and every code is
+`000000`.
+
+| Email | What happens |
+|---|---|
+| `a@a.com` | straight in — one business, verified |
+| `multi@a.com` | asks which of three businesses |
+| `new@a.com` | asks for a verification code first |
+| `staff@a.com` | the staff portal, on its own origin (`:5175`) |
+
+`already@a.com` is the address the onboarding form and the demo form already
+hold, so submitting either with it shows the "we already have you" screen.
+
+These credentials are deliberately trivial. They only work against
+`fixtures.source.js`, which compares two strings; with `CONFIG.dataSource` set
+to `'http'` the fixtures are not loaded and none of these accounts exist. A
+fixture password that looked real is the one somebody eventually tries
+somewhere real.
 
 The fixtures carry the awkward states on purpose: an unnamed customer, an
 unassigned thread, counts the platform refused (`null`, not `0`), a thread that
