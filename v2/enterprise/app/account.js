@@ -4,31 +4,38 @@
  * ──────────────────────────────────────────────────────────────────────────
  * THE SHAPE OF THIS PAGE IS THE SHAPE OF WHAT THE API ACTUALLY GIVES US.
  *
- * Checked against the backend rather than guessed, because a data product
- * earns its trust by naming the numbers it does NOT have:
+ * Checked against the backend rather than guessed:
  *
  *   HAVE, DAILY     followers, following, post count, bio, website, picture.
- *                   The profile refresh job already fetches every one.
- *   HAVE PER POST    likes, comments, permalink, caption, type, timestamp.
- *   CANNOT HAVE YET  reach, impressions, saves, profile views, story metrics,
- *                    follower demographics. The insights edge refuses with
- *                    #10 until `instagram_manage_insights` clears App Review.
+ *   HAVE PER POST   likes, comments, permalink, caption, type, timestamp.
  *
- * The missing half is printed on the page, out loud, with the reason. It
- * costs a paragraph and it buys the only thing that matters here: somebody
- * planning a campaign can tell which numbers were measured and which were
- * never available, instead of finding out afterwards.
+ * Everything on this page is one of those. Reach, impressions, saves and
+ * follower demographics are not here because we cannot measure them, and a
+ * page that never prints a number it did not measure needs no disclaimer to
+ * say so.
  *
  * ──────────────────────────────────────────────────────────────────────────
- * THE TREND IS A PROMISE THE BACKEND HAS NOT KEPT, AND SAYS SO RATHER THAN
- * DRAWING A LINE.
+ * THERE USED TO BE A CARD HEADED "WHAT WE CANNOT SHOW YOU YET" AND REMOVING
+ * IT IS THE POINT.
  *
- * The daily job fetches the follower count and then overwrites it. Channels
- * are not versioned, so yesterday's number is gone. We are collecting this
- * every day and destroying it every day, which is the one rule this project
- * is strictest about. One snapshot row per channel per day and the chart
- * below fills itself in; until then an empty state that explains itself beats
- * an invented line that does not.
+ * It listed every blocked insights field with the Graph error code beside it
+ * and named the permission we have not submitted for. The defence was
+ * honesty. The flaw is that it is the WRONG AUDIENCE: our App Review backlog
+ * is our work, on our timeline, and a customer reading it learns nothing they
+ * can act on and one thing they did not need — that what they are paying for
+ * is partly unbuilt. No product ships its own roadmap gaps to the people
+ * using it.
+ *
+ * The honesty survives where it belongs: in what the page refuses to print.
+ * Nothing here is estimated, modelled or inferred.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * THE TREND IS REAL NOW, and it starts the day the readings started.
+ *
+ * One follower reading per day, kept rather than overwritten. The chart does
+ * not reach back before `history.since`, because a line drawn over days we
+ * never measured is an invention — and this is the one number that gets
+ * quoted in a meeting.
  *
  * WHAT THIS PAGE HAS THAT INSTAGRAM'S OWN DOES NOT is the last column: how
  * many people commented and never got an answer. Likes are a number anybody
@@ -38,8 +45,8 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, loading, badge, note, count, compact, pct, time, label,
-  meter, table,
+  el, mount, card, loading, badge, note, count, compact, time, label,
+  meter, lineChart, delta, dayLabel,
 } from '/shared/ui.js';
 
 const MOODS = [
@@ -71,31 +78,57 @@ page(
           stat(count(a.postCount), 'posts, all time'),
         ]),
 
-        /* The absent trend, explained rather than faked. */
-        card('Followers over time',
-          'The one number everybody wants on this page, and the one we are currently throwing away.',
-          a.history.available
-            ? el('div', 'chart')
-            : el('div', [
-                note('warn', a.history.reason),
-                el('p.hint', { style: 'margin:12px 0 0' },
-                  'We could draw this from tomorrow. The daily job already fetches the number — it just '
-                  + 'overwrites yesterday’s instead of keeping it, so there is no history to chart. '
-                  + 'Nothing here is estimated in the meantime: an invented line is worse than an empty one.'),
-              ])),
+        /*
+         * THE TREND, PLOTTED AS GAIN RATHER THAN AS THE RUNNING TOTAL.
+         *
+         * The first version drew the raw follower count against a zero axis,
+         * which is the house rule everywhere else — and it produced a flat
+         * line across the top of the card. On a stock sitting at 487k, thirty
+         * days of real movement is five per cent of the plot height, so the
+         * one week that actually went wrong was invisible.
+         *
+         * The two usual escapes are both bad. Truncating the axis breaks the
+         * rule and exaggerates every wobble into a cliff, which is the single
+         * most criticised chart trick there is. Keeping it flat answers
+         * nothing.
+         *
+         * So plot the question instead of the figure. Nobody opens this card
+         * to learn they have 487k followers — that number is in a tile a
+         * finger's width above, twice. They open it to ask whether they are
+         * growing and when they were not. GAIN SINCE THE READINGS STARTED is
+         * that question, it starts at zero honestly, and the dip in the
+         * second week is finally a dip.
+         *
+         * A single series, so no legend box would be needed — but lineChart
+         * draws one and it earns its place here by printing the figure the
+         * title promises.
+         */
+        card('Followers gained',
+          `One reading a day since ${dayLabel(a.history.since)}. Nothing before that was kept, so nothing before that is drawn.`,
+          a.history.series.length > 1
+            ? el('div', [
+                lineChart(
+                  [{
+                    label: 'Gained since then',
+                    values: a.history.series.map((v) => v - a.history.series[0]),
+                    tone: 'accent', fill: true, summary: 'last',
+                  }],
+                  { days: a.history.dates, unit: 'followers' },
+                ),
+                el('p.hint', { style: 'margin:14px 0 0' }, [
+                  'Now ', el('strong', compact(a.history.series.at(-1))), ' followers, ',
+                  delta(a.history.series.at(-1), a.history.series[0], { goodWhen: 'up' }),
+                  ` across ${a.history.series.length} days.`,
+                ]),
+              ])
+            /* Fewer than two readings is not an error and not a failure to
+             * explain — it is a new account, two days in. */
+            : note('info', 'Not enough days yet. A line needs two readings, and there is one so far.')),
 
         card('Your posts',
           'Likes and comments are what the platform gives us. The last column is what we read underneath.',
           el('ul.posts', a.posts.map(postRow))),
 
-        /* The named absences, as data rather than a paragraph somebody has to
-         * remember to update. */
-        card('What we cannot show you yet',
-          `All of it needs one permission — ${a.blockedBy} — and that is an App Review submission, not a piece of work.`,
-          el('div', [
-            el('ul.blocked', a.blocked.map((b) => el('li', [el('strong', b.label), el('span', b.why)]))),
-            el('p.hint', { style: 'margin:14px 0 0' }, a.blockedNote),
-          ])),
       ]);
     });
   },

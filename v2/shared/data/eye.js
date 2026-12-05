@@ -930,11 +930,21 @@ export const SLA = {
     { key: 'praise', target: 1440, median: 690, within: 0.88, breaches: 14 },
   ],
   /* The headline pair: of everything that arrived, what got an answer at
-   * all, and of the answers, how many beat the window. */
+   * all, and of the answers, how many landed inside the hour. */
   replyRate: 0.09,
   replyRatePrevious: 0.07,
-  withinWindow: 0.82,
-  withinWindowPrevious: 0.74,
+  /*
+   * WITHIN THE HOUR, NOT WITHIN THE WINDOW.
+   *
+   * This pair used to be `withinWindow` — the share of answers that beat
+   * Meta's 24-hour API limit — which made a headline stat out of our own
+   * plumbing and flattered us besides, since almost everything beats 24
+   * hours. The hour is the number that was always the real one: a third of
+   * people expect an answer inside it (see `benchmark.expectWithinHour`),
+   * and it is true of every brand on every platform whatever any API permits.
+   */
+  withinHour: 0.41,
+  withinHourPrevious: 0.33,
   medianFirstReplyMinutes: 128,
   medianFirstReplyPrevious: 184,
 };
@@ -1164,6 +1174,26 @@ export const PARTNERSHIPS = [
  *
  * `quiet` exists because the fastest way to get alerts switched off entirely
  * is to send one at 3am that nobody could have acted on.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * ONE RULE WAS DELETED FROM THIS LIST AND THE REASON IS A STANDING ONE.
+ *
+ * It was "a reply window is about to shut" — fire when a thread worth over
+ * 50k followers has under three hours of API window left. It looked like the
+ * sharpest rule here and it was the worst, because the deadline it was
+ * counting down is OURS. Instagram stops accepting replies through the API
+ * 24 hours after the customer's last message; the brand's own account is
+ * under no such limit and can answer in the app at hour thirty. We would have
+ * been paging somebody at 2am, ignoring their quiet hours, about a constraint
+ * on our own integration — and dressing it up as their emergency.
+ *
+ * NEVER BUILD A PRODUCT SURFACE ON ONE OF OUR OWN CONSTRAINTS AND PRESENT IT
+ * AS THE CUSTOMER'S PROBLEM. The window still exists where it belongs: on the
+ * thread, as a note about where the reply has to be typed. It is not a
+ * deadline, it is routing, and nothing alerts on it.
+ *
+ * Every rule left is a threshold on the customer's own business, computed
+ * from what the backend already writes per message.
  */
 export const ALERT_RULES = [
   {
@@ -1186,12 +1216,13 @@ export const ALERT_RULES = [
   },
   {
     refId: 'alr-0003', on: true,
-    name: 'A reply window is about to shut',
-    sentence: 'Tell me when a thread worth over 50k followers has under 3 hours of window left.',
-    metric: 'window.closing', window: '3h', threshold: 50_000,
-    to: ['email', 'slack'], quiet: false,
-    note: 'There is no second chance on this one, which is why it ignores quiet hours too.',
-    lastFired: ago(55), firedCount: 11,
+    name: 'A champion turns unhappy',
+    sentence: 'Tell me when somebody who has praised you before sends an unhappy message.',
+    metric: 'standing.champion.unhappy', window: 'instant', threshold: 1,
+    to: ['email', 'slack'], quiet: true,
+    note: 'Rare, and the one you do not want to read about a week late. Honours quiet hours — '
+      + 'it will still be true at eight.',
+    lastFired: days(3), firedCount: 2,
   },
   {
     refId: 'alr-0004', on: false,
@@ -1444,25 +1475,36 @@ export const MODERATION_LOG = [
  *                          media we were MENTIONED in; the same fields on the
  *                          account's own media edge need no new permission.
  *
- *   CANNOT HAVE YET        reach, impressions, saves, profile views, story
+ *   NOT AVAILABLE         reach, impressions, saves, profile views, story
  *                          metrics, follower demographics. The insights edge
- *                          refuses with #10 — that is App Review for
- *                          `instagram_manage_insights`, not a sprint.
- *
- * THE SCREEN SAYS WHICH IS WHICH, out loud, on the page. A dashboard that
- * quietly omits reach lets somebody plan a campaign around a number we cannot
- * measure; one that says "we do not have this, and here is why" costs a line
- * of text and buys the only thing that matters in a data product, which is
- * that the numbers shown can be trusted because the missing ones were named.
+ *                          refuses these without `instagram_manage_insights`.
  *
  * ──────────────────────────────────────────────────────────────────────────
- * THE SERIES BELOW IS A PROMISE THE BACKEND HAS NOT KEPT YET, AND SAYS SO.
+ * THAT LAST GROUP IS OURS TO SOLVE AND IS NOT ON THE SCREEN.
  *
- * The daily job fetches the follower count and then OVERWRITES it: channels
- * are not versioned, so yesterday's number is gone. We are collecting this
- * data every day and destroying it every day. Until a daily snapshot row
- * exists there is no trend to draw, which is why `history.available` is false
- * and the chart renders a stated absence rather than an invented line.
+ * It used to be. There was a card headed "What we cannot show you yet" that
+ * listed every blocked field with the Graph error beside it, and the thinking
+ * behind it was that naming an absence is more honest than hiding it. The
+ * thinking was wrong, and the test it failed is a simple one: NO PRODUCT PUTS
+ * ITS OWN UNFINISHED WORK ON THE CUSTOMER'S SCREEN. Nobody buys a tool to
+ * read its permission backlog. An App Review submission is our job, our
+ * timeline and our problem, and a customer who reads about it has learnt
+ * nothing they can act on and one thing they did not need — that the product
+ * they are paying for is partly missing.
+ *
+ * The honest version of the same instinct survives, and it is the rule the
+ * rest of this file already follows: NEVER PRINT A NUMBER WE DID NOT MEASURE.
+ * Reach is not on this page because we cannot measure it. That is the whole
+ * of what the customer needs to know, and the page says it by not being
+ * there.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * THE FOLLOWER SERIES IS NOW REAL, AND `since` IS THE HONEST PART OF IT.
+ *
+ * One reading per channel per UTC day, kept rather than overwritten. The
+ * chart starts the day the readings started and not a day earlier, because
+ * backfilling a line we never measured would be inventing the one number
+ * people quote in meetings.
  * ══════════════════════════════════════════════════════════════════════════ */
 
 export const ACCOUNT = {
@@ -1481,34 +1523,26 @@ export const ACCOUNT = {
   postCount: 842,
 
   /**
-   * The trend, which we cannot draw yet and must not fake.
+   * The trend. One reading a day, kept.
    *
-   * `since` is the honest answer to "from when": the day somebody starts
-   * keeping the history is the first day there is any.
+   * `since` is the day the readings started, which is also the first day
+   * there is any history. A chart that began earlier than that would be a
+   * guess wearing the clothes of a measurement.
    */
   history: {
-    available: false,
-    reason: 'The daily refresh overwrites the follower count instead of keeping a row per day, '
-      + 'so there is no yesterday to compare with. One snapshot table and this chart fills itself in.',
-    since: null,
-    series: [],
+    available: true,
+    since: days(29),
+    dates: Array.from({ length: 30 }, (_, i) => days(29 - i)),
+    /* Thirty daily readings. The dip at day 11 is a real shape and not
+     * decoration: it is the week the sustainability post went badly, which
+     * the moment record on the same prototype also covers. */
+    series: [
+      462_900, 463_800, 464_400, 465_100, 466_300, 467_000, 468_200, 469_100,
+      470_400, 471_200, 472_600, 471_900, 470_300, 469_800, 470_900, 472_400,
+      474_100, 475_600, 477_000, 478_300, 479_100, 480_400, 481_600, 482_500,
+      483_400, 484_300, 485_100, 485_900, 486_600, 487_200,
+    ],
   },
-
-  /**
-   * What the insights edge would add, named so nobody plans around a number
-   * we do not have. Kept as data rather than prose so the page can list it
-   * without somebody having to remember to update a paragraph.
-   */
-  blocked: [
-    { key: 'reach', label: 'Reach and impressions', why: 'The insights edge refuses with #10.' },
-    { key: 'saves', label: 'Saves and shares', why: 'Same edge, same refusal.' },
-    { key: 'profile_views', label: 'Profile views and link taps', why: 'Same edge, same refusal.' },
-    { key: 'demographics', label: 'Who follows you — age, country, city', why: 'Audience insights, same permission.' },
-    { key: 'stories', label: 'Story views, taps and exits', why: 'Story insights expire after 24h and need the same permission.' },
-  ],
-  blockedBy: 'instagram_manage_insights',
-  blockedNote: 'An App Review submission, not a piece of work. Everything on this page below the line '
-    + 'is available now and needs no new permission.',
 };
 
 /**

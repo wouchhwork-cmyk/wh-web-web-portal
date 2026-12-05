@@ -643,10 +643,19 @@ export function lineChart(series, { days = [], unit = '' } = {}) {
      * tile printing the same figure in full, and "3.2k" beside "3,184" reads
      * as two different numbers to anybody glancing. Compacting is for axes,
      * where space is genuinely short and nothing else states the figure.
+     *
+     * `summary` EXISTS BECAUSE SUMMING A STOCK IS NONSENSE, and it shipped a
+     * follower chart whose legend read "14,237,400" on a 487k account — the
+     * thirty daily readings added together. A series is a FLOW (messages
+     * arrived; a day's total means something and so does the sum) or a STOCK
+     * (followers; only the latest reading means anything). Flow is the
+     * default because every chart that existed when this was written was one.
      */
     el('div.legend', series.map((s) => el('span.legend-item', [
       el(`span.legend-swatch.${s.tone}`), s.label,
-      el('strong', count(s.values.reduce((a, b) => a + b, 0))),
+      el('strong', count(s.summary === 'last'
+        ? s.values.at(-1)
+        : s.values.reduce((a, b) => a + b, 0))),
     ]))),
   ]);
 }

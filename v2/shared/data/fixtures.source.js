@@ -1184,10 +1184,10 @@ export const source = {
   /**
    * THE BUSINESS'S OWN ACCOUNT.
    *
-   * Three lists, deliberately: what we have, what we could have for free, and
-   * what needs App Review. A data product earns trust by naming the numbers it
-   * does NOT have, because the alternative is somebody planning a campaign
-   * around a figure that was never measured.
+   * Only what we measure. Reach, impressions and demographics are absent
+   * rather than listed-as-absent: a product does not put its own unfinished
+   * work on the customer's screen, and a page that never prints an unmeasured
+   * number needs no disclaimer to be trusted.
    */
   account: {
     async get() {

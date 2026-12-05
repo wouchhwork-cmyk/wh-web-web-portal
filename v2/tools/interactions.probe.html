@@ -140,8 +140,11 @@ const byText = (d, sel, t) => [...d.querySelectorAll(sel)].find((n)=>n.textConte
   // 7. account page honesty
   f = await open('/app/account.html');
   d = f.contentDocument;
-  check('account names what is missing', txt(d).includes('instagram_manage_insights'));
-  check('account does not fake a trend', txt(d).includes('no history') || txt(d).includes('overwrites'));
+  check('account does not print our own permission backlog',
+    !txt(d).includes('instagram_manage_insights') && !txt(d).includes('App Review'));
+  check('and draws the follower trend it now keeps', !!d.querySelector('.linechart'));
+  check('and says the day the readings started, so the line is not back-filled',
+    txt(d).includes('One reading a day since'));
   check('posts show unanswered column', txt(d).includes('unanswered'));
   f.remove();
 

@@ -124,8 +124,10 @@ page(
           el('div.grid.cols-3', [
             stat(hours(d.sla.medianFirstReplyMinutes / 60), 'median first reply',
               d.sla.medianFirstReplyMinutes, d.sla.medianFirstReplyPrevious, 'down'),
-            stat(pct(d.sla.withinWindow), 'answered before the window shut',
-              Math.round(d.sla.withinWindow * 100), Math.round(d.sla.withinWindowPrevious * 100), 'up'),
+            /* The hour, not the API window — see the note on `withinHour`
+             * in the fixtures. The window is our limit; the hour is theirs. */
+            stat(pct(d.sla.withinHour), 'answered inside the hour',
+              Math.round(d.sla.withinHour * 100), Math.round(d.sla.withinHourPrevious * 100), 'up'),
             stat(pct(d.coverage.flaggedCorrectly), 'of flagged threads really needed a person', null, null, 'up'),
           ]),
 
