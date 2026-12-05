@@ -272,7 +272,7 @@ section.band + section.band { border-top: 0; }
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 26px 24px 24px;
+  padding: 30px 28px 28px;
   display: flex;
   flex-direction: column;
 }
@@ -284,8 +284,8 @@ section.band + section.band { border-top: 0; }
  * stays plain, which is what lets this carry.
  */
 .pcard-line {
-  margin: 0 0 22px;
-  font-size: 19px;
+  margin: 0 0 26px;
+  font-size: 20px;
   line-height: 1.35;
   letter-spacing: -0.015em;
   font-weight: 500;

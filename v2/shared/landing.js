@@ -25,34 +25,18 @@ import { logoStrip } from './strip.js';
  * ONE PRODUCT IS VISIBLE TODAY, and the array is the only thing that decides
  * that — a second card is a line here, not a rebuild of the section.
  *
- * EVERY CLAIM BELOW IS A FIELD THAT EXISTS. The emotional reading is not
- * marketing language bolted onto a list of messages: the backend records a
- * mood per turn (happy, neutral, unhappy, unclear), a reading of how the turn
- * went (moving, resolving, struggling), and a trajectory for the thread
- * (in progress, closing, escalating, stalled).
+ * THE CARD IS A PROMISE AND A DOOR, NOT A SPEC. One line and one action: the
+ * detail belongs on the product page, where somebody who is already
+ * interested goes looking for it. A card that lists everything asks a
+ * stranger to read a specification before they have decided they care.
  *
- * THE FOURTH MOOD IS THE ONE WORTH SELLING. `unclear` is the default, and it
- * is there because most inbound messages are three words or fewer, where
- * short-text sentiment accuracy collapses. A classifier with nowhere to put
- * "I cannot tell" does not abstain, it guesses — and a confident wrong mood
- * is what has a business reply cheerfully into a conversation going badly.
- * Saying so on the card is more honest AND a better pitch than claiming to
- * read everyone perfectly.
- *
- * What The Eye does beyond watching and understanding is not settled, so the
- * card says nothing about it. A card is a promise.
+ * `includes` is still honoured when a product carries it, so bullets come
+ * back as one line in this array rather than a change to the markup.
  */
 const PRODUCTS = [
   {
     name: 'The Eye',
     line: 'Look past the interaction, into the feeling underneath it.',
-    includes: [
-      'How each person seemed, turn by turn — and an honest “not sure” when it cannot tell',
-      'Which conversations are going well, which are struggling, and which are getting worse',
-      'What every thread was really about, and how it ended',
-      'Who talks about you, how often, and what they keep coming back to',
-      'Nothing to set up beyond connecting a channel',
-    ],
     actions: [{ href: '/demo.html', text: 'Book a free demo', kind: 'solid' }],
   },
 ];
@@ -109,7 +93,9 @@ mount(document.body, [
         el('article.pcard', [
           el('h3', product.name),
           el('p.pcard-line', product.line),
-          el('ul.pcard-list', product.includes.map((item) => el('li', item))),
+          product.includes?.length
+            ? el('ul.pcard-list', product.includes.map((item) => el('li', item)))
+            : null,
           el('div.pcard-actions', (product.actions || []).map((action) =>
             el(`a.btn.${action.kind || 'line'}`, { href: action.href, text: action.text }))),
         ]))),
