@@ -116,6 +116,8 @@ const state = {
   aiSettings: clone(F.AI_SETTINGS),
   platformEnterprises: clone(F.PLATFORM_ENTERPRISES),
   messages: clone(F.MESSAGES),
+  onboardingRequests: clone(F.ONBOARDING_REQUESTS),
+  enquiries: [],
 };
 
 export const source = {
@@ -294,6 +296,154 @@ export const source = {
       await wait();
       signedInAsStaff = false;
       return { ok: true };
+    },
+  },
+
+  /* --- onboarding ------------------------------------------------------- */
+
+  /**
+   * Asking to be onboarded. NOT signing up.
+   *
+   * NO ACCOUNT IS CREATED HERE and nothing about this is a session. The
+   * self-serve path — `/enterprises/signup`, which built the business, the
+   * owner identity and the employment in one transaction — is off while we
+   * onboard people ourselves, so this takes the four things a person can
+   * answer before any of that exists and leaves the rest to us.
+   *
+   * THERE IS NO API FOR THIS YET. When `http.source.js` is written it will
+   * need a real endpoint behind it; the shape below is what that endpoint has
+   * to return for the screen to keep working:
+   *   { referenceId, alreadyKnown }
+   */
+  onboarding: {
+    /**
+     * IDEMPOTENT BY EMAIL, and that is the whole point of `alreadyKnown`.
+     *
+     * Somebody who is not sure the form went through fills it in again. Two
+     * rows for one business is a real cost — two people chase the same lead,
+     * or one of them is working from the stale copy — so a repeat is not an
+     * error and not a second request. It returns the FIRST request's reference
+     * and says so, and the screen tells them we already have them.
+     *
+     * Matching is on the lower-cased email only. The number is not a second
+     * key: one person reaching us from two addresses is two conversations to
+     * have, and a shared office line would otherwise silently swallow the
+     * second business's request.
+     */
+    async request({ businessName, email, mobile, websiteUrl }) {
+      await wait();
+
+      const problems = [];
+      const name = String(businessName || '').trim();
+      const address = String(email || '').trim().toLowerCase();
+      const number = String(mobile?.number || '').trim();
+      const country = String(mobile?.countryCode || '').trim().toUpperCase();
+      const site = String(websiteUrl || '').trim();
+
+      if (name.length < 2) problems.push({ field: 'businessName', issue: 'at least two characters' });
+      if (!isEmail(address)) problems.push({ field: 'email', issue: 'expected an email address' });
+      if (!number) problems.push({ field: 'mobile', issue: 'a phone number is required' });
+      else if (!/^[0-9]{6,15}$/.test(number.replace(/[\s-]/g, ''))) {
+        problems.push({ field: 'mobile', issue: 'digits only, six to fifteen of them — the country comes from the picker' });
+      }
+      if (!country) problems.push({ field: 'mobile', issue: 'pick the country the number belongs to' });
+      /*
+       * The optional field is only checked when it was FILLED IN. An empty
+       * optional is absent, not invalid — the mistake the signup form made
+       * by sending '' for fields nobody touched.
+       */
+      if (site && !/^https?:\/\/[^\s.]+\.[^\s]{2,}$/i.test(site)) {
+        problems.push({ field: 'websiteUrl', issue: 'a full address, starting http:// or https://' });
+      }
+
+      if (problems.length) {
+        const error = new FixtureError('VALIDATION_FAILED', 'Some details need fixing.', 422);
+        error.details = problems;
+        throw error;
+      }
+
+      const existing = state.onboardingRequests.find((r) => r.email === address);
+      if (existing) return { referenceId: existing.referenceId, alreadyKnown: true };
+
+      const record = {
+        referenceId: `onb-${String(state.onboardingRequests.length + 1).padStart(4, '0')}`,
+        businessName: name,
+        email: address,
+        mobile: { countryCode: country, number },
+        websiteUrl: site || null,
+        requestedAt: new Date().toISOString(),
+      };
+      state.onboardingRequests.push(record);
+      return { referenceId: record.referenceId, alreadyKnown: false };
+    },
+  },
+
+  /* --- public enquiries -------------------------------------------------- */
+
+  /**
+   * Contact, Help and Careers, which are one thing with a label on it.
+   *
+   * THERE IS NO API FOR THIS YET. When `http.source.js` is written it needs a
+   * public, unauthenticated, rate-limited endpoint behind it. The shape below
+   * is the contract the three screens already depend on:
+   *   request  { kind, name, email, message, businessName?, role?, link? }
+   *   response { referenceId }
+   *
+   * NOT DEDUPLICATED, unlike an onboarding request. Somebody writing in twice
+   * usually has a second thing to say; collapsing those loses the second one.
+   * The onboarding form collapses repeats because a duplicate there is a
+   * duplicate LEAD, which is a different kind of mistake.
+   */
+  enquiries: {
+    async submit({ kind, name, email, message, businessName, role, link }) {
+      await wait();
+
+      const problems = [];
+      if (!F.ENQUIRY_KINDS.includes(kind)) {
+        /* A bug in the caller, not in what somebody typed. It gets a 400 and
+         * no field, because no field on the form produced it. */
+        throw new FixtureError('VALIDATION_FAILED', `Unknown enquiry kind: ${kind}.`, 400);
+      }
+
+      const trimmed = {
+        name: String(name || '').trim(),
+        email: String(email || '').trim().toLowerCase(),
+        message: String(message || '').trim(),
+        businessName: String(businessName || '').trim(),
+        role: String(role || '').trim(),
+        link: String(link || '').trim(),
+      };
+
+      if (trimmed.name.length < 2) problems.push({ field: 'name', issue: 'at least two characters' });
+      if (!isEmail(trimmed.email)) problems.push({ field: 'email', issue: 'expected an email address' });
+      if (trimmed.message.length < 10) problems.push({ field: 'message', issue: 'tell us a little more — at least ten characters' });
+      /*
+       * BOUNDED, because an unbounded text column reachable without a session
+       * is somewhere to put a megabyte. The server will enforce its own limit;
+       * this is so the person finds out before losing what they typed.
+       */
+      if (trimmed.message.length > 4000) problems.push({ field: 'message', issue: 'four thousand characters at most' });
+      if (kind === 'careers' && trimmed.role.length < 2) {
+        problems.push({ field: 'role', issue: 'tell us what you want to do' });
+      }
+      if (trimmed.link && !/^https?:\/\/[^\s.]+\.[^\s]{2,}$/i.test(trimmed.link)) {
+        problems.push({ field: 'link', issue: 'a full address, starting http:// or https://' });
+      }
+
+      if (problems.length) {
+        const error = new FixtureError('VALIDATION_FAILED', 'Some details need fixing.', 422);
+        error.details = problems;
+        throw error;
+      }
+
+      const record = {
+        referenceId: `enq-${String(state.enquiries.length + 1).padStart(4, '0')}`,
+        kind,
+        ...trimmed,
+        receivedAt: new Date().toISOString(),
+      };
+      state.enquiries.push(record);
+      return { referenceId: record.referenceId, kind };
     },
   },
 

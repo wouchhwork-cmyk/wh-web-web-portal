@@ -1,37 +1,54 @@
 /**
- * Create a business and its owner.
+ * Ask to be onboarded.
  *
- * ONE TRANSACTION, NO SESSION. `/enterprises/signup` creates the enterprise,
- * the owner identity, the employment and the business's own copies of the role
- * templates — and then issues nothing. Signup always ends in a verification
- * challenge, so this screen must hand over to the code step rather than
- * pretending the person is in.
+ * THIS IS NOT SIGNUP, AND THE DIFFERENCE IS THE POINT. The self-serve screen
+ * that used to live here called `/enterprises/signup`, which creates the
+ * business, the owner identity, the employment and the business's copies of
+ * the role templates in one transaction, then hands over to a code challenge.
+ * All of that still exists in the API and still works — it is the portal that
+ * has stopped offering it, because onboarding is a conversation we want to
+ * have before a tenant exists. That decision belongs on this screen alone, so
+ * nothing else in the portal had to change for it, and putting the old form
+ * back is this file and nothing else.
  *
- * TWO SUBJECTS, NOT ONE FLAT FORM. The request nests `business` and `owner`
- * because they are different things with different rules: the business needs a
- * contact address, the owner needs a way to be reached AND a password. A flat
- * form hides that an email typed once has to serve two purposes, which is
- * exactly the mistake people make here.
+ * FOUR FIELDS, AND NOT ONE MORE. Everything the old form asked for after this
+ * point — country, web address, the owner's name, a password — is either ours
+ * to decide during onboarding or theirs to choose once they are in. Asking now
+ * collects answers nobody will read and gives a stranger a password field on
+ * their first visit.
+ *
+ * SUBMITTING TWICE IS NOT AN ERROR. See `onboarding.request` in the data
+ * source: a repeat returns the first request's reference and says so, and the
+ * screen tells them we have them rather than thanking them again for a thing
+ * we did not just record.
  */
 
-import { el, mount, form, field, input, select, button, note, card } from '/shared/ui.js';
-import { makeSession } from '/shared/session.js';
+import { el, mount, form, field, input, button, note } from '/shared/ui.js';
+import { dialPicker } from '/shared/dialpicker.js';
 import { data } from '/shared/data/index.js';
 
-const session = makeSession('enterprise');
 const host = el('section.card');
 
 mount(document.body, el('div.signin', { style: 'align-items:flex-start;padding-top:48px' }, [
   el('div', { style: 'width:100%;max-width:520px' }, [
-    el('p', { style: 'margin:0 0 10px' }, [el('a', { href: 'index.html', text: '← Wouchh' })]),
-    el('h1', 'Create a business'),
-    el('p.sub', 'You will confirm your address before anything else happens.'),
+    el('p', { style: 'margin:0 0 10px' }, [el('a', { href: '/index.html', text: '← Wouchh' })]),
+    el('h1', 'Get onboarded'),
+    el('p.sub', 'Tell us where to find you. We set the rest up with you.'),
     host,
   ]),
 ]));
 if (data.kind === 'fixtures') document.body.append(el('div.fixture-flag', 'Dummy data'));
 
-const countries = await data.auth.countries();
+/*
+ * The picker shows a dial code and submits an ISO code.
+ *
+ * A dial code is what somebody recognises their own number by; an ISO code is
+ * what the server parses the national number against. Showing one and sending
+ * the other is how both get what they need. The list is every country
+ * libphonenumber knows — the same set the API validates against — so it is
+ * searchable rather than a 245-item dropdown. See `shared/dialpicker.js`.
+ */
+
 askForDetails();
 
 function render(...nodes) {
@@ -40,9 +57,10 @@ function render(...nodes) {
 
 function askForDetails(error, values = {}) {
   /*
-   * Field-level errors, placed on the field. The API returns
-   * `details: [{ field, issue }]` for a 422 precisely so a client can do this
-   * instead of printing one sentence at the top and making the person hunt.
+   * Field-level errors on the field they belong to. The API answers a 422 with
+   * `details: [{ field, issue }]` precisely so a client can do this instead of
+   * printing one sentence at the top and making the person hunt for the field
+   * it meant.
    */
   const byField = new Map((error?.details || []).map((d) => [d.field, d.issue]));
   const problem = (name) => byField.get(name) || null;
@@ -52,107 +70,91 @@ function askForDetails(error, values = {}) {
 
     form(
       [
-        el('h2', { text: 'The business', style: 'font-size:14px;margin:0 0 10px' }),
-        field('Name', input('businessName', { value: values.businessName || '', required: true, autofocus: true }), problem('business.name')),
-        field('Contact email', input('businessEmail', { type: 'email', value: values.businessEmail || '', required: true }), problem('business.email') || 'Where we write to the business itself.'),
-        field('Web address', input('slug', { value: values.slug || '', placeholder: 'brew-and-bloom' }),
-          problem('business.slug') || 'Optional — lower-case letters, digits and single hyphens. Left blank, we make one from the name.'),
-        field('Country', select('country', countries.map((c) => ({ value: c.code, text: c.name })), values.country || 'IN'),
-          problem('business.country')),
-        field('Website', input('websiteUrl', { type: 'url', value: values.websiteUrl || '', placeholder: 'https://' }), problem('business.websiteUrl')),
+        field('Business name', input('businessName', { value: values.businessName || '', required: true, autofocus: true }),
+          problem('businessName')),
 
-        el('h2', { text: 'You', style: 'font-size:14px;margin:22px 0 10px' }),
-        el('div.row', [
-          field('First name', input('firstName', { value: values.firstName || '', required: true })),
-          field('Last name', input('lastName', { value: values.lastName || '' })),
-        ]),
-        field('Your email', input('ownerEmail', { type: 'email', value: values.ownerEmail || '' }),
-          problem('owner.email') || 'Your own, which may differ from the business address. An email or a mobile is required.'),
-        field('Your mobile', el('div.row', [
-          input('countryCode', { placeholder: 'IN', maxlength: 2, value: values.countryCode || '', style: 'width:72px;text-transform:uppercase' }),
-          input('mobileNumber', { type: 'tel', value: values.mobileNumber || '', placeholder: 'optional' }),
-        ]), problem('owner.mobile') || 'A country is required unless the number starts with +.'),
-        field('Password', input('password', { type: 'password', autocomplete: 'new-password', required: true }),
-          problem('owner.password') || 'At least ten characters.'),
+        field('Email address', input('email', { type: 'email', value: values.email || '', required: true }),
+          problem('email') || 'Where we reply. One request per address.'),
+
+        field('Phone number', el('div.row', [
+          dialPicker({ value: values.countryCode || 'IN' }),
+          input('number', { type: 'tel', value: values.number || '', required: true, placeholder: '9876543210' }),
+        ]), problem('mobile') || 'Digits only — the country comes from the picker.'),
+
+        field('Website', input('websiteUrl', { type: 'url', value: values.websiteUrl || '', placeholder: 'https://' }),
+          problem('websiteUrl') || 'Optional. It tells us what you sell before we call.'),
 
         el('div.row', { style: 'margin-top:8px' }, [
-          el('button', { type: 'submit', text: 'Create the business' }),
-          button('Cancel', () => (location.href = 'index.html'), 'quiet'),
+          el('button', { type: 'submit', text: 'Send my details' }),
+          button('Cancel', () => (location.href = '/index.html'), 'quiet'),
         ]),
       ],
       submit,
     ),
 
     el('p', { style: 'margin-top:16px;font-size:13px' }, [
-      'Already have an account? ', el('a', { href: 'signin.html', text: 'Sign in' }),
+      'Already have an account? ', el('a', { href: '/signin.html', text: 'Sign in' }),
     ]),
   );
 }
 
-async function submit(values) {
+async function submit(values, formNode) {
   /*
-   * Built to the nested shape the API takes, and with empty optionals DROPPED
-   * rather than sent as ''. The request schema is `.strict()` with optional
-   * fields, so an empty string is not "absent" — it is a value that fails
-   * validation, which is a confusing 422 for a field the person left alone.
+   * The button goes dead for the length of the call. The repeat is handled
+   * properly on the other side — a second request returns the first one's
+   * reference — but a form that stays live under a double-click still fires
+   * two in-flight calls and renders whichever lands last, which is how a
+   * person ends up looking at a screen that answers the wrong submission.
    */
+  const submitButton = formNode.querySelector('button[type=submit]');
+  if (submitButton.disabled) return;
+  submitButton.disabled = true;
+  submitButton.textContent = 'Sending…';
+
+  /* Empty optionals are DROPPED, not sent as ''. Absent and invalid are not
+   * the same answer, and '' is the second one. */
   const body = {
-    business: prune({
-      name: values.businessName,
-      slug: values.slug || undefined,
-      email: values.businessEmail,
-      websiteUrl: values.websiteUrl || undefined,
-      country: values.country,
-    }),
-    owner: prune({
-      firstName: values.firstName,
-      lastName: values.lastName || undefined,
-      email: values.ownerEmail || undefined,
-      mobile: values.mobileNumber
-        ? prune({ number: values.mobileNumber, countryCode: values.countryCode?.toUpperCase() || undefined })
-        : undefined,
-      password: values.password,
-    }),
+    businessName: values.businessName,
+    email: values.email,
+    mobile: { number: values.number, countryCode: values.countryCode },
+    ...(values.websiteUrl ? { websiteUrl: values.websiteUrl } : {}),
   };
 
   try {
-    confirmAddress(await data.auth.signup(body));
+    done(await data.onboarding.request(body));
   } catch (err) {
     askForDetails(err, values);
   }
 }
 
-/** Signup ends here, never signed in. */
-function confirmAddress(result, error) {
+/**
+ * Where every successful submission ends, in one of two tones.
+ *
+ * `alreadyKnown` is not a failure and is deliberately not styled as one. The
+ * person did the right thing twice; the only thing they need is to stop
+ * wondering whether we got it.
+ */
+function done({ referenceId, alreadyKnown }) {
   render(
-    el('h2', 'Confirm your address'),
-    el('p.sub', `We sent a code to ${result.maskedDestination}. The business exists; nobody can use it until this is done.`),
-    error ? note('bad', error.message) : null,
-    form(
-      [
-        field('Code', input('code', { inputmode: 'numeric', maxlength: 8, autocomplete: 'one-time-code', autofocus: true })),
-        el('button', { type: 'submit', text: 'Confirm' }),
-      ],
-      async ({ code }) => {
-        try {
-          const outcome = await data.auth.verify({ verificationRefId: result.verificationRefId, code });
-          if (outcome.outcome !== 'authenticated') {
-            // The owner has exactly one business, so anything else is a surprise
-            // worth showing rather than papering over.
-            render(note('warn', `Confirmed, but the server asked for something else next: ${outcome.outcome}. Sign in to continue.`),
-              el('p', [el('a', { href: 'signin.html', text: 'Sign in' })]));
-            return;
-          }
-          session.set({ me: outcome.me, enterpriseRefId: outcome.enterprise?.enterpriseRefId ?? null, accessToken: outcome.accessToken });
-          location.href = 'pages/overview.html';
-        } catch (err) {
-          confirmAddress(result, err);
-        }
-      },
-    ),
-  );
-}
+    alreadyKnown
+      ? [
+          el('h2', 'We already have you'),
+          el('p.sub', 'Your details are in, and you are near the top of the list. Our team will be in touch very soon — there is nothing else for you to do.'),
+        ]
+      : [
+          el('h2', 'Thanks — you are on the list'),
+          el('p.sub', 'Our team will get in touch with you very soon and get you onboarded. Keep an eye on the address you gave us.'),
+        ],
 
-function prune(object) {
-  return Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined && value !== ''));
+    /* `.sub` and `button` are what this stylesheet dresses — `.btn.solid` and
+     * friends belong to the public site's sheet, which this page does not load. */
+    el('p.sub', { style: 'margin:14px 0 0' }, [
+      'Your reference is ', el('strong', referenceId), '. Quote it if you write to us.',
+    ]),
+
+    el('div.row', { style: 'margin-top:18px' }, [
+      button('Back to Wouchh', () => (location.href = '/index.html')),
+      button('Contact us', () => (location.href = '/contact.html'), 'quiet'),
+    ]),
+  );
 }

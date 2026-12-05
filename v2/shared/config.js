@@ -24,4 +24,14 @@ export const CONFIG = {
 
   /** Shown on the code screen while OTP_REALTIME_ENABLED=false. Blank it for real delivery. */
   devOtpHint: '000000',
+
+  /**
+   * The address printed on the public Contact page.
+   *
+   * A PLACEHOLDER, AND DELIBERATELY AN UNDELIVERABLE ONE. `.example` is
+   * reserved by RFC 2606 and can never belong to anybody, so a page that ships
+   * with this still in it fails visibly rather than sending somebody's enquiry
+   * to a domain we do not own. Replace it with the real inbox.
+   */
+  contactEmail: 'hello@wouchh.example',
 };

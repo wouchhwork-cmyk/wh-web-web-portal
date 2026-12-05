@@ -1,53 +1,48 @@
 /**
  * Careers.
  *
- * NO INVENTED ROLES AND NO INVENTED ADDRESS. A careers page that lists jobs
- * nobody is hiring for, or an email nobody reads, is worse than an empty one —
- * somebody spends an afternoon writing to it. The roles below are marked as
- * examples and the contact line is marked as needing a real address.
+ * NO LISTINGS, DELIBERATELY. There are no open roles written down anywhere, so
+ * a grid of invented ones would be a page of things that are not true — and
+ * the first person to apply for one would find out the hard way. This asks
+ * what somebody wants to do instead, which is the question we could actually
+ * act on today.
+ *
+ * `role` is required here and nowhere else: without it an application is a
+ * name and an email with nothing to route it by.
  */
-import { el } from '/shared/ui.js';
-import { renderLegalPage } from '/shared/site.js';
-import { usingFixtures } from '/shared/data/index.js';
 
-const role = (title, where, body) =>
-  el('div.role', [el('h3', title), el('p', `${where} — ${body}`)]);
+import { el, input, field } from '/shared/ui.js';
+import { renderFormPage } from '/shared/site.js';
+import { data, usingFixtures } from '/shared/data/index.js';
 
-renderLegalPage({
+renderFormPage({
   title: 'Careers',
-  updated: '5 December 2026',
-  notice:
-    'Placeholder. The roles below are examples of the shape of this page, not open positions, ' +
-    'and the contact line still needs a real address before this page goes anywhere public.',
-  intro:
-    'We are a small team building one thing carefully: a place where a business can see ' +
-    'everything being said to it, and answer without losing the thread.',
-  sections: [
-    ['How we work',
-      el('ul', [
-        el('li', 'Small team, short path from a decision to the thing being live.'),
-        el('li', 'We write down why, not just what. A change that nobody can explain later gets undone later.'),
-        el('li', 'We would rather ship a smaller thing that holds than a larger one that needs watching.'),
-      ]),
-    ],
+  lead: 'Small team, early product, a lot still to decide.',
 
-    ['Open roles',
-      role('Backend engineer', 'Remote', 'Node, Postgres and the parts of distributed systems that bite: idempotency, leases, at-least-once delivery.'),
-      role('Frontend engineer', 'Remote', 'Interfaces for people doing real work at speed — dense, fast, and honest about what the server will accept.'),
-      role('Customer engineer', 'Remote', 'Sitting between the people using this and the people building it, and making sure the second group hears the first.'),
-    ],
+  intro: [
+    'We are not running a list of open roles. If you can see where you would '
+    + 'fit, tell us — that is more useful to both of us than a job title we '
+    + 'wrote before we met you.',
+  ],
 
-    ['Applying',
-      el('p', [
-        'Send what you have built and a short note about why this is interesting to you. ',
-        el('strong', 'Address to be added before publication.'),
-      ]),
-      el('p', [
-        'Not the right moment? The product is at ',
-        el('a', { href: '/#products', text: 'Products' }),
-        ' and we are usually hiring again before long.',
-      ]),
-    ],
+  fields: ({ values, problem }) => [
+    field('Your name', input('name', { value: values.name || '', required: true, autofocus: true }), problem('name')),
+    field('Email address', input('email', { type: 'email', value: values.email || '', required: true }), problem('email')),
+    field('What you want to do', input('role', { value: values.role || '', required: true, placeholder: 'Backend, design, support…' }),
+      problem('role')),
+    field('A link', input('link', { type: 'url', value: values.link || '', placeholder: 'https://' }),
+      problem('link') || 'Optional. Anything that shows your work.'),
+    field('Anything else', el('textarea', { name: 'message', rows: 6, required: true, text: values.message || '' }),
+      problem('message')),
+  ],
+
+  actionText: 'Send',
+  onSubmit: (values) => data.enquiries.submit({ kind: 'careers', ...values }),
+
+  success: ({ referenceId }) => [
+    el('h2', { text: 'Thanks', style: 'margin-top:0' }),
+    el('p', 'We read these properly, which takes a little longer than it should. You will hear back either way.'),
+    el('p.ref', ['Your reference is ', el('strong', referenceId), '.']),
   ],
 });
 

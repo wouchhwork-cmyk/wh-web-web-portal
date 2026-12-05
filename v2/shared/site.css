@@ -418,3 +418,51 @@ footer.sitefoot .wrap { padding-block: 48px 56px; }
 @media (max-width: 680px) {
   .btn.demo { display: none; }
 }
+
+/* --- forms on the public pages ------------------------------------------ */
+
+/*
+ * Contact, Help and Careers put a form inside a prose page. The card is what
+ * separates "here is what this page is for" from "here is where you answer",
+ * which otherwise run together in one column of text.
+ *
+ * The field controls themselves come from styles.css, which every public page
+ * also loads — there is one set of inputs in this portal, not a second set
+ * for the marketing side.
+ */
+.formcard {
+  margin-top: 26px;
+  max-width: 560px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 26px 24px 24px;
+}
+.formcard h2 { font-size: 19px; margin: 0 0 8px; }
+.formcard p { margin: 0 0 10px; line-height: 1.6; }
+.formcard textarea { resize: vertical; min-height: 110px; }
+.formcard .ref { color: var(--ink-soft); font-size: 14px; }
+
+/* The address, above the form: a second way out for somebody who wants one. */
+.contact-direct {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+.contact-direct a { color: var(--accent); }
+
+/*
+ * The vocabulary line under a reading's heading on the products page.
+ *
+ * Set in the mono face on purpose: these are the literal values the API
+ * returns, not prose, and typing them like prose invites somebody to assume
+ * there are others in between.
+ */
+.three .values {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  color: var(--accent);
+  margin: 0 0 10px;
+  letter-spacing: -0.01em;
+}
+.three h3 .badge.soon { margin-left: 6px; vertical-align: middle; }

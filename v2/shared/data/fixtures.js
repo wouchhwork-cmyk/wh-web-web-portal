@@ -143,6 +143,41 @@ export const COUNTRIES = [
   { code: 'SG', name: 'Singapore' },
 ];
 
+/**
+ * Onboarding requests already taken, so the "we have you already" screen can
+ * be seen without filling the form twice.
+ *
+ * A request is keyed by EMAIL, lower-cased. That is the deduplication rule the
+ * screen depends on: somebody who fills the form again — because they forgot,
+ * or the tab was left open, or they were not sure it went through — must be
+ * told we have them, not quietly queued a second time for the same business.
+ */
+export const ONBOARDING_REQUESTS = [
+  {
+    referenceId: 'onb-0001',
+    email: 'already@wouchh.test',
+    businessName: 'Brew & Bloom',
+    mobile: { countryCode: 'IN', number: '9876543210' },
+    websiteUrl: 'https://brewandbloom.test',
+    requestedAt: '2026-11-28T09:14:00.000Z',
+  },
+];
+
+/**
+ * What a public form was. ONE TABLE, ONE ENUM — not three.
+ *
+ * Contact, Help and Careers ask almost the same four questions and differ in
+ * who reads the answer. Three endpoints and three tables would make routing a
+ * deploy; one row with a kind on it makes routing a filter, and the staff
+ * screen that reads them is one list with a dropdown rather than three screens
+ * that drift apart.
+ *
+ * The values are the enum the backend will store. Keeping the FE's spelling
+ * identical to the column's is the whole reason they are written down here
+ * rather than typed into each page.
+ */
+export const ENQUIRY_KINDS = ['contact', 'help', 'careers'];
+
 /* --- the inbox ------------------------------------------------------------ */
 
 function customer(refId, displayName, extra = {}) {

@@ -242,3 +242,72 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   font-weight: 600;
   z-index: 50;
 }
+
+/* --- the country picker ------------------------------------------------- */
+
+/*
+ * A combobox, not a select. `shared/dialpicker.js` explains why; this is the
+ * part that stops the panel from pushing the rest of the form down the page
+ * when it opens — it is positioned out of flow against the control.
+ */
+.dialpick { position: relative; flex: 0 0 auto; }
+
+.dial-toggle {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 124px;
+  padding: 8px 10px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 450;
+  text-align: left;
+}
+.dial-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.dial-code { font-weight: 600; }
+/* The name is the part that varies in length, so it is the part that gives. */
+.dial-name {
+  color: var(--ink-soft);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 96px;
+}
+
+.dial-panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 272px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  padding: 8px;
+}
+.dial-panel[hidden] { display: none; }
+.dial-search { margin-bottom: 6px; }
+
+/* Bounded on purpose: 245 options render fine, but a list taller than the
+ * viewport puts the one you want off-screen with nothing to scroll inside. */
+.dial-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.dial-option {
+  padding: 6px 8px;
+  border-radius: 5px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.dial-option.on { background: var(--accent); color: #fff; }
+.dial-option[aria-selected='true']:not(.on) { font-weight: 600; }
+.dial-empty { padding: 8px; font-size: 13px; color: var(--ink-faint); }

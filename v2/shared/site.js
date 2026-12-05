@@ -10,7 +10,7 @@
  * its nav by permission, this one has nothing to filter.
  */
 
-import { el, mount } from './ui.js';
+import { el, mount, form, field, note } from './ui.js';
 import { makeSession } from './session.js';
 
 /**
@@ -58,12 +58,17 @@ export function siteTopBar({ home = '/' } = {}) {
             /*
              * Three actions, three weights, so the bar reads as a choice
              * rather than a row of equal buttons: Log in is for people who
-             * already decided, the demo is for people who have not, and Sign
-             * up is the one we are asking for.
+             * already decided, the demo is for people who have not, and
+             * Get onboarded is the one we are asking for.
+             *
+             * NOT "Sign up". There is no account to create from out here any
+             * more — that door leads to a form that asks us to call them. A
+             * button that promises an account and delivers a waiting list is
+             * the kind of small lie a person notices.
              */
             el('a.btn.plain', { href: '/signin.html', text: 'Log in' }),
             el('a.btn.line.demo', { href: '/demo.html', text: 'Book a free demo' }),
-            el('a.btn.solid', { href: '/signup.html', text: 'Sign up' }),
+            el('a.btn.solid', { href: '/signup.html', text: 'Get onboarded' }),
           ]),
     ]),
   ]);
@@ -89,7 +94,7 @@ const COLUMNS = [
     heading: 'Account',
     links: [
       { href: '/signin.html', text: 'Log in' },
-      { href: '/signup.html', text: 'Sign up' },
+      { href: '/signup.html', text: 'Get onboarded' },
       { href: '/accept-invite.html', text: 'Accept an invitation' },
     ],
   },
@@ -128,6 +133,77 @@ export function siteFooter() {
       ]),
     ]),
   ]);
+}
+
+/**
+ * A public page that asks for something: Contact and Careers today.
+ *
+ * ONE HELPER FOR BOTH because the parts that differ are the fields and the
+ * words, and the parts that are easy to get wrong are the same every time —
+ * the chrome, field-level 422s, the dead button under a double-click, and
+ * ending somewhere that says the thing was received. Those are written once.
+ *
+ * `fields` is a function of the values being re-rendered, not a static list,
+ * so a failed submission comes back filled in. Losing a paragraph somebody
+ * typed because one field was wrong is the oldest reason people give up on a
+ * form.
+ */
+export function renderFormPage({ title, lead, intro, aside, fields, actionText, onSubmit, success }) {
+  document.documentElement.dataset.portal = 'enterprise';
+  document.title = `${title} · Wouchh`;
+
+  const host = el('div.formcard');
+
+  mount(document.body, [
+    siteTopBar(),
+    el('article.legal', [
+      el('div.wrap', [
+        el('h1', title),
+        lead ? el('p.lead', lead) : null,
+        ...(intro || []).map((part) => (part instanceof Node ? part : el('p', part))),
+        aside || null,
+        host,
+      ]),
+    ]),
+    siteFooter(),
+  ]);
+
+  ask();
+
+  function ask(error, values = {}) {
+    const byField = new Map((error?.details || []).map((d) => [d.field, d.issue]));
+    const problem = (name) => byField.get(name) || null;
+
+    mount(host, [
+      error ? note('bad', error.message || 'Some details need fixing.') : null,
+      form(
+        [
+          ...fields({ values, problem }),
+          el('div.row', { style: 'margin-top:12px' }, [
+            el('button', { type: 'submit', text: actionText }),
+          ]),
+        ],
+        submit,
+      ),
+    ]);
+  }
+
+  async function submit(values, formNode) {
+    /* Dead for the length of the call. Two in-flight submissions render
+     * whichever lands last, which is how somebody ends up reading the answer
+     * to a request they did not make. */
+    const action = formNode.querySelector('button[type=submit]');
+    if (action.disabled) return;
+    action.disabled = true;
+    action.textContent = 'Sending…';
+
+    try {
+      const result = await onSubmit(values);
+      mount(host, success(result));
+    } catch (err) {
+      ask(err, values);
+    }
+  }
 }
 
 /**
