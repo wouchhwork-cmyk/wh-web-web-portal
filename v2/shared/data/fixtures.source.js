@@ -953,7 +953,11 @@ export const source = {
         };
         state.responses.push(response);
       }
-      response.actions.push({ at: new Date().toISOString(), by: F.ME.enterprise.person.name, what: text });
+      /* `noted`, always. Anything typed into a box is testimony — the only
+       * `recorded` lines are the ones this product performed itself. */
+      response.actions.push({
+        at: new Date().toISOString(), by: F.ME.enterprise.person.name, kind: 'noted', what: text,
+      });
       /* Doing something is what moves it out of `open`. The state is derived
        * from the record rather than set by a dropdown nobody updates. */
       if (response.state === 'open') response.state = 'acting';

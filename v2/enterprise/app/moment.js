@@ -159,14 +159,40 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
 
         r?.verdictLine ? el('p', r.verdictLine) : null,
 
+        /*
+         * WHAT WE SAW, AND WHAT SOMEBODY TOLD US \u2014 MARKED APART.
+         *
+         * A `recorded` line went through this product: a reply sent, a comment
+         * hidden or deleted. The system observed it, so the name on it is a
+         * fact and not a claim.
+         *
+         * A `noted` line is somebody typing. Chasing a courier, deciding not
+         * to respond, blocking an account in the Instagram app \u2014 Instagram has
+         * no block endpoint and sends no event when one happens, so the only
+         * route into this list is a person writing it down.
+         *
+         * Both belong here. Printing them identically does not: a log whose
+         * reader cannot tell measurement from testimony is not evidence of
+         * anything, and this page exists to be read back weeks later by
+         * somebody who was not in the room.
+         */
         r?.actions?.length
-          ? el('ul.actions', r.actions.map((a) => el('li', [
+          ? el('ul.actions', r.actions.map((a) => el(`li.act-${a.kind ?? 'noted'}`, [
               el('span.when', time(a.at)),
-              el('span', [a.what, el('span.who', a.by)]),
+              el('span', [
+                a.kind === 'recorded'
+                  ? badge('Done here', 'good')
+                  : badge('Said so', null),
+                ' ', a.what, el('span.who', a.by),
+              ]),
             ])))
           : el('p.hint', { style: 'margin:8px 0 0' },
               'Nothing recorded yet. Even \u201Cdecided to do nothing\u201D is worth writing down \u2014 '
               + 'it is the answer somebody will want in three weeks.'),
+
+        el('p.hint', { style: 'margin:12px 0 0' },
+          'Done here is what went through this product, so we saw it. Said so is somebody\u2019s own '
+          + 'note \u2014 work done in the Instagram app never reaches us, blocking included.'),
 
         closed ? null : actionForm(moment, r),
       ].filter(Boolean)),
@@ -181,8 +207,13 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
             placeholder: 'Chased the courier for every order from the 28th',
             maxlength: 280, required: true, 'aria-label': 'What was done',
           }),
-          el('button', { type: 'submit', text: 'Record it' }),
+          el('button', { type: 'submit', text: 'Write it down' }),
         ]),
+        /* "Write it down", not "Record it". Everything typed here is
+         * somebody's own account of what they did, and the button should not
+         * imply the system watched it happen. */
+        el('p.hint', { style: 'margin:8px 0 0' },
+          'This goes in as your note. Replies, hides and deletes made here are added on their own.'),
       ], async (values, formNode) => {
         try {
           await data.moments.act(moment.refId, values.what);

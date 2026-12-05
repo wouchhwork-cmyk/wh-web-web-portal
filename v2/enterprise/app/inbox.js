@@ -49,11 +49,22 @@ const SORTS = [
  * the other end. Said in the confirm dialog, because "Hide" and "Block" look
  * equally harmless as two buttons side by side and are not.
  */
+/*
+ * TWO VERBS, BECAUSE TWO IS WHAT WE CAN ACTUALLY DO.
+ *
+ * This list had Block and Report on it and neither was real. The Instagram
+ * Graph API exposes no endpoint for either, and the outbound ledger carries
+ * exactly five event types — comment_reply, mention_reply, direct_message,
+ * comment_hide, comment_delete. A button we cannot honour is worse than a
+ * missing one: somebody clicks Block, believes the account is dealt with, and
+ * stops watching it.
+ *
+ * What is missing is named on the screen instead, because "you cannot block
+ * from here, do it in the app" is a usable sentence and a silent gap is not.
+ */
 const MODERATION = [
   { key: 'hide', label: 'Hide', line: 'Hidden from everyone except the person who wrote it. They are not told, which is what stops it escalating.' },
   { key: 'delete', label: 'Delete', line: 'Removed completely. Ours to delete only because it sits on our own post.' },
-  { key: 'block', label: 'Block', line: 'They cannot comment on your posts or message you again.' },
-  { key: 'report', label: 'Report', line: 'Sent to Meta. What they do about it is theirs, and we cannot promise anything.' },
 ];
 
 const MOOD_TONE = { happy: 'good', unhappy: 'bad', neutral: 'flat', unclear: 'unknown' };
@@ -361,16 +372,25 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
      * describe the same "daily barrage of vitriol" with no way to end it.
      *
      * Every verb here is one Meta's API really takes, so none of it is a
-     * promise we cannot keep: hide, delete, block and report. Hiding is first
-     * and is the quietest — the comment vanishes for everyone but its author,
-     * who is never told, which is the one that de-escalates instead of
-     * feeding it.
+     * promise we cannot keep: hide and delete. Hiding is first and is the
+     * quietest — the comment vanishes for everyone but its author, who is
+     * never told, which is the one that de-escalates instead of feeding it.
+     *
+     * BLOCKING AND REPORTING ARE NOT HERE AND THE LINE SAYS SO. Meta gives no
+     * API for either; they are things a person does in the Instagram app, and
+     * when they do, we will not see it. Saying that costs one line and saves
+     * somebody believing an account was dealt with when it was not.
      */
     function moderationControls() {
       if (view.lane !== 'abuse' || picked.size === 0) return null;
       const buttons = MODERATION.map((verb) =>
         button(verb.label, () => moderate(verb), verb.key === 'hide' ? '' : 'quiet'));
-      return el('div.row', { style: 'gap:8px;flex-wrap:wrap' }, buttons);
+      return el('div', [
+        el('div.row', { style: 'gap:8px;flex-wrap:wrap' }, buttons),
+        el('p.hint', { style: 'margin:10px 0 0' },
+          'Blocking and reporting have no API \u2014 they are done in the Instagram app, and we '
+          + 'cannot see it when they are. Nothing here will claim an account was blocked.'),
+      ]);
     }
 
     async function moderate(verb) {

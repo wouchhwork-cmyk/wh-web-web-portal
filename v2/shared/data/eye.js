@@ -1016,12 +1016,26 @@ export const RESPONSES = [
     state: 'acting',
     openedAt: days(4),
     closedAt: null,
-    /* Plain sentences, because this gets read back weeks later by somebody
-     * who was not in the room. */
+    /*
+     * TWO KINDS, NEVER MIXED.
+     *
+     * `recorded` means it went through this product, so the system OBSERVED
+     * it and the name on it is a fact: a reply sent, a comment hidden or
+     * deleted, a thread assigned. Those are the five things the outbound
+     * ledger can carry and the only actions we can ever claim.
+     *
+     * `noted` means a person typed it. Chasing a courier, deciding not to
+     * respond, blocking somebody in the Instagram app — none of that is
+     * visible to us and none of it ever will be. It is in the record because
+     * it is worth knowing, and it is marked because a reader has to be able
+     * to tell what we saw from what somebody told us.
+     *
+     * Collapsing the two is how a log stops being evidence.
+     */
     actions: [
-      { at: days(4), by: 'Sam Okafor', what: 'Chased the courier for every order placed on the 28th.' },
-      { at: days(3), by: 'Alex Mehta', what: 'Wrote a saved reply with the real delay and used it on 38 threads.' },
-      { at: days(1), by: 'Alex Mehta', what: 'Posted a note on the grid so people stopped having to ask.' },
+      { at: days(4), by: 'Sam Okafor', kind: 'noted', what: 'Chased the courier for every order placed on the 28th.' },
+      { at: days(3), by: 'Alex Mehta', kind: 'recorded', what: 'Sent a saved reply with the real delay on 38 threads.' },
+      { at: days(1), by: 'Alex Mehta', kind: 'noted', what: 'Posted a note on the grid so people stopped having to ask.' },
     ],
     countAtOpen: 61,
     countNow: 13,
@@ -1035,9 +1049,15 @@ export const RESPONSES = [
     openedAt: days(2),
     closedAt: days(1),
     actions: [
-      { at: days(2), by: 'Jo Mara', what: 'Hid 19 comments on the sustainability post.' },
-      { at: days(2), by: 'Jo Mara', what: 'Blocked 6 accounts created this month.' },
-      { at: days(1), by: 'Alex Mehta', what: 'Decided not to post a response. Replying is what they wanted.' },
+      { at: days(2), by: 'Jo Mara', kind: 'recorded', what: 'Hid 19 comments on the sustainability post.' },
+      { at: days(2), by: 'Jo Mara', kind: 'recorded', what: 'Deleted 4 comments that named a member of staff.' },
+      /*
+       * BLOCKING IS A NOTE AND CAN NEVER BE ANYTHING ELSE. Instagram has no
+       * block endpoint and sends no event when somebody blocks from the app,
+       * so the only way this reaches the record is a person writing it down.
+       */
+      { at: days(2), by: 'Jo Mara', kind: 'noted', what: 'Blocked 6 of the accounts in the Instagram app.' },
+      { at: days(1), by: 'Alex Mehta', kind: 'noted', what: 'Decided not to post a response. Replying is what they wanted.' },
     ],
     countAtOpen: 23,
     countNow: 1,

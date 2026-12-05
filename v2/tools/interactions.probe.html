@@ -112,7 +112,11 @@ const byText = (d, sel, t) => [...d.querySelectorAll(sel)].find((n)=>n.textConte
     ticks[0].click(); await sleep(700); d = f.contentDocument;
     const hide = byText(d,'button','Hide');
     check('moderation verbs appear on selection', !!hide);
-    check('all four verbs offered', ['Hide','Delete','Block','Report'].every((v)=>byText(d,'button',v)));
+    check('the two verbs we can honour are offered', ['Hide','Delete'].every((v)=>byText(d,'button',v)));
+    // Meta exposes no API for either, so a button for them would be a promise
+    // we cannot keep. The screen names the gap in words instead.
+    check('no verb we cannot perform', !['Block','Report'].some((v)=>byText(d,'button',v)));
+    check('and says where blocking actually happens', txt(d).includes('Instagram app'));
     // open the thread itself: the body is held back until asked for
     const row=d.querySelector('.thread .thread-main'); if(row){ row.click(); await sleep(1500); d=f.contentDocument;
       check('thread holds the abusive text back', txt(d).includes('Held back until you ask for it'));

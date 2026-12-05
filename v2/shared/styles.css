@@ -1328,3 +1328,9 @@ tr.asbrand td { background: color-mix(in srgb, var(--accent-soft) 55%, var(--sur
   .rule-fired { grid-column: 2; text-align: left; }
   .actions li { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* Done-here versus said-so, on a moment's record. The stated lines are set
+   back slightly so the two kinds separate at a glance without colour alone
+   carrying it — the badge is the actual signal. */
+.actions li.act-noted { opacity: 0.92; }
+.actions li.act-recorded .badge { flex: none; }
