@@ -118,6 +118,7 @@ const state = {
   messages: clone(F.MESSAGES),
   onboardingRequests: clone(F.ONBOARDING_REQUESTS),
   enquiries: [],
+  demoRequests: clone(F.DEMO_REQUESTS),
 };
 
 export const source = {
@@ -374,6 +375,72 @@ export const source = {
         requestedAt: new Date().toISOString(),
       };
       state.onboardingRequests.push(record);
+      return { referenceId: record.referenceId, alreadyKnown: false };
+    },
+  },
+
+  /* --- demo requests ----------------------------------------------------- */
+
+  /**
+   * Asking to be shown the product.
+   *
+   * ITS OWN LIST, NOT AN ENQUIRY AND NOT AN ONBOARDING REQUEST. An enquiry is
+   * a question somebody answers in writing; this is a calendar commitment for
+   * somebody who has to prepare. And a demo is not an onboarding request:
+   * plenty of people want to see it before they decide, plenty more decide
+   * without seeing it, and folding the two together loses which of those
+   * happened — which is the only thing the list is for.
+   *
+   * THERE IS NO API FOR THIS YET. The contract the screen depends on:
+   *   request  { name, email, businessName?, mobile: { countryCode, number }, note? }
+   *   response { referenceId, alreadyKnown }
+   */
+  demos: {
+    /**
+     * IDEMPOTENT BY EMAIL, the same rule as `onboarding.request`.
+     *
+     * A second booking from one address is two people preparing the same
+     * walkthrough, or the same person wondering whether the first one landed.
+     * Neither wants a second slot; both want to be told we have them.
+     */
+    async request({ name, email, businessName, mobile, note }) {
+      await wait();
+
+      const problems = [];
+      const trimmed = {
+        name: String(name || '').trim(),
+        email: String(email || '').trim().toLowerCase(),
+        businessName: String(businessName || '').trim(),
+        note: String(note || '').trim(),
+      };
+      const number = String(mobile?.number || '').trim();
+      const country = String(mobile?.countryCode || '').trim().toUpperCase();
+
+      if (trimmed.name.length < 2) problems.push({ field: 'name', issue: 'at least two characters' });
+      if (!isEmail(trimmed.email)) problems.push({ field: 'email', issue: 'expected an email address' });
+      if (!number) problems.push({ field: 'mobile', issue: 'a phone number is required' });
+      else if (!/^[0-9]{6,15}$/.test(number.replace(/[\s-]/g, ''))) {
+        problems.push({ field: 'mobile', issue: 'digits only, six to fifteen of them — the country comes from the picker' });
+      }
+      if (!country) problems.push({ field: 'mobile', issue: 'pick the country the number belongs to' });
+      if (trimmed.note.length > 2000) problems.push({ field: 'note', issue: 'two thousand characters at most' });
+
+      if (problems.length) {
+        const error = new FixtureError('VALIDATION_FAILED', 'Some details need fixing.', 422);
+        error.details = problems;
+        throw error;
+      }
+
+      const existing = state.demoRequests.find((r) => r.email === trimmed.email);
+      if (existing) return { referenceId: existing.referenceId, alreadyKnown: true };
+
+      const record = {
+        referenceId: `dem-${String(state.demoRequests.length + 1).padStart(4, '0')}`,
+        ...trimmed,
+        mobile: { countryCode: country, number },
+        requestedAt: new Date().toISOString(),
+      };
+      state.demoRequests.push(record);
       return { referenceId: record.referenceId, alreadyKnown: false };
     },
   },

@@ -164,6 +164,27 @@ export const ONBOARDING_REQUESTS = [
 ];
 
 /**
+ * Demo requests already taken, so the "we already have you" screen can be seen
+ * without filling the form twice.
+ *
+ * KEYED BY EMAIL, the same rule as an onboarding request and for the same
+ * reason: a second booking for one business is two people preparing the same
+ * walkthrough. The two lists stay separate because asking to be shown the
+ * product and asking to be set up on it are different things — somebody can
+ * do one, both, or one then the other, and collapsing them loses which.
+ */
+export const DEMO_REQUESTS = [
+  {
+    referenceId: 'dem-0001',
+    email: 'already@wouchh.test',
+    name: 'Priya Raman',
+    businessName: 'Brew & Bloom',
+    mobile: { countryCode: 'IN', number: '9876543210' },
+    requestedAt: '2026-11-30T11:02:00.000Z',
+  },
+];
+
+/**
  * What a public form was. ONE TABLE, ONE ENUM — not three.
  *
  * Contact, Help and Careers ask almost the same four questions and differ in

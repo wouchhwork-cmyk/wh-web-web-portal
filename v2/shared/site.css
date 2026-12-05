@@ -466,3 +466,8 @@ footer.sitefoot .wrap { padding-block: 48px 56px; }
   letter-spacing: -0.01em;
 }
 .three h3 .badge.soon { margin-left: 6px; vertical-align: middle; }
+
+/* The instruction above a form. Removed outright once the form is sent — see
+ * renderFormPage; this only has to hold the spacing while it is there. */
+.formlede { margin-bottom: 0; }
+.formlede > :last-child { margin-bottom: 0; }

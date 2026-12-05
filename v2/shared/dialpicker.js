@@ -128,7 +128,39 @@ export function dialPicker({ name = 'countryCode', value = 'IN' } = {}) {
     toggle.focus();
   }
 
-  toggle.onclick = () => (panel.hidden ? open() : close());
+  /*
+   * OPENS ON mousedown, LIKE A NATIVE SELECT — and `preventDefault` keeps the
+   * focus off the button, because the thing that should have focus once it is
+   * open is the search box.
+   *
+   * `click` stays as a fallback for anything that delivers one without a
+   * mousedown first, guarded by a timestamp so a normal press does not run
+   * both handlers and toggle the panel twice — open, then shut, which looks
+   * exactly like a control that does not work.
+   */
+  let handledAt = 0;
+
+  function toggleOpen() {
+    handledAt = Date.now();
+    if (panel.hidden) open();
+    else close();
+  }
+
+  toggle.onmousedown = (event) => {
+    event.preventDefault();
+    toggleOpen();
+  };
+  toggle.onclick = (event) => {
+    event.preventDefault();
+    if (Date.now() - handledAt > 400) toggleOpen();
+  };
+  /* Tab lands on the button; Enter, Space or Down opens it from there. */
+  toggle.onkeydown = (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    if (panel.hidden) open();
+  };
+
   search.oninput = () => filter(search.value);
 
   search.onkeydown = (event) => {
@@ -153,11 +185,20 @@ export function dialPicker({ name = 'countryCode', value = 'IN' } = {}) {
     }
   };
 
-  /* Closing on focusout rather than on a document click: it covers tabbing
-   * away as well as clicking away, and it cannot be left open by a click that
-   * lands on something that stops propagation. */
-  root.addEventListener('focusout', () => {
-    if (!root.contains(document.activeElement)) close();
+  /*
+   * Closing on focusout rather than on a document click: it covers tabbing
+   * away as well as clicking away, and cannot be defeated by a click that
+   * stops propagation.
+   *
+   * `relatedTarget` AND NOT `document.activeElement`. During a focusout the
+   * active element is frequently `body` — focus has left one node and not yet
+   * landed on the next — so the activeElement test reads "focus went outside"
+   * for a move INSIDE the picker and shuts the panel the instant somebody
+   * clicks the search box. `relatedTarget` is the node receiving focus, which
+   * is the question actually being asked.
+   */
+  root.addEventListener('focusout', (event) => {
+    if (!root.contains(event.relatedTarget)) close();
   });
 
   return root;

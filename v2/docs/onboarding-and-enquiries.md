@@ -16,6 +16,7 @@ change to a working screen.
 | Screen | Portal path | Data method | Produces |
 |---|---|---|---|
 | Get onboarded | `/signup.html` | `data.onboarding.request()` | an onboarding request |
+| Book a free demo | `/demo.html` | `data.demos.request()` | a demo request |
 | Contact | `/contact.html` | `data.enquiries.submit()` kind `contact` | an enquiry |
 | Help | `/help.html` | `data.enquiries.submit()` kind `help` | an enquiry |
 | Careers | `/careers.html` | `data.enquiries.submit()` kind `careers` | an enquiry |
@@ -47,6 +48,23 @@ means two people chase the same lead.
 picker cannot offer a country the server will reject. The dial code is display
 only and is never submitted.
 
+**Demo request**
+
+```
+POST  (public, unauthenticated)
+{ name, email, businessName?, mobile: { countryCode, number }, note? }
+->  { referenceId, alreadyKnown }
+```
+
+Same `alreadyKnown` rule and the same reason: a second booking from one
+address is two people preparing the same walkthrough.
+
+Its own list, not an enquiry and not an onboarding request. Somebody can ask
+for a demo, ask to be onboarded, both, or one then the other — folding them
+together loses which happened, which is the only thing the list is for. It
+needs its own table, its own status (`new → scheduled → done` / `no_show` /
+`rejected`), and its own staff queue.
+
 **Enquiry**
 
 ```
@@ -72,12 +90,16 @@ usually has a second thing to say.
 - `onboarding_requests` — business name, email (unique, lower-cased), mobile
   country + number, website url (nullable), status, assigned staff, created /
   updated, the enterprise it became (nullable FK).
+- `demo_requests` — name, email (unique, lower-cased), business name
+  (nullable), mobile country + number, note (nullable), status, assigned
+  staff, scheduled slot (nullable), created / updated.
 - `public_enquiries` — kind (enum), name, email, message, optional business
   name / role / link, status, assigned staff, created / updated.
 
 Both need:
 
-- A **unique index on lower(email)** for onboarding requests. That constraint
+- A **unique index on lower(email)** for onboarding requests and for demo
+  requests. That constraint
   is what makes `alreadyKnown` correct under concurrency — two submissions
   racing must not both insert. Do the dedupe with `ON CONFLICT … DO NOTHING`
   plus a re-read, not a read-then-write.
@@ -105,11 +127,14 @@ Enquiries are simpler: `new → handled` (+ `spam`).
 | Method | Path | Auth | Notes |
 |---|---|---|---|
 | POST | `/onboarding-requests` | **none** | public; idempotent by email |
+| POST | `/demo-requests` | **none** | public; idempotent by email |
 | POST | `/enquiries` | **none** | public |
 | GET | `/platform/onboarding-requests` | staff | filter by status, cursor paginated |
 | GET | `/platform/onboarding-requests/:refId` | staff | |
 | POST | `/platform/onboarding-requests/:refId/status` | staff | contacted / rejected |
 | POST | `/platform/onboarding-requests/:refId/convert` | staff | **creates the business** |
+| GET | `/platform/demo-requests` | staff | filter by status |
+| POST | `/platform/demo-requests/:refId/status` | staff | scheduled / done / no-show |
 | GET | `/platform/enquiries` | staff | filter by `kind` and status |
 | POST | `/platform/enquiries/:refId/status` | staff | |
 
@@ -175,8 +200,9 @@ A highlighted banner, on every staff screen, when any onboarding request is
 `new`. Counts come from the list endpoint; the banner links to the queue.
 
 It should be loud for `new` and silent otherwise — a banner that is always
-there stops being read. Separate the enquiry count from the onboarding count:
-they go to different people.
+there stops being read. Keep the three counts separate — onboarding requests,
+demo requests and enquiries go to different people, and one merged number
+tells none of them whether it is their turn.
 
 ### 3.2 New screens
 
@@ -186,6 +212,8 @@ they go to different people.
   not repeat rows.
 - **Request detail** — everything they sent, the status actions, and the
   convert action.
+- **`/pages/demos.html`** — the demo queue. Same shape as the onboarding
+  queue, different people acting on it.
 - **`/pages/enquiries.html`** — the same list for contact / help / careers,
   with a kind filter. One screen, not three.
 

@@ -176,14 +176,27 @@ export function renderFormPage({ title, lead, intro, aside, fields, actionText, 
 
   const host = el('div.formcard');
 
+  /*
+   * The words above the form are an INSTRUCTION — "tell us how to reach you".
+   * Once the thing is sent they are no longer true, and leaving them standing
+   * over a confirmation reads as though the form is still waiting. So they
+   * live in one node that the success state removes, rather than three nodes
+   * scattered through the column.
+   *
+   * The heading stays: it still says which page this is.
+   */
+  const lede = el('div.formlede', [
+    lead ? el('p.lead', lead) : null,
+    ...(intro || []).map((part) => (part instanceof Node ? part : el('p', part))),
+    aside || null,
+  ]);
+
   mount(document.body, [
     siteTopBar(),
     el('article.legal', [
       el('div.wrap', [
         el('h1', title),
-        lead ? el('p.lead', lead) : null,
-        ...(intro || []).map((part) => (part instanceof Node ? part : el('p', part))),
-        aside || null,
+        lede,
         host,
       ]),
     ]),
@@ -221,6 +234,7 @@ export function renderFormPage({ title, lead, intro, aside, fields, actionText, 
 
     try {
       const result = await onSubmit(values);
+      lede.remove();
       mount(host, success(result));
     } catch (err) {
       ask(err, values);
