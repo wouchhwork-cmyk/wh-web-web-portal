@@ -57,10 +57,16 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
                   line.since ? el('p', { text: `With you since ${day(line.since)}`, style: 'color:var(--ink-faint)' }) : null,
                 ].filter(Boolean)),
                 el('div.prodprice', [
-                  el('strong', money(line.total)),
+                  /* A free product prints "Free", not £0.00. The second
+                   * reads like a billing bug somebody will ring up about;
+                   * the first is a promise on an invoice they can hold us
+                   * to next year. */
+                  el('strong', line.total === 0 ? 'Free' : money(line.total)),
                   el('span', line.unit),
                 ]),
-                badge(...(line.active ? ['Active', 'good'] : ['Not switched on', 'warn'])),
+                badge(...(line.active
+                  ? (line.total === 0 ? ['Included, always', 'good'] : ['Active', 'good'])
+                  : ['Not switched on', 'warn'])),
               ])),
 
             /* Named separately so a zero-cost inclusion is never mistaken for

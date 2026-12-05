@@ -42,15 +42,42 @@ import { data, usingFixtures } from './data/index.js';
  *
  * Everything below People is housekeeping and sits below a rule.
  */
+/**
+ * The enterprise nav, in three groups.
+ *
+ * THE GROUPS ARE THE PRODUCT ARGUMENT, not tidying. Thirteen flat links is a
+ * list somebody scans once and then navigates by muscle memory, which means
+ * the screens at the bottom are never found. Three headings say what kind of
+ * question each screen answers:
+ *
+ *   WORK      something is waiting for you. Changes hourly. Every row is a
+ *             door, and the person who lives here opens the tab six times a
+ *             day.
+ *   MEASURE   nothing here needs you today. Changes weekly, compares
+ *             periods, and exists to be shown to somebody else.
+ *   SET UP    you touch it twice a year and need to find it instantly.
+ *
+ * Today and Dashboard being in different groups is the whole point: they are
+ * not duplicates, they have different readers and different clocks. Putting a
+ * weekly trend next to an urgent queue is how this category produces screens
+ * that are too slow to act on and too urgent to measure.
+ */
 export const ENTERPRISE_NAV = [
-  { href: 'app/today.html', text: 'Today', need: null, feature: null },
-  { href: 'app/signals.html', text: 'Signals', need: 'conversations.view', feature: null },
-  { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox' },
-  { href: 'app/people.html', text: 'People', need: 'customers.view', feature: null },
-  { href: 'app/connections.html', text: 'Connected accounts', need: 'connections.view', feature: null, rule: true },
-  { href: 'app/team.html', text: 'Team', need: ['employees.view', 'roles.view'], feature: null },
-  { href: 'app/billing.html', text: 'Billing', need: 'billing.view', feature: null },
-  { href: 'app/settings.html', text: 'Settings', need: 'enterprise.view', feature: null },
+  { href: 'app/today.html', text: 'Today', need: null, feature: null, group: 'Work' },
+  { href: 'app/signals.html', text: 'Signals', need: 'conversations.view', feature: null, group: 'Work' },
+  { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox', group: 'Work' },
+  { href: 'app/partnerships.html', text: 'Partnerships', need: 'conversations.view', feature: null, group: 'Work' },
+  { href: 'app/people.html', text: 'People', need: 'customers.view', feature: null, group: 'Work' },
+
+  { href: 'app/dashboard.html', text: 'Dashboard', need: 'conversations.view', feature: null, group: 'Measure' },
+  { href: 'app/account.html', text: 'Your account', need: 'connections.view', feature: null, group: 'Measure' },
+
+  { href: 'app/connections.html', text: 'Connected accounts', need: 'connections.view', feature: null, group: 'Set up' },
+  { href: 'app/alerts.html', text: 'Alerts and replies', need: 'conversations.view', feature: null, group: 'Set up' },
+  { href: 'app/team.html', text: 'Team', need: ['employees.view', 'roles.view'], feature: null, group: 'Set up' },
+  { href: 'app/audit.html', text: 'Activity log', need: 'enterprise.view', feature: null, group: 'Set up' },
+  { href: 'app/billing.html', text: 'Billing', need: 'billing.view', feature: null, group: 'Set up' },
+  { href: 'app/settings.html', text: 'Settings', need: 'enterprise.view', feature: null, group: 'Set up' },
 ];
 
 export const STAFF_NAV = [
@@ -291,14 +318,26 @@ export function renderShell({ portal, me, title, subtitle, actions, notices = fa
   /* The rule marks where the work stops and the housekeeping starts. Drawn
    * only when something is above AND below it, so a cut-down permission set
    * never leaves a line floating at the top of the nav. */
-  const nav = el('nav', items.flatMap((item, i) => [
-    item.rule && i > 0 && i < items.length ? el('hr.nav-rule') : null,
-    el('a', {
-      href: `/${item.href}`,
-      text: item.text,
-      'aria-current': item.href.endsWith(here) ? 'page' : null,
-    }),
-  ].filter(Boolean)));
+  let lastGroup = null;
+  const nav = el('nav', items.flatMap((item, i) => {
+    /* A heading only where the group actually changes, and never as the very
+     * first thing if a cut-down permission set left only one group — a lone
+     * heading over a lone link is noise. */
+    const heading = item.group && item.group !== lastGroup
+      && items.some((other) => other.group !== item.group)
+      ? el('span.nav-group', item.group)
+      : null;
+    lastGroup = item.group ?? lastGroup;
+    return [
+      heading,
+      item.rule && i > 0 && i < items.length ? el('hr.nav-rule') : null,
+      el('a', {
+        href: `/${item.href}`,
+        text: item.text,
+        'aria-current': item.href.endsWith(here) ? 'page' : null,
+      }),
+    ].filter(Boolean);
+  }));
 
   /*
    * The brand and the account live in ONE BAR ACROSS THE TOP, fixed on every

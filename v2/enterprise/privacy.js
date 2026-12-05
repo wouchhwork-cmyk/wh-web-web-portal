@@ -45,7 +45,7 @@ renderLegalPage({
         'The messages, comments and mentions themselves, with the time each was sent.',
         'The limited public profile the platform gives us: display name, avatar, whether the account is verified, whether it follows you, and follower count. The platform sometimes refuses these, and then we store nothing rather than a guess.',
         'Images, video and audio attached to a message, and a written description of each produced by an analysis provider.',
-        'What the assistant understood: the subjects a conversation raised, how each ended, and anything promised in a reply.',
+        'What we read: the subjects a conversation raised, how each one ended, and anything your team promised in a reply.',
       ),
       'We do not buy information about your customers, and we do not combine what we hold with information from anywhere else.',
     ],

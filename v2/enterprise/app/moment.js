@@ -20,8 +20,22 @@ import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, count, compact, columns, meter, loading, badge, stamp, time,
-  note, avatar, button, toast,
+  note, avatar, button, toast, form, input, confirmDialog, windowChip, select,
 } from '/shared/ui.js';
+
+/**
+ * The verdicts a person may give. `unclear` is on the list deliberately — a
+ * closing form that only offers "it worked" and "it did not" collects
+ * optimism, because the honest answer to most of these is that something
+ * else changed at the same time.
+ */
+const VERDICT = {
+  worked: { label: 'It worked', tone: 'good' },
+  moving: { label: 'Moving', tone: 'accent' },
+  did_not: { label: 'It did not work', tone: 'bad' },
+  unclear: { label: 'Could not tell', tone: null },
+  untouched: { label: 'Nothing done yet', tone: 'warn' },
+};
 
 const MOODS = [
   { key: 'happy', label: 'Happy', tone: 'good' },
@@ -37,7 +51,10 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
     return;
   }
 
-  await loading(host, () => data.signals.moment(refId), (moment) => {
+  await draw();
+
+  async function draw() {
+  await loading(host, () => data.moments.get(refId), (moment) => {
     document.title = `${moment.title} · Signals`;
     const lift = moment.baseline > 0 ? Math.round((moment.count / moment.baseline) * 10) / 10 : null;
     const driverReach = moment.drivers.reduce((sum, d) => sum + d.followerCount, 0);
@@ -68,6 +85,23 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
       card('How people felt about it', null, meter(MOODS.map((m) => ({ ...m, count: moment.mood[m.key] ?? 0 })))),
 
       /*
+       * THE LOOP. The half of this category that is missing everywhere, and
+       * the half that gets a tool renewed.
+       *
+       * The post-mortems on social listening all land in the same place:
+       * tools raise alarms and then "rarely provide guidance on what to do
+       * with the information", so after a month the reports go unread. A
+       * moment that is only ever a notification teaches people to stop
+       * looking at notifications.
+       *
+       * So this is a small case file. You say what was done, in a sentence,
+       * append-only. The before-and-after count is MEASURED; the verdict is a
+       * person's. Keeping both is the point — the numbers say what changed,
+       * the person says whether that was them.
+       */
+      outcomeCard(moment),
+
+      /*
        * The driver table is sorted by reach and shows the follower count as a
        * first-class column rather than a footnote. On the brigading moment,
        * reading down that column IS the finding.
@@ -92,6 +126,109 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
         : null,
     ].filter(Boolean));
   });
+  }
+
+  /** The case file: what was done, and whether it moved. */
+  function outcomeCard(moment) {
+    const r = moment.response;
+    const v = VERDICT[r?.verdict ?? 'untouched'] || VERDICT.unclear;
+    const closed = r?.state === 'closed';
+
+    return card(
+      closed ? 'What was done about it' : 'What are you doing about it?',
+      closed
+        ? 'Closed. Kept so the next person can see what was tried.'
+        : 'Record it in a sentence. It gets read back weeks later by somebody who was not in the room.',
+      el(`div.outcome.${r?.verdict ?? 'untouched'}`, [
+        el('div.outcome-head', [
+          badge(v.label, v.tone),
+          r && r.state !== 'open' ? el('span.hint', ['opened ', time(r.openedAt)]) : null,
+          closed ? el('span.hint', ['closed ', time(r.closedAt)]) : null,
+        ].filter(Boolean)),
+
+        /* Before and after, side by side. This is the line nobody else in
+         * this category can print. */
+        r
+          ? el('div.outcome-then', [
+              el('strong', count(r.countAtOpen)),
+              el('span.arrow', '\u2192'),
+              el('strong', count(r.countNow)),
+              el('span.hint', 'when it opened, and now'),
+            ])
+          : null,
+
+        r?.verdictLine ? el('p', r.verdictLine) : null,
+
+        r?.actions?.length
+          ? el('ul.actions', r.actions.map((a) => el('li', [
+              el('span.when', time(a.at)),
+              el('span', [a.what, el('span.who', a.by)]),
+            ])))
+          : el('p.hint', { style: 'margin:8px 0 0' },
+              'Nothing recorded yet. Even \u201Cdecided to do nothing\u201D is worth writing down \u2014 '
+              + 'it is the answer somebody will want in three weeks.'),
+
+        closed ? null : actionForm(moment, r),
+      ].filter(Boolean)),
+    );
+  }
+
+  function actionForm(moment, response) {
+    return el('div', { style: 'margin-top:14px' }, [
+      form([
+        el('div.row', [
+          input('what', {
+            placeholder: 'Chased the courier for every order from the 28th',
+            maxlength: 280, required: true, 'aria-label': 'What was done',
+          }),
+          el('button', { type: 'submit', text: 'Record it' }),
+        ]),
+      ], async (values, formNode) => {
+        try {
+          await data.moments.act(moment.refId, values.what);
+          toast('Recorded.');
+          formNode.reset();
+          void draw();
+        } catch (error) {
+          toast(error.message || 'That did not save.', 'bad');
+        }
+      }),
+
+      /* Closing is gated on having recorded something, in the API as well as
+       * here, because a moment closed with an empty record is exactly the
+       * unread report this screen exists to replace. */
+      response?.actions?.length
+        ? el('div.row', { style: 'margin-top:12px' }, button('Close this moment', () => close(moment), 'quiet'))
+        : null,
+    ].filter(Boolean));
+  }
+
+  async function close(moment) {
+    const picker = el('select', { 'aria-label': 'Did it work?' }, [
+      el('option', { value: 'worked', text: 'It worked' }),
+      el('option', { value: 'did_not', text: 'It did not work' }),
+      el('option', { value: 'unclear', text: 'Could not tell \u2014 other things changed too' }),
+    ]);
+    const ok = await confirmDialog({
+      title: `Close \u201C${moment.title}\u201D?`,
+      body: [
+        'It stops appearing as open and moves to the record on Today and the Dashboard.',
+        'Nothing is sent to anybody. The counts keep running either way.',
+        picker,
+      ],
+      confirmText: 'Close it',
+      cancelText: 'Leave it open',
+      tone: null,
+    });
+    if (!ok) return;
+    try {
+      await data.moments.close(moment.refId, { worked: picker.value });
+      toast('Closed.');
+      void draw();
+    } catch (error) {
+      toast(error.message || 'That did not go through.', 'bad');
+    }
+  }
 });
 
 function factTile(value, unit, why) {

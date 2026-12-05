@@ -1,0 +1,109 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>probe:running</title></head>
+<body><pre id="out">starting…</pre>
+<script type="module">
+import { data } from '/shared/data/index.js';
+
+const out = document.getElementById('out');
+const log = [];
+const say = (t) => { log.push(t); out.textContent = log.join('\n'); };
+
+const PAGES = [
+  'today', 'dashboard', 'signals', 'inbox', 'partnerships', 'people',
+  'account', 'connections', 'alerts', 'team', 'audit', 'billing',
+  'settings', 'help', 'profile', 'permissions',
+];
+const DEEP = [
+  'inbox.html?lane=abuse', 'inbox.html?lane=all&sort=window',
+  'inbox.html?lane=all&assigned=none', 'inbox.html?lane=opportunities',
+  'dashboard.html?period=28d', 'dashboard.html?period=90d',
+  'moment.html?m=mom-0001', 'moment.html?m=mom-0002', 'moment.html?m=mom-0003',
+  'person.html?p=cus-0101', 'partnerships.html',
+];
+
+async function signIn() {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'width:1280px;height:900px;border:0';
+  document.body.appendChild(frame);
+  frame.src = '/signin.html';
+  await new Promise((r) => { frame.onload = r; });
+  const d = frame.contentDocument;
+  const email = d.querySelector('input[name=email]');
+  if (!email) throw new Error('no email field on sign-in');
+  email.value = 'a@a.com';
+  d.querySelector('form').requestSubmit();
+  // wait for the password step, then for the redirect
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 120));
+    const pw = frame.contentDocument?.querySelector('input[name=password]');
+    if (pw) { pw.value = '1234'; frame.contentDocument.querySelector('form').requestSubmit(); break; }
+  }
+  for (let i = 0; i < 80; i++) {
+    await new Promise((r) => setTimeout(r, 120));
+    if (!frame.contentWindow.location.pathname.includes('signin')) break;
+  }
+  frame.remove();
+  return sessionStorage.getItem('wouchh.enterprise.session') ? 'signed in' : 'NOT signed in';
+}
+
+async function visit(path) {
+  const url = path.includes('.html') ? `/app/${path}` : `/app/${path}.html`;
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'width:1280px;height:900px;border:0';
+  document.body.appendChild(frame);
+  const errors = [];
+  frame.src = url;
+  // Attach as early as possible so a module-eval error is caught.
+  const hook = setInterval(() => {
+    try {
+      const w = frame.contentWindow;
+      if (w && !w.__hooked) {
+        w.__hooked = true;
+        w.addEventListener('error', (e) => errors.push(String(e.message || e.error)));
+        w.addEventListener('unhandledrejection', (e) => errors.push('rejection: ' + String(e.reason)));
+      }
+    } catch { /* cross-doc during nav */ }
+  }, 10);
+  await new Promise((r) => { frame.onload = r; setTimeout(r, 6000); });
+  await new Promise((r) => setTimeout(r, 1400));
+  clearInterval(hook);
+
+  const doc = frame.contentDocument;
+  const where = doc?.location?.pathname || '?';
+  if (where.includes('signin')) { frame.remove(); return `${url}  BOUNCED to sign-in`; }
+
+  const main = doc?.querySelector('main') || doc?.body;
+  const text = (main?.textContent || '').trim();
+  /* `.note.failed` is a screen that crashed; `.note.bad` is a screen calmly
+     reporting bad news, which is most of this product and not a defect. */
+  const bad = [...(doc?.querySelectorAll('.note.failed') || [])].map((n) => n.textContent.trim());
+  const empty = text.length < 120;
+  const spinner = !!doc?.querySelector('.loading, .spinner');
+  frame.remove();
+
+  const problems = [];
+  if (errors.length) problems.push('JS: ' + errors.join(' | '));
+  if (empty) problems.push(`thin (${text.length} chars)`);
+  if (spinner) problems.push('still loading');
+  if (bad.length) problems.push('CRASHED: ' + bad.join(' | '));
+  return `${problems.length ? 'FAIL' : 'ok  '} ${url}${problems.length ? '  ' + problems.join('; ') : ''}`;
+}
+
+(async () => {
+  try {
+    say(await signIn());
+    let fails = 0;
+    for (const p of [...PAGES, ...DEEP]) {
+      const line = await visit(p);
+      if (line.startsWith('FAIL') || line.includes('BOUNCED')) fails++;
+      say(line);
+    }
+    say(`\nDONE — ${fails} problem(s)`);
+    document.title = fails ? `probe:FAIL:${fails}` : 'probe:PASS';
+  } catch (e) {
+    say('PROBE CRASHED: ' + (e.stack || e.message));
+    document.title = 'probe:CRASH';
+  }
+})();
+</script>
+</body></html>

@@ -182,8 +182,8 @@ export const NOTIFICATIONS = {
       refId: 'ntf-0002',
       tone: 'warn',
       toneLabel: 'Needs you',
-      title: 'Two threads are waiting on a person',
-      body: 'The assistant stepped back and asked for a colleague.',
+      title: 'Two threads have nobody on them',
+      body: 'Nobody has replied, and nobody\u2019s name is against them.',
       action: { href: '/app/inbox.html', text: 'Open the inbox' },
       dismissible: true,
       at: ago(22),
@@ -570,6 +570,33 @@ export const PRODUCTS = [
     features: ['inbox', 'assistant', 'understanding', 'media_analysis'],
     since: '2026-09-01',
   },
+  /**
+   * THE KEYRING — free, and free on purpose.
+   *
+   * Three reasons it is given away rather than sold, in the order they
+   * matter commercially:
+   *
+   *   1. It costs us nothing. It is not a module bolted on; it is how the
+   *      product is built. Charging for it would be charging for our own
+   *      architecture.
+   *   2. It removes the objection that stops the sale. The reason a brand
+   *      will not connect its Instagram is that connecting it has always
+   *      meant handing the password to six people. Answering that for free
+   *      is cheaper than answering it in a procurement call.
+   *   3. Everybody else charges per seat — the market runs roughly $79 to
+   *      $399 a seat a month — so brands ration access and the people who
+   *      most need to see a thread are the ones not given a login. We charge
+   *      for the reading, not the readers. Add the whole marketing team.
+   */
+  {
+    key: 'the-keyring',
+    name: 'The Keyring',
+    line: 'Keys, not passwords. Your team never holds your Instagram login.',
+    features: ['employees', 'roles', 'audit'],
+    since: '2026-09-01',
+    free: true,
+    freeLine: 'Free with The Eye, always. Not a trial, not a tier.',
+  },
   { key: 'crm', name: 'CRM', line: 'The customer, kept — not just the thread they are in.', features: null, since: null },
   { key: 'helpdesk', name: 'Helpdesk', line: 'Tickets for the things a conversation turns into.', features: null, since: null },
   { key: 'interactions', name: 'Interactions', line: 'Everything said about you, not only what was said to you.', features: null, since: null },
@@ -596,6 +623,10 @@ export const BILLING = {
   nextInvoiceOn: '2027-01-01',
   lines: [
     { productKey: 'the-eye', unit: 'per month', amount: 249, quantity: 1 },
+    /* Billed at zero rather than hidden. A line that says £0 is a promise
+     * somebody can hold us to next year; a product left off the invoice is a
+     * product that can quietly start costing money. */
+    { productKey: 'the-keyring', unit: 'free, always', amount: 0, quantity: 1 },
   ],
   /* Usage that is billed but is not a product: named so it cannot be mistaken
    * for one on the screen. */

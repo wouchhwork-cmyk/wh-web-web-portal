@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>shot</title></head><body>
+<script type="module">
+const to = new URL(location.href).searchParams.get('to') || '/app/today.html';
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const f=document.createElement('iframe'); f.style.cssText='width:1px;height:1px;border:0;position:absolute;left:-9999px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+f.remove();
+location.href = to;
+</script></body></html>

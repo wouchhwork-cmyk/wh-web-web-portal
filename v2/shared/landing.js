@@ -39,6 +39,18 @@ const PRODUCTS = [
     line: 'Look past the interaction, into the feeling underneath it.',
     actions: [{ href: '/demo.html', text: 'Book a free demo', kind: 'solid' }],
   },
+  /*
+   * Second, not first, and never on its own. The Keyring answers the
+   * objection — "I am not giving six people my Instagram password" — and an
+   * objection is only worth answering once somebody wants the thing it is
+   * blocking. Leading with it would sell access control to people who have
+   * not yet been told what they would be accessing.
+   */
+  {
+    name: 'The Keyring',
+    line: 'Keys, not passwords. Your team never holds your login.',
+    actions: [{ href: '/products.html', text: 'Free with The Eye', kind: 'line' }],
+  },
 ];
 
 /*

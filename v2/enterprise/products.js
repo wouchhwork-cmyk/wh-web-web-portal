@@ -76,6 +76,55 @@ mount(document.body, [
     ]),
   ]),
 
+  /*
+   * THE KEYRING, SOLD AS A REASON TO SAY YES RATHER THAN A FEATURE LIST.
+   *
+   * The objection this answers is the first one every brand raises and the
+   * last one any vendor addresses: connecting an Instagram account has always
+   * meant giving the password to whoever answers the DMs. Everything else on
+   * this page is worth nothing to somebody who will not connect the account.
+   *
+   * Priced at nothing, and the page says WHY it is free, because a free thing
+   * with no stated reason reads as a trial that will end.
+   */
+  el('section.band', [
+    el('div.wrap', [
+      el('p.eyebrow', 'Included, free, always'),
+      el('h2', { style: 'font-size:30px;margin:0 0 8px;letter-spacing:-0.02em' }, 'The Keyring'),
+      el('p.pcard-line', { style: 'max-width:28ch;font-size:22px;margin:0 0 20px' },
+        'Keys, not passwords.'),
+      el('p', { style: 'max-width:62ch;margin:0 0 26px;line-height:1.7;color:var(--ink-soft)' },
+        'Connecting a social account has always meant handing the login to everybody who answers '
+        + 'the messages. The Keyring ends that. You connect the account once; your team gets keys. '
+        + 'Each key opens exactly what that person needs and nothing else, and you can take one '
+        + 'back without disturbing anybody.'),
+      el('div.three', [
+        el('div', [
+          el('h3', 'Nobody holds the password'),
+          el('p', 'Not your team, and not us. Replies go out on the connection\u2019s own token. '
+            + 'There is no shared login to leak, rotate, or take with somebody when they leave.'),
+        ]),
+        el('div', [
+          el('h3', 'A key per surface, not per account'),
+          el('p', 'Comments, direct messages and mentions are separate keys. Somebody can answer '
+            + 'every comment on a post and never see a private message \u2014 which is the arrangement '
+            + 'most marketing teams actually want and almost none of them can have.'),
+        ]),
+        el('div', [
+          el('h3', 'Every public word has a name on it'),
+          el('p', 'An append-only log of who said what as the brand, who hid what, and who was '
+            + 'given which key. Nothing in it can be edited or deleted, by anybody, including us.'),
+        ]),
+      ]),
+      el('p', { style: 'max-width:62ch;margin:26px 0 0;line-height:1.7;color:var(--ink-soft)' },
+        'It costs nothing, and it is worth saying why: it is not a module we bolted on, it is how '
+        + 'the product is built, so charging for it would be charging you for our own architecture. '
+        + 'The rest of this industry sells access by the seat, which is how brands end up rationing '
+        + 'logins and the person who most needs to see a thread is the one without one. '
+        + 'We charge for the reading, not the readers \u2014 so add the whole team.'),
+    ]),
+  ]),
+
   el('section.band', [
     el('div.wrap', [
       el('p.eyebrow', 'What it reads'),
@@ -107,9 +156,9 @@ mount(document.body, [
             + 'thing in the same breath as the first.'),
         ]),
         el('div', [
-          el('h3', 'It hands over'),
-          el('p', 'When a conversation needs a person, it says so and marks the thread. Nothing '
-            + 'clears that flag on its own — somebody decides it is handled.'),
+          el('h3', 'It never speaks for you'),
+          el('p', 'Nothing here replies to anybody. It reads, sorts and ranks, and your team '
+            + 'writes every word that leaves — from this portal, with a name against it.'),
         ]),
       ]),
     ]),

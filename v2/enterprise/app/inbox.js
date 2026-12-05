@@ -22,19 +22,38 @@
  *     a reply at all. A box that takes text and then answers 409 is worse
  *     than a disabled one that says why.
  *   - `canModerateComments` — hide and delete exist only on our own media.
- *   - the assistant switches on the customer, not the thread.
+ *   - the reading is per customer, not per thread.
  */
 import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, table, badge, time, stamp, label, loading, button, note, toast, select,
   compact, count, avatar, confirmDialog,
+  windowChip, hours,
 } from '/shared/ui.js';
 
 const SORTS = [
   { value: 'reach', text: 'Furthest reach first' },
+  /*
+   * NOT THE SAME AS "waiting longest". Waiting-longest puts the already-lost
+   * at the top; this puts the about-to-be-lost there, which is the only one
+   * of the two anybody can still do something about.
+   */
+  { value: 'window', text: 'Closing soonest first' },
   { value: 'waiting', text: 'Waiting longest first' },
   { value: 'newest', text: 'Newest first' },
+];
+
+/**
+ * The moderation verbs, with what each one actually does to a real person on
+ * the other end. Said in the confirm dialog, because "Hide" and "Block" look
+ * equally harmless as two buttons side by side and are not.
+ */
+const MODERATION = [
+  { key: 'hide', label: 'Hide', line: 'Hidden from everyone except the person who wrote it. They are not told, which is what stops it escalating.' },
+  { key: 'delete', label: 'Delete', line: 'Removed completely. Ours to delete only because it sits on our own post.' },
+  { key: 'block', label: 'Block', line: 'They cannot comment on your posts or message you again.' },
+  { key: 'report', label: 'Report', line: 'Sent to Meta. What they do about it is theirs, and we cannot promise anything.' },
 ];
 
 const MOOD_TONE = { happy: 'good', unhappy: 'bad', neutral: 'flat', unclear: 'unknown' };
@@ -49,6 +68,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
       sort: param('sort') || 'reach',
       mood: param('mood') || null,
       unansweredOnly: param('unanswered') === 'true',
+      assigned: param('assigned') || null,
     };
     let selected = param('c');
     /* Held across redraws so a tick survives a sort change — otherwise
@@ -114,7 +134,21 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
             ? note('warn', `${compact(result.reachAtStake)} followers are waiting on a reply in this lane.`)
             : null,
 
-          el('div.row.listcontrols', [sortControl(), moodControl(), unansweredControl()]),
+          /*
+           * THE DEADLINE, SAID IN THE VIEW IT APPLIES TO. Instagram stops
+           * accepting a reply 24 hours after the customer's last message, so
+           * a slow queue does not just read badly — part of it becomes
+           * literally unanswerable while somebody is looking at it.
+           */
+          result.closing > 0
+            ? note('warn', `${result.closing} of these close within hours. After that Instagram will not accept a reply.`)
+            : null,
+          result.closed > 0
+            ? note('bad', `${result.closed} can no longer be messaged \u2014 the window shut. `
+                + 'A public comment can still be answered under the post; a direct message cannot be reopened from this side.')
+            : null,
+
+          el('div.row.listcontrols', [sortControl(), moodControl(), unansweredControl(), ownerControl()]),
 
           showing === 0
             ? el('p.empty', 'Nothing here matches.')
@@ -171,6 +205,9 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                 ])
               : null,
             c.reading?.trajectory === 'escalating' ? badge('escalating', 'bad') : null,
+            /* On the row rather than only in the thread, because the decision
+             * it changes — open this one next — is made in the list. */
+            windowChip(c.window),
             el('span.hint', label(c.conversationKind)),
             c.assignedTo
               ? el('span.hint', `→ ${c.assignedTo.name}`)
@@ -235,6 +272,9 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
 
       return [
         el('strong', `${picked.size} selected`),
+        /* In the abuse lane the useful verb is almost never "assign" — it is
+         * "make this stop". Assigning stays available underneath. */
+        moderationControls(),
         who,
         button('Assign', async () => {
           if (!who.value) {
@@ -290,6 +330,68 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
 
     /* The view lives in the URL so it can be linked to from a brief line, and
      * so the back button means what somebody expects it to mean. */
+    /**
+     * Owned or not.
+     *
+     * A separate question from "answered or not", and the more useful one:
+     * a thread somebody is working on is fine, a thread with nobody's name
+     * against it is the one that falls through a team of six.
+     */
+    function ownerControl() {
+      const node = select('assigned', [
+        { value: '', text: 'Anyone or nobody' },
+        { value: 'none', text: 'Nobody owns it' },
+        { value: 'any', text: 'Somebody owns it' },
+      ], view.assigned || '');
+      node.setAttribute('aria-label', 'Filter by owner');
+      node.onchange = () => { view.assigned = node.value || null; push(); void drawList(); };
+      return node;
+    }
+
+    /**
+     * MODERATION, WHICH ONLY EXISTS ONCE YOU GIVE PEOPLE THE VERBS.
+     *
+     * Surfacing abuse and offering nothing to do about it is showing somebody
+     * a fire and no extinguisher — and it is the part of this job that
+     * actually damages people; the practitioner accounts of social work all
+     * describe the same "daily barrage of vitriol" with no way to end it.
+     *
+     * Every verb here is one Meta's API really takes, so none of it is a
+     * promise we cannot keep: hide, delete, block and report. Hiding is first
+     * and is the quietest — the comment vanishes for everyone but its author,
+     * who is never told, which is the one that de-escalates instead of
+     * feeding it.
+     */
+    function moderationControls() {
+      if (view.lane !== 'abuse' || picked.size === 0) return null;
+      const buttons = MODERATION.map((verb) =>
+        button(verb.label, () => moderate(verb), verb.key === 'hide' ? '' : 'quiet'));
+      return el('div.row', { style: 'gap:8px;flex-wrap:wrap' }, buttons);
+    }
+
+    async function moderate(verb) {
+      const refIds = [...picked];
+      const ok = await confirmDialog({
+        title: `${verb.label} ${refIds.length} ${refIds.length === 1 ? 'comment' : 'comments'}?`,
+        body: [
+          verb.line,
+          'It happens on Instagram, now, and your name goes on it in the activity log.',
+          verb.key === 'delete' ? 'Deleting cannot be undone, by us or by you.' : null,
+        ].filter(Boolean),
+        confirmText: verb.label,
+        cancelText: 'Leave them',
+      });
+      if (!ok) return;
+      try {
+        const result = await data.moderation.act(refIds, verb.key);
+        toast(`${verb.label}: ${result.changed}.`);
+        picked.clear();
+        void drawList();
+      } catch (error) {
+        toast(error.message || 'That did not go through.', 'bad');
+      }
+    }
+
     function push() {
       const url = new URL(location.href);
       url.search = '';
@@ -297,6 +399,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
       url.searchParams.set('sort', view.sort);
       if (view.mood) url.searchParams.set('mood', view.mood);
       if (view.unansweredOnly) url.searchParams.set('unanswered', 'true');
+      if (view.assigned) url.searchParams.set('assigned', view.assigned);
       if (selected) url.searchParams.set('c', selected);
       history.replaceState(null, '', url);
     }
@@ -312,7 +415,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
       }, ({ thread, topics, goals }) => {
         const c = thread.conversation;
         const customer = c.customer || {};
-        const assistant = customer.assistant;
+        const flagged = customer.flagged;
 
         mount(threadHost, [
           card(
@@ -330,11 +433,11 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                   : null,
               ].filter(Boolean)),
 
-              assistant?.needsHuman
-                ? note('warn', `A person was asked for: ${assistant.needsHumanReason || 'no reason given'}`
-                    + (assistant.settledSince ? ` — since then "${assistant.settledSince.subject}" was closed, worth checking.` : ''))
+              flagged?.needsPerson
+                ? note('warn', `Put in front of a person: ${flagged.reason || 'no reason recorded'}`
+                    + (flagged.seenBefore ? ` — and "${flagged.seenBefore.subject}" came up before, worth reading first.` : ''))
                 : null,
-              assistant?.paused ? note('warn', `The assistant is quiet here until ${stamp(assistant.resumesAt)}.`) : null,
+
 
               c.mentionContext?.post
                 ? note('good', `Mentioned under ${c.mentionContext.post.authorName || 'someone'}'s post: "${c.mentionContext.post.caption || 'no caption'}"`
@@ -348,7 +451,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
             ].filter(Boolean),
           ),
 
-          card('What the assistant understood', 'Topics it opened, and how they ended.',
+          card('What we read in this thread', 'The subjects it raised, and where each one got to.',
             table(
               [
                 { head: 'Subject', cell: (t) => t.subject },
@@ -439,7 +542,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
 
 /* Lane copy, so the list header says what the tab's tooltip did. */
 const LANE_COPY = {
-  needs_you: { name: 'Needs you', line: 'The assistant stopped and asked for a person.' },
+  needs_you: { name: 'Needs you', line: 'Nobody has replied to these yet, and somebody should.' },
   opportunities: { name: 'Opportunities', line: 'Collaborations, press and anything that reads like money.' },
   complaints: { name: 'Complaints', line: 'Something went wrong for them. Grouped so you fix it once.' },
   abuse: { name: 'Abuse', line: 'Kept apart on purpose. Nothing here shows up in any other lane.' },

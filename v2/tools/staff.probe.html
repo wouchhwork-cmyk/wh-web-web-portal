@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><title>p3:running</title></head><body><pre id="out">…</pre>
+<script type="module">
+const out=document.getElementById('out');const log=[];const say=t=>{log.push(t);out.textContent=log.join('\n')};
+let fails=0;const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const PUBLIC=['/index.html','/app/overview.html','/app/businesses.html','/app/ai-credentials.html','/app/platform-ai.html','/app/model-health.html','/app/rate-limits.html','/app/staff.html','/app/permissions.html','/app/profile.html'];
+async function visit(u){const f=document.createElement('iframe');f.style.cssText='width:1280px;height:900px;border:0';document.body.appendChild(f);
+ const errs=[];f.src=u;const h=setInterval(()=>{try{const w=f.contentWindow;if(w&&!w.__h){w.__h=1;w.addEventListener('error',e=>errs.push(String(e.message)));w.addEventListener('unhandledrejection',e=>errs.push('rej:'+e.reason))}}catch{}},10);
+ await new Promise(r=>{f.onload=r;setTimeout(r,6000)});await sleep(1100);clearInterval(h);
+ const d=f.contentDocument;const txt=(d?.body?.textContent||'').trim();
+ const crashed=[...(d?.querySelectorAll('.note.failed')||[])].map(n=>n.textContent.trim());
+ f.remove();const p=[];if(errs.length)p.push('JS: '+errs.join('|'));if(txt.length<150)p.push('thin '+txt.length);if(crashed.length)p.push('CRASHED '+crashed.join('|'));
+ if(p.length)fails++;return `${p.length?'FAIL':'ok  '} ${u}${p.length?'  '+p.join('; '):''}`}
+(async()=>{for(const u of PUBLIC)say(await visit(u));say(`\nDONE — ${fails}`);document.title=fails?`p3:FAIL:${fails}`:'p3:PASS'})();
+</script></body></html>

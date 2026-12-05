@@ -13,6 +13,8 @@
  *
  * The tag string carries classes so call sites read like the markup they make.
  */
+import { CONFIG } from './config.js';
+
 export function el(spec, attrs, children) {
   const [tag, ...classes] = String(spec).split('.');
   const node = document.createElement(tag || 'div');
@@ -306,7 +308,18 @@ export async function loading(host, work, render) {
   try {
     render(await work());
   } catch (err) {
-    mount(host, note('bad', err?.message || 'Something went wrong.'));
+    /*
+     * MARKED AS A FAILURE, not merely coloured red.
+     *
+     * A screen that crashed and a screen calmly reporting bad news were
+     * rendering as the same element, which makes them indistinguishable to
+     * somebody skimming and to anything checking the page automatically. One
+     * of them needs an engineer and the other does not.
+     */
+    const failure = note('bad', err?.message || 'Something went wrong.');
+    failure.classList.add('failed');
+    failure.setAttribute('role', 'alert');
+    mount(host, failure);
     console.error(err);
   }
 }
@@ -495,4 +508,138 @@ export function avatar(handle, displayName) {
     .map((word) => word[0].toUpperCase())
     .join('') || '?';
   return el('span.avatar', { 'aria-hidden': 'true' }, initials);
+}
+
+/**
+ * Money, formatted from config rather than a hardcoded symbol.
+ *
+ * `null` is "we do not know what this is worth", which is a real and common
+ * answer on a partnerships pipeline — press coverage has no number — and is
+ * printed as words rather than as £0, because zero is a different claim.
+ */
+export function money(amount, currency = CONFIG.currency, { unknown = 'Not valued' } = {}) {
+  if (amount === null || amount === undefined) return unknown;
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return unknown;
+  if (Math.abs(n) >= 1000) return `${currency.symbol}${compact(n)}`;
+  return `${currency.symbol}${n.toLocaleString(currency.locale)}`;
+}
+
+/** A share, as a whole number of per cent. Never "0.8200000001%". */
+export function pct(value, { digits = 0 } = {}) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+  return `${(Number(value) * 100).toFixed(digits)}%`;
+}
+
+/** Hours, said the way a person would say them. */
+export function hours(n) {
+  if (n === null || n === undefined) return '—';
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '—';
+  if (Math.abs(v) < 1) return `${Math.max(1, Math.round(Math.abs(v) * 60))} min`;
+  if (Math.abs(v) < 48) return `${Math.round(Math.abs(v))}h`;
+  return `${Math.round(Math.abs(v) / 24)} days`;
+}
+
+/**
+ * The reply window, as a chip.
+ *
+ * SAYS THE CONSEQUENCE, NOT THE STATE. "closed" is jargon for a thing with a
+ * real meaning — the send button will not work — and a chip that only carries
+ * a colour leaves somebody to find that out by trying. Each state also says
+ * what you can still do, because the answer is never "nothing".
+ */
+export function windowChip(w) {
+  if (!w || !w.applies) return null;
+  if (w.state === 'closed') {
+    return el('span.wchip.bad', { title: w.fallback }, [el('span.wdot'), 'Cannot reply']);
+  }
+  if (w.state === 'closing') {
+    return el('span.wchip.warn', { title: `Instagram stops accepting a reply here in ${hours(w.hoursLeft)}.` },
+      [el('span.wdot'), `${hours(w.hoursLeft)} left`]);
+  }
+  return el('span.wchip.flat', { title: `About ${hours(w.hoursLeft)} of reply window left.` },
+    [el('span.wdot'), `${hours(w.hoursLeft)} left`]);
+}
+
+/**
+ * A line chart, for the one comparison that matters on the Dashboard:
+ * what arrived against what was answered.
+ *
+ * Two series, so a legend is not optional — identity by colour alone is
+ * identity some readers do not get. The axis starts at zero because the whole
+ * point is the SIZE of the gap, and a cropped axis flatters it. Drawn as SVG
+ * rather than divs because a line is a line.
+ */
+export function lineChart(series, { days = [], unit = '' } = {}) {
+  const W = 840;
+  const H = 200;
+  const PAD = { top: 12, right: 12, bottom: 26, left: 44 };
+  const plotW = W - PAD.left - PAD.right;
+  const plotH = H - PAD.top - PAD.bottom;
+  const n = Math.max(...series.map((s) => s.values.length), 1);
+  const max = Math.max(1, ...series.flatMap((s) => s.values));
+  /* A round ceiling, so the top gridline is a number somebody would say. */
+  const step = Math.pow(10, Math.floor(Math.log10(max)));
+  const top = Math.ceil(max / step) * step;
+
+  const x = (i) => PAD.left + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
+  const y = (v) => PAD.top + plotH - (v / top) * plotH;
+
+  const svg = (tag, attrs, kids = []) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));
+    for (const kid of kids) node.appendChild(kid);
+    return node;
+  };
+
+  const root = svg('svg', {
+    viewBox: `0 0 ${W} ${H}`, class: 'linechart', role: 'img',
+    'aria-label': `${series.map((s) => s.label).join(' against ')}${unit ? `, in ${unit}` : ''}`,
+  });
+
+  /* Gridlines and the zero line, recessive on purpose. */
+  for (const frac of [0, 0.5, 1]) {
+    const yy = PAD.top + plotH * frac;
+    root.appendChild(svg('line', { x1: PAD.left, x2: W - PAD.right, y1: yy, y2: yy, class: 'lc-grid' }));
+    root.appendChild(svg('text', { x: PAD.left - 8, y: yy + 4, class: 'lc-ylab', 'text-anchor': 'end' }));
+    root.lastChild.textContent = compact(Math.round(top * (1 - frac)));
+  }
+
+  for (const s of series) {
+    const d = s.values.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    if (s.fill) {
+      root.appendChild(svg('path', {
+        d: `${d} L${x(s.values.length - 1).toFixed(1)},${(PAD.top + plotH).toFixed(1)} L${x(0).toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`,
+        class: `lc-area ${s.tone}`,
+      }));
+    }
+    root.appendChild(svg('path', { d, class: `lc-line ${s.tone}`, fill: 'none' }));
+    /* One marker, at the end, rather than a dot on every point: forty dots
+     * is texture, not information. */
+    const last = s.values.length - 1;
+    root.appendChild(svg('circle', { cx: x(last), cy: y(s.values[last]), r: 5, class: `lc-dot ${s.tone}` }));
+  }
+
+  if (days.length) {
+    for (const i of [0, Math.floor((n - 1) / 2), n - 1]) {
+      const node = svg('text', { x: x(i), y: H - 6, class: 'lc-xlab', 'text-anchor': i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle' });
+      node.textContent = dayLabel(days[i]);
+      root.appendChild(node);
+    }
+  }
+
+  return el('div.chartwrap', [
+    root,
+    /*
+     * The legend totals are EXACT, not compacted. They sit directly under a
+     * tile printing the same figure in full, and "3.2k" beside "3,184" reads
+     * as two different numbers to anybody glancing. Compacting is for axes,
+     * where space is genuinely short and nothing else states the figure.
+     */
+    el('div.legend', series.map((s) => el('span.legend-item', [
+      el(`span.legend-swatch.${s.tone}`), s.label,
+      el('strong', count(s.values.reduce((a, b) => a + b, 0))),
+    ]))),
+  ]);
 }

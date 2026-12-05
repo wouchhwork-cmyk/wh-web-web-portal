@@ -36,6 +36,16 @@ const findConversation = (refId) =>
  */
 const INBOX_SORTS = {
   reach: (a, b) => (b.customer?.followerCount ?? 0) - (a.customer?.followerCount ?? 0),
+  /*
+   * SOONEST TO BE UNANSWERABLE FIRST, and the ones already past it last
+   * rather than first — a closed window is a loss to review, not work to do,
+   * and putting it at the top of a queue wastes the hour somebody has.
+   */
+  window: (a, b) => {
+    const rank = (c) => (c.window?.state === 'closed' ? 2 : c.window?.applies ? 0 : 1);
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    return (a.window?.hoursLeft ?? Infinity) - (b.window?.hoursLeft ?? Infinity);
+  },
   newest: (a, b) => new Date(b.lastMessageAt ?? 0) - new Date(a.lastMessageAt ?? 0),
   waiting: (a, b) => new Date(a.waitingSince ?? a.lastMessageAt ?? 0) - new Date(b.waitingSince ?? b.lastMessageAt ?? 0),
 };
@@ -60,6 +70,102 @@ const totalMood = () =>
  * product's argument: a sample ordered by time buries the account whose
  * opinion travels furthest under forty people saying good morning.
  */
+/**
+ * The window, summarised.
+ *
+ * Recomputed on every call rather than read off a stored field, because the
+ * only thing that changes it is the clock. A cached "closing soon" is wrong
+ * within the hour and wrong in the direction that loses somebody a reply.
+ */
+function windowSummary() {
+  const rows = state.eyeConversations.map((c) => ({ c, w: F.windowFor(c) }));
+  const closing = rows.filter((r) => r.w.state === 'closing');
+  const closed = rows.filter((r) => r.w.state === 'closed');
+  const reach = (list) => list.reduce((sum, r) => sum + (r.c.customer?.followerCount ?? 0), 0);
+  return {
+    closingCount: closing.length,
+    closingReach: reach(closing),
+    /* The soonest one, because "2 closing" is a fact and "2.2M, soonest in
+     * two hours" is a decision. */
+    soonestHours: closing.length ? Math.min(...closing.map((r) => r.w.hoursLeft)) : null,
+    closedCount: closed.length,
+    closedReach: reach(closed),
+    dmHours: F.WINDOW.dmHours,
+  };
+}
+
+/** Threads with nobody's name on them — not unanswered, UNOWNED. */
+function unowned() {
+  const rows = state.eyeConversations.filter(
+    (c) => !c.assignedTo && c.status === 'open' && c.lane !== 'praise' && c.lane !== 'abuse');
+  return {
+    count: rows.length,
+    reach: rows.reduce((sum, c) => sum + (c.customer?.followerCount ?? 0), 0),
+  };
+}
+
+/**
+ * Write a line to the audit log.
+ *
+ * `asBrand` defaults to false and must be asked for, because the rows where
+ * somebody spoke to the outside world in the brand's voice are a different
+ * class of event from somebody reading a page, and conflating them makes the
+ * log useless to the only people who ever need it.
+ */
+function recordAudit(what, target, { asBrand = false, detail = null } = {}) {
+  state.audit.unshift({
+    refId: `aud-${Math.random().toString(36).slice(2, 7)}`,
+    at: new Date().toISOString(),
+    who: F.ME.enterprise.person.name,
+    what, target: target ?? null, asBrand, detail,
+  });
+}
+
+function pipelineTotals() {
+  const open = state.partnerships.filter((p) => p.stage !== 'declined' && p.stage !== 'agreed');
+  return {
+    stages: F.PIPELINE.map((stage) => ({
+      ...stage,
+      count: state.partnerships.filter((p) => p.stage === stage.key).length,
+      value: state.partnerships.filter((p) => p.stage === stage.key)
+        .reduce((sum, p) => sum + (p.value ?? 0), 0),
+    })),
+    openCount: open.length,
+    openValue: open.reduce((sum, p) => sum + (p.value ?? 0), 0),
+    unowned: state.partnerships.filter((p) => !p.owner && p.stage !== 'declined').length,
+    currency: CONFIG.currency,
+  };
+}
+
+/**
+ * The four numbers at the top of Today.
+ *
+ * EVERY ONE OF THEM IS A DECISION, NOT A WORKLOAD. "28 threads need a person"
+ * was the first draft and it was dead weight: it restates what the inbox
+ * already says and asks nobody for anything. A number earns the top of this
+ * screen only if somebody would do something different for having read it —
+ * a deadline, an owner missing, money sitting still, or a question going
+ * unanswered at scale.
+ */
+function headline() {
+  const windows = windowSummary();
+  const own = unowned();
+  const pipeline = pipelineTotals();
+  const topQuestion = [...F.UNANSWERED].sort((a, b) => b.count - a.count)[0];
+  return {
+    windows,
+    unowned: own,
+    pipelineValue: pipeline.openValue,
+    pipelineCount: pipeline.openCount,
+    currency: CONFIG.currency,
+    topQuestion: { key: topQuestion.key, label: topQuestion.label, count: topQuestion.count, reach: topQuestion.reach },
+    reachAtStake: F.VOLUME.reachAtStake,
+    longestWaitHours: F.VOLUME.longestWaitHours,
+    rising: F.SIGNALS.filter((signal) => signal.count > signal.previous * 1.5).length,
+    handled: F.VOLUME.handled,
+  };
+}
+
 const SORTS = {
   reach: (a, b) => (b.followerCount ?? 0) - (a.followerCount ?? 0),
   recent: (a, b) => new Date(b.lastSeenAt ?? 0) - new Date(a.lastSeenAt ?? 0),
@@ -173,6 +279,12 @@ const state = {
   eyeConversations: clone(F.EYE_CONVERSATIONS),
   audience: clone(F.AUDIENCE),
   billing: clone(F.BILLING),
+  responses: clone(F.RESPONSES),
+  partnerships: clone(F.PARTNERSHIPS),
+  alertRules: clone(F.ALERT_RULES),
+  savedReplies: clone(F.SAVED_REPLIES),
+  audit: clone(F.AUDIT),
+  moderationLog: clone(F.MODERATION_LOG),
 };
 
 export const source = {
@@ -630,13 +742,7 @@ export const source = {
       return clone({
         window: F.VOLUME.window,
         findings: F.BRIEF,
-        headline: {
-          needsYou: lanes.needs_you,
-          reachAtStake: F.VOLUME.reachAtStake,
-          handled: F.VOLUME.handled,
-          longestWaitHours: F.VOLUME.longestWaitHours,
-          rising: F.SIGNALS.filter((signal) => signal.count > signal.previous * 1.5).length,
-        },
+        headline: headline(),
         lanes: F.LANES.filter((lane) => lane.key !== 'all').map((lane) => ({
           ...lane,
           count: lanes[lane.key] ?? 0,
@@ -644,6 +750,47 @@ export const source = {
         })),
         mood: totalMood(),
         team: F.TEAM_LOAD,
+        /* The loop, on the first screen: what was done last week and
+         * whether it moved. A brief that only ever raises new alarms
+         * trains people to stop reading briefs. */
+        responses: state.responses
+          .filter((r) => r.state !== 'open')
+          .map((r) => ({ ...r, moment: F.MOMENTS.find((m) => m.refId === r.momentRefId) ?? null })),
+        questions: [...F.UNANSWERED].sort((a, b) => b.reach - a.reach).slice(0, 3),
+        windows: windowSummary(),
+      });
+    },
+
+    /**
+     * The Monday page. A period, its own previous period, and nothing that
+     * needs a person to act on it today.
+     */
+    async dashboard({ period = '7d' } = {}) {
+      await wait();
+      if (!F.PERIODS.some((p) => p.key === period)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a period we keep.', 422);
+      }
+      const d = F.DASHBOARD[period];
+      return clone({
+        period,
+        periods: F.PERIODS,
+        totals: d,
+        sla: F.SLA,
+        lanes: F.LANES.filter((l) => l.key !== 'all').map((lane) => ({
+          ...lane,
+          count: F.VOLUME.lanes[lane.key] ?? 0,
+          previous: F.VOLUME.previous[lane.key] ?? 0,
+          sla: F.SLA.lanes.find((l) => l.key === lane.key) ?? null,
+        })),
+        coverage: { ...F.COVERAGE, hoursSaved: F.COVERAGE.hoursSaved },
+        questions: [...F.UNANSWERED].sort((a, b) => b.count - a.count),
+        signals: [...F.SIGNALS].sort((a, b) => lift(b) - lift(a)).slice(0, 5),
+        team: F.TEAM_LOAD,
+        moodByDay: F.MOOD_BY_DAY,
+        pipeline: pipelineTotals(),
+        responses: state.responses.map((r) => ({
+          ...r, moment: F.MOMENTS.find((m) => m.refId === r.momentRefId) ?? null,
+        })),
       });
     },
   },
@@ -723,6 +870,301 @@ export const source = {
    * THE AUDIENCE. Ordered by reach by default — the one sort an inbox never
    * offered, and the only one that makes a sample worth reading.
    */
+  /**
+   * MOMENTS, AND THE LOOP THAT CLOSES THEM.
+   *
+   * A moment is a small case file, not a notification. You can say what you
+   * did about it and you can close it, and closing requires an answer to "did
+   * it work" that is measured rather than asserted. This is the half of the
+   * category that is missing everywhere, and it is the half that gets a tool
+   * renewed: a product that only ever raises its hand teaches people to stop
+   * looking at it.
+   */
+  moments: {
+    async get(refId) {
+      await wait();
+      const moment = F.MOMENTS.find((m) => m.refId === refId);
+      if (!moment) throw notFound('MOMENT');
+      const response = state.responses.find((r) => r.momentRefId === refId) ?? null;
+      return clone({
+        ...moment,
+        response,
+        sample: moment.sample
+          .map((id) => state.eyeConversations.find((c) => c.refId === id))
+          .filter(Boolean)
+          .map((c) => ({ ...c, window: F.windowFor(c) })),
+      });
+    },
+
+    /** Record something a person did. Append-only: nothing here is editable. */
+    async act(refId, what) {
+      await wait();
+      const text = String(what ?? '').trim();
+      if (!text) throw new FixtureError('VALIDATION_FAILED', 'Say what was done.', 422);
+      if (text.length > 280) {
+        throw new FixtureError('VALIDATION_FAILED', 'Keep it to 280 characters — it gets read back weeks later.', 422);
+      }
+      const moment = F.MOMENTS.find((m) => m.refId === refId);
+      if (!moment) throw notFound('MOMENT');
+
+      let response = state.responses.find((r) => r.momentRefId === refId);
+      if (!response) {
+        response = {
+          momentRefId: refId, state: 'acting', openedAt: new Date().toISOString(), closedAt: null,
+          actions: [], countAtOpen: moment.count, countNow: moment.count,
+          verdict: 'untouched', verdictLine: null,
+        };
+        state.responses.push(response);
+      }
+      response.actions.push({ at: new Date().toISOString(), by: F.ME.enterprise.person.name, what: text });
+      /* Doing something is what moves it out of `open`. The state is derived
+       * from the record rather than set by a dropdown nobody updates. */
+      if (response.state === 'open') response.state = 'acting';
+      /*
+       * AND THE VERDICT MOVES WITH IT. Leaving it on `untouched` meant a
+       * moment somebody had just acted on still carried the badge "Nothing
+       * done yet" and the line "nothing has been done with this" — the
+       * screen contradicting the record directly underneath it, which is the
+       * one thing a loop like this cannot afford to do.
+       */
+      if (response.verdict === 'untouched') {
+        response.verdict = 'moving';
+        /* The old line described the untouched state. A stale sentence is
+         * worse than none; the counts underneath still say what is true. */
+        response.verdictLine = null;
+      }
+      recordAudit('Recorded an action on a moment', moment.title, { detail: text.slice(0, 60) });
+      return clone(response);
+    },
+
+    /**
+     * Close it. `worked` is the customer's own verdict, kept beside the
+     * measured before-and-after rather than instead of it — the numbers say
+     * what changed, the person says whether that was them.
+     */
+    async close(refId, { worked = null } = {}) {
+      await wait();
+      const moment = F.MOMENTS.find((m) => m.refId === refId);
+      if (!moment) throw notFound('MOMENT');
+      const response = state.responses.find((r) => r.momentRefId === refId);
+      if (!response) throw new FixtureError('NOTHING_TO_CLOSE', 'Record what was done before closing this.', 409);
+      if (!response.actions.length) {
+        throw new FixtureError('NOTHING_TO_CLOSE', 'Nothing was recorded against this, so there is nothing to close.', 409);
+      }
+      if (!['worked', 'did_not', 'unclear'].includes(worked)) {
+        throw new FixtureError('VALIDATION_FAILED', 'Say whether it worked: worked, did_not or unclear.', 422);
+      }
+      response.state = 'closed';
+      response.closedAt = new Date().toISOString();
+      response.verdict = worked;
+      recordAudit('Closed a moment', moment.title, { detail: worked });
+      return clone(response);
+    },
+  },
+
+  /**
+   * THE QUESTIONS NOBODY ANSWERED.
+   *
+   * Sorted by reach by default rather than count, for the usual reason, and
+   * because the most valuable row on this list — "who handles partnerships" —
+   * is the smallest count on it.
+   */
+  questions: {
+    async list({ sort = 'reach' } = {}) {
+      await wait();
+      const rows = [...F.UNANSWERED];
+      rows.sort(sort === 'count' ? (a, b) => b.count - a.count
+        : sort === 'oldest' ? (a, b) => b.medianAgeHours - a.medianAgeHours
+        : (a, b) => b.reach - a.reach);
+      return clone({
+        items: rows.map((q) => ({
+          ...q,
+          /* The fix, named on the row. A screen of problems with no verb on
+           * any of them is the thing this whole category is criticised for. */
+          savedReply: state.savedReplies.find((r) => r.answers === q.key) ?? null,
+        })),
+        sort,
+        total: rows.reduce((sum, q) => sum + q.count, 0),
+        reach: rows.reduce((sum, q) => sum + q.reach, 0),
+        benchmark: F.SLA.benchmark,
+      });
+    },
+  },
+
+  /**
+   * PARTNERSHIPS — a pipeline, because an offer is a lead with a stage, not
+   * a message to answer. Sorted by value, never by date.
+   */
+  partnerships: {
+    async list({ stage = null } = {}) {
+      await wait();
+      if (stage && !F.PIPELINE.some((p) => p.key === stage)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a stage.', 422);
+      }
+      let rows = [...state.partnerships];
+      if (stage) rows = rows.filter((p) => p.stage === stage);
+      rows.sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || (b.followerCount - a.followerCount));
+      return clone({ items: rows, stages: F.PIPELINE, totals: pipelineTotals(), stage: stage ?? null });
+    },
+
+    async move(refId, stage) {
+      await wait();
+      const row = state.partnerships.find((p) => p.refId === refId);
+      if (!row) throw notFound('PARTNERSHIP');
+      if (!F.PIPELINE.some((p) => p.key === stage)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a stage.', 422);
+      }
+      const from = row.stage;
+      row.stage = stage;
+      recordAudit('Moved a partnership', row.handle, { detail: `${from} to ${stage}` });
+      return clone(row);
+    },
+
+    /** Taking it is the point: an unowned offer is the one that goes cold. */
+    async claim(refId) {
+      await wait();
+      const row = state.partnerships.find((p) => p.refId === refId);
+      if (!row) throw notFound('PARTNERSHIP');
+      row.owner = { refId: F.ME.enterprise.person.refId ?? 'emp-0001-aaaa', name: F.ME.enterprise.person.name };
+      if (row.stage === 'new') row.stage = 'reviewing';
+      recordAudit('Took a partnership', row.handle, {});
+      return clone(row);
+    },
+  },
+
+  /**
+   * ALERTS — the correction to the whole dashboard genre. A product you have
+   * to remember to open is a product you stop opening.
+   */
+  alerts: {
+    async list() {
+      await wait();
+      return clone({ items: state.alertRules, channels: F.ALERT_CHANNELS, quiet: F.QUIET_HOURS });
+    },
+
+    async toggle(refId, on) {
+      await wait();
+      const rule = state.alertRules.find((r) => r.refId === refId);
+      if (!rule) throw notFound('ALERT_RULE');
+      rule.on = Boolean(on);
+      recordAudit(rule.on ? 'Switched an alert on' : 'Switched an alert off', rule.name, {});
+      return clone(rule);
+    },
+  },
+
+  /**
+   * SAVED REPLIES. The cheapest fix for the biggest finding in this portal:
+   * price, shipping, hours and allergens are not hard questions, they are
+   * facts nobody wrote down, asked six hundred times a week.
+   */
+  replies: {
+    async list() {
+      await wait();
+      return clone({ items: [...state.savedReplies].sort((a, b) => b.usedCount - a.usedCount) });
+    },
+
+    async create({ title, body, answers = null }) {
+      await wait();
+      const cleanTitle = String(title ?? '').trim();
+      const cleanBody = String(body ?? '').trim();
+      if (!cleanTitle) throw new FixtureError('VALIDATION_FAILED', 'Give it a name you will recognise in a list.', 422);
+      if (cleanBody.length < 10) throw new FixtureError('VALIDATION_FAILED', 'The reply itself is too short to be useful.', 422);
+      if (cleanBody.length > 900) throw new FixtureError('VALIDATION_FAILED', 'Keep a saved reply under 900 characters.', 422);
+      const row = {
+        refId: `rep-${Math.random().toString(36).slice(2, 7)}`,
+        title: cleanTitle, body: cleanBody, tags: [], usedCount: 0, lastUsed: null,
+        answers, author: F.ME.enterprise.person.name,
+      };
+      state.savedReplies.unshift(row);
+      recordAudit('Added a saved reply', cleanTitle, {});
+      return clone(row);
+    },
+
+    async remove(refId) {
+      await wait();
+      const i = state.savedReplies.findIndex((r) => r.refId === refId);
+      if (i === -1) throw notFound('SAVED_REPLY');
+      const [gone] = state.savedReplies.splice(i, 1);
+      recordAudit('Deleted a saved reply', gone.title, {});
+      return clone({ removed: true });
+    },
+  },
+
+  /**
+   * THE AUDIT LOG — what actually sells the permissions. A matrix is not
+   * what makes a brand hand over its account; being able to answer "who said
+   * that as us" afterwards is.
+   */
+  audit: {
+    async list({ asBrandOnly = false, cursor = null } = {}) {
+      await wait();
+      let rows = [...state.audit].sort((a, b) => new Date(b.at) - new Date(a.at));
+      if (asBrandOnly) rows = rows.filter((r) => r.asBrand);
+      return clone({ ...page(rows, cursor), asBrandOnly });
+    },
+  },
+
+  /**
+   * MODERATION. Surfacing abuse without the verbs is showing somebody a fire
+   * and no extinguisher — and the verbs are real: Meta's API takes hide,
+   * delete, block and report, so none of this is a promise we cannot keep.
+   */
+  moderation: {
+    async actions() {
+      await wait();
+      return clone({ items: F.MODERATION_ACTIONS, log: state.moderationLog });
+    },
+
+    async act(refIds, action) {
+      await wait();
+      const ids = Array.isArray(refIds) ? refIds : [refIds];
+      if (!ids.length) throw new FixtureError('VALIDATION_FAILED', 'Nothing was selected.', 422);
+      if (ids.length > MAX_BULK) {
+        throw new FixtureError('VALIDATION_FAILED', `At most ${MAX_BULK} at a time.`, 422);
+      }
+      const verb = F.MODERATION_ACTIONS.find((a) => a.key === action);
+      if (!verb) throw new FixtureError('VALIDATION_FAILED', 'That is not a moderation action.', 422);
+
+      const rows = ids.map((id) => findConversation(id)).filter(Boolean);
+      if (rows.length !== ids.length) throw notFound('CONVERSATION');
+      for (const row of rows) {
+        row.moderated = { action, at: new Date().toISOString(), by: F.ME.enterprise.person.name };
+        if (action === 'delete' || action === 'block') row.status = 'closed';
+      }
+      state.moderationLog.unshift({
+        at: new Date().toISOString(), action, count: rows.length,
+        by: F.ME.enterprise.person.name, where: 'Inbox selection',
+      });
+      recordAudit(`${verb.label} applied`, `${rows.length} ${rows.length === 1 ? 'thread' : 'threads'}`, { asBrand: true });
+      return clone({ changed: rows.length, action });
+    },
+  },
+
+  /**
+   * THE BUSINESS'S OWN ACCOUNT.
+   *
+   * Three lists, deliberately: what we have, what we could have for free, and
+   * what needs App Review. A data product earns trust by naming the numbers it
+   * does NOT have, because the alternative is somebody planning a campaign
+   * around a figure that was never measured.
+   */
+  account: {
+    async get() {
+      await wait();
+      return clone({
+        ...F.ACCOUNT,
+        posts: [...F.POSTS].sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt)),
+        /* Engagement rate is computable from what we hold, and is the one
+         * derived number worth printing: likes and comments over followers. */
+        engagement: F.POSTS.length
+          ? F.POSTS.reduce((sum, p) => sum + p.likeCount + p.commentCount, 0)
+            / F.POSTS.length / F.ACCOUNT.followerCount
+          : null,
+        totalUnanswered: F.POSTS.reduce((sum, p) => sum + p.unanswered, 0),
+      });
+    },
+  },
+
   people: {
     async list({ standing = null, sort = 'reach', query = '', cursor = null } = {}) {
       await wait();
@@ -771,6 +1213,7 @@ export const source = {
     async list({
       status = null, kind = null, assignedToMe = false, cursor = null,
       lane = null, sort = 'reach', mood = null, unansweredOnly = false,
+      assigned = null, windowState = null,
     } = {}) {
       await wait();
       let rows = [...state.eyeConversations, ...state.conversations];
@@ -791,6 +1234,20 @@ export const source = {
       if (unansweredOnly) rows = rows.filter((c) => Boolean(c.waitingSince));
       if (assignedToMe) rows = rows.filter((c) => c.assignedTo?.refId === F.ME.enterprise.employeeRefId);
 
+      /* UNOWNED, which is not the same question as unanswered. A thread
+       * somebody is working on is fine; a thread with nobody's name on it is
+       * the one that falls through. */
+      if (assigned === 'none') rows = rows.filter((c) => !c.assignedTo);
+      else if (assigned === 'any') rows = rows.filter((c) => Boolean(c.assignedTo));
+
+      /* The window is recomputed per row on every call, never stored: the
+       * only thing that changes it is the clock. */
+      rows = rows.map((c) => ({ ...c, window: F.windowFor(c) }));
+      if (windowState) {
+        const wanted = [].concat(windowState);
+        rows = rows.filter((c) => wanted.includes(c.window.state));
+      }
+
       rows = [...rows].sort(INBOX_SORTS[sort] ?? INBOX_SORTS.reach);
 
       const result = page(rows, cursor);
@@ -806,6 +1263,11 @@ export const source = {
         reachAtStake: rows
           .filter((c) => c.waitingSince)
           .reduce((sum, c) => sum + (c.customer?.followerCount ?? 0), 0),
+        assigned: assigned ?? null,
+        /* So the header can say what is about to be lost in THIS view rather
+         * than across the whole account. */
+        closing: rows.filter((c) => c.window.state === 'closing').length,
+        closed: rows.filter((c) => c.window.state === 'closed').length,
       };
     },
 

@@ -44,12 +44,12 @@ renderLegalPage({
       ),
     ],
 
-    ['The assistant',
+    ['The reading',
       list(
         'It drafts and it answers routine questions. It is a tool, not a decision-maker, and it is not always right.',
         'Anything it sends on your behalf is sent as you. Review what it is permitted to send, and use the permission settings to decide who may let it.',
         'It asks for a person when it should not answer. Clearing that request is a human act — the product will not close it for you on the strength of a customer saying everything is fine.',
-        'If a model provider is unavailable, the assistant stays quiet. It does not guess.',
+        'If a model provider is unavailable, nothing is recorded for that message. A gap is honest; a guess is not.',
       ),
     ],
 

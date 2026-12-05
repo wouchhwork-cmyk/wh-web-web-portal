@@ -31,6 +31,24 @@ export const CONFIG = {
    */
   channelOffboardHours: 24,
 
+  /**
+   * Money, in one place.
+   *
+   * A pipeline screen prints currency and a prototype that hardcodes a symbol
+   * is a prototype that ships to one country. The business's own currency
+   * will come down with the enterprise; this is the fallback until it does.
+   */
+  currency: { code: 'GBP', symbol: '\u00a3', locale: 'en-GB' },
+
+  /**
+   * Meta's reply windows, in hours, mirrored from what the platform enforces.
+   *
+   * Here rather than in a screen because four screens reason about them and
+   * the day they disagree is the day the portal tells somebody they have time
+   * they do not have.
+   */
+  replyWindow: { dmHours: 24, humanAgentHours: 168, privateReplyDays: 7, closingSoonHours: 6 },
+
   /** The floor the API enforces. The invite form and the generator both read it. */
   minPasswordLength: 12,
 
