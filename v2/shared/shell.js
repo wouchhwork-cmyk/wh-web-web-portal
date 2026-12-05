@@ -64,6 +64,15 @@ function allowed(item, me) {
 const SIGN_IN = { enterprise: '/signin.html', staff: '/index.html' };
 
 /**
+ * Where the brand takes you: each portal's own first screen.
+ *
+ * The logo going home is the oldest convention on the web and the one people
+ * reach for without deciding to — so it has to go somewhere, and the only
+ * right answer is the screen they landed on when they signed in.
+ */
+const HOME = { enterprise: '/app/dashboard.html', staff: '/app/overview.html' };
+
+/**
  * Who you are, top right, with the things you do to yourself.
  *
  * SEPARATE FROM THE NAV ON PURPOSE. The sidebar is the product; this is the
@@ -285,7 +294,7 @@ export function renderShell({ portal, me, title, subtitle, actions, notices = fa
    * head doing one job: what this screen is and what you can do on it.
    */
   const topbar = el('header.appbar', [
-    el('div.brand', [
+    el('a.brand', { href: HOME[portal], title: 'Back to the first screen' }, [
       el('span', portal === 'staff' ? 'Wouchh' : me?.enterprise?.name || 'Wouchh'),
       el('small', portal === 'staff' ? 'platform' : 'portal'),
     ]),

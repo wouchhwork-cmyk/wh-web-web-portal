@@ -101,7 +101,15 @@ a { color: var(--accent); }
   display: flex;
   align-items: center;
   gap: 8px;
+  /* It is an anchor now — home, the way a logo always is. */
+  color: var(--ink);
+  text-decoration: none;
+  padding: 4px 8px;
+  margin-left: -8px;
+  border-radius: 6px;
 }
+.brand:hover { background: var(--bg); }
+.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 .brand small {
   font-weight: 500;
   color: var(--accent);
@@ -648,25 +656,35 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .permlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
 .permlist li {
   display: grid;
-  grid-template-columns: 46px 170px 1fr;
+  grid-template-columns: 62px 1fr;
   align-items: baseline;
-  gap: 10px;
-  padding: 5px 0;
-  font-size: 13px;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 14px;
 }
-/* A word, not a tick alone — and the held ones carry the ink while the rest
- * recede, so "what do I have" is answerable by scanning one column. */
-.permmark { font-size: 11px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.04em; }
-.permlist li.has .permmark { color: var(--good); }
-.permcode { font-family: var(--mono); font-size: 12px; color: var(--ink-faint); }
-.permlist li.has .permcode { color: var(--ink); }
-.permwhat { color: var(--ink-soft); }
-.permlist li:not(.has) .permwhat { color: var(--ink-faint); }
 
-@media (max-width: 720px) {
-  .permlist li { grid-template-columns: 40px 1fr; }
-  .permwhat { grid-column: 2; }
+/*
+ * The tick and the word together. A tick alone is a shape somebody has to
+ * decode, and "✓" against "✕" is one stray pixel from meaning the opposite;
+ * the word settles it and the colour is the third, redundant signal.
+ */
+.permmark {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
+.permtick { font-size: 13px; line-height: 1; }
+.permlist li.has .permmark { color: var(--good); }
+
+/* Held rows carry the ink, the rest recede — so "what do I have" is a scan
+ * down one column rather than a read of every line. */
+.permwhat { color: var(--ink-soft); }
+.permlist li.has .permwhat { color: var(--ink); }
 
 /* --- a person's own requests -------------------------------------------- */
 

@@ -17,7 +17,7 @@
  * only the blanks differ.
  */
 
-import { el, mount, card, badge, loading } from './ui.js';
+import { el, mount, card, badge, label, loading } from './ui.js';
 import { page } from './page.js';
 import { facts } from './shell.js';
 import { data } from './data/index.js';
@@ -88,16 +88,31 @@ export function renderPermissions(portal) {
            * is the question this page exists for, and a list of what you CAN
            * do never answers it — the missing row is the answer.
            */
+          /*
+           * THE DESCRIPTION AND A YES, AND NOTHING ELSE ON THE ROW.
+           *
+           * `conversations.moderate` is the name the API uses and the name an
+           * owner needs when they are editing a role; it is not an answer to
+           * "may I delete a comment". Printing both put a column of jargon
+           * between the question and its answer, on the one screen somebody
+           * opens precisely because they do not know the vocabulary.
+           *
+           * The code still exists on the Team screen, where roles are built
+           * and the exact string is the point.
+           */
           ...[...groups].map(([resource, permissions]) =>
             card(
-              resource.replace(/_/g, ' '),
+              label(resource),
               `${permissions.filter((p) => held.has(p.code)).length} of ${permissions.length}`,
               el('ul.permlist', permissions.map((permission) =>
                 el(`li${held.has(permission.code) ? '.has' : ''}`, [
-                  /* A word, not only a colour: a column read by hue alone is
-                   * a column some people cannot read. */
-                  el('span.permmark', held.has(permission.code) ? 'Yes' : 'No'),
-                  el('span.permcode', permission.code),
+                  /* A word beside the tick, not a tick alone: a column read
+                   * by shape or hue alone is a column some people cannot
+                   * read, and "✓" and "✗" are one stray pixel apart. */
+                  el('span.permmark', [
+                    el('span.permtick', { 'aria-hidden': 'true' }, held.has(permission.code) ? '✓' : '✕'),
+                    held.has(permission.code) ? 'Yes' : 'No',
+                  ]),
                   el('span.permwhat', permission.description),
                 ]))),
             )),
