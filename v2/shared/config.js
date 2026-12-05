@@ -26,12 +26,20 @@ export const CONFIG = {
   devOtpHint: '000000',
 
   /**
-   * The address printed on the public Contact page.
+   * The public inboxes, one per form, keyed by the enquiry kind the form
+   * submits.
    *
-   * A PLACEHOLDER, AND DELIBERATELY AN UNDELIVERABLE ONE. `.example` is
-   * reserved by RFC 2606 and can never belong to anybody, so a page that ships
-   * with this still in it fails visibly rather than sending somebody's enquiry
-   * to a domain we do not own. Replace it with the real inbox.
+   * ONE ADDRESS PER KIND, NOT ONE SHARED ONE. Somebody who writes rather than
+   * using the form should land in the same queue the form would have put them
+   * in — otherwise the address quietly undoes the routing the kind exists to
+   * do, and support, help and applications arrive in one pile.
+   *
+   * Keyed by `ENQUIRY_KINDS`. A kind without an address here renders no
+   * address rather than a wrong one.
    */
-  contactEmail: 'hello@wouchh.example',
+  enquiryEmails: {
+    contact: 'Support@wouchh.com',
+    help: 'Help@wouchh.com',
+    careers: 'Careers@wouchh.com',
+  },
 };

@@ -218,9 +218,11 @@ without being able to create tenants.
 4. **Retention** — how long a `rejected` request or a `handled` enquiry is
    kept. These rows are personal data with no account behind them, so the
    Privacy page's answer and the schema's answer have to be the same one.
-5. **The contact address** on `/contact.html` is `hello@wouchh.example`, a
-   deliberately undeliverable placeholder (`CONFIG.contactEmail`). It needs to
-   become a real inbox before the site is public.
+5. **The three public inboxes** — `Support@wouchh.com`, `Help@wouchh.com` and
+   `Careers@wouchh.com` (`CONFIG.enquiryEmails`, keyed by enquiry kind) — have
+   to exist and be monitored before the site is public. Mail to them should
+   reach the same people the matching form's queue does; an address that
+   bypasses the queue is a second inbox nobody remembers to check.
 
 ---
 

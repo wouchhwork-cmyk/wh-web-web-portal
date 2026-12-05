@@ -12,6 +12,7 @@
 
 import { el, mount, form, field, note } from './ui.js';
 import { makeSession } from './session.js';
+import { CONFIG } from './config.js';
 
 /**
  * Each of these is its own page now, not a jump to a strip of the home page.
@@ -132,6 +133,27 @@ export function siteFooter() {
         el('a', { href: '/terms.html', text: 'Terms' }),
       ]),
     ]),
+  ]);
+}
+
+/**
+ * The "write to us instead" line above a form.
+ *
+ * THE ADDRESS IS PER KIND, and it has to be, because it is a way around the
+ * form rather than a different thing from it: mail sent here should land in
+ * the same queue the form would have filled. One shared address would quietly
+ * undo the routing the kind exists to do.
+ *
+ * Returns null when a kind has no address rather than printing a broken one —
+ * a form with no address beside it still works; a form beside an address that
+ * bounces does not.
+ */
+export function writeToUsInstead(kind, lead) {
+  const address = CONFIG.enquiryEmails?.[kind];
+  if (!address) return null;
+  return el('p.contact-direct', [
+    lead,
+    el('a', { href: `mailto:${address}`, text: address }),
   ]);
 }
 

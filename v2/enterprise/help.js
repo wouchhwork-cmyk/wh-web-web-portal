@@ -13,12 +13,14 @@
  */
 
 import { el, input, field } from '/shared/ui.js';
-import { renderFormPage } from '/shared/site.js';
+import { renderFormPage, writeToUsInstead } from '/shared/site.js';
 import { data, usingFixtures } from '/shared/data/index.js';
 
 renderFormPage({
   title: 'Help',
   lead: 'Something not working, or not behaving the way you expected?',
+
+  aside: writeToUsInstead('help', 'Would rather email us? '),
 
   intro: [
     'Tell us what you were doing and what happened instead. If it involves a '

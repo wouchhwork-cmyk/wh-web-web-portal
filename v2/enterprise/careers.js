@@ -12,12 +12,14 @@
  */
 
 import { el, input, field } from '/shared/ui.js';
-import { renderFormPage } from '/shared/site.js';
+import { renderFormPage, writeToUsInstead } from '/shared/site.js';
 import { data, usingFixtures } from '/shared/data/index.js';
 
 renderFormPage({
   title: 'Careers',
   lead: 'Small team, early product, a lot still to decide.',
+
+  aside: writeToUsInstead('careers', 'Would rather send it yourself? '),
 
   intro: [
     'We are not running a list of open roles. If you can see where you would '
