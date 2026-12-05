@@ -294,13 +294,20 @@ export function renderShell({ portal, me, title, subtitle, actions, notices = fa
   const side = el('aside.side', [
     nav,
     /*
-     * Sign-out stays here as well as in the account menu. It is the one action
-     * somebody looks for in both places, and the cost of two doors to it is
-     * nothing next to hunting for the only one.
+     * Where you are, and the two ways out. Help and Sign out are here as well
+     * as in the account menu because they are the two things somebody looks
+     * for in both places, and the cost of two doors to each is nothing next
+     * to hunting for the only one.
+     *
+     * NO PERMISSION COUNT. "17 permissions" was a number nobody acts on in
+     * the corner where people look for a way out; it lives on the Permissions
+     * page, where it is next to the list it describes.
      */
     el('div.foot', [
       el('div.who', me?.enterprise?.name || (portal === 'staff' ? 'Platform console' : 'Not signed in')),
-      el('div.sub', whoLine(me)),
+      /* The business's public help page, on this same origin. The staff
+       * console has none and needs none — the people in it are the help. */
+      portal === 'enterprise' ? el('a', { href: '/help.html', text: 'Help' }) : null,
       el('a', { href: `${SIGN_IN[portal]}?signout=1`, text: 'Sign out' }),
     ]),
   ]);

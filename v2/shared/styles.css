@@ -123,9 +123,24 @@ a { color: var(--accent); }
 .side nav a:hover { background: var(--bg); }
 .side nav a[aria-current='page'] { background: var(--accent-soft); color: var(--accent); font-weight: 550; }
 
-.side .foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 12px; font-size: 13px; }
-.side .foot .who { color: var(--ink); font-weight: 550; }
-.side .foot .sub { color: var(--ink-faint); font-size: 12px; }
+.side .foot {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 13px;
+  display: grid;
+  gap: 2px;
+}
+.side .foot .who { color: var(--ink); font-weight: 550; padding: 0 10px 6px; }
+/* The two ways out sit like nav items, because that is what they are. */
+.side .foot a {
+  display: block;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+.side .foot a:hover { background: var(--bg); color: var(--ink); }
 
 .main { padding: 24px 28px 64px; min-width: 0; }
 
