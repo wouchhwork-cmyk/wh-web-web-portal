@@ -22,6 +22,18 @@ export const CONFIG = {
    */
   apiBaseUrl: 'http://localhost:3000/api/v1',
 
+  /**
+   * How long a channel keeps working after somebody asks to disconnect it.
+   *
+   * One number, here, because two would disagree: the screen promises a
+   * window and the backend enforces it, and the day they differ is the day a
+   * business is told it has a day and has an hour.
+   */
+  channelOffboardHours: 24,
+
+  /** The floor the API enforces. The invite form and the generator both read it. */
+  minPasswordLength: 12,
+
   /** Shown on the code screen while OTP_REALTIME_ENABLED=false. Blank it for real delivery. */
   devOtpHint: '000000',
 
@@ -37,6 +49,18 @@ export const CONFIG = {
    * Keyed by `ENQUIRY_KINDS`. A kind without an address here renders no
    * address rather than a wrong one.
    */
+  /**
+   * The address a signed-in business writes to, whatever the screen.
+   *
+   * DELIBERATELY NOT `enquiryEmails.help`. The three public addresses exist
+   * to route strangers — somebody who has not told us who they are, and
+   * whose mail has to land in the right pile on the strength of which form
+   * they used. A customer inside the portal is already known, already has a
+   * ticket history, and should have one address to remember rather than a
+   * decision to make about which of ours their question belongs to.
+   */
+  portalSupportEmail: 'Support@wouchh.com',
+
   enquiryEmails: {
     contact: 'Support@wouchh.com',
     help: 'Help@wouchh.com',

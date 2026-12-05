@@ -67,51 +67,43 @@ export function renderPermissions(portal) {
         const held = new Set(me?.permissions || []);
 
         /*
-         * Grouped by the noun they act on, not listed flat. Forty codes in one
-         * column is a list nobody reads to the end; "conversations: four of
-         * five" is a sentence somebody can check against what they expected.
+         * WHAT YOU HOLD, AND NOTHING ELSE.
+         *
+         * The catalogue used to be listed in full with a No beside everything
+         * missing. It read as a menu — a page of things this business might
+         * be sold, printed in a portal where nobody can buy them. The rows
+         * somebody cannot act on are not theirs to see; "why can I not do X"
+         * is answered by the colleague who owns the roles, and the screen
+         * says so in a line.
          */
+        const mine = catalogue.filter((permission) => held.has(permission.code));
+
+        /* Grouped by the noun they act on, not listed flat: a flat column of
+         * sentences is a column nobody reads to the end. */
         const groups = new Map();
-        for (const permission of catalogue) {
+        for (const permission of mine) {
           const resource = permission.code.split('.')[0];
           if (!groups.has(resource)) groups.set(resource, []);
           groups.get(resource).push(permission);
         }
 
         mount(host, [
-          el('p.page-sub', held.size === 0
-            ? 'You hold none of these. What you can reach in this console is decided by your staff roles instead.'
-            : `You hold ${held.size} of ${catalogue.length}. They come from the roles you have been given — ask an owner to change them.`),
+          el('p.page-sub', mine.length === 0
+            ? 'You hold none. What you can reach in this console is decided by your staff roles instead.'
+            : `${mine.length} in all. They come from the roles you have been given — ask an owner to change them.`),
 
-          /*
-           * The whole catalogue, not only what you hold. "Why can I not do X"
-           * is the question this page exists for, and a list of what you CAN
-           * do never answers it — the missing row is the answer.
-           */
-          /*
-           * THE DESCRIPTION AND A YES, AND NOTHING ELSE ON THE ROW.
-           *
-           * `conversations.moderate` is the name the API uses and the name an
-           * owner needs when they are editing a role; it is not an answer to
-           * "may I delete a comment". Printing both put a column of jargon
-           * between the question and its answer, on the one screen somebody
-           * opens precisely because they do not know the vocabulary.
-           *
-           * The code still exists on the Team screen, where roles are built
-           * and the exact string is the point.
-           */
           ...[...groups].map(([resource, permissions]) =>
             card(
               label(resource),
-              `${permissions.filter((p) => held.has(p.code)).length} of ${permissions.length}`,
+              null,
               el('ul.permlist', permissions.map((permission) =>
-                el(`li${held.has(permission.code) ? '.has' : ''}`, [
+                el('li.has', [
                   /* A word beside the tick, not a tick alone: a column read
                    * by shape or hue alone is a column some people cannot
-                   * read, and "✓" and "✗" are one stray pixel apart. */
+                   * read. */
                   el('span.permmark', [
-                    el('span.permtick', { 'aria-hidden': 'true' }, held.has(permission.code) ? '✓' : '✕'),
-                    held.has(permission.code) ? 'Yes' : 'No',
+                    el('span.permtick', { 'aria-hidden': 'true' }, '✓'),
+                    'Yes',
                   ]),
                   el('span.permwhat', permission.description),
                 ]))),

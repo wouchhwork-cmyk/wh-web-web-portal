@@ -35,10 +35,9 @@ import { data, usingFixtures } from './data/index.js';
 export const ENTERPRISE_NAV = [
   { href: 'app/dashboard.html', text: 'Dashboard', need: null, feature: null },
   { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox' },
-  { href: 'app/customers.html', text: 'Customers', need: 'customers.view', feature: null },
-  { href: 'app/posts.html', text: 'Posts', need: 'posts.view', feature: null },
-  { href: 'app/connections.html', text: 'Channels', need: 'connections.view', feature: null },
+  { href: 'app/connections.html', text: 'Connected accounts', need: 'connections.view', feature: null },
   { href: 'app/team.html', text: 'Team', need: ['employees.view', 'roles.view'], feature: null },
+  { href: 'app/billing.html', text: 'Billing', need: 'billing.view', feature: null },
   { href: 'app/settings.html', text: 'Settings', need: 'enterprise.view', feature: null },
 ];
 

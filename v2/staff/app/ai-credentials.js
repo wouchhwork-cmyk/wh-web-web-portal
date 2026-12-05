@@ -15,7 +15,7 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, table, badge, time, loading, button, form, field, input, select, toast, note,
+  el, mount, card, table, badge, time, loading, button, form, field, input, select, toast, note, confirmDialog,
 } from '/shared/ui.js';
 
 page({ portal: 'staff', title: 'AI keys', subtitle: 'The provider credentials businesses can be assigned.' }, async ({ host }) => {
@@ -46,8 +46,18 @@ page({ portal: 'staff', title: 'AI keys', subtitle: 'The provider credentials bu
                 cell: (c) => el('div.row', [
                   button('Rotate', () => draw({ kind: 'rotate', credential: c }), 'quiet'),
                   button(c.status === 'active' ? 'Disable' : 'Enable', async () => {
-                    if (c.status === 'active' && c.inUseBy > 0 &&
-                        !confirm(`${c.inUseBy} business(es) use this key. Disabling it moves them to the platform default, silently. Continue?`)) return;
+                    if (c.status === 'active' && c.inUseBy > 0) {
+                      const ok = await confirmDialog({
+                        title: `Disable ${c.name}?`,
+                        body: [
+                          `${c.inUseBy} ${c.inUseBy === 1 ? 'business is' : 'businesses are'} answering on this key.`,
+                          'They move to the platform default immediately, and nothing tells them — their assistant keeps replying on a key they did not choose.',
+                        ],
+                        confirmText: 'Disable it',
+                        cancelText: 'Leave it active',
+                      });
+                      if (!ok) return;
+                    }
                     await data.platform.updateCredential(c.refId, { status: c.status === 'active' ? 'disabled' : 'active' });
                     toast('Updated.');
                     void draw();

@@ -114,8 +114,8 @@ v2/
     privacy.html               what is collected, why, and who else sees it
     terms.html                 how the service behaves and what it does not promise
     careers.html               placeholder, with no invented roles or address
-    app/ overview, inbox, customers, posts, team, settings,
-           connections, rewards, ai-calls
+    app/ dashboard, inbox, connections, team, billing, settings,
+           help, profile, permissions
   staff/                       ← our domain, unreachable from theirs
     index.html                 sign in, and nothing in front of it
     app/ overview, businesses, ai-credentials, platform-ai,

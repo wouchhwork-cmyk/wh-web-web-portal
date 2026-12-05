@@ -13,9 +13,13 @@
  */
 
 import * as F from './fixtures.js';
+import { CONFIG } from '../config.js';
 
 const LATENCY_MS = 180;
 const PAGE = 20;
+const OFFBOARD_WINDOW_MS = CONFIG.channelOffboardHours * 60 * 60 * 1000;
+const MIN_PASSWORD = CONFIG.minPasswordLength;
+const MAX_ADDRESS_LINES = 6;
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
 const clone = (value) => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
@@ -107,7 +111,6 @@ function authenticated(account, enterpriseRefId) {
 /* Mutable copies, so writes in one screen are visible in the next. */
 const state = {
   conversations: clone(F.CONVERSATIONS),
-  customers: clone(F.CUSTOMERS),
   employees: clone(F.EMPLOYEES),
   roles: clone(F.ROLES),
   features: clone(F.FEATURES),
@@ -119,6 +122,8 @@ const state = {
   onboardingRequests: clone(F.ONBOARDING_REQUESTS),
   enquiries: clone(F.ENQUIRIES),
   demoRequests: clone(F.DEMO_REQUESTS),
+  invoices: clone(F.INVOICES),
+  billing: clone(F.BILLING),
 };
 
 export const source = {
@@ -642,29 +647,98 @@ export const source = {
     },
   },
 
-  /* --- catalogue -------------------------------------------------------- */
+  /* --- billing ---------------------------------------------------------- */
 
-  customers: {
-    async list({ cursor = null, query = '' } = {}) {
+  billing: {
+    /**
+     * One call, because the screen asks one question: what am I paying for,
+     * and what happens next. Three round trips for a page nobody scrolls is
+     * three chances to render half a bill.
+     *
+     * THE LINES ARE JOINED TO PRODUCTS, NOT COPIED FROM THEM. A line whose
+     * product is not live is still shown and still charged — that is exactly
+     * the state worth seeing, and silently hiding it would make the total
+     * disagree with the invoice.
+     */
+    async summary() {
       await wait();
-      const term = query.trim().toLowerCase();
-      const rows = term
-        ? state.customers.filter((c) => (c.displayName || '').toLowerCase().includes(term))
-        : state.customers;
-      return page(rows, cursor);
-    },
-    async get(refId) {
-      await wait();
-      const row = state.customers.find((c) => c.refId === refId);
-      if (!row) throw notFound('CUSTOMER');
-      return clone(row);
-    },
-  },
+      const on = new Set(state.features.filter((f) => f.enabled).map((f) => f.key));
+      const live = (product) => product.features && product.features.every((key) => on.has(key));
 
-  posts: {
-    async list({ cursor = null } = {}) {
+      const lines = state.billing.lines.map((line) => {
+        const product = F.PRODUCTS.find((p) => p.key === line.productKey) || null;
+        return {
+          ...line,
+          name: product ? product.name : line.productKey,
+          line: product ? product.line : null,
+          active: product ? live(product) : false,
+          since: product ? product.since : null,
+          total: line.amount * line.quantity,
+        };
+      });
+
+      const total = lines.reduce((sum, l) => sum + l.total, 0)
+        + state.billing.extras.reduce((sum, e) => sum + e.amount, 0);
+
+      return clone({
+        currency: state.billing.currency,
+        cycle: state.billing.cycle,
+        startedOn: state.billing.startedOn,
+        nextInvoiceOn: state.billing.nextInvoiceOn,
+        lines,
+        extras: state.billing.extras,
+        total,
+        paymentMethod: state.billing.paymentMethod,
+        contact: state.billing.contact,
+      });
+    },
+
+    /* No screen calls this yet — see INVOICES. */
+    async invoices({ cursor = null } = {}) {
       await wait();
-      return page(F.POSTS, cursor);
+      return page(state.invoices, cursor);
+    },
+
+    /**
+     * Where the invoice goes — changed by the business itself.
+     *
+     * VALIDATED HERE AS WELL AS IN THE FORM. The browser's `required` is a
+     * courtesy to somebody typing, not a control: it is gone the moment
+     * anything but that form calls this. The real endpoint repeats every one
+     * of these checks, which is the point of writing them in the shape the
+     * API answers in.
+     *
+     * The address is a list of lines rather than one blob, because an invoice
+     * template renders it line by line and a textarea that round-trips
+     * through a single string loses that the first time somebody pastes.
+     */
+    async updateContact({ company, name, email, address, taxId }) {
+      await wait();
+      const clean = (value) => String(value ?? '').trim();
+      const lines = (Array.isArray(address) ? address : String(address ?? '').split('\n'))
+        .map(clean)
+        .filter(Boolean);
+
+      if (!clean(company)) throw new FixtureError('VALIDATION_FAILED', 'A business name is required.', 422);
+      if (!clean(name)) throw new FixtureError('VALIDATION_FAILED', 'A contact name is required.', 422);
+      if (!isEmail(clean(email))) throw new FixtureError('VALIDATION_FAILED', 'That does not look like an email address.', 422);
+      if (lines.length === 0) throw new FixtureError('VALIDATION_FAILED', 'An address is required — it goes on the invoice.', 422);
+      if (lines.length > MAX_ADDRESS_LINES) {
+        throw new FixtureError('VALIDATION_FAILED', `An address can be at most ${MAX_ADDRESS_LINES} lines.`, 422);
+      }
+
+      state.billing.contact = {
+        company: clean(company),
+        name: clean(name),
+        /* Lower-cased, like every other address this service stores, so the
+         * same mailbox typed two ways is one value. */
+        email: clean(email).toLowerCase(),
+        address: lines,
+        /* Optional: plenty of businesses have no tax number, and a required
+         * field here would be answered with "n/a" and then printed. */
+        taxId: clean(taxId) || null,
+      };
+      return clone(state.billing.contact);
     },
   },
 
@@ -675,9 +749,25 @@ export const source = {
       await wait();
       return page(state.employees, cursor);
     },
-    async invite({ name, email, roleRefId }) {
+    /**
+     * The password is validated and then DROPPED. Nothing here keeps it, and
+     * nothing returns it: the one copy that exists is the one the inviter
+     * typed, on the screen they typed it into. The real endpoint hashes it on
+     * arrival and the response says only that the account exists.
+     *
+     * `mustChangePassword` is what keeps a password one person chose for
+     * another from becoming that person's standing credential.
+     */
+    async invite({ name, email, roleRefId, password }) {
       await wait();
       if (!email) throw new FixtureError('VALIDATION_FAILED', 'An email is required.', 422);
+      if (!password) throw new FixtureError('VALIDATION_FAILED', 'A first password is required.', 422);
+      if (password.length < MIN_PASSWORD) {
+        throw new FixtureError('VALIDATION_FAILED', `A password needs at least ${MIN_PASSWORD} characters.`, 422);
+      }
+      const taken = state.employees.some((e) => e.email.toLowerCase() === email.toLowerCase());
+      if (taken) throw new FixtureError('EMPLOYEE_EXISTS', 'Somebody with that email is already on the team.', 409);
+
       const role = state.roles.find((r) => r.refId === roleRefId);
       const employee = {
         refId: `emp-${Math.random().toString(36).slice(2, 8)}`,
@@ -686,6 +776,7 @@ export const source = {
         status: 'invited',
         roles: role ? [role.name] : [],
         lastActiveAt: null,
+        mustChangePassword: true,
       };
       state.employees.push(employee);
       return clone(employee);
@@ -765,12 +856,44 @@ export const source = {
       await wait();
       return clone(F.PROVIDERS);
     },
-    async disconnect(refId) {
+    /**
+     * ASKING TO DISCONNECT IS NOT DISCONNECTING.
+     *
+     * The channel keeps working for the whole window — messages still arrive,
+     * replies still send — and only then is it torn down. Two reasons it is
+     * not immediate: a disconnect is the one action here that cannot be
+     * undone from this portal (reconnecting means Meta's OAuth flow and
+     * whoever owns that page), and it is silent, so the business that did it
+     * by accident finds out when somebody complains they were ignored.
+     *
+     * The window is a request, not a scheduled job, so the real backend keeps
+     * the decision: staff can see it, cancel it, or refuse it.
+     */
+    async requestDisconnect(refId) {
       await wait();
       const channel = state.channels.find((c) => c.refId === refId);
       if (!channel) throw notFound('CHANNEL');
-      channel.status = 'disconnected';
-      channel.scopes = [];
+      if (channel.status !== 'connected') {
+        throw new FixtureError('CHANNEL_NOT_CONNECTED', 'That channel is not connected.', 409);
+      }
+      /* Idempotent: asking twice does not move the deadline, or a double
+       * click would buy a second day. */
+      if (channel.disconnectRequestedAt) return clone(channel);
+      channel.disconnectRequestedAt = new Date().toISOString();
+      channel.offboardsAt = new Date(Date.now() + OFFBOARD_WINDOW_MS).toISOString();
+      return clone(channel);
+    },
+
+    /** The point of the window. */
+    async cancelDisconnect(refId) {
+      await wait();
+      const channel = state.channels.find((c) => c.refId === refId);
+      if (!channel) throw notFound('CHANNEL');
+      if (!channel.disconnectRequestedAt) {
+        throw new FixtureError('NO_DISCONNECT_PENDING', 'Nothing is scheduled for that channel.', 409);
+      }
+      channel.disconnectRequestedAt = null;
+      channel.offboardsAt = null;
       return clone(channel);
     },
     /**

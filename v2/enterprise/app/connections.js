@@ -1,14 +1,31 @@
 /**
- * Connected channels.
+ * Connected accounts.
+ *
+ * "CHANNELS" IS OUR WORD, NOT THEIRS. It is the word in the schema, the
+ * fixture and the API, and it belongs there — one table holds Instagram,
+ * Facebook and whatever comes next, and "channel" is the only name that
+ * covers all of them. On the screen it is jargon: a business does not have
+ * channels, it has an Instagram account somebody runs. The nav, the heading
+ * and the empty state say accounts; the code underneath still says channels,
+ * which is the right place for the abstraction to live.
  *
  * A token's expiry is shown because an expired one is silent: messages simply
  * stop arriving, and nothing on any other screen says why.
+ *
+ * THE SCOPES ARE NOT SHOWN. `instagram_manage_messages` is our word for a
+ * thing the business never agreed to in those terms — it is the shape of our
+ * integration with Meta, not a fact about their account. What they can act on
+ * is whether the channel works, and the screen says that in one column.
+ *
+ * DISCONNECTING IS A REQUEST, NOT A SWITCH. See `enterprise.requestDisconnect`
+ * for why there is a day between asking and losing the channel.
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
-import { el, mount, card, table, badge, time, stamp, loading, button, toast, note, label } from '/shared/ui.js';
+import { CONFIG } from '/shared/config.js';
+import { el, mount, card, table, badge, time, stamp, loading, button, toast, note, label, confirmDialog } from '/shared/ui.js';
 
-page({ portal: 'enterprise', title: 'Channels', subtitle: 'Where your conversations come from.' }, async ({ host, me }) => {
+page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The accounts people reach you on.' }, async ({ host, me }) => {
   const canManage = me.permissions.includes('connections.manage');
   await draw();
 
@@ -20,34 +37,101 @@ page({ portal: 'enterprise', title: 'Channels', subtitle: 'Where your conversati
       const expiring = channels.filter(
         (c) => c.status === 'connected' && c.tokenExpiresAt && new Date(c.tokenExpiresAt) - Date.now() < 1000 * 60 * 60 * 24 * 14,
       );
+      const leaving = channels.filter((c) => c.offboardsAt);
+
       mount(host, [
-        expiring.length ? note('warn', `${expiring.length} channel token expires within a fortnight. When it lapses, messages stop arriving and nothing else says so.`) : null,
+        expiring.length ? note('warn', `${expiring.length === 1 ? 'An account\'s permission expires' : `${expiring.length} accounts\' permissions expire`} within a fortnight. When that lapses, messages stop arriving and nothing else says so.`) : null,
+
+        /* The pending disconnect is called out above the table as well as in
+         * it: somebody who asked for it yesterday is not necessarily the
+         * person looking at this screen today. */
+        leaving.length ? note('warn', `${leaving.length === 1 ? 'An account is' : `${leaving.length} accounts are`} scheduled to be disconnected. Until then everything still works, and the request can be called off.`) : null,
+
         card('Connected', null, [
           table(
             [
-              { head: 'Channel', cell: (c) => c.handle },
+              { head: 'Account', cell: (c) => c.handle },
               { head: 'Platform', cell: (c) => badge(c.platform) },
-              { head: 'State', cell: (c) => badge(c.status) },
-              { head: 'Permissions', cell: (c) => (c.scopes.length ? el('span.mono', { text: c.scopes.join(', '), style: 'font-size:12px' }) : '—') },
-              { head: 'Token expires', cell: (c) => (c.tokenExpiresAt ? el('span', { text: stamp(c.tokenExpiresAt) }) : '—') },
+              { head: 'State', cell: (c) => stateCell(c) },
+              { head: 'Permission expires', cell: (c) => (c.tokenExpiresAt ? el('span', { text: stamp(c.tokenExpiresAt) }) : '—') },
               { head: 'Connected', cell: (c) => time(c.connectedAt) },
-              {
-                head: '',
-                cell: (c) => (!canManage ? '—' : c.status === 'connected'
-                  ? button('Disconnect', async () => { await data.enterprise.disconnect(c.refId); toast('Disconnected.'); void draw(); }, 'danger')
-                  : button('Reconnect', () => toast('Starts the Meta OAuth flow — not wired in the prototype.', 'warn'), 'quiet')),
-              },
+              { head: '', cell: (c) => actionCell(c) },
             ],
             channels,
-            { empty: 'Nothing connected yet.' },
+            { empty: 'No accounts connected yet.' },
           ),
         ]),
-        card('Available', null, el('div', providers.map((p) =>
+
+        card('What you can connect', null, el('div', providers.map((p) =>
           el('p', [el('strong', p.name), ' — ', p.platforms.map(label).join(', '),
             canManage ? ' ' : null,
             canManage ? button('Connect', () => toast('Starts the Meta OAuth flow — not wired in the prototype.', 'warn'), 'quiet') : null,
           ].filter(Boolean))))),
       ]);
     });
+  }
+
+  /* A channel on its way out is still connected, and the screen has to say
+   * both things at once — "Disconnecting" alone reads as already broken. */
+  function stateCell(channel) {
+    if (!channel.offboardsAt) return badge(channel.status);
+    return el('div', [
+      badge('Disconnecting', 'warn'),
+      el('div', { text: `Works until ${stamp(channel.offboardsAt)}`, style: 'font-size:12px;color:var(--ink-faint);margin-top:3px' }),
+    ]);
+  }
+
+  function actionCell(channel) {
+    if (!canManage) return '—';
+    if (channel.offboardsAt) return button('Call it off', () => cancel(channel), 'quiet');
+    if (channel.status !== 'connected') {
+      return button('Reconnect', () => toast('Starts the Meta OAuth flow — not wired in the prototype.', 'warn'), 'quiet');
+    }
+    return button('Disconnect', () => requestDisconnect(channel), 'danger');
+  }
+
+  /*
+   * Asked for by name, not by "are you sure". The channel is the only route
+   * messages take into this business, and the one thing the person needs to
+   * read before confirming is which account they are about to cut off.
+   */
+  async function requestDisconnect(channel) {
+    const hours = CONFIG.channelOffboardHours;
+    const ok = await confirmDialog({
+      title: `Disconnect ${channel.handle}?`,
+      body: [
+        `It keeps working for ${hours} hours — messages still arrive and replies still send — and is then taken off.`,
+        'You can call the request off at any point before that.',
+        'Reconnecting afterwards means signing in to Meta again.',
+      ],
+      confirmText: 'Request disconnection',
+      cancelText: 'Keep it connected',
+    });
+    if (!ok) return;
+    try {
+      const updated = await data.enterprise.requestDisconnect(channel.refId);
+      toast(`Request submitted. ${channel.handle} is disconnected on ${stamp(updated.offboardsAt)}.`);
+      void draw();
+    } catch (error) {
+      toast(error.message || 'That did not go through.', 'bad');
+    }
+  }
+
+  async function cancel(channel) {
+    const ok = await confirmDialog({
+      title: `Keep ${channel.handle} connected?`,
+      body: ['The scheduled disconnection is called off and nothing changes.'],
+      confirmText: 'Call it off',
+      cancelText: 'Leave it scheduled',
+      tone: '',
+    });
+    if (!ok) return;
+    try {
+      await data.enterprise.cancelDisconnect(channel.refId);
+      toast(`${channel.handle} stays connected.`);
+      void draw();
+    } catch (error) {
+      toast(error.message || 'That did not go through.', 'bad');
+    }
   }
 });

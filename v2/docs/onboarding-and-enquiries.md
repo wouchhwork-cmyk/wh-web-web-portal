@@ -273,6 +273,13 @@ without being able to create tenants.
    to exist and be monitored before the site is public. Mail to them should
    reach the same people the matching form's queue does; an address that
    bypasses the queue is a second inbox nobody remembers to check.
+6. **Inside the portal there is one address**, `Support@wouchh.com`
+   (`CONFIG.portalSupportEmail`). The per-kind addresses route strangers,
+   whose mail has to land in the right pile on the strength of which form
+   they used; a signed-in business is already known and should not have to
+   decide which of our inboxes their question belongs to. Mail arriving there
+   from an address that matches an employee should be attachable to that
+   business's enquiry history — the same thread the Help screen shows.
 
 ---
 

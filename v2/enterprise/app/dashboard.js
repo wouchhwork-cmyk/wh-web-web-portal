@@ -47,9 +47,8 @@ const tally = (rows, field, spec) =>
 
 page({ portal: 'enterprise', title: 'Dashboard', subtitle: 'What needs you today.', notices: true }, async ({ host }) => {
   await loading(host, async () => {
-    const [inbox, products] = await Promise.all([data.inbox.list({}), data.enterprise.products()]);
-    return { inbox, products };
-  }, ({ inbox, products }) => {
+    return { inbox: await data.inbox.list({}) };
+  }, ({ inbox }) => {
     const rows = inbox.items;
     const open = rows.filter((c) => c.status === 'open');
     const needsHuman = rows.filter((c) => c.customer?.assistant?.needsHuman);
@@ -114,43 +113,9 @@ page({ portal: 'enterprise', title: 'Dashboard', subtitle: 'What needs you today
           { empty: 'Everything is assigned.', onRow: (c) => (location.href = `inbox.html?c=${c.refId}`) },
         ),
       ),
-
-      /*
-       * PRODUCTS, NOT FEATURES. Nobody bought "Inbox, Assistant,
-       * Understanding and Media analysis" — they bought the Eye. The feature
-       * switches behind it are ours, and listing them here invites a question
-       * we do not sell an answer to.
-       */
-      card(
-        'Your products',
-        'What you have with us, and what is on the way.',
-        el('div.prodlist', products.map((product) =>
-          el(`div.prodrow${product.status === 'live' ? '.on' : ''}`, [
-            el('div.prodrow-main', [
-              el('strong', product.name),
-              el('p', product.line),
-            ]),
-            badge(...statusBadge(product)),
-          ]))),
-      ),
     ]);
   });
 });
-
-/**
- * A product's state in words first.
- *
- * `partial` is not a rounding error worth hiding: it means somebody started
- * provisioning and stopped, and the screens that product owns will be half
- * empty until it is finished. Saying so here is cheaper than the support
- * conversation that starts "the dashboard says I have it".
- */
-function statusBadge(product) {
-  if (product.status === 'live') return ['Active', 'good'];
-  if (product.status === 'partial') return ['Partly set up', 'warn'];
-  if (product.status === 'coming_soon') return ['Coming soon', null];
-  return ['Not on', null];
-}
 
 /* The badge carries a word as well as a colour, for the same reason the meter
  * has a legend: a row read by hue alone is a row some people cannot read. */

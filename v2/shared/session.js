@@ -25,7 +25,7 @@ const KEY = (portal, name) => `wouchh.${portal}.${name}`;
  * mismatched version signs you out: the sign-in is two fields and the
  * alternative is a portal that half-works until somebody thinks to clear it.
  */
-const SHAPE = 2;
+const SHAPE = 3;
 
 export function makeSession(portal) {
   const read = (name) => {

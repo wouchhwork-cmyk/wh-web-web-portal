@@ -232,6 +232,68 @@ export function toast(text, tone = 'good') {
 }
 
 /**
+ * Ask before doing something that cannot be taken back.
+ *
+ * A REAL DIALOG, NOT `confirm()`. The native one is a grey browser chrome bar
+ * that cannot hold a sentence worth reading, renders differently on every
+ * platform, and — the part that matters — blocks the whole tab, so nothing
+ * behind it can finish rendering while it is open. `<dialog>` gives the two
+ * things that made `confirm()` worth using anyway, focus trapping and Escape,
+ * without any of that.
+ *
+ * Resolves true only on the confirm button. Escape, the backdrop and Cancel
+ * all resolve false, because every route out of a dialog that is not the
+ * button must mean no.
+ */
+export function confirmDialog({ title, body, confirmText = 'Confirm', cancelText = 'Cancel', tone = 'danger' }) {
+  return new Promise((resolve) => {
+    const lines = [].concat(body || []);
+    const confirmButton = el(`button${tone ? '.' + tone : ''}`, { type: 'button', text: confirmText });
+    const cancelButton = el('button.quiet', { type: 'button', text: cancelText });
+
+    const dialog = el('dialog.modal', [
+      el('h2', title),
+      ...lines.map((line) => (line instanceof Node ? line : el('p', line))),
+      el('div.row.modal-actions', [confirmButton, cancelButton]),
+    ]);
+
+    /*
+     * EVERY WAY OUT GOES THROUGH ONE FUNCTION, and none of them waits on the
+     * `close` event. Hanging the promise off `close` alone looked tidier and
+     * silently never resolved under a headless Chrome — leaving the caller
+     * awaiting forever and the dialog stuck on screen. A promise that may
+     * never settle is a worse bug than a line of repetition, so the paths
+     * resolve themselves and `close` is only a backstop for a route out that
+     * is not one of them.
+     */
+    let settled = false;
+    const finish = (answer) => {
+      if (settled) return;
+      settled = true;
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      resolve(answer);
+    };
+
+    confirmButton.onclick = () => finish(true);
+    cancelButton.onclick = () => finish(false);
+    /* Clicking the backdrop lands on the dialog element itself, never on its
+     * children — so this is a backdrop click and not a stray one inside. */
+    dialog.onclick = (event) => { if (event.target === dialog) finish(false); };
+    /* Escape. Cancelled so the browser does not also close it from under the
+     * handler, which would run `finish` twice on two different paths. */
+    dialog.addEventListener('cancel', (event) => { event.preventDefault(); finish(false); });
+    dialog.addEventListener('close', () => finish(false));
+
+    document.body.append(dialog);
+    dialog.showModal();
+    /* The safe button, not the dangerous one, holds the focus a stray Enter
+     * would land on. */
+    cancelButton.focus();
+  });
+}
+
+/**
  * Renders a loader, awaits the promise, then renders the result — or the error.
  *
  * Failure is a first-class state here because of what this prototype is for:

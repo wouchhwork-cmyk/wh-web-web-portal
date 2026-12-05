@@ -36,15 +36,14 @@ export const PERMISSIONS = [
   { code: 'conversations.reply', description: 'Send replies to customers', scope: 'enterprise' },
   { code: 'conversations.assign', description: 'Assign threads to colleagues', scope: 'enterprise' },
   { code: 'conversations.moderate', description: 'Hide or delete comments', scope: 'enterprise' },
-  { code: 'customers.view', description: 'See customer records', scope: 'enterprise' },
-  { code: 'customers.manage', description: 'Edit customers and their contacts', scope: 'enterprise' },
-  { code: 'posts.view', description: 'See published posts', scope: 'enterprise' },
   { code: 'employees.view', description: 'See the team', scope: 'enterprise' },
   { code: 'employees.manage', description: 'Invite and deactivate colleagues', scope: 'enterprise' },
   { code: 'roles.view', description: 'See roles and their permissions', scope: 'enterprise' },
   { code: 'roles.manage', description: 'Create roles and assign them', scope: 'enterprise' },
   { code: 'connections.view', description: 'See connected channels', scope: 'enterprise' },
   { code: 'connections.manage', description: 'Connect and disconnect channels', scope: 'enterprise' },
+  { code: 'billing.view', description: 'See what this business pays for and its invoices', scope: 'enterprise' },
+  { code: 'billing.manage', description: 'Change billing details and the payment method', scope: 'enterprise' },
   { code: 'enterprise.view', description: 'See business settings', scope: 'enterprise' },
   { code: 'enterprise.manage', description: 'Change business settings', scope: 'enterprise' },
 ];
@@ -506,24 +505,6 @@ export const GOALS = {
   ],
 };
 
-/* --- customers ------------------------------------------------------------ */
-
-export const CUSTOMERS = [
-  { refId: 'cus-0001', displayName: 'Priya Raman', platform: 'instagram', conversationCount: 3, lastSeenAt: ago(4), needsHuman: false, contacts: [{ kind: 'email', value: 'p****@example.com', verified: true }] },
-  { refId: 'cus-0002', displayName: null, platform: 'instagram', conversationCount: 1, lastSeenAt: ago(37), needsHuman: false, contacts: [] },
-  { refId: 'cus-0003', displayName: 'Dani L.', platform: 'instagram', conversationCount: 1, lastSeenAt: ago(92), needsHuman: false, contacts: [] },
-  { refId: 'cus-0004', displayName: 'Tom Whitfield', platform: 'instagram', conversationCount: 5, lastSeenAt: ago(2880), needsHuman: true, contacts: [{ kind: 'phone', value: '+44 ***** ***391', verified: false }] },
-  { refId: 'cus-0005', displayName: 'Aisha Noor', platform: 'instagram', conversationCount: 2, lastSeenAt: ago(5000), needsHuman: false, contacts: [] },
-];
-
-/* --- posts ---------------------------------------------------------------- */
-
-export const POSTS = [
-  { refId: 'pst-0001', platform: 'instagram', caption: 'New single origin landed this morning', permalink: 'https://instagram.com/p/aaa', publishedAt: ago(600), commentCount: 12, likeCount: 243 },
-  { refId: 'pst-0002', platform: 'instagram', caption: 'Closed Monday for a staff day', permalink: 'https://instagram.com/p/bbb', publishedAt: ago(4300), commentCount: 3, likeCount: 88 },
-  { refId: 'pst-0003', platform: 'instagram', caption: null, permalink: 'https://instagram.com/p/ccc', publishedAt: ago(9000), commentCount: 0, likeCount: 31 },
-];
-
 /* --- team ----------------------------------------------------------------- */
 
 export const EMPLOYEES = [
@@ -535,11 +516,11 @@ export const EMPLOYEES = [
 
 export const ROLES = [
   { refId: 'rol-0001', name: 'Owner', description: 'Everything', isSystem: true, employeeCount: 1, permissions: ALL_CODES },
-  { refId: 'rol-0002', name: 'Agent', description: 'Reads and replies, changes nothing else', isSystem: false, employeeCount: 2, permissions: ['conversations.view', 'conversations.reply', 'conversations.assign', 'customers.view', 'posts.view'] },
+  { refId: 'rol-0002', name: 'Agent', description: 'Reads and replies, changes nothing else', isSystem: false, employeeCount: 2, permissions: ['conversations.view', 'conversations.reply', 'conversations.assign'] },
   {
     /* Read-without-write: the case the feature gate could not express. */
     refId: 'rol-0003', name: 'Analyst', description: 'Sees everything, touches nothing', isSystem: false, employeeCount: 0,
-    permissions: ['conversations.view', 'customers.view', 'posts.view'],
+    permissions: ['conversations.view'],
   },
 ];
 
@@ -586,15 +567,79 @@ export const PRODUCTS = [
   { key: 'retention', name: 'Retention', line: 'Keeping the people you have already earned.', features: null, since: null },
 ];
 
+/* --- billing -------------------------------------------------------------- */
+
+/*
+ * EVERY AMOUNT HERE IS A FIXTURE, not a price list. Real prices live with
+ * whoever signs the contract; this screen exists to prove the shape a billing
+ * API has to return — a per-product line, a cycle, a next charge, a masked
+ * instrument and a history that reconciles with it.
+ *
+ * The product lines are keyed by PRODUCTS.key rather than repeating a name,
+ * so a product renamed in one place cannot be billed under another.
+ */
+export const BILLING = {
+  currency: 'GBP',
+  cycle: 'monthly',
+  /* The subscription's own clock, not the calendar month: a business that
+   * started mid-month is charged on the day it started. */
+  startedOn: '2026-09-01',
+  nextInvoiceOn: '2027-01-01',
+  lines: [
+    { productKey: 'the-eye', unit: 'per month', amount: 249, quantity: 1 },
+  ],
+  /* Usage that is billed but is not a product: named so it cannot be mistaken
+   * for one on the screen. */
+  extras: [
+    { key: 'channels', label: 'Connected channels', detail: 'First two included', amount: 0 },
+  ],
+  paymentMethod: {
+    kind: 'card',
+    brand: 'Visa',
+    /* Last four only. The rest never reaches this service, let alone a
+     * browser. */
+    last4: '4242',
+    expiryMonth: 11,
+    expiryYear: 2029,
+  },
+  contact: {
+    name: 'Alex Mehta',
+    email: 'a@a.com',
+    company: 'Brew & Bloom Ltd',
+    address: ['14 Fenner Road', 'Bristol', 'BS1 4XY', 'United Kingdom'],
+    taxId: 'GB 412 7789 02',
+  },
+};
+
+/*
+ * NOT ON A SCREEN YET. The invoice list is a "coming soon" card in the
+ * portal, so this is here as the shape the billing API has to return rather
+ * than as something being rendered — a period, an issue date, an amount and
+ * a state that reconciles with the lines above it.
+ */
+export const INVOICES = [
+  { refId: 'inv-0004', number: 'WH-2026-0004', periodFrom: '2026-12-01', periodTo: '2026-12-31', issuedOn: '2026-12-01', amount: 249, status: 'paid', paidOn: '2026-12-01' },
+  { refId: 'inv-0003', number: 'WH-2026-0003', periodFrom: '2026-11-01', periodTo: '2026-11-30', issuedOn: '2026-11-01', amount: 249, status: 'paid', paidOn: '2026-11-02' },
+  { refId: 'inv-0002', number: 'WH-2026-0002', periodFrom: '2026-10-01', periodTo: '2026-10-31', issuedOn: '2026-10-01', amount: 249, status: 'paid', paidOn: '2026-10-01' },
+  { refId: 'inv-0001', number: 'WH-2026-0001', periodFrom: '2026-09-01', periodTo: '2026-09-30', issuedOn: '2026-09-01', amount: 249, status: 'paid', paidOn: '2026-09-03' },
+];
+
 /* --- channels ------------------------------------------------------------- */
 
 export const PROVIDERS = [
   { key: 'meta', name: 'Meta', platforms: ['instagram', 'facebook'], available: true },
 ];
 
+/*
+ * `disconnectRequestedAt`/`offboardsAt` are the whole of the disconnect
+ * design: nothing is torn down the moment somebody clicks. A channel is the
+ * only way messages reach this business, and an accidental disconnect is
+ * silent — no error, just a dead inbox. The 24 hours are there to be
+ * cancelled in.
+ */
 export const CHANNELS = [
-  { refId: 'chn-0001', platform: 'instagram', handle: '@brewandbloom', status: 'connected', connectedAt: ago(20000), tokenExpiresAt: ago(-60 * 24 * 40), scopes: ['instagram_manage_messages', 'instagram_manage_comments'] },
-  { refId: 'chn-0002', platform: 'facebook', handle: 'Brew & Bloom', status: 'disconnected', connectedAt: ago(90000), tokenExpiresAt: null, scopes: [] },
+  { refId: 'chn-0001', platform: 'instagram', handle: '@brewandbloom', status: 'connected', connectedAt: ago(20000), tokenExpiresAt: ago(-60 * 24 * 40), scopes: ['instagram_manage_messages', 'instagram_manage_comments'], disconnectRequestedAt: null, offboardsAt: null },
+  { refId: 'chn-0002', platform: 'facebook', handle: 'Brew & Bloom', status: 'disconnected', connectedAt: ago(90000), tokenExpiresAt: null, scopes: [], disconnectRequestedAt: null, offboardsAt: null },
 ];
 
 /* --- the platform console ------------------------------------------------- */

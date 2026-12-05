@@ -15,7 +15,7 @@
  * only ever be decoration that might disagree with what gets stored.
  *
  * KNOWING WHO THEY ARE BUYS SOMETHING BETTER: their history. Everything they
- * have sent before, with what we said back, on the page where they are about
+ * have sent before, with what came back, on the page where they are about
  * to send another one. That is what stops the third copy of a question
  * somebody already answered.
  *
@@ -32,7 +32,7 @@ export function renderAppHelp(portal) {
   page({ portal, title: 'Help', subtitle: 'Something not working, or not behaving the way you expected?' },
     async ({ host, me }) => {
       const person = me?.person || {};
-      const address = CONFIG.enquiryEmails?.help;
+      const address = CONFIG.portalSupportEmail;
 
       /* Sent with the message, never rendered. */
       const identity = {
@@ -86,7 +86,7 @@ export function renderAppHelp(portal) {
 
           mount(history, card(
             rows.length === 1 ? 'Your other request' : 'Your previous requests',
-            'Everything you have sent us, and what we said back.',
+            'Everything you have sent, and what came back.',
             el('ul.tickets', rows.map((ticket) =>
               el('li.ticket', [
                 el('div.ticket-head', [
@@ -97,14 +97,17 @@ export function renderAppHelp(portal) {
                   el('span.ticket-ref', ticket.referenceId),
                   el('span.ticket-when', when(ticket.receivedAt)),
                 ]),
-                el('p.ticket-said', ticket.message),
+                el('div.ticket-said', [
+                  el('strong', 'You asked'),
+                  el('p', ticket.message),
+                ]),
                 ticket.answer
                   ? el('div.ticket-answer', [
-                      el('strong', 'We said'),
+                      el('strong', 'Wouchh said'),
                       el('p', ticket.answer),
                       el('span.ticket-when', when(ticket.answeredAt)),
                     ])
-                  : el('p.ticket-waiting', 'No answer yet. We will reply by email.'),
+                  : el('p.ticket-waiting', 'No answer yet. Wouchh replies by email.'),
               ]))),
           ));
         });
@@ -126,8 +129,8 @@ export function renderAppHelp(portal) {
             message: values.message,
           });
 
-          mount(form_, card('We have it', null, el('div', [
-            el('p', 'Thanks for the detail — it is the part that makes these quick to answer. We will reply by email.'),
+          mount(form_, card('Sent', null, el('div', [
+            el('p', 'Thanks for the detail — it is the part that makes these quick to answer. Wouchh replies by email.'),
             el('p', { style: 'color:var(--ink-soft)' }, ['Your reference is ', el('strong', referenceId), '.']),
             el('div.row', [
               el('button', { type: 'button', class: 'quiet', text: 'Send another', onclick: () => ask() }),
