@@ -2,7 +2,7 @@ import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import { el, mount, card, stat, table, badge, time, loading, note } from '/shared/ui.js';
 
-page({ portal: 'staff', title: 'Overview', subtitle: 'The platform, at a glance.' }, async ({ host }) => {
+page({ portal: 'staff', title: 'Overview', subtitle: 'The platform, at a glance.', notices: true }, async ({ host }) => {
   await loading(host, async () => {
     const [overview, enterprises, health] = await Promise.all([
       data.platform.overview(), data.platform.enterprises({}), data.platform.modelHealth(),

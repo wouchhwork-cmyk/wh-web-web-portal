@@ -170,6 +170,12 @@ function initials(name) {
  * Dismissals live in sessionStorage, which is the honest scope for a
  * prototype: they survive navigation, and they are gone next time, so nothing
  * here can permanently hide a notice that the API will have to own properly.
+ *
+ * ON THE LANDING SCREEN ONLY — `page({ notices: true })`, which the dashboard
+ * and the staff overview set and nothing else does. A bar repeated above
+ * every screen is a bar that is in the way on nine of them and read on none:
+ * you arrive, you take it in, and from then on it is furniture between you
+ * and the thing you navigated to. Once is where it is read.
  */
 function noticeBar(portal) {
   const bar = el('section.notices', { hidden: true, 'aria-label': 'Notifications' });
@@ -245,7 +251,7 @@ function noticeBar(portal) {
  * Relative paths would have to climb out of that root to reach `shared/`, which
  * the server correctly refuses.
  */
-export function renderShell({ portal, me, title, subtitle, actions }) {
+export function renderShell({ portal, me, title, subtitle, actions, notices = false }) {
   document.documentElement.dataset.portal = portal;
   document.title = `${title} · ${portal === 'staff' ? 'Platform' : me?.enterprise?.name || 'Portal'}`;
 
@@ -311,7 +317,7 @@ export function renderShell({ portal, me, title, subtitle, actions }) {
       : me?.actorKind === 'staff'
         ? el('div.reach', `You are in ${me?.enterprise?.name || 'a business'}'s portal as platform staff.`)
         : null,
-    noticeBar(portal),
+    notices ? noticeBar(portal) : null,
     el('div.page-head', [
       el('h1', title),
       el('div.spacer'),

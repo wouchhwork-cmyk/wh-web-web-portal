@@ -12,12 +12,12 @@
 import { makeSession } from './session.js';
 import { renderShell, requireSignIn } from './shell.js';
 
-export function page({ portal, title, subtitle, actions }, draw) {
+export function page({ portal, title, subtitle, actions, notices = false }, draw) {
   const session = makeSession(portal);
   const me = requireSignIn(session);
   if (!me) return; // redirecting
 
-  const host = renderShell({ portal, me, title, subtitle, actions });
+  const host = renderShell({ portal, me, title, subtitle, actions, notices });
   void draw({ host, me, session });
 }
 

@@ -45,7 +45,7 @@ const TRAJECTORIES = [
 const tally = (rows, field, spec) =>
   spec.map((s) => ({ ...s, count: rows.filter((r) => r.reading?.[field] === s.key).length }));
 
-page({ portal: 'enterprise', title: 'Dashboard', subtitle: 'What needs you today.' }, async ({ host }) => {
+page({ portal: 'enterprise', title: 'Dashboard', subtitle: 'What needs you today.', notices: true }, async ({ host }) => {
   await loading(host, async () => {
     const [inbox, products] = await Promise.all([data.inbox.list({}), data.enterprise.products()]);
     return { inbox, products };
