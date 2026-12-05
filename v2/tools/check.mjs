@@ -1,6 +1,7 @@
 /* Smoke check: imports, refs, data methods and nav all resolve on the right origin. */
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, dirname, resolve, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const ROOT = process.argv[2];
 const problems = [];
@@ -49,7 +50,7 @@ for (const file of files.filter((f) => f.endsWith('.html'))) {
 }
 
 /* every data.<group>.<method>() a page calls exists on the fixture source */
-const { source } = await import(join(ROOT, 'shared/data/fixtures.source.js'));
+const { source } = await import(pathToFileURL(resolve(ROOT, 'shared/data/fixtures.source.js')).href);
 for (const file of files.filter((f) => f.endsWith('.js') && !f.includes('/data/'))) {
   const text = await readFile(file, 'utf8');
   for (const m of text.matchAll(/\bdata\.(\w+)\.(\w+)\s*\(/g)) {

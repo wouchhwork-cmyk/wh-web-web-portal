@@ -471,3 +471,136 @@ footer.sitefoot .wrap { padding-block: 48px 56px; }
  * renderFormPage; this only has to hold the spacing while it is there. */
 .formlede { margin-bottom: 0; }
 .formlede > :last-child { margin-bottom: 0; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   The blog.
+
+   Reuses `.legal` for prose, because a post and a terms page are the same
+   object typographically and a second set of heading sizes would drift from
+   the first within a month.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* --- index ---------------------------------------------------------------- */
+.postlead {
+  display: block;
+  padding: 30px 32px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  text-decoration: none;
+  color: inherit;
+  margin-bottom: 20px;
+}
+.postlead:hover { border-color: var(--accent); }
+.postlead h2 { font-size: 30px; margin: 4px 0 10px; letter-spacing: -0.02em; line-height: 1.2; }
+.postlead-dek { font-size: 17px; color: var(--ink-soft); margin: 0 0 14px; max-width: 62ch; line-height: 1.6; }
+
+.postlist { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.postcard {
+  display: block;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  text-decoration: none;
+  color: inherit;
+}
+.postcard:hover { border-color: var(--accent); }
+.postcard h3 { font-size: 19px; margin: 4px 0 8px; letter-spacing: -0.01em; line-height: 1.3; }
+.postcard p { margin: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.6; }
+.postmeta { color: var(--ink-faint); font-size: 13px; margin: 12px 0 0; }
+/* `.postcard p` zeroes every paragraph inside a card, the date line
+   included, which left it welded to the last line of the dek. */
+.postcard .postmeta { margin-top: 12px; }
+
+/* --- the post itself ------------------------------------------------------ */
+.post .backlink { margin: 0 0 18px; font-size: 14px; }
+.post h1 { line-height: 1.15; margin-bottom: 10px; }
+.post .postmeta { margin: 0 0 30px; }
+.post p { line-height: 1.75; font-size: 16px; }
+/* A terms page is scanned for one clause; a post is read in order and
+   needs its sections to stand off the body at a glance, so the shared
+   17px legal heading goes up here and nowhere else. */
+.post h2 { font-size: 22px; margin: 42px 0 12px; letter-spacing: -0.015em; }
+
+/* A pulled quote is an argument, not decoration: no quotation marks, no
+   italics, just size and a rule, so it reads as the sentence the paragraph
+   was building towards. */
+.pull {
+  margin: 30px 0;
+  padding: 0 0 0 20px;
+  border-left: 3px solid var(--accent);
+}
+.pull p { font-size: 21px; line-height: 1.45; margin: 0; letter-spacing: -0.01em; }
+.pull cite {
+  display: block;
+  margin-top: 10px;
+  font-style: normal;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.postfigure {
+  margin: 30px 0;
+  padding: 24px 26px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.postfigure strong {
+  display: block;
+  font-size: 40px;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.postfigure-k { display: block; margin-top: 8px; font-size: 16px; }
+.postfigure-why { display: block; margin-top: 10px; font-size: 14px; color: var(--ink-soft); line-height: 1.6; }
+
+.postlist-plain { margin: 20px 0; padding-left: 22px; }
+.postlist-plain li { margin-bottom: 12px; line-height: 1.7; }
+
+/* --- sources -------------------------------------------------------------- */
+.sources { margin-top: 48px; padding-top: 28px; border-top: 2px solid var(--line); }
+.sources h2 { margin-top: 0; }
+.sources .hint { color: var(--ink-soft); font-size: 14px; line-height: 1.65; margin: 0 0 18px; max-width: 62ch; }
+.sources ol { margin: 0; padding-left: 22px; }
+.sources li { margin-bottom: 18px; line-height: 1.6; }
+.sources li strong { display: block; font-size: 15px; }
+.source-note { display: block; font-size: 14px; color: var(--ink-soft); margin-top: 3px; }
+/* Same size as the claim it qualifies. A caveat set as small print is a
+   caveat written for the lawyers rather than for the reader. */
+.source-caveat {
+  display: block;
+  font-size: 14px;
+  color: var(--ink);
+  margin-top: 6px;
+  padding-left: 12px;
+  border-left: 2px solid var(--warn);
+}
+
+.morereading { margin-top: 48px; }
+.morereading .postcard h3 { font-size: 17px; }
+/* Inside a post the card sits in `.legal`, whose link colour would
+   otherwise paint the headline accent blue — a whole card that is
+   already a link does not need its title underlined in brand colour
+   as well. */
+.legal .postcard, .legal .postlead { color: var(--ink); text-decoration: none; }
+.legal .postcard h3 { color: var(--ink); }
+
+.postcta {
+  margin-top: 48px;
+  padding: 28px 30px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.postcta h2 { margin-top: 0; }
+.postcta p { max-width: 58ch; }
+
+@media (max-width: 760px) {
+  .postlist { grid-template-columns: 1fr; }
+  .postlead { padding: 24px 22px; }
+  .postlead h2 { font-size: 25px; }
+  .postfigure strong { font-size: 32px; }
+}
