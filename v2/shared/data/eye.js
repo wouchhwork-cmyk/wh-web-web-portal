@@ -182,11 +182,11 @@ export const BRIEF = [
      * numbers that read as a contradiction. The finding now carries the fact
      * that makes it urgent rather than the one that makes it embarrassing.
      */
-    headline: 'A 2.1M account asked twice, and the window shuts this afternoon.',
+    headline: 'A 2.1M account asked twice and has waited two days.',
     detail:
       '@thecoffeearchive asked about a collaboration on Monday and asked again last night. '
-      + 'Nobody\u2019s name is against it, so nobody has read either message — and Instagram stops '
-      + 'accepting a reply 24 hours after their last one.',
+      + 'Nobody\u2019s name is against it, so nobody has read either message. Replying '
+      + 'from here closes this afternoon — after that it has to be done in the Instagram app.',
     metric: { value: '2.1M', unit: 'followers', change: null },
     action: { text: 'Open the thread', href: '/app/inbox.html?c=cnv-0101' },
   },
@@ -769,24 +769,36 @@ export const EYE_MESSAGES = {
  * look, and the page you show the person who pays for it.
  *
  * ──────────────────────────────────────────────────────────────────────────
- * THE DEADLINE IS REAL, AND IT IS THE BEST THING IN THIS PRODUCT
+ * TWO CLOCKS, AND ONLY ONE OF THEM IS THE CUSTOMER'S
  *
- * Meta does not let you reply whenever you like. A direct message can be
- * answered for 24 hours after the customer's last message; a human — tagged
- * as one — gets 7 days. A private reply to a comment is one per comment,
- * within 7 days, and never again.
+ * THE API WINDOW. Meta does not let an integration send whenever it likes. A
+ * direct message can be answered through the API for 24 hours after the
+ * customer's last message; tagged as a human agent, 7 days. A private reply
+ * to a comment is one per comment, within 7 days, and never again.
  *
- * Read that again with the inbox in mind. "Longest wait: 31 hours" is not a
- * service-quality statistic. It is a thread THAT CAN NO LONGER BE ANSWERED.
- * The reply box is closed. Nobody in this category surfaces that well, and it
- * converts the whole product from a guilt trip into a countdown:
+ * THIS IS A LIMIT ON US. It is worth being exact, because an earlier version
+ * of this file was not and it shaped a whole screen. The restriction applies
+ * to messages sent through the Platform API — ours included. It does NOT
+ * apply to the account itself: somebody can open the Instagram app and reply
+ * at hour thirty, and it will go through. "Unreachable" was never true.
  *
- *     not  "4.2M followers are waiting on you"   (true, and ignorable)
- *     but  "1.2M of them become unreachable by 6pm"  (true, and a deadline)
+ * So the window answers one modest question — can this be sent from here, or
+ * does somebody have to open the app — and it belongs on the thread, in a
+ * chip, next to the reply box. Not at the top of the screen.
  *
- * A deadline is why somebody opens a tab daily. We did not invent it, we did
- * not have to — the platform already imposed it, and everyone else is quietly
- * letting their customers walk into it.
+ *     was  "1.2M become unreachable by 6pm"   (false, and we would be caught)
+ *     now  "we cannot send this one after 6pm; the app still can"  (true)
+ *
+ * THE SERVICE CLOCK is the one worth leading with, and it owes nothing to any
+ * platform. A third of people expect an answer inside the hour. Past a day,
+ * most stop expecting one at all. A person who messaged two days ago has been
+ * waiting two days whether or not an API would accept our reply — that is
+ * true of every brand on every channel, and it is what `waitingSummary` in
+ * the fixture source measures.
+ *
+ * The rule this encodes, for everything built here after it: NEVER BUILD A
+ * PRODUCT SURFACE ON ONE OF OUR OWN CONSTRAINTS AND PRESENT IT AS THE
+ * CUSTOMER'S PROBLEM.
  * ══════════════════════════════════════════════════════════════════════════ */
 
 /**
@@ -823,9 +835,21 @@ export function windowFor(conversation) {
     closesAt,
     hoursLeft,
     state: hoursLeft <= 0 ? 'closed' : hoursLeft <= WINDOW.closingSoonHours ? 'closing' : 'open',
-    /* What you can still do once it shuts, which is never "nothing". */
-    fallback: isPublic ? 'You can still reply publicly under the comment.'
-      : 'The DM window has shut. A new message from them opens it again.',
+    /*
+     * What you can still do once it shuts, which is never "nothing" — and
+     * which is the whole reason this is a note on a thread and not an alarm.
+     *
+     * THE LIMIT IS ON US, NOT ON THE BUSINESS. Meta stops accepting a DM sent
+     * through the API 24 hours after the customer's last message. The account
+     * itself is not restricted: somebody can open the Instagram app and reply
+     * at hour thirty. So the honest sentence is about where a reply has to be
+     * typed, not about whether the person can be reached.
+     */
+    fallback: isPublic
+      ? 'Sending from here has closed, but you can still reply publicly under the comment.'
+      : 'We can no longer send this one for you — Instagram stops accepting API replies after '
+        + '24 hours. The account can still answer in the Instagram app, where nothing is '
+        + 'recorded against a name. A new message from them reopens it here.',
   };
 }
 

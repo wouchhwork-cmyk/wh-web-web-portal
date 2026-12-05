@@ -94,6 +94,37 @@ function windowSummary() {
   };
 }
 
+/**
+ * Who is actually waiting on us, and for how long.
+ *
+ * THIS IS THE SERVICE CLOCK, AND IT IS NOT META'S CLOCK. The 24-hour API
+ * window is a limit on what WE may send; it is ours, not the customer's, and
+ * a product that leads with it is showing somebody our plumbing and calling
+ * it their deadline. A person who messaged a brand two days ago has been
+ * waiting two days whatever any API permits, and that is the fact worth the
+ * top of a screen.
+ *
+ * `overdue` is a day without an answer. Not a platform rule — the point most
+ * people stop expecting one.
+ */
+function waitingSummary() {
+  const rows = state.eyeConversations.filter(
+    (c) => c.status === 'open' && (c.waitingSince || c.lastMessageAt));
+  const hoursWaiting = (c) =>
+    (Date.now() - new Date(c.waitingSince ?? c.lastMessageAt).getTime()) / 3600000;
+  const reach = (list) => list.reduce((sum, c) => sum + (c.customer?.followerCount ?? 0), 0);
+  const overdue = rows.filter((c) => hoursWaiting(c) >= CONFIG.service.overdueHours);
+  return {
+    count: rows.length,
+    reach: reach(rows),
+    longestHours: rows.length ? Math.max(...rows.map(hoursWaiting)) : null,
+    overdueCount: overdue.length,
+    overdueReach: reach(overdue),
+    overdueHours: CONFIG.service.overdueHours,
+    expectWithinHour: CONFIG.service.expectWithinHourShare,
+  };
+}
+
 /** Threads with nobody's name on them — not unanswered, UNOWNED. */
 function unowned() {
   const rows = state.eyeConversations.filter(
@@ -149,10 +180,16 @@ function pipelineTotals() {
  */
 function headline() {
   const windows = windowSummary();
+  const waiting = waitingSummary();
   const own = unowned();
   const pipeline = pipelineTotals();
   const topQuestion = [...F.UNANSWERED].sort((a, b) => b.count - a.count)[0];
   return {
+    waiting,
+    /*
+     * Still returned, and still used — but on the thread, as an operational
+     * note about where a reply can be sent from. It is not a headline.
+     */
     windows,
     unowned: own,
     pipelineValue: pipeline.openValue,

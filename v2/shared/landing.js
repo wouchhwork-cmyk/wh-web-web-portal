@@ -41,14 +41,18 @@ const PRODUCTS = [
   },
   /*
    * Second, not first, and never on its own. The Keyring answers the
-   * objection — "I am not giving six people my Instagram password" — and an
-   * objection is only worth answering once somebody wants the thing it is
-   * blocking. Leading with it would sell access control to people who have
-   * not yet been told what they would be accessing.
+   * objection — "I am not giving nine people the keys to our Instagram" —
+   * and an objection is only worth answering once somebody wants the thing
+   * it is blocking. Leading with it would sell access control to people who
+   * have not yet been told what they would be accessing.
+   *
+   * The line names the SURFACE, not the password. Handing over a password is
+   * the symptom; the disease is that the platform's only grant is the whole
+   * account, so letting somebody answer a DM also lets them post.
    */
   {
     name: 'The Keyring',
-    line: 'Keys, not passwords. Your team never holds your login.',
+    line: 'Let somebody answer your DMs without letting them post.',
     actions: [{ href: '/products.html', text: 'Free with The Eye', kind: 'line' }],
   },
 ];

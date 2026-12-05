@@ -551,14 +551,21 @@ export function hours(n) {
  */
 export function windowChip(w) {
   if (!w || !w.applies) return null;
+  /*
+   * "Not from here", NOT "cannot reply". The 24-hour limit is on what the API
+   * will accept from us; the account can still answer in the Instagram app.
+   * Saying otherwise is a claim the first person to test it would disprove.
+   */
   if (w.state === 'closed') {
-    return el('span.wchip.bad', { title: w.fallback }, [el('span.wdot'), 'Cannot reply']);
+    return el('span.wchip.bad', { title: w.fallback }, [el('span.wdot'), 'Not from here']);
   }
   if (w.state === 'closing') {
-    return el('span.wchip.warn', { title: `Instagram stops accepting a reply here in ${hours(w.hoursLeft)}.` },
-      [el('span.wdot'), `${hours(w.hoursLeft)} left`]);
+    return el('span.wchip.warn', {
+      title: `We can send from here for about ${hours(w.hoursLeft)} more. After that the account `
+        + 'can still reply in the Instagram app.',
+    }, [el('span.wdot'), `${hours(w.hoursLeft)} to send from here`]);
   }
-  return el('span.wchip.flat', { title: `About ${hours(w.hoursLeft)} of reply window left.` },
+  return el('span.wchip.flat', { title: `About ${hours(w.hoursLeft)} left to send this from here.` },
     [el('span.wdot'), `${hours(w.hoursLeft)} left`]);
 }
 

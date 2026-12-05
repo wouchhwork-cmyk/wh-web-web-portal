@@ -79,10 +79,18 @@ mount(document.body, [
   /*
    * THE KEYRING, SOLD AS A REASON TO SAY YES RATHER THAN A FEATURE LIST.
    *
-   * The objection this answers is the first one every brand raises and the
-   * last one any vendor addresses: connecting an Instagram account has always
-   * meant giving the password to whoever answers the DMs. Everything else on
-   * this page is worth nothing to somebody who will not connect the account.
+   * THE ARGUMENT IS ALL-OR-NOTHING ACCESS, not password hygiene. A brand's
+   * social team is not one person: there is an agency, community managers,
+   * regional staff, support, somebody on nights. The platform has one answer
+   * for all of them — give them the account. And the account is total: once
+   * somebody is signed in they can post, delete a post, read every private
+   * message, reply as the brand to anyone, rewrite the bio and remove the
+   * person who let them in.
+   *
+   * So "can this person answer DMs and do nothing else" is not a policy a
+   * brand has failed to set. It is a sentence Instagram cannot express. That
+   * is the gap, and it is the whole product: hygiene advice does not close it
+   * and a password manager does not close it.
    *
    * Priced at nothing, and the page says WHY it is free, because a free thing
    * with no stated reason reads as a trial that will end.
@@ -91,37 +99,47 @@ mount(document.body, [
     el('div.wrap', [
       el('p.eyebrow', 'Included, free, always'),
       el('h2', { style: 'font-size:30px;margin:0 0 8px;letter-spacing:-0.02em' }, 'The Keyring'),
-      el('p.pcard-line', { style: 'max-width:28ch;font-size:22px;margin:0 0 20px' },
-        'Keys, not passwords.'),
+      el('p.pcard-line', { style: 'max-width:34ch;font-size:22px;margin:0 0 20px' },
+        'Letting somebody answer your DMs should not mean letting them post.'),
       el('p', { style: 'max-width:62ch;margin:0 0 26px;line-height:1.7;color:var(--ink-soft)' },
-        'Connecting a social account has always meant handing the login to everybody who answers '
-        + 'the messages. The Keyring ends that. You connect the account once; your team gets keys. '
-        + 'Each key opens exactly what that person needs and nothing else, and you can take one '
-        + 'back without disturbing anybody.'),
+        'A brand\u2019s social team is a lot of people \u2014 an agency, community managers, regional '
+        + 'staff, somebody covering the weekend. Instagram has one way to let any of them in: '
+        + 'give them the account. And the account is all of it. Whoever signs in can post, delete '
+        + 'a post, read every private message, reply as you to anyone, rewrite the bio and lock '
+        + 'out the person who let them in.'),
+      el('p', { style: 'max-width:62ch;margin:0 0 26px;line-height:1.7;color:var(--ink-soft)' },
+        'The Keyring makes the sentence sayable. You connect the account once, and each person '
+        + 'gets a key to one surface: this one answers direct messages and cannot post, cannot '
+        + 'see the comments, cannot touch the profile. Take the key back in a click \u2014 no '
+        + 'password change, nobody else disturbed.'),
       el('div.three', [
         el('div', [
+          el('h3', 'DMs only, and it means only'),
+          el('p', 'Direct messages, comments and mentions are separate keys, and so are reading '
+            + 'and replying. Somebody can answer every DM that arrives and never see a comment, '
+            + 'never publish anything, never open the profile. On the platform itself that '
+            + 'arrangement does not exist at any price.'),
+        ]),
+        el('div', [
           el('h3', 'Nobody holds the password'),
-          el('p', 'Not your team, and not us. Replies go out on the connection\u2019s own token. '
-            + 'There is no shared login to leak, rotate, or take with somebody when they leave.'),
+          el('p', 'Not your team, and not us. Replies go out on the connection\u2019s own token, so '
+            + 'there is no login to share, to rotate, or to walk out of the building with. '
+            + 'Removing somebody is a key, not a fire drill.'),
         ]),
         el('div', [
-          el('h3', 'A key per surface, not per account'),
-          el('p', 'Comments, direct messages and mentions are separate keys. Somebody can answer '
-            + 'every comment on a post and never see a private message \u2014 which is the arrangement '
-            + 'most marketing teams actually want and almost none of them can have.'),
-        ]),
-        el('div', [
-          el('h3', 'Every public word has a name on it'),
-          el('p', 'An append-only log of who said what as the brand, who hid what, and who was '
-            + 'given which key. Nothing in it can be edited or deleted, by anybody, including us.'),
+          el('h3', 'Every message has a name on it'),
+          el('p', 'On a shared account every reply is just \u201cfrom the brand\u201d \u2014 Instagram keeps no '
+            + 'record of which person typed it, so when one goes wrong there is nothing to look '
+            + 'at. Here every DM, every comment reply, every hide and block carries the colleague '
+            + 'who did it, in an append-only log nothing can edit or delete, including us.'),
         ]),
       ]),
       el('p', { style: 'max-width:62ch;margin:26px 0 0;line-height:1.7;color:var(--ink-soft)' },
         'It costs nothing, and it is worth saying why: it is not a module we bolted on, it is how '
         + 'the product is built, so charging for it would be charging you for our own architecture. '
         + 'The rest of this industry sells access by the seat, which is how brands end up rationing '
-        + 'logins and the person who most needs to see a thread is the one without one. '
-        + 'We charge for the reading, not the readers \u2014 so add the whole team.'),
+        + 'logins \u2014 and a rationed login is a shared login, which is the thing we just fixed. '
+        + 'We charge for the reading, not the readers, so put the whole team on it.'),
     ]),
   ]),
 

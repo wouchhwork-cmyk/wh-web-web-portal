@@ -580,9 +580,12 @@ export const PRODUCTS = [
    *      product is built. Charging for it would be charging for our own
    *      architecture.
    *   2. It removes the objection that stops the sale. The reason a brand
-   *      will not connect its Instagram is that connecting it has always
-   *      meant handing the password to six people. Answering that for free
-   *      is cheaper than answering it in a procurement call.
+   *      will not connect its Instagram is that the platform's only grant is
+   *      the WHOLE ACCOUNT: letting somebody answer a DM also lets them
+   *      post, delete, read everything and change the bio. "DMs only" is not
+   *      a policy brands forgot to set, it is a sentence Instagram cannot
+   *      express. Answering that for free is cheaper than answering it in a
+   *      procurement call.
    *   3. Everybody else charges per seat — the market runs roughly $79 to
    *      $399 a seat a month — so brands ration access and the people who
    *      most need to see a thread are the ones not given a login. We charge
@@ -591,7 +594,7 @@ export const PRODUCTS = [
   {
     key: 'the-keyring',
     name: 'The Keyring',
-    line: 'Keys, not passwords. Your team never holds your Instagram login.',
+    line: 'A key per surface. Answer the DMs without being able to post.',
     features: ['employees', 'roles', 'audit'],
     since: '2026-09-01',
     free: true,

@@ -47,7 +47,25 @@ export const CONFIG = {
    * the day they disagree is the day the portal tells somebody they have time
    * they do not have.
    */
+  /*
+   * WHAT META PERMITS US TO SEND. A limit on this product, not on the
+   * business: after `dmHours` Instagram stops accepting a DM sent through any
+   * API, ours included. The account itself can still reply in the Instagram
+   * app at any time. Nothing here is a customer-facing deadline, and nothing
+   * built on it belongs at the top of a screen — see `service` below.
+   */
   replyWindow: { dmHours: 24, humanAgentHours: 168, privateReplyDays: 7, closingSoonHours: 6 },
+
+  /*
+   * WHAT THE CUSTOMER EXPECTS, which is the clock the product actually runs
+   * on. Independent of any platform: somebody who messaged two days ago has
+   * waited two days whatever the API allows.
+   *
+   * `expectWithinHourShare` is the published figure for how many people
+   * expect an answer inside the hour. `overdueHours` is not a platform rule —
+   * it is the point most people stop expecting one at all.
+   */
+  service: { overdueHours: 24, expectWithinHourShare: 0.33 },
 
   /** The floor the API enforces. The invite form and the generator both read it. */
   minPasswordLength: 12,

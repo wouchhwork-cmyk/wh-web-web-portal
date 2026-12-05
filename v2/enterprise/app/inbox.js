@@ -135,17 +135,21 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
             : null,
 
           /*
-           * THE DEADLINE, SAID IN THE VIEW IT APPLIES TO. Instagram stops
-           * accepting a reply 24 hours after the customer's last message, so
-           * a slow queue does not just read badly — part of it becomes
-           * literally unanswerable while somebody is looking at it.
+           * WHERE A REPLY CAN BE SENT FROM, which is a smaller claim than it
+           * used to make here and the only one that is true.
+           *
+           * This said the thread would become "literally unanswerable". It
+           * does not: Meta's 24-hour limit stops OUR API call, not the
+           * account. Somebody can open the Instagram app and answer. What
+           * actually changes is that the reply leaves this system — no
+           * assignment, no draft, and nobody's name against it afterwards.
            */
           result.closing > 0
-            ? note('warn', `${result.closing} of these close within hours. After that Instagram will not accept a reply.`)
+            ? note('warn', `${result.closing} of these pass 24 hours within the hour. After that they have to be answered in the Instagram app.`)
             : null,
           result.closed > 0
-            ? note('bad', `${result.closed} can no longer be messaged \u2014 the window shut. `
-                + 'A public comment can still be answered under the post; a direct message cannot be reopened from this side.')
+            ? note('bad', `${result.closed} are past 24 hours, so we cannot send them for you \u2014 `
+                + 'they can still be answered in the Instagram app, where nothing is recorded against a name. A public comment can still be answered under the post.')
             : null,
 
           el('div.row.listcontrols', [sortControl(), moodControl(), unansweredControl(), ownerControl()]),

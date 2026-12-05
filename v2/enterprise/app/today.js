@@ -16,22 +16,30 @@
  * anything. A number earns the top of this screen only if somebody would do
  * something DIFFERENT for having read it. So the test each tile passes:
  *
- *   1. a deadline that is about to pass      (the reply window)
+ *   1. somebody waiting on an answer         (reach, and the longest wait)
  *   2. work with nobody's name on it         (unowned, not unanswered)
  *   3. money sitting still                   (the pipeline)
  *   4. a question being asked at scale and not answered
  *
- * The first is the one that makes this a daily habit rather than a weekly
- * one, and we did not invent it: Meta shuts the DM window 24 hours after the
- * customer's last message, and a third of people expect an answer inside the
- * hour. The service deadline and the technical deadline are the same
- * deadline. Everyone else lets their customers walk into it quietly.
+ * THE FIRST ONE WAS WRONG ONCE AND THE CORRECTION IS WORTH KEEPING. It used
+ * to count down Meta's 24-hour API window — "followers you can still reach"
+ * — which is a limit on what THIS PRODUCT may send and not a limit on the
+ * business at all. The account can open the Instagram app and reply at hour
+ * thirty. We had put our own constraint at the top of the screen and dressed
+ * it as the customer's emergency.
+ *
+ * What is left is the clock that was always the real one: a third of people
+ * expect an answer inside the hour, and a day of silence is where most of the
+ * rest give up. That is true of every brand on every platform and owes
+ * nothing to an API. The window still exists in the product, on the thread,
+ * where it answers a different and much smaller question — can this be sent
+ * from here, or does somebody have to open the app.
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, count, compact, delta, meter, loading, badge, note,
-  money, hours, time,
+  money, hours, pct,
 } from '/shared/ui.js';
 
 const MOODS = [
@@ -54,26 +62,41 @@ page(
   async ({ host }) => {
     await loading(host, () => data.brief.today(), (brief) => {
       const h = brief.headline;
-      const w = h.windows;
 
       mount(host, [
         el('div.heroes', [
           /*
-           * THE DEADLINE, FIRST AND IN THE ACCENT COLOUR.
+           * WHO IS WAITING, FIRST.
            *
-           * Reach rather than threads, for the same reason as everywhere else
-           * here: six hours to answer 2.1M followers and six hours to answer
-           * twelve are not the same six hours.
+           * THIS TILE USED TO BE THE API WINDOW and that was a mistake worth
+           * recording. It counted the followers we could "still reach" before
+           * Meta's 24-hour limit shut, which reads as a customer deadline and
+           * is nothing of the sort: the limit is on what WE may send through
+           * the API. The business can open the Instagram app and reply at hour
+           * thirty. Leading with it put our own plumbing at the top of the
+           * screen and dressed it as somebody else's emergency — and the first
+           * person to test it would have caught us.
+           *
+           * The service clock survives the correction intact, because it never
+           * depended on Meta: a person who messaged two days ago has been
+           * waiting two days whatever any API permits. The window is still
+           * here, on the thread, as an operational note about where a reply
+           * can be sent from (see `windowChip`).
+           *
+           * Reach rather than threads, for the same reason as everywhere else:
+           * two days of silence toward 2.1M followers and two days of silence
+           * toward twelve are not the same two days.
            */
           hero(
-            compact(w.closingReach),
-            w.closingReach === 1 ? 'follower you can still reach' : 'followers you can still reach',
-            w.soonestHours !== null
-              ? `${w.closingCount === 1 ? 'One thread closes' : `${w.closingCount} threads close`} in about ${hours(w.soonestHours)}. `
-                + `Instagram stops accepting a reply ${w.dmHours} hours after their last message.`
-              : 'Nothing is about to close. Every open thread still has reply window left.',
-            '/app/inbox.html?lane=all&sort=window',
-            w.closingCount ? 'warn' : null,
+            compact(h.waiting.reach),
+            h.waiting.reach === 1 ? 'follower waiting on an answer' : 'followers waiting on an answer',
+            h.waiting.count
+              ? `${count(h.waiting.count)} ${h.waiting.count === 1 ? 'thread' : 'threads'}, the oldest waiting ${hours(h.waiting.longestHours)}. `
+                + `About ${pct(h.waiting.expectWithinHour)} of people expect an answer inside the hour, `
+                + 'and most of the rest do not ask twice.'
+              : 'Nobody is waiting on you. Everything that arrived has been answered.',
+            '/app/inbox.html?lane=all&sort=waiting',
+            h.waiting.overdueCount ? 'warn' : null,
           ),
 
           /* UNOWNED, NOT UNANSWERED. A thread somebody is working on is fine;
@@ -103,12 +126,20 @@ page(
           ),
         ]),
 
-        /* The loss, stated plainly rather than hidden. A product that only
-         * ever shows what you can still save is a product that never tells
-         * you what it cost to be slow last week. */
-        w.closedCount
-          ? note('bad', `${w.closedCount} ${w.closedCount === 1 ? 'thread has' : 'threads have'} gone past the reply window `
-              + `— ${compact(w.closedReach)} followers you can no longer message. A new message from them would open it again.`)
+        /*
+         * The loss, stated plainly rather than hidden — and stated as a
+         * SERVICE loss, not a technical one.
+         *
+         * This line used to say those followers could "no longer be
+         * messaged", which was false: the account can still answer them in
+         * the Instagram app. What is actually true and actually bad is that
+         * they have been waiting a day, which is where most people stop
+         * expecting anything.
+         */
+        h.waiting.overdueCount
+          ? note('bad', `${h.waiting.overdueCount} ${h.waiting.overdueCount === 1 ? 'thread has' : 'threads have'} been waiting `
+              + `more than ${hours(h.waiting.overdueHours)} — ${compact(h.waiting.overdueReach)} followers. `
+              + 'That is the point most people stop expecting an answer at all.')
           : null,
 
         card('What we found', 'Read top to bottom. They are in the order they matter.',
