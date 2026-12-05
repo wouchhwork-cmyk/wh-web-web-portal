@@ -114,14 +114,41 @@ v2/
     privacy.html               what is collected, why, and who else sees it
     terms.html                 how the service behaves and what it does not promise
     careers.html               placeholder, with no invented roles or address
-    app/ dashboard, inbox, connections, team, billing, settings,
-           help, profile, permissions
+    app/ today      the brief — findings, ranked, each with a door
+           signals    what is rising against this business's own normal
+           moment     one spike, with the explanation attached
+           inbox      lanes, reach-sorted, bulk assign
+           people     the audience by reach, and one person's history
+           connections, team, billing, settings, help, profile, permissions
   staff/                       ← our domain, unreachable from theirs
     index.html                 sign in, and nothing in front of it
     app/ overview, businesses, ai-credentials, platform-ai,
            model-health, rate-limits, staff
   server.js     two static servers, no dependencies
 ```
+
+## What the portal is
+
+Three layers, and every screen sits on one of them:
+
+| | | |
+|---|---|---|
+| **Signal** | what is happening, in one sentence, with a number | Today, Signals |
+| **Cohort** | the group of people that sentence is about | a moment, a lane, People |
+| **Thread** | one conversation, where somebody finally says something | the inbox |
+
+You enter at the top and drill. The rule that follows: **nothing is shown
+that cannot be opened.** A number with no door under it is a number nobody
+can act on, and a dashboard of those is why dashboards go unopened.
+
+Two consequences worth knowing before reading the code:
+
+- **A list is a sample; a count is not.** A lane holding 61 complaints shows
+  the ones worth looking at and prints 61. The count comes from the
+  aggregation layer, never from `items.length`.
+- **Reach is the second axis.** Sorting by time is what you do when you can
+  read everything. When you read a sample, time buries the 2.1M account under
+  forty people saying good morning, so everything sorts by reach by default.
 
 The banner artwork and the platform marks are **generated SVG, served from
 this origin** — a landing

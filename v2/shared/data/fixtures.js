@@ -19,6 +19,14 @@
  *     settings screen exists to make visible.
  */
 
+/*
+ * The Eye's own data lives next door, in `eye.js`: lanes, signals, moments,
+ * the brief and the audience. Split out because it is a different kind of
+ * thing — these fixtures imitate single API responses, those imitate an
+ * aggregation layer — and because together they are too long to read.
+ */
+export * from './eye.js';
+
 const now = Date.now();
 const ago = (minutes) => new Date(now - minutes * 60000).toISOString();
 
@@ -42,6 +50,7 @@ export const PERMISSIONS = [
   { code: 'roles.manage', description: 'Create roles and assign them', scope: 'enterprise' },
   { code: 'connections.view', description: 'See connected channels', scope: 'enterprise' },
   { code: 'connections.manage', description: 'Connect and disconnect channels', scope: 'enterprise' },
+  { code: 'customers.view', description: 'See the people talking about you', scope: 'enterprise' },
   { code: 'billing.view', description: 'See what this business pays for and its invoices', scope: 'enterprise' },
   { code: 'billing.manage', description: 'Change billing details and the payment method', scope: 'enterprise' },
   { code: 'enterprise.view', description: 'See business settings', scope: 'enterprise' },

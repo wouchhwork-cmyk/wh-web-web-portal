@@ -20,6 +20,52 @@ const PAGE = 20;
 const OFFBOARD_WINDOW_MS = CONFIG.channelOffboardHours * 60 * 60 * 1000;
 const MIN_PASSWORD = CONFIG.minPasswordLength;
 const MAX_ADDRESS_LINES = 6;
+const MAX_TERM = 60;
+const MAX_BULK = 200;
+
+/** One conversation, from whichever list holds it. */
+const findConversation = (refId) =>
+  state.conversations.find((c) => c.refId === refId)
+  ?? state.eyeConversations.find((c) => c.refId === refId)
+  ?? null;
+
+/*
+ * Inbox sorts. `waiting` is oldest-first on purpose — the only list where
+ * ascending is the useful direction, because the thing that has waited
+ * longest is the thing most likely to have been forgotten.
+ */
+const INBOX_SORTS = {
+  reach: (a, b) => (b.customer?.followerCount ?? 0) - (a.customer?.followerCount ?? 0),
+  newest: (a, b) => new Date(b.lastMessageAt ?? 0) - new Date(a.lastMessageAt ?? 0),
+  waiting: (a, b) => new Date(a.waitingSince ?? a.lastMessageAt ?? 0) - new Date(b.waitingSince ?? b.lastMessageAt ?? 0),
+};
+
+/** How far above its own baseline a signal is running. */
+const lift = (signal) => (signal.previous > 0 ? signal.count / signal.previous : signal.count);
+
+/** The week's moods added up, for the brief's one bar. */
+const totalMood = () =>
+  F.MOOD_BY_DAY.reduce(
+    (sum, day) => ({
+      happy: sum.happy + day.happy,
+      neutral: sum.neutral + day.neutral,
+      unhappy: sum.unhappy + day.unhappy,
+      unclear: sum.unclear + day.unclear,
+    }),
+    { happy: 0, neutral: 0, unhappy: 0, unclear: 0 },
+  );
+
+/*
+ * The sorts a list offers, in one place. `reach` leads because it is the
+ * product's argument: a sample ordered by time buries the account whose
+ * opinion travels furthest under forty people saying good morning.
+ */
+const SORTS = {
+  reach: (a, b) => (b.followerCount ?? 0) - (a.followerCount ?? 0),
+  recent: (a, b) => new Date(b.lastSeenAt ?? 0) - new Date(a.lastSeenAt ?? 0),
+  unanswered: (a, b) => (b.unanswered ?? 0) - (a.unanswered ?? 0),
+  conversations: (a, b) => (b.conversationCount ?? 0) - (a.conversationCount ?? 0),
+};
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
 const clone = (value) => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
@@ -118,11 +164,14 @@ const state = {
   credentials: clone(F.AI_CREDENTIALS),
   aiSettings: clone(F.AI_SETTINGS),
   platformEnterprises: clone(F.PLATFORM_ENTERPRISES),
-  messages: clone(F.MESSAGES),
+  messages: clone({ ...F.MESSAGES, ...F.EYE_MESSAGES }),
   onboardingRequests: clone(F.ONBOARDING_REQUESTS),
   enquiries: clone(F.ENQUIRIES),
   demoRequests: clone(F.DEMO_REQUESTS),
   invoices: clone(F.INVOICES),
+  watchlist: clone(F.WATCHLIST),
+  eyeConversations: clone(F.EYE_CONVERSATIONS),
+  audience: clone(F.AUDIENCE),
   billing: clone(F.BILLING),
 };
 
@@ -564,20 +613,247 @@ export const source = {
     },
   },
 
+  /* --- the Eye ---------------------------------------------------------- */
+
+  /**
+   * THE BRIEF. One call, because it is one screen and one thought.
+   *
+   * The findings are returned ranked and the client does not re-sort them:
+   * ranking is the product. A client that reordered by recency would undo
+   * the only thing separating this from a list of everything.
+   */
+  brief: {
+    async today() {
+      await wait();
+      const lanes = F.VOLUME.lanes;
+      const previous = F.VOLUME.previous;
+      return clone({
+        window: F.VOLUME.window,
+        findings: F.BRIEF,
+        headline: {
+          needsYou: lanes.needs_you,
+          reachAtStake: F.VOLUME.reachAtStake,
+          handled: F.VOLUME.handled,
+          longestWaitHours: F.VOLUME.longestWaitHours,
+          rising: F.SIGNALS.filter((signal) => signal.count > signal.previous * 1.5).length,
+        },
+        lanes: F.LANES.filter((lane) => lane.key !== 'all').map((lane) => ({
+          ...lane,
+          count: lanes[lane.key] ?? 0,
+          previous: previous[lane.key] ?? 0,
+        })),
+        mood: totalMood(),
+        team: F.TEAM_LOAD,
+      });
+    },
+  },
+
+  /**
+   * SIGNALS. Everything carries its own baseline, because "up" is the claim
+   * and a count on its own cannot make it.
+   */
+  signals: {
+    async list() {
+      await wait();
+      return clone({
+        window: F.VOLUME.window,
+        days: F.WEEK,
+        /* Ranked by how far from normal, not by size: forty mentions of oat
+         * milk is a Tuesday, forty mentions of "refund" is a fire. */
+        topics: [...F.SIGNALS].sort((a, b) => lift(b) - lift(a)),
+        moodByDay: F.MOOD_BY_DAY,
+        moments: F.MOMENTS.map(({ quotes, drivers, ...rest }) => rest),
+      });
+    },
+
+    async watchlist() {
+      await wait();
+      return clone(state.watchlist);
+    },
+
+    /**
+     * Watching a term is idempotent by the normalised term, so adding one
+     * twice does not give the business two rows counting the same thing.
+     */
+    async watch(term) {
+      await wait();
+      const clean = String(term ?? '').trim().toLowerCase();
+      if (!clean) throw new FixtureError('VALIDATION_FAILED', 'Type something to watch.', 422);
+      if (clean.length > MAX_TERM) {
+        throw new FixtureError('VALIDATION_FAILED', `A watched term can be at most ${MAX_TERM} characters.`, 422);
+      }
+      const already = state.watchlist.find((row) => row.term === clean);
+      if (already) return clone({ ...already, alreadyWatched: true });
+
+      const row = {
+        key: `wat-${Math.random().toString(36).slice(2, 7)}`,
+        term: clean,
+        /* A new term has no history yet, and saying 0 would read as "nobody
+         * has ever said this" rather than "we started looking today". */
+        count: null,
+        previous: null,
+        addedBy: F.ME.enterprise.person.name,
+        addedAt: new Date().toISOString(),
+      };
+      state.watchlist.unshift(row);
+      return clone({ ...row, alreadyWatched: false });
+    },
+
+    async unwatch(key) {
+      await wait();
+      const before = state.watchlist.length;
+      state.watchlist = state.watchlist.filter((row) => row.key !== key);
+      if (state.watchlist.length === before) throw notFound('WATCHED_TERM');
+      return { removed: true };
+    },
+
+    async moment(refId) {
+      await wait();
+      const moment = F.MOMENTS.find((m) => m.refId === refId);
+      if (!moment) throw notFound('MOMENT');
+      return clone({
+        ...moment,
+        days: F.WEEK,
+        sample: state.eyeConversations.filter((c) => moment.sample.includes(c.refId)),
+      });
+    },
+  },
+
+  /**
+   * THE AUDIENCE. Ordered by reach by default — the one sort an inbox never
+   * offered, and the only one that makes a sample worth reading.
+   */
+  people: {
+    async list({ standing = null, sort = 'reach', query = '', cursor = null } = {}) {
+      await wait();
+      const term = query.trim().toLowerCase();
+      let rows = state.audience ?? F.AUDIENCE;
+      if (standing) rows = rows.filter((row) => row.standing === standing);
+      if (term) {
+        rows = rows.filter((row) =>
+          row.handle.toLowerCase().includes(term)
+          || (row.displayName || '').toLowerCase().includes(term));
+      }
+      rows = [...rows].sort(SORTS[sort] ?? SORTS.reach);
+      return page(rows, cursor);
+    },
+
+    async get(refId) {
+      await wait();
+      const person = (state.audience ?? F.AUDIENCE).find((row) => row.refId === refId);
+      if (!person) throw notFound('PERSON');
+      return clone({
+        ...person,
+        /* Their threads, so a person page can answer "and what did we say"
+         * without a second round trip. */
+        conversations: state.eyeConversations.filter((c) => c.customer.refId === refId),
+      });
+    },
+  },
+
   /* --- inbox ------------------------------------------------------------ */
 
   inbox: {
-    async list({ status = null, kind = null, assignedToMe = false, cursor = null } = {}) {
+    /**
+     * THE LIST IS A SAMPLE AND THE COUNT IS NOT, which is the whole shape of
+     * this endpoint.
+     *
+     * `total` is what the lane really holds this week; `items` is the handful
+     * worth looking at, in the order that makes them worth looking at.
+     * Returning only the rows would force the screen to count them, and a
+     * header that says 12 over a lane holding 61 is a lie the customer finds
+     * out about later.
+     *
+     * Sorting is SERVER-SIDE for the same reason it is in the real API: the
+     * client only ever holds the sample, so a client-side sort reorders the
+     * wrong twelve rows and silently answers a different question.
+     */
+    async list({
+      status = null, kind = null, assignedToMe = false, cursor = null,
+      lane = null, sort = 'reach', mood = null, unansweredOnly = false,
+    } = {}) {
       await wait();
-      let rows = state.conversations;
+      let rows = [...state.eyeConversations, ...state.conversations];
+
+      if (lane && lane !== 'all') {
+        const known = F.LANES.find((l) => l.key === lane);
+        if (!known) throw new FixtureError('VALIDATION_FAILED', `There is no lane called ${lane}.`, 422);
+        rows = rows.filter((c) => c.lane === lane);
+      } else {
+        /* Everything except abuse, which nobody opted into seeing. It has its
+         * own lane and that is the only place it appears. */
+        rows = rows.filter((c) => c.lane !== 'abuse');
+      }
+
       if (status) rows = rows.filter((c) => c.status === status);
       if (kind) rows = rows.filter((c) => c.conversationKind === kind);
+      if (mood) rows = rows.filter((c) => c.reading?.mood === mood);
+      if (unansweredOnly) rows = rows.filter((c) => Boolean(c.waitingSince));
       if (assignedToMe) rows = rows.filter((c) => c.assignedTo?.refId === F.ME.enterprise.employeeRefId);
-      return page(rows, cursor);
+
+      rows = [...rows].sort(INBOX_SORTS[sort] ?? INBOX_SORTS.reach);
+
+      const result = page(rows, cursor);
+      return {
+        ...result,
+        lane: lane ?? 'all',
+        sort,
+        /* The lane's real size for the window, not the sample's length. */
+        total: lane && lane !== 'all' ? (F.VOLUME.lanes[lane] ?? rows.length) : F.VOLUME.total,
+        sampled: rows.length,
+        /* Summed over the whole lane's sample: what is at stake if nobody
+         * answers. */
+        reachAtStake: rows
+          .filter((c) => c.waitingSince)
+          .reduce((sum, c) => sum + (c.customer?.followerCount ?? 0), 0),
+      };
+    },
+
+    /** The lanes with their counts, for the tab strip. */
+    async lanes() {
+      await wait();
+      return clone(F.LANES.map((lane) => ({
+        ...lane,
+        count: F.VOLUME.lanes[lane.key] ?? F.VOLUME.total,
+        previous: F.VOLUME.previous[lane.key] ?? null,
+      })));
+    },
+
+    /**
+     * Assign a whole cohort at once.
+     *
+     * THE POINT OF GROUPING IS THAT YOU CAN ACT ON THE GROUP. Sixty-one
+     * delivery complaints are one problem; making somebody click sixty-one
+     * times to hand that problem to one person is making them pay for our
+     * categorisation rather than be paid by it.
+     */
+    async assignMany(refIds, employeeRefId) {
+      await wait();
+      if (!Array.isArray(refIds) || refIds.length === 0) {
+        throw new FixtureError('VALIDATION_FAILED', 'Pick at least one thread.', 422);
+      }
+      if (refIds.length > MAX_BULK) {
+        throw new FixtureError('VALIDATION_FAILED', `At most ${MAX_BULK} at a time.`, 422);
+      }
+      const employee = state.employees.find((e) => e.refId === employeeRefId);
+      if (!employee) throw notFound('EMPLOYEE');
+
+      const wanted = new Set(refIds);
+      let changed = 0;
+      for (const list of [state.eyeConversations, state.conversations]) {
+        for (const conversation of list) {
+          if (!wanted.has(conversation.refId)) continue;
+          conversation.assignedTo = { refId: employee.refId, name: employee.name };
+          changed += 1;
+        }
+      }
+      if (changed === 0) throw notFound('CONVERSATION');
+      return { assigned: changed, to: employee.name };
     },
     async thread(refId, { cursor = null } = {}) {
       await wait();
-      const conversation = state.conversations.find((c) => c.refId === refId);
+      const conversation = state.conversations.find((c) => c.refId === refId)
+        ?? state.eyeConversations.find((c) => c.refId === refId);
       if (!conversation) throw notFound('CONVERSATION');
       const messages = state.messages[refId] || [];
       return {
@@ -596,7 +872,7 @@ export const source = {
     },
     async reply(refId, { body }) {
       await wait();
-      const conversation = state.conversations.find((c) => c.refId === refId);
+      const conversation = findConversation(refId);
       if (!conversation) throw notFound('CONVERSATION');
       /*
        * The same refusal the API gives. A fixture that accepts a reply the
@@ -627,7 +903,7 @@ export const source = {
     },
     async setStatus(refId, status) {
       await wait();
-      const conversation = state.conversations.find((c) => c.refId === refId);
+      const conversation = findConversation(refId);
       if (!conversation) throw notFound('CONVERSATION');
       conversation.status = status;
       conversation.canReply = status === 'open' && conversation.replyBlockedReason !== 'REPLY_WINDOW_EXPIRED';
@@ -635,7 +911,7 @@ export const source = {
     },
     async assign(refId, employeeRefId) {
       await wait();
-      const conversation = state.conversations.find((c) => c.refId === refId);
+      const conversation = findConversation(refId);
       if (!conversation) throw notFound('CONVERSATION');
       const employee = state.employees.find((e) => e.refId === employeeRefId);
       conversation.assignedTo = employee ? { refId: employee.refId, name: employee.name } : null;

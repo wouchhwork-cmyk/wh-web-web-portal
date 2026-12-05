@@ -32,10 +32,22 @@ import { data, usingFixtures } from './data/index.js';
  * PORTAL that stopped offering them, which is the same shape as the self-serve
  * signup: one list here decides, and putting either back is this line.
  */
+/*
+ * THE NAV IS THE PRODUCT'S ARGUMENT, IN ORDER.
+ *
+ * Today, Signals, Inbox, People is signal → cohort → thread → person: the
+ * four altitudes somebody works at, top down. An inbox-first nav would say
+ * the product is an inbox, and the whole pitch is that it is not — you are
+ * meant to arrive at a thread having already been told why it matters.
+ *
+ * Everything below People is housekeeping and sits below a rule.
+ */
 export const ENTERPRISE_NAV = [
-  { href: 'app/dashboard.html', text: 'Dashboard', need: null, feature: null },
+  { href: 'app/today.html', text: 'Today', need: null, feature: null },
+  { href: 'app/signals.html', text: 'Signals', need: 'conversations.view', feature: null },
   { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox' },
-  { href: 'app/connections.html', text: 'Connected accounts', need: 'connections.view', feature: null },
+  { href: 'app/people.html', text: 'People', need: 'customers.view', feature: null },
+  { href: 'app/connections.html', text: 'Connected accounts', need: 'connections.view', feature: null, rule: true },
   { href: 'app/team.html', text: 'Team', need: ['employees.view', 'roles.view'], feature: null },
   { href: 'app/billing.html', text: 'Billing', need: 'billing.view', feature: null },
   { href: 'app/settings.html', text: 'Settings', need: 'enterprise.view', feature: null },
@@ -77,7 +89,7 @@ const SIGN_IN = { enterprise: '/signin.html', staff: '/index.html' };
  * reach for without deciding to — so it has to go somewhere, and the only
  * right answer is the screen they landed on when they signed in.
  */
-const HOME = { enterprise: '/app/dashboard.html', staff: '/app/overview.html' };
+const HOME = { enterprise: '/app/today.html', staff: '/app/overview.html' };
 
 /**
  * Who you are, top right, with the things you do to yourself.
@@ -276,16 +288,17 @@ export function renderShell({ portal, me, title, subtitle, actions, notices = fa
   const items = (portal === 'staff' ? STAFF_NAV : ENTERPRISE_NAV).filter((i) => allowed(i, me));
   const here = location.pathname.split('/').pop();
 
-  const nav = el(
-    'nav',
-    items.map((item) =>
-      el('a', {
-        href: `/${item.href}`,
-        text: item.text,
-        'aria-current': item.href.endsWith(here) ? 'page' : null,
-      }),
-    ),
-  );
+  /* The rule marks where the work stops and the housekeeping starts. Drawn
+   * only when something is above AND below it, so a cut-down permission set
+   * never leaves a line floating at the top of the nav. */
+  const nav = el('nav', items.flatMap((item, i) => [
+    item.rule && i > 0 && i < items.length ? el('hr.nav-rule') : null,
+    el('a', {
+      href: `/${item.href}`,
+      text: item.text,
+      'aria-current': item.href.endsWith(here) ? 'page' : null,
+    }),
+  ].filter(Boolean)));
 
   /*
    * The brand and the account live in ONE BAR ACROSS THE TOP, fixed on every

@@ -352,3 +352,147 @@ export function meter(segments) {
       ]))),
   ]);
 }
+
+/* --- numbers people quote ------------------------------------------------- */
+
+/**
+ * 2_100_000 -> "2.1M". For reach, which is the number this product argues
+ * with and therefore the number that has to be readable at a glance.
+ *
+ * NOT `toLocaleString` with `notation: 'compact'`: that gives "2.1M" in
+ * en-GB and "210万" in ja-JP, and the follower count beside a handle is read
+ * as a magnitude rather than as a quantity in words. One format, so a column
+ * of them lines up and can be compared down the page.
+ */
+export function compact(n) {
+  if (n === null || n === undefined || Number.isNaN(n)) return '—';
+  const value = Number(n);
+  if (Math.abs(value) >= 1_000_000) return `${trim(value / 1_000_000)}M`;
+  if (Math.abs(value) >= 1_000) return `${trim(value / 1_000)}k`;
+  return String(Math.round(value));
+}
+
+/* One decimal, and not a trailing ".0" — "2.1M" and "3M", never "3.0M". */
+const trim = (value) => String(Math.round(value * 10) / 10);
+
+/**
+ * A change against a baseline, as a signed percentage with a word.
+ *
+ * NEVER AN ARROW ALONE. Up is good for praise and bad for complaints, so the
+ * caller says which way to read it; the glyph only says which way it moved.
+ */
+export function delta(count, previous, { goodWhen = 'up' } = {}) {
+  if (previous === null || previous === undefined || count === null || count === undefined) {
+    return el('span.delta.new', 'new');
+  }
+  if (previous === 0) return el('span.delta.up', 'new this week');
+  const change = Math.round(((count - previous) / previous) * 100);
+  if (change === 0) return el('span.delta.flat', 'level');
+  const up = change > 0;
+  const tone = up === (goodWhen === 'up') ? 'good' : 'bad';
+  return el(`span.delta.${tone}`, [
+    el('span', { 'aria-hidden': 'true' }, up ? '▲' : '▼'),
+    `${up ? '+' : ''}${change}%`,
+  ]);
+}
+
+/* --- charts --------------------------------------------------------------- */
+
+/**
+ * One series over time, as columns.
+ *
+ * A SINGLE SERIES NEEDS NO LEGEND — the card's title names it, and a legend
+ * box for one thing is furniture. Every column carries its day and value in
+ * a tooltip, and the peak is labelled directly, because labelling all seven
+ * is noise and labelling none makes the shape unreadable.
+ *
+ * The y-axis starts at zero. It is the only honest floor for a count, and
+ * the trick of starting it elsewhere is how a 6% rise is drawn as a cliff.
+ */
+export function columns(values, { days = [], tone = 'accent', unit = '' } = {}) {
+  const peak = Math.max(...values, 1);
+  const peakAt = values.indexOf(peak);
+
+  return el('div.chart', [
+    el('div.chart-cols', values.map((value, i) => {
+      const height = Math.max((value / peak) * 100, value > 0 ? 3 : 0);
+      const column = el(`div.chart-col.${tone}`, {
+        style: `height:${height}%`,
+        title: `${days[i] ? dayLabel(days[i]) : `Day ${i + 1}`}: ${value}${unit ? ` ${unit}` : ''}`,
+      });
+      return el('div.chart-slot', [
+        i === peakAt ? el('span.chart-peak', String(value)) : null,
+        column,
+      ].filter(Boolean));
+    })),
+    days.length
+      ? el('div.chart-axis', days.map((day, i) =>
+          /* First, last and the peak. Seven dates under seven columns is a
+           * row of noise nobody reads. */
+          el('span', i === 0 || i === days.length - 1 || i === peakAt ? dayLabel(day) : '')))
+      : null,
+  ].filter(Boolean));
+}
+
+/**
+ * Several series over time, stacked.
+ *
+ * A LEGEND IS ALWAYS PRESENT HERE, because identity is carried by colour and
+ * colour alone is never an encoding this codebase ships. Segments keep a 2px
+ * gap so adjacent fills do not read as one, and `unclear` is hatched as well
+ * as grey — it survives a reader who sees no colour at all.
+ */
+export function stacked(rows, series, { unit = '' } = {}) {
+  const totals = rows.map((row) => series.reduce((sum, s) => sum + (row[s.key] ?? 0), 0));
+  const peak = Math.max(...totals, 1);
+
+  /* Taller and narrower than a sparkline. At sparkline height a four-part
+   * stack is four stripes, and the shape of the week — the thing the chart
+   * exists to show — is lost in them. */
+  return el('div.chart.tall', [
+    el('div.chart-cols', rows.map((row, i) => {
+      const total = totals[i];
+      const stack = el('div.chart-stack', { style: `height:${Math.max((total / peak) * 100, 3)}%` },
+        series.map((s) => {
+          const value = row[s.key] ?? 0;
+          if (value === 0) return null;
+          return el(`div.chart-seg.${s.tone}`, {
+            style: `flex:${value}`,
+            title: `${dayLabel(row.day)} · ${s.label}: ${value}${unit ? ` ${unit}` : ''}`,
+          });
+        }).filter(Boolean));
+      return el('div.chart-slot', stack);
+    })),
+    el('div.chart-axis', rows.map((row, i) =>
+      el('span', i === 0 || i === rows.length - 1 ? dayLabel(row.day) : ''))),
+    el('ul.meter-key', series.map((s) =>
+      el('li', [el(`span.meter-dot.${s.tone}`), el('span.meter-label', s.label)]))),
+  ]);
+}
+
+/** "12 Mar". Short, because it sits under a column 30px wide. */
+export function dayLabel(value) {
+  if (!value) return '';
+  const [year, month, date] = String(value).slice(0, 10).split('-').map(Number);
+  if (!year || !month || !date) return String(value);
+  return new Date(Date.UTC(year, month - 1, date))
+    .toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+/**
+ * The circle with initials that stands in for an avatar.
+ *
+ * NOT A FETCHED PICTURE. Platform avatar URLs are signed and expire, and a
+ * grid of broken images is worse than no images. The handle is the identity
+ * that matters here anyway — it is what you would search for.
+ */
+export function avatar(handle, displayName) {
+  const source = (displayName || handle || '?').replace(/^@/, '');
+  const initials = source
+    .split(/[\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join('') || '?';
+  return el('span.avatar', { 'aria-hidden': 'true' }, initials);
+}
