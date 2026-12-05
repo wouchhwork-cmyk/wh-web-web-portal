@@ -94,7 +94,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
 
     await drawLanes();
     await drawList();
-    if (selected) await drawThread(selected);
+    await drawThread(selected);
 
     /* --- the lane strip --------------------------------------------------- */
 
@@ -142,25 +142,28 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
            * made again where somebody is deciding what to do next.
            */
           result.reachAtStake > 0
-            ? note('warn', `${compact(result.reachAtStake)} followers are waiting on a reply in this lane.`)
+            ? note('warn', `The people waiting in this lane reach ${compact(result.reachAtStake)} followers between them.`)
             : null,
 
           /*
-           * WHERE A REPLY CAN BE SENT FROM, which is a smaller claim than it
-           * used to make here and the only one that is true.
+           * WHERE A REPLY GETS TYPED. NOT AN ALARM, AND NOT TWO OF THEM.
            *
-           * This said the thread would become "literally unanswerable". It
-           * does not: Meta's 24-hour limit stops OUR API call, not the
-           * account. Somebody can open the Instagram app and answer. What
-           * actually changes is that the reply leaves this system — no
-           * assignment, no draft, and nobody's name against it afterwards.
+           * This was two stacked notices, the second of them red, counting
+           * down Meta's 24-hour limit on OUR API call. Red is for something
+           * going wrong in the customer's business; this is a routing fact
+           * about our integration. Nobody is unreachable — the account can
+           * open the Instagram app and answer at hour thirty. What actually
+           * changes is that the reply leaves this system: no assignment, no
+           * draft, and nobody's name against it afterwards.
+           *
+           * So: one line, the quietest tone on the card, stating where the
+           * typing happens. The per-row chip already says which threads.
+           * Louder than this and we are dressing our own plumbing as their
+           * emergency, which is the fastest way to be disbelieved about the
+           * things that really are urgent.
            */
-          result.closing > 0
-            ? note('warn', `${result.closing} of these pass 24 hours within the hour. After that they have to be answered in the Instagram app.`)
-            : null,
-          result.closed > 0
-            ? note('bad', `${result.closed} are past 24 hours, so we cannot send them for you \u2014 `
-                + 'they can still be answered in the Instagram app, where nothing is recorded against a name. A public comment can still be answered under the post.')
+          result.closing + result.closed > 0
+            ? note('info', windowLine(result.closing, result.closed))
             : null,
 
           el('div.row.listcontrols', [sortControl(), moodControl(), unansweredControl(), ownerControl()]),
@@ -180,6 +183,18 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
               }, 'quiet')
             : null,
         ].filter(Boolean)));
+
+        /*
+         * OPEN THE FIRST ONE. The lane is already sorted by what it costs to
+         * miss, so the top row is the thread this screen exists to put in
+         * front of somebody. Only when nothing is open — never stealing a
+         * thread somebody is reading — and never written to the URL.
+         */
+        if (!selected && result.items.length) {
+          selected = result.items[0].refId;
+          listHost.querySelector('.thread')?.classList.add('on');
+          void drawThread(selected);
+        }
       });
     }
 
@@ -244,6 +259,23 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
         void drawThread(c.refId);
       };
       return row;
+    }
+
+    /**
+     * Nothing open.
+     *
+     * Not a shrug. It says what the pane is for and what the order means,
+     * because somebody who has just filtered to an empty lane and somebody
+     * who has simply not clicked yet are in different situations and the
+     * same grey box answers neither.
+     */
+    function emptyPane() {
+      return card(null, null, el('div.emptypane', [
+        el('p.empty', { style: 'margin:0 0 6px' }, 'Pick a thread to read it here.'),
+        el('p.hint', { style: 'margin:0' },
+          'They are ordered by what it costs to miss them \u2014 reach first, then how long '
+          + 'somebody has been waiting. The one at the top is the one to read.'),
+      ]));
     }
 
     function tick(c) {
@@ -318,7 +350,26 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
       ];
     }
 
-    function sortControl() {
+    /**
+   * One sentence for both window states, pluralised properly.
+   *
+   * "1 are past 24 hours" shipped, which is the kind of thing that makes a
+   * careful reader doubt the numbers beside it.
+   */
+  function windowLine(closing, closed) {
+    const parts = [];
+    if (closed > 0) {
+      parts.push(`${closed} ${closed === 1 ? 'thread has' : 'threads have'} passed 24 hours`);
+    }
+    if (closing > 0) {
+      parts.push(`${closing} ${closing === 1 ? 'passes' : 'pass'} it within the hour`);
+    }
+    return `${parts.join(', and ')} \u2014 after that a reply has to be typed in the Instagram app `
+      + 'rather than here, so nothing is recorded against a name. A public comment can still be '
+      + 'answered under the post either way.';
+  }
+
+  function sortControl() {
       const node = select('sort', SORTS, view.sort);
       node.onchange = () => { view.sort = node.value; push(); void drawList(); };
       return node;
@@ -430,7 +481,24 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
 
     /* --- the thread ------------------------------------------------------- */
 
+    /**
+     * The reading pane.
+     *
+     * IT USED TO BE BLANK UNTIL SOMEBODY CLICKED, which made the screen
+     * people live in open as a narrow column of threads beside two thirds
+     * of empty window. The grid was always two columns — see `.inboxgrid` —
+     * so nothing was missing except something to put in the second one.
+     *
+     * Two fixes, and the second matters more. An empty state so the pane is
+     * never a void; and the first thread opened automatically, because an
+     * inbox whose whole argument is "ordered by what it costs to miss"
+     * should show you the most expensive one without being asked. The
+     * auto-selection deliberately does NOT touch the URL: a link somebody
+     * shares must point at a thread they chose, not at whatever happened to
+     * sort first when they opened it.
+     */
     async function drawThread(refId) {
+      if (!refId) { mount(threadHost, emptyPane()); return; }
       await loading(threadHost, async () => {
         const [thread, topics, goals] = await Promise.all([
           data.inbox.thread(refId), data.inbox.topics(refId), data.inbox.goals(refId),
@@ -475,18 +543,33 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
             ].filter(Boolean),
           ),
 
-          card('What we read in this thread', 'The subjects it raised, and where each one got to.',
-            table(
-              [
-                { head: 'Subject', cell: (t) => t.subject },
-                { head: 'Category', cell: (t) => label(t.category) },
-                { head: 'State', cell: (t) => badge(t.status) },
-                { head: 'Outcome', cell: (t) => label(t.outcome) },
-                { head: 'Opened', cell: (t) => time(t.openedAt) },
-              ],
-              topics,
-              { empty: 'Nothing recorded for this thread.' },
-            )),
+          /*
+           * ONLY WHEN THERE IS SOMETHING TO READ.
+           *
+           * This rendered five column headings over the words "Nothing
+           * recorded for this thread", which is the same fault the Invoices
+           * card had: an empty table reads as a finding rather than as an
+           * absence. It also matters more here than it looks, because the
+           * reading pane now opens a thread automatically — so a brand new
+           * one-message thread made the first thing anybody saw an empty
+           * grid labelled with what we failed to find.
+           *
+           * A thread with nothing read yet is ordinary, not an error, and
+           * the honest rendering of ordinary is nothing at all.
+           */
+          topics.length
+            ? card('What we read in this thread', 'The subjects it raised, and where each one got to.',
+                table(
+                  [
+                    { head: 'Subject', cell: (t) => t.subject },
+                    { head: 'Category', cell: (t) => label(t.category) },
+                    { head: 'State', cell: (t) => badge(t.status) },
+                    { head: 'Outcome', cell: (t) => label(t.outcome) },
+                    { head: 'Opened', cell: (t) => time(t.openedAt) },
+                  ],
+                  topics,
+                ))
+            : null,
 
           goals.length
             ? card('What it was trying to do', null,

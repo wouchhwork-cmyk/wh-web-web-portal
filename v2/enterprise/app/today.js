@@ -89,7 +89,17 @@ page(
            */
           hero(
             compact(h.waiting.reach),
-            h.waiting.reach === 1 ? 'follower waiting on an answer' : 'followers waiting on an answer',
+            /*
+             * WHOSE FOLLOWERS. The word "followers" unqualified reads as the
+             * business's own, and this number is routinely several times
+             * larger than their audience — 3M against an account with 487k,
+             * which looks like a bug until you work out it is the combined
+             * reach of the people waiting. Three screens said "waiting" and
+             * meant three different populations; each now says which.
+             */
+            h.waiting.reach === 1
+              ? 'follower behind the people waiting'
+              : 'followers behind the people waiting',
             h.waiting.count
               ? `${count(h.waiting.count)} ${h.waiting.count === 1 ? 'thread' : 'threads'}, the oldest waiting ${hours(h.waiting.longestHours)}. `
                 + `About ${pct(h.waiting.expectWithinHour)} of people expect an answer inside the hour, `
@@ -104,7 +114,7 @@ page(
           hero(
             count(h.unowned.count),
             h.unowned.count === 1 ? 'thread nobody owns' : 'threads nobody owns',
-            `No name against them, worth ${compact(h.unowned.reach)} followers between them. `
+            `No name against them, reaching ${compact(h.unowned.reach)} people between them. `
               + 'Assign them to somebody and they stop being everybody’s problem.',
             '/app/inbox.html?lane=all&assigned=none',
           ),
@@ -120,7 +130,7 @@ page(
           hero(
             count(h.topQuestion.count),
             'asked the same thing, unanswered',
-            `“${h.topQuestion.label}” — ${compact(h.topQuestion.reach)} followers between them. `
+            `“${h.topQuestion.label}” — reaching ${compact(h.topQuestion.reach)} people between them. `
               + 'Most of these are a fact somebody already knows and nobody wrote down.',
             '/app/dashboard.html#questions',
           ),
@@ -138,7 +148,7 @@ page(
          */
         h.waiting.overdueCount
           ? note('bad', `${h.waiting.overdueCount} ${h.waiting.overdueCount === 1 ? 'thread has' : 'threads have'} been waiting `
-              + `more than ${hours(h.waiting.overdueHours)} — ${compact(h.waiting.overdueReach)} followers. `
+              + `more than ${hours(h.waiting.overdueHours)}, between them reaching ${compact(h.waiting.overdueReach)} people. `
               + 'That is the point most people stop expecting an answer at all.')
           : null,
 

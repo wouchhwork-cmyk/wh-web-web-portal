@@ -97,10 +97,10 @@ page({ portal: 'enterprise', title: 'People', subtitle: 'Who is talking about yo
 
         mount(listHost, [
           el('p.hint', { style: 'margin:0 0 12px' },
-            `${count(result.items.length)} people · ${compact(reach)} followers between them`),
+            `${count(result.items.length)} people · reaching ${compact(reach)} followers between them`),
 
           waiting.length
-            ? note('warn', `${waiting.length} of them are waiting on an answer, worth ${compact(
+            ? note('warn', `${waiting.length} of them are waiting on an answer, reaching ${compact(
                 waiting.reduce((sum, p) => sum + (p.followerCount ?? 0), 0))} followers between them.`)
             : null,
 

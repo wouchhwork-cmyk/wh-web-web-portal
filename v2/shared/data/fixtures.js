@@ -75,6 +75,16 @@ export const ME = {
      */
     person: { name: 'Alex Mehta', email: 'a@a.com' },
     permissions: ALL_CODES,
+    /*
+     * WHICH ROLES THESE CAME FROM, carried alongside the flat list.
+     *
+     * The flat list is what every guard checks and it stays. But the
+     * Permissions screen's closing line is "ask an owner to change them",
+     * and that is only actionable if somebody can say WHICH grant they are
+     * missing and which role carries it. Without this, the screen ends on
+     * an instruction nobody can follow.
+     */
+    roles: ['Owner'],
   },
   /*
    * Staff inside the enterprise portal: no employeeRefId, and the permission
@@ -170,11 +180,15 @@ export const NOTIFICATIONS = {
   enterprise: [
     {
       refId: 'ntf-0001',
-      tone: 'bad',
-      toneLabel: 'Broken',
-      title: 'Instagram needs reconnecting',
-      body: 'The token expired, so nothing new is arriving and replies will fail.',
+      tone: 'warn',
+      toneLabel: 'Expiring',
+      title: 'Instagram needs reconnecting within ten days',
+      body: 'The permission lapses on the 16th. When it does, messages stop arriving and '
+        + 'nothing else on any screen will say why — it just goes quiet.',
       action: { href: '/app/connections.html', text: 'Reconnect' },
+      /* Not dismissible, and this is the one that earns it: the failure is
+       * silent, so a notice somebody can wave away is a notice that will be
+       * waved away and then missed. */
       dismissible: false,
       at: ago(140),
     },
@@ -540,6 +554,22 @@ export const FEATURES = [
   { key: 'assistant', name: 'Assistant', enabled: true, requestable: false, description: 'Drafted and automatic replies' },
   { key: 'understanding', name: 'Understanding', enabled: true, requestable: false, description: 'Topics, goals and what was understood' },
   { key: 'media_analysis', name: 'Media analysis', enabled: true, requestable: false, description: 'Descriptions of images and video' },
+  /*
+   * THE KEYRING'S THREE SWITCHES, WHICH WERE MISSING.
+   *
+   * `PRODUCTS['the-keyring'].features` has always named these, and nothing
+   * in this list did — so `live()` found an unknown key, called the product
+   * not switched on, and billing put an amber banner at the top of the page
+   * reading "The Keyring is on your bill but not fully switched on" directly
+   * above a row reading "Free, always". Wrong on both halves at once, on a
+   * billing page, which is the page where being wrong costs most.
+   *
+   * It is switched on: Team, Roles and the Activity log all work, and a
+   * business is using them. The catalogue simply never said so.
+   */
+  { key: 'employees', name: 'Colleagues', enabled: true, requestable: false, description: 'More than one person, each with their own sign-in' },
+  { key: 'roles', name: 'Roles', enabled: true, requestable: false, description: 'What each colleague is allowed to do' },
+  { key: 'audit', name: 'Activity log', enabled: true, requestable: false, description: 'Who did what, append-only' },
 ];
 
 /**
@@ -669,8 +699,18 @@ export const INVOICES = [
 
 /* --- channels ------------------------------------------------------------- */
 
+/*
+ * ONLY WHAT IS DELIVERED, NOT WHAT IS MODELLED.
+ *
+ * `Platform` in the backend enum carries facebook, whatsapp, youtube and
+ * zendesk, and the schema would hold any of them today. None of them have a
+ * webhook, a projector or a lane, so none of them belong on a screen with a
+ * Connect button next to them. A setup screen that offers a surface nothing
+ * downstream handles is a promise the product cannot keep, and the person it
+ * disappoints is the one who just finished buying.
+ */
 export const PROVIDERS = [
-  { key: 'meta', name: 'Meta', platforms: ['instagram', 'facebook'], available: true },
+  { key: 'meta', name: 'Meta', platforms: ['instagram'], available: true },
 ];
 
 /*
@@ -681,8 +721,22 @@ export const PROVIDERS = [
  * cancelled in.
  */
 export const CHANNELS = [
-  { refId: 'chn-0001', platform: 'instagram', handle: '@brewandbloom', status: 'connected', connectedAt: ago(20000), tokenExpiresAt: ago(-60 * 24 * 40), scopes: ['instagram_manage_messages', 'instagram_manage_comments'], disconnectRequestedAt: null, offboardsAt: null },
-  { refId: 'chn-0002', platform: 'facebook', handle: 'Brew & Bloom', status: 'disconnected', connectedAt: ago(90000), tokenExpiresAt: null, scopes: [], disconnectRequestedAt: null, offboardsAt: null },
+  /*
+   * EXPIRING IN TEN DAYS, AND THAT NUMBER IS LOAD-BEARING.
+   *
+   * It used to be forty days out, while the first screen of the product
+   * carried a non-dismissible red banner saying the token had expired and
+   * nothing was arriving. Two screens, one account, opposite facts — and the
+   * banner was the first thing anybody saw.
+   *
+   * Ten days is the honest version of what that banner was trying to show.
+   * It is inside the fortnight that `connections.js` already warns on, so
+   * the notice, the warning and the table now say the same thing; a
+   * long-lived Instagram token really does lapse on a clock like this; and
+   * an expiry is the rare alert that is genuinely urgent and genuinely
+   * theirs to fix. Nothing here is our own limitation wearing a red badge.
+   */
+  { refId: 'chn-0001', platform: 'instagram', handle: '@brewandbloom', status: 'connected', connectedAt: ago(20000), tokenExpiresAt: ago(-60 * 24 * 10), scopes: ['instagram_manage_messages', 'instagram_manage_comments'], disconnectRequestedAt: null, offboardsAt: null },
 ];
 
 /* --- the platform console ------------------------------------------------- */

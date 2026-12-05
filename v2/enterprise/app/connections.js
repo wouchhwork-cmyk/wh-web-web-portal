@@ -53,7 +53,14 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
               { head: 'Account', cell: (c) => c.handle },
               { head: 'Platform', cell: (c) => badge(c.platform) },
               { head: 'State', cell: (c) => stateCell(c) },
-              { head: 'Permission expires', cell: (c) => (c.tokenExpiresAt ? el('span', { text: stamp(c.tokenExpiresAt) }) : '—') },
+              /*
+               * TIME LEFT, NOT A TIMESTAMP. This printed
+               * "15/01/2027, 03:24:47" — seconds of precision on something
+               * nobody can act on to the second, and it made the reader do
+               * the subtraction that is the entire point of the column. The
+               * exact moment stays on hover, where precision belongs.
+               */
+              { head: 'Permission expires', cell: (c) => (c.tokenExpiresAt ? expiryCell(c.tokenExpiresAt) : '—') },
               { head: 'Connected', cell: (c) => time(c.connectedAt) },
               { head: '', cell: (c) => actionCell(c) },
             ],
@@ -87,7 +94,27 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
     if (channel.status !== 'connected') {
       return button('Reconnect', () => toast('Starts the Meta OAuth flow — not wired in the prototype.', 'warn'), 'quiet');
     }
-    return button('Disconnect', () => requestDisconnect(channel), 'danger');
+    /*
+     * QUIET, NOT DANGER-RED. It was the loudest thing on the page: a solid
+     * red primary button for the one action nobody comes here to perform,
+     * sitting beside the account it would cut off. Weight on a control is a
+     * recommendation, and we were recommending it. The confirm dialog below
+     * is where the gravity belongs.
+     */
+    return button('Disconnect', () => requestDisconnect(channel), 'quiet');
+  }
+
+  /**
+   * How long a permission has left, with the exact moment on hover.
+   *
+   * Tone carries the urgency, and the word carries it too — a column read by
+   * colour alone is a column some people cannot read.
+   */
+  function expiryCell(at) {
+    const days = Math.ceil((new Date(at) - Date.now()) / 86400000);
+    if (days <= 0) return el('span.bad', { text: 'Lapsed', title: stamp(at) });
+    const text = days === 1 ? 'Tomorrow' : `In ${days} days`;
+    return el(days <= 14 ? 'span.warn' : 'span', { text, title: stamp(at) });
   }
 
   /*

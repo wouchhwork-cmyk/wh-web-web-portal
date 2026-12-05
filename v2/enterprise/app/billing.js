@@ -95,21 +95,25 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
         contactCard(summary.contact),
 
         /*
-         * NOT AN EMPTY TABLE. A column of headings with nothing under them
-         * reads as "you have no invoices", which is false and alarming on a
-         * billing page. Saying the screen is not built yet is the honest
-         * version, and it names who to ask in the same breath — otherwise
-         * "coming soon" is just a door with nobody behind it.
+         * NOT AN EMPTY TABLE, AND NOT A ROADMAP EITHER.
+         *
+         * A column of headings with nothing under them reads as "you have no
+         * invoices", which is false and alarming on a billing page. The first
+         * fix was a "Coming soon" badge, which is the same mistake the
+         * account page made with its list of unbuilt insights: our build
+         * order is not news the customer can use, and telling them a part of
+         * what they pay for is unfinished buys nothing.
+         *
+         * What they actually need is how to get an invoice today, and who
+         * reads it if one looks wrong. That is a complete answer, so it is
+         * the whole card.
          */
         card('Invoices', null, el('div', [
-          el('p', { style: 'margin:0 0 10px' }, [
-            badge('Coming soon'),
-          ]),
           el('p', { style: 'margin:0' }, [
-            'Downloading your invoices here is on the way. Until then ask ',
+            'For a copy of any invoice, ask ',
             el('a', { href: '/app/help.html' }, 'Help'),
-            ' for a copy of any invoice you need — or if something on one looks wrong, '
-            + 'send the invoice number the same way. A person reads every one of those.',
+            ' \u2014 or if something on one looks wrong, send the invoice number the same way. '
+            + 'A person reads every one of those.',
           ]),
         ])),
       ]);

@@ -538,6 +538,47 @@ export const AUDIENCE = [
     conversationCount: 4, unanswered: 0, mood: 'unhappy', lastSeenAt: days(2),
     topics: ['Abuse on the sustainability post'], firstSeenAt: days(9),
   },
+
+  /*
+   * FIVE THAT WERE MISSING, three of them dangling before today.
+   *
+   * `cus-0113`, `cus-0114` and `cus-0115` were already referenced by threads
+   * in the inbox and had no row here at all, so opening the person behind
+   * those threads reached a page with nothing on it. Nothing in the
+   * verification kit could see it: every import resolved and every data
+   * method existed, and the only symptom was a screen a person had to click
+   * three times to reach.
+   */
+  {
+    refId: 'cus-0113', handle: '@m.castellano', displayName: 'Marco Castellano', platform: 'instagram',
+    followerCount: 740, isVerified: false, followsUs: true, standing: 'critic',
+    conversationCount: 4, unanswered: 2, mood: 'unhappy', lastSeenAt: ago(300),
+    topics: ['Refunds', 'Damaged on arrival'], firstSeenAt: days(64),
+  },
+  {
+    refId: 'cus-0114', handle: '@s.ferreira', displayName: 'Sofia Ferreira', platform: 'instagram',
+    followerCount: 310, isVerified: false, followsUs: true, standing: 'neutral',
+    conversationCount: 3, unanswered: 1, mood: 'neutral', lastSeenAt: ago(1400),
+    topics: ['Refunds', 'Wrong item'], firstSeenAt: days(90),
+  },
+  {
+    refId: 'cus-0115', handle: '@l.varga', displayName: 'Lena Varga', platform: 'instagram',
+    followerCount: 16_400, isVerified: true, followsUs: false, standing: 'neutral',
+    conversationCount: 2, unanswered: 1, mood: 'neutral', lastSeenAt: ago(55),
+    topics: ['Press'], firstSeenAt: days(21),
+  },
+  {
+    refId: 'cus-0116', handle: '@cliftonlarder', displayName: 'Clifton Larder', platform: 'instagram',
+    followerCount: 4_200, isVerified: false, followsUs: true, standing: 'neutral',
+    conversationCount: 1, unanswered: 1, mood: 'neutral', lastSeenAt: ago(2100),
+    topics: ['Collaboration offer'], firstSeenAt: days(4),
+  },
+  {
+    refId: 'cus-0117', handle: '@tour_dates_uk', displayName: 'Tour Dates UK', platform: 'instagram',
+    followerCount: 31_000, isVerified: false, followsUs: false, standing: 'neutral',
+    conversationCount: 1, unanswered: 0, mood: 'unclear', lastSeenAt: ago(700),
+    topics: ['Not about this account'], firstSeenAt: ago(700),
+  },
 ];
 
 /**
@@ -701,6 +742,139 @@ export const EYE_CONVERSATIONS = [
     needsHuman: true, needsHumanReason: 'Asked to speak to a person, by name.',
     assignedTo: JO, unread: 1, messages: 2, lastAt: ago(55), waitingSince: ago(55),
   }),
+
+  /*
+   * ──────────────────────────────────────────────────────────────────────
+   * THE SECOND DOZEN, ADDED BECAUSE THREE ROWS READS AS A DEAD PRODUCT.
+   *
+   * The lane strip claimed "28 · showing 3" and the inbox rendered a short
+   * column with a void beside it. Every number on every other screen was
+   * built for a business taking three thousand messages a week, and the one
+   * screen where you actually see the messages had three of them.
+   *
+   * These are not padding. Each one earns a place by covering a state the
+   * first twelve did not: a thread already answered and waiting on them, a
+   * returning champion who has turned, an allergen question that is a
+   * safety matter rather than an enquiry, a bot, a wrong-account mention, a
+   * resolved complaint that should drop out of the lane. A fixture that
+   * only holds the happy shapes is a fixture that hides the bugs.
+   */
+
+  thread('cnv-0113', {
+    lane: 'needs_you', category: 'enquiry', mood: 'neutral',
+    subject: 'Do the oat bags contain any nuts? Severe allergy',
+    topicSubject: 'Allergens \u00b7 nuts',
+    handle: '@dani.l', displayName: 'Dani L.', customerRefId: 'cus-0107',
+    followerCount: 9_800, followsUs: true, standing: 'critic',
+    needsHuman: true, needsHumanReason: 'An allergy question. Getting this wrong is not a service failure, it is a safety one.',
+    assignedTo: null, unread: 1, messages: 1, lastAt: ago(95), waitingSince: ago(95),
+  }),
+  thread('cnv-0114', {
+    lane: 'needs_you', category: 'enquiry', mood: 'neutral',
+    subject: 'Can I change the delivery address on an order placed this morning?',
+    topicSubject: 'Delivery and tracking \u00b7 address change',
+    handle: '@benj_makes', displayName: 'Ben J', customerRefId: 'cus-0109',
+    followerCount: 2_400, standing: 'neutral',
+    needsHuman: true, needsHumanReason: 'Time-limited. The order ships this afternoon.',
+    assignedTo: null, unread: 1, messages: 1, lastAt: ago(38), waitingSince: ago(38),
+  }),
+  thread('cnv-0115', {
+    lane: 'needs_you', category: 'enquiry', mood: 'happy', kind: 'comment_thread',
+    subject: 'what time do you open on the 26th?',
+    topicSubject: 'The Bristol opening \u00b7 hours',
+    handle: '@slowbrewdaily', displayName: 'Slow Brew Daily', customerRefId: 'cus-0103',
+    followerCount: 184_000, followsUs: true, standing: 'champion', canModerate: true,
+    needsHuman: true, needsHumanReason: 'Asked publicly, under the opening post, where everybody can see it unanswered.',
+    assignedTo: null, unread: 1, messages: 1, lastAt: ago(210), waitingSince: ago(210),
+  }),
+  thread('cnv-0116', {
+    lane: 'needs_you', category: 'help_request', mood: 'unhappy',
+    subject: 'Bag arrived split, beans everywhere',
+    topicSubject: 'Damaged on arrival',
+    handle: '@m.castellano', displayName: 'Marco Castellano', customerRefId: 'cus-0113',
+    followerCount: 740, followsUs: true,
+    needsHuman: true, needsHumanReason: 'Second problem in a fortnight from the same person.',
+    assignedTo: JO, unread: 2, messages: 3, lastAt: ago(300), waitingSince: ago(300),
+  }),
+
+  thread('cnv-0117', {
+    lane: 'complaints', category: 'complaint', mood: 'unhappy', trajectory: 'escalating',
+    subject: 'Third order in a row that has turned up late',
+    topicSubject: 'Delivery and tracking \u00b7 repeat',
+    handle: '@priyacooks', displayName: 'Priya Raman', customerRefId: 'cus-0104',
+    followerCount: 132_000, isVerified: true, followsUs: true, standing: 'critic',
+    needsHuman: true, needsHumanReason: 'A champion two months ago. The pattern matters more than the order.',
+    assignedTo: null, unread: 1, messages: 2, lastAt: ago(410), waitingSince: ago(410),
+  }),
+  thread('cnv-0118', {
+    lane: 'complaints', category: 'complaint', mood: 'unhappy', kind: 'comment_thread',
+    subject: 'the new box is lovely but it does not fit my letterbox',
+    topicSubject: 'The new packaging \u00b7 the one complaint',
+    handle: '@h_okonjo', displayName: 'Hana Okonjo', customerRefId: 'cus-0110',
+    followerCount: 1_100, followsUs: true, standing: 'critic', canModerate: true,
+    assignedTo: SAM, messages: 2, lastAt: ago(520), waitingSince: ago(520),
+  }),
+  thread('cnv-0119', {
+    /* ANSWERED AND CLOSED. Without one of these the lane counts can never
+     * be checked against anything, and "resolved" is untested in every
+     * filter on the screen. */
+    lane: 'complaints', category: 'complaint', mood: 'neutral', trajectory: 'closing', turn: 'resolving',
+    status: 'resolved',
+    subject: 'Wrong grind sent — sorted, thank you',
+    topicSubject: 'Wrong item \u00b7 resolved',
+    handle: '@s.ferreira', displayName: 'Sofia Ferreira', customerRefId: 'cus-0114',
+    followerCount: 310, followsUs: true,
+    assignedTo: SAM, messages: 6, lastAt: ago(1400),
+  }),
+
+  thread('cnv-0120', {
+    lane: 'praise', category: 'appreciation', mood: 'happy', trajectory: 'closing', turn: 'resolving',
+    kind: 'mention',
+    subject: 'third bag this month. the Bristol roast is unreal',
+    topicSubject: 'Bristol roast',
+    handle: '@aisha.noor', displayName: 'Aisha Noor', customerRefId: 'cus-0108',
+    followerCount: 3_100, followsUs: true, standing: 'champion',
+    assignedTo: null, messages: 1, lastAt: ago(130),
+    mentionContext: { kind: 'post', note: 'Tagged you in a post of their own.' },
+  }),
+  thread('cnv-0121', {
+    lane: 'praise', category: 'appreciation', mood: 'happy', kind: 'comment_thread',
+    subject: 'genuinely the only compostable liner i have used that composts',
+    topicSubject: 'The new packaging',
+    handle: '@benj_makes', displayName: 'Ben J', customerRefId: 'cus-0109',
+    followerCount: 2_400, canModerate: true,
+    assignedTo: null, messages: 1, lastAt: ago(260),
+  }),
+
+  thread('cnv-0122', {
+    lane: 'opportunities', category: 'business_proposal', mood: 'neutral',
+    subject: 'Stocking enquiry \u2014 independent deli, Clifton',
+    handle: '@cliftonlarder', displayName: 'Clifton Larder', customerRefId: 'cus-0116',
+    followerCount: 4_200, standing: 'neutral',
+    needsHuman: true, needsHumanReason: 'Small, and the kind that compounds. Nobody has answered it.',
+    assignedTo: null, unread: 1, messages: 1, lastAt: ago(2100), waitingSince: ago(2100),
+  }),
+
+  thread('cnv-0123', {
+    lane: 'abuse', category: 'abuse', mood: 'unhappy', trajectory: 'stalled', kind: 'comment_thread',
+    subject: '[hidden \u2014 coordinated, same wording as six others]',
+    topicSubject: 'Abuse on the sustainability post',
+    handle: '@real_truth_2026', customerRefId: 'cus-0112',
+    followerCount: 12, standing: 'hostile', canModerate: true,
+    assignedTo: null, messages: 4, lastAt: days(2),
+  }),
+  thread('cnv-0124', {
+    /* A MENTION THAT IS NOT ABOUT US. The reading has to be allowed to say
+     * "this arrived and means nothing", or every surface downstream learns
+     * to treat volume as signal. */
+    lane: 'all', category: 'other', mood: 'unclear', kind: 'mention',
+    subject: 'wrong tag \u2014 meant a different brew & bloom',
+    topicSubject: 'Not about this account',
+    handle: '@tour_dates_uk', displayName: 'Tour Dates UK', customerRefId: 'cus-0117',
+    followerCount: 31_000, standing: 'neutral',
+    assignedTo: null, messages: 1, lastAt: ago(700),
+    mentionContext: { kind: 'comment', note: 'Tagged under somebody else\u2019s post. Nothing here is addressed to you.' },
+  }),
 ];
 
 /** Who is carrying what, for the one brief line about load. */
@@ -716,8 +890,19 @@ export { ago as eyeAgo, days as eyeDays };
  * Messages for the lane threads, so drilling all the way down lands on
  * something real.
  *
- * Only the threads a brief line points at are written out. The rest open on
- * their last message, which is also what a real inbox does before you scroll.
+ * EVERY THREAD OPENS ON SOMETHING. The earlier version wrote out only the
+ * seven threads a brief line pointed at and left a comment claiming the rest
+ * "open on their last message" — they opened on nothing at all. That was
+ * survivable while the reading pane only appeared after a deliberate click.
+ * It stopped being survivable when the inbox got a reading pane that selects
+ * the first row by itself: the first thing anybody saw was a header, a reply
+ * box, and a gap where the message should be.
+ *
+ * So the rule now is the one the comment always claimed: a thread shows its
+ * tail. Long threads show the last two or three turns rather than all eleven,
+ * which is what an inbox does before you scroll; `messages` on the
+ * conversation stays the thread's true length and is deliberately not drawn
+ * anywhere, so there is nothing on screen for it to contradict.
  */
 export const EYE_MESSAGES = {
   'cnv-0101': [
@@ -748,6 +933,75 @@ export const EYE_MESSAGES = {
   ],
   'cnv-0112': [
     { refId: 'msg-112a', direction: 'inbound', body: 'Hi, I write for the Grocer. Working on a piece about compostable packaging that actually composts — can somebody call me today?', sentAt: ago(55), authorName: 'Lena Varga', deliveryStatus: null, attachments: [] },
+  ],
+
+  /* ── The rest: the tail of each thread, so nothing opens empty. ──────── */
+  'cnv-0103': [
+    { refId: 'msg-103a', direction: 'outbound', body: 'Found it — two authorisations against the same order. I have asked the payments team to release the duplicate; it clears back to the card in three to five working days.', sentAt: ago(1920), authorName: 'Sam Okafor', deliveryStatus: 'sent', attachments: [] },
+    { refId: 'msg-103b', direction: 'inbound', body: 'That was a week ago and the second charge is still showing. I need this back before the weekend.', sentAt: ago(1860), authorName: 'Marco Castellano', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0106': [
+    { refId: 'msg-106a', direction: 'inbound', body: 'anyone else still waiting on an order from the 28th? mine has not moved in six days', sentAt: ago(180), authorName: 'Tom Whitfield', deliveryStatus: null, attachments: [] },
+    { refId: 'msg-106b', direction: 'outbound', body: 'Sorry Tom — the 28th batch is stuck at the courier depot. I have your order number from your DM and I am chasing it this morning.', sentAt: ago(140), authorName: 'Jo Mara', deliveryStatus: 'sent', attachments: [] },
+    { refId: 'msg-106c', direction: 'inbound', body: 'thanks but that is the same answer I got on Tuesday. is there an actual date?', sentAt: ago(90), authorName: 'Tom Whitfield', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0108': [
+    { refId: 'msg-108a', direction: 'outbound', body: 'Refund went through our end on the 24th. If it is still not showing, your bank may be holding it — can you tell me the last four digits of the card so I can send you the reference?', sentAt: ago(2680), authorName: 'Sam Okafor', deliveryStatus: 'sent', attachments: [] },
+    { refId: 'msg-108b', direction: 'inbound', body: 'Ten days now. I have checked with the bank twice and they have nothing. Can you send proof it was issued?', sentAt: ago(2600), authorName: 'Sofia Ferreira', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0109': [
+    { refId: 'msg-109a', direction: 'inbound', body: 'unboxed this on my story — the compostable liner actually works, it went in the food caddy and it is gone', sentAt: ago(70), authorName: 'Slow Brew Daily', deliveryStatus: null, attachments: [] },
+    { refId: 'msg-109b', direction: 'outbound', body: 'This has made our week — thank you. It took four goes to find a liner that breaks down in a home caddy rather than an industrial one.', sentAt: ago(44), authorName: 'Jo Mara', deliveryStatus: 'sent', attachments: [] },
+  ],
+  'cnv-0111': [
+    { refId: 'msg-111a', direction: 'inbound', body: 'took 9 days and nobody told me anything. the tracking page said the same thing the whole time.', sentAt: ago(1560), authorName: 'Hana Okonjo', deliveryStatus: null, attachments: [] },
+    { refId: 'msg-111b', direction: 'outbound', body: 'You are right and I am sorry — nine days with no update from us is the part I would be most annoyed about. I have refunded the postage and flagged the tracking page, because it should have told you it was delayed.', sentAt: ago(1500), authorName: 'Sam Okafor', deliveryStatus: 'sent', attachments: [] },
+  ],
+  'cnv-0113': [
+    { refId: 'msg-113a', direction: 'inbound', body: 'Do the oat bags contain any nuts, or are they made anywhere near them? Severe allergy, so I need to be sure before I order.', sentAt: ago(95), authorName: 'Dani L.', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0114': [
+    { refId: 'msg-114a', direction: 'inbound', body: 'Can I change the delivery address on an order placed this morning? Sent it to my old flat by mistake.', sentAt: ago(38), authorName: 'Ben J', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0115': [
+    { refId: 'msg-115a', direction: 'inbound', body: 'what time do you open on the 26th? travelling down and do not want to turn up to a shut door', sentAt: ago(210), authorName: 'Slow Brew Daily', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0116': [
+    { refId: 'msg-116a', direction: 'inbound', body: 'Bag arrived split, beans everywhere in the box. Second time this has happened.', sentAt: ago(400), authorName: 'Marco Castellano', deliveryStatus: null, attachments: [] },
+    { refId: 'msg-116b', direction: 'outbound', body: 'That is not good enough twice running — a replacement is going out today and you do not need to send anything back.', sentAt: ago(360), authorName: 'Jo Mara', deliveryStatus: 'sent', attachments: [] },
+    { refId: 'msg-116c', direction: 'inbound', body: 'Appreciated. Can you check the packing though? Both times it was the same seam.', sentAt: ago(300), authorName: 'Marco Castellano', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0117': [
+    { refId: 'msg-117a', direction: 'inbound', body: 'Third order in a row that has turned up late. I order every month and I am starting to plan around it not arriving.', sentAt: ago(450), authorName: 'Priya Raman', deliveryStatus: null, attachments: [] },
+    { refId: 'msg-117b', direction: 'inbound', body: 'Still nothing today either.', sentAt: ago(410), authorName: 'Priya Raman', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0118': [
+    { refId: 'msg-118a', direction: 'inbound', body: 'the new box is lovely but it does not fit my letterbox, so it is a trip to the depot every time now', sentAt: ago(560), authorName: 'Hana Okonjo', deliveryStatus: null, attachments: [] },
+    { refId: 'msg-118b', direction: 'inbound', body: 'is there a flat pack option? happy to pay the same', sentAt: ago(520), authorName: 'Hana Okonjo', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0119': [
+    { refId: 'msg-119a', direction: 'outbound', body: 'Wrong grind on your last one — that was ours. The right bag is on its way and the wrong one is yours to keep or pass on.', sentAt: ago(1460), authorName: 'Sam Okafor', deliveryStatus: 'sent', attachments: [] },
+    { refId: 'msg-119b', direction: 'inbound', body: 'Arrived this morning, perfect. Sorted, thank you — no need to do anything else.', sentAt: ago(1400), authorName: 'Sofia Ferreira', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0120': [
+    { refId: 'msg-120a', direction: 'inbound', body: 'third bag this month. the Bristol roast is unreal and I have converted two colleagues', sentAt: ago(130), authorName: 'Aisha Noor', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0121': [
+    { refId: 'msg-121a', direction: 'inbound', body: 'genuinely the only compostable liner i have used that composts. no plastic ghost left in the caddy.', sentAt: ago(260), authorName: 'Ben J', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0122': [
+    { refId: 'msg-122a', direction: 'inbound', body: 'We are an independent deli in Clifton looking to stock two or three single origins. Could you send wholesale terms and minimum order?', sentAt: ago(2100), authorName: 'Clifton Larder', deliveryStatus: null, attachments: [] },
+  ],
+  /*
+   * Withheld for the same reason as cnv-0107, and the reason is worth saying
+   * twice: somebody opened the abuse lane, which is consent to find it, not
+   * consent to read it on the way past.
+   */
+  'cnv-0123': [
+    { refId: 'msg-123a', direction: 'inbound', body: null, withheld: 'coordinated abuse', sentAt: days(2), authorName: null, deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0124': [
+    { refId: 'msg-124a', direction: 'inbound', body: 'brew & bloom are playing the Fleece on the 14th, tickets going fast', sentAt: ago(700), authorName: 'Tour Dates UK', deliveryStatus: null, attachments: [] },
   ],
 };
 
@@ -1114,7 +1368,7 @@ export const PARTNERSHIPS = [
     refId: 'par-0001', conversationRefId: 'cnv-0101',
     handle: '@thecoffeearchive', displayName: 'The Coffee Archive',
     followerCount: 2_100_000, isVerified: true,
-    stage: 'new', value: 12_000, valueNote: 'Budget named in the first message: three posts and a reel.',
+    stage: 'new', value: 12_000, valueEstimated: false, valueNote: 'Budget named in the first message: three posts and a reel.',
     receivedAt: days(2), owner: null, standing: 'champion',
     summary: 'Spring series on single-origin roasters. Wants to know who handles partnerships.',
     /* The fact that makes the row urgent, and it is ours alone to know. */
@@ -1124,7 +1378,7 @@ export const PARTNERSHIPS = [
     refId: 'par-0002', conversationRefId: 'cnv-0105',
     handle: '@kettle.and.co', displayName: 'Kettle & Co',
     followerCount: 96_000, isVerified: false,
-    stage: 'reviewing', value: 48_000, valueNote: 'Trade supply for 40 sites. Estimated from the volume they described.',
+    stage: 'reviewing', value: 48_000, valueEstimated: true, valueNote: 'Trade supply for 40 sites. Estimated from the volume they described — they named no figure.',
     receivedAt: ago(300), owner: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, standing: 'neutral',
     summary: 'Reviewing suppliers for next year across 40 sites. Asked for trade pricing.',
     firstAskedAt: ago(300),
@@ -1133,7 +1387,7 @@ export const PARTNERSHIPS = [
     refId: 'par-0003', conversationRefId: 'cnv-0112',
     handle: '@lena.varga', displayName: 'Lena Varga · The Grocer',
     followerCount: 4_800, isVerified: true,
-    stage: 'talking', value: null, valueNote: 'Press, not paid. Value is the coverage.',
+    stage: 'talking', value: null, valueEstimated: false, valueNote: 'Press, not paid. Value is the coverage.',
     receivedAt: ago(55), owner: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, standing: 'neutral',
     summary: 'Writing about compostable packaging that actually composts. Wants a call today.',
     firstAskedAt: ago(55),
@@ -1142,7 +1396,7 @@ export const PARTNERSHIPS = [
     refId: 'par-0004', conversationRefId: null,
     handle: '@morningritual', displayName: 'Morning Ritual',
     followerCount: 418_000, isVerified: true,
-    stage: 'agreed', value: 6_500, valueNote: 'Two reels, agreed last week.',
+    stage: 'agreed', value: 6_500, valueEstimated: false, valueNote: 'Two reels, agreed last week.',
     receivedAt: days(9), owner: { refId: 'emp-0003-cccc', name: 'Jo Mara' }, standing: 'champion',
     summary: 'Packaging unboxing, agreed and scheduled.',
     firstAskedAt: days(9),
@@ -1151,10 +1405,59 @@ export const PARTNERSHIPS = [
     refId: 'par-0005', conversationRefId: null,
     handle: '@fastfit.supps', displayName: 'FastFit Supplements',
     followerCount: 61_000, isVerified: false,
-    stage: 'declined', value: 3_000, valueNote: 'Offered a flat fee for a product swap.',
+    stage: 'declined', value: 3_000, valueEstimated: false, valueNote: 'Offered a flat fee for a product swap.',
     receivedAt: days(12), owner: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, standing: 'neutral',
     summary: 'Cross-promotion with a supplements brand. Declined — wrong fit.',
     firstAskedAt: days(12),
+  },
+
+  /*
+   * A BOARD WITH ONE CARD PER COLUMN IS A DIAGRAM OF A BOARD.
+   *
+   * These four make the columns behave like columns — more than one thing
+   * to compare, a second unowned card so "nobody on it" is a state and not
+   * a single row, and a second unvalued offer so the “not valued”
+   * treatment is visibly a category rather than a one-off.
+   */
+  {
+    refId: 'par-0006', conversationRefId: 'cnv-0122',
+    handle: '@cliftonlarder', displayName: 'Clifton Larder',
+    followerCount: 4_200, isVerified: false,
+    stage: 'new', value: 2_400, valueEstimated: true,
+    valueNote: 'A single deli. Estimated from the case volume they asked about — they named no figure.',
+    receivedAt: days(1), owner: null, standing: 'neutral',
+    summary: 'Independent deli in Clifton wants to stock three lines. Small, and the kind that compounds.',
+    firstAskedAt: days(1),
+  },
+  {
+    refId: 'par-0007', conversationRefId: null,
+    handle: '@the.bean.list', displayName: 'The Bean List',
+    followerCount: 212_000, isVerified: true,
+    stage: 'new', value: null, valueEstimated: false,
+    valueNote: 'A gifting ask. No money either way, and it reached 212k people last time.',
+    receivedAt: ago(320), owner: null, standing: 'neutral',
+    summary: 'Wants product for a comparison video. No fee asked for and none offered.',
+    firstAskedAt: ago(320),
+  },
+  {
+    refId: 'par-0008', conversationRefId: null,
+    handle: '@northroasters', displayName: 'North Roasters Collective',
+    followerCount: 38_000, isVerified: false,
+    stage: 'reviewing', value: 9_000, valueEstimated: false,
+    valueNote: 'Figure named in their second message: a joint subscription box for one quarter.',
+    receivedAt: days(3), owner: { refId: 'emp-0003-cccc', name: 'Jo Mara' }, standing: 'neutral',
+    summary: 'Joint subscription box for spring. Wants to know our margin before going further.',
+    firstAskedAt: days(3),
+  },
+  {
+    refId: 'par-0009', conversationRefId: null,
+    handle: '@bristol.foodfest', displayName: 'Bristol Food Festival',
+    followerCount: 74_000, isVerified: true,
+    stage: 'talking', value: 1_800, valueEstimated: false,
+    valueNote: 'Stand fee they quoted. The value is the weekend, not the number.',
+    receivedAt: days(6), owner: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, standing: 'champion',
+    summary: 'Offered a stand at the May festival. Dates clash with the Bristol opening.',
+    firstAskedAt: days(6),
   },
 ];
 
@@ -1235,12 +1538,145 @@ export const ALERT_RULES = [
   },
 ];
 
+/**
+ * WHAT A RULE CAN WATCH — a closed list, every entry already computed.
+ *
+ * The screen's own test is that a rule must be readable aloud and judgeable
+ * as right or wrong. That is only possible if the vocabulary is small and
+ * every term means one thing, so this is a menu rather than an expression
+ * builder. Each entry owns its sentence, which is what stops the four
+ * shipped rules and anything somebody writes later from reading like two
+ * different products.
+ *
+ * NOTHING HERE WATCHES THE REPLY WINDOW. Meta's 24-hour limit is a
+ * constraint on our API call, not an event in this business, and the rule
+ * that watched it used to page people at 2am about our own plumbing.
+ *
+ * `min` and `max` are not decoration: a threshold of 1 on abuse fires on
+ * every troll and a threshold of 100,000 never fires at all, and both end
+ * the same way, with alerts switched off.
+ */
+export const ALERT_METRICS = [
+  {
+    key: 'lane.abuse', name: 'Abuse spikes', noun: 'The count',
+    what: 'Abuse arriving faster than usual',
+    min: 3, max: 200, unit: 'messages', windows: ['1h', '6h', '24h'],
+    template: 'Tell me when abuse goes over {n} in {window}.',
+  },
+  {
+    key: 'reach.waiting', name: 'Somebody big is waiting', noun: 'The follower count',
+    what: 'A large account left waiting',
+    min: 1_000, max: 5_000_000, unit: 'followers', windows: ['1h', '2h', '6h', '24h'],
+    compactThreshold: true,
+    template: 'Tell me when anyone over {n} followers has waited more than {window}.',
+  },
+  {
+    key: 'standing.champion.unhappy', name: 'A champion turns unhappy', noun: 'The count',
+    what: 'Somebody who has praised you before sounds unhappy',
+    min: 1, max: 20, unit: 'messages', windows: [],
+    templateOne: 'Tell me when somebody who has praised you before sends an unhappy message.',
+    template: 'Tell me when {n} people who have praised you before send unhappy messages.',
+  },
+  {
+    key: 'signal.lift', name: 'A topic triples', noun: 'The multiple',
+    what: 'Any topic running far above its own normal',
+    min: 2, max: 20, unit: '\u00d7 normal', windows: ['24h', '7d'],
+    template: 'Tell me when any topic runs at {n}x its own normal for {window}.',
+  },
+  {
+    key: 'question.unanswered', name: 'A question goes unanswered', noun: 'The count',
+    what: 'The same question asked and left',
+    min: 5, max: 500, unit: 'times', windows: ['24h', '7d'],
+    template: 'Tell me when the same question is asked {n} times in {window} and goes unanswered.',
+  },
+  {
+    key: 'partnership.untouched', name: 'An offer nobody took', noun: 'The hours',
+    what: 'An inbound offer with nobody\u2019s name on it',
+    min: 1, max: 168, unit: 'hours', windows: [],
+    templateOne: 'Tell me when an inbound offer has had nobody on it for an hour.',
+    template: 'Tell me when an inbound offer has had nobody on it for {n} hours.',
+  },
+];
+
+/* Said the way somebody would say it, because these land mid-sentence. */
+export const WINDOW_WORDS = {
+  '1h': 'an hour', '2h': 'two hours', '6h': 'six hours',
+  '24h': 'a day', '7d': 'a week',
+};
+
+/**
+ * Compose a rule's sentence.
+ *
+ * TEMPLATES RATHER THAN FUNCTIONS, and that is not a style preference: the
+ * fixture layer deep-clones everything it hands out, which silently drops
+ * methods. The catalogue shipped with a `sentence(n, window)` closure on
+ * each entry, every one of them became undefined on the way to the screen,
+ * and the rule writer threw the moment it tried to show you what you were
+ * about to save. Anything that crosses this boundary has to survive being
+ * turned into JSON and back, because one day it will be.
+ *
+ * Exported so the fixture and the screen compose the sentence the same way
+ * — a rule somebody writes has to read exactly like a rule we shipped.
+ */
+export function alertSentence(spec, n, window) {
+  if (!spec) return '';
+  const template = (n === 1 && spec.templateOne) ? spec.templateOne : spec.template;
+  return template
+    .replace('{n}', spec.compactThreshold ? compactish(n) : String(n))
+    .replace('{window}', WINDOW_WORDS[window] ?? window ?? '');
+}
+
+/* Local to the sentences, so this file stays free of UI imports. */
+const compactish = (n) => (n >= 1_000_000
+  ? `${+(n / 1_000_000).toFixed(1)}m`
+  : n >= 1_000 ? `${+(n / 1_000).toFixed(0)}k` : String(n));
+
 export const ALERT_CHANNELS = [
   { key: 'email', label: 'Email', detail: 'To everyone with the permission to see what the alert is about.' },
   { key: 'slack', label: 'Slack', detail: 'To one channel. Nothing in the message that the channel should not see.' },
 ];
 
 export const QUIET_HOURS = { from: '21:00', to: '07:30', timezone: 'Europe/London' };
+
+/**
+ * THE TWO SETTINGS A BUSINESS ACTUALLY OWNS.
+ *
+ * The Settings screen used to be three read-only rows and a note saying
+ * "ask us to change them" — the only screen in the portal with no verb on
+ * it, holding a slot in the nav and doing nothing. The fix is not to pad it
+ * with switches somebody may look at but not touch; it is to put on it the
+ * decisions that are genuinely the customer's and that genuinely change
+ * what the product does.
+ *
+ *   TIME ZONE is underneath every clock in the product — when quiet hours
+ *   start, which day a daily reading belongs to, what "waiting 2 days"
+ *   means. It was hard-coded in the alert fixture, which meant a business
+ *   in Sydney got London's night.
+ *
+ *   DEFAULT OWNER answers the complaint Today raises on its second tile:
+ *   threads with nobody's name on them are the ones that fall through.
+ *   `null` keeps today's behaviour — nothing is auto-assigned — because a
+ *   silent change of behaviour is not a safe default, and because some
+ *   teams genuinely want the queue unassigned and picked up.
+ *
+ * Deliberately NOT here: retention, which is ours to set and a contractual
+ * matter rather than a preference, and anything about which model answers,
+ * for the reason written at the top of `settings.js`.
+ */
+export const BUSINESS_SETTINGS = {
+  timezone: 'Europe/London',
+  defaultOwnerRefId: null,
+};
+
+/* A short list rather than every IANA zone: the picker exists to be right
+ * for the businesses we onboard, not to be complete. Staff can set anything. */
+export const TIMEZONES = [
+  'Europe/London', 'Europe/Dublin', 'Europe/Paris', 'Europe/Berlin', 'Europe/Madrid',
+  'Europe/Lisbon', 'Europe/Amsterdam', 'Europe/Stockholm', 'Europe/Warsaw',
+  'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles',
+  'America/Toronto', 'America/Sao_Paulo', 'Asia/Dubai', 'Asia/Kolkata',
+  'Asia/Singapore', 'Asia/Tokyo', 'Australia/Sydney', 'Pacific/Auckland',
+];
 
 /**
  * SAVED REPLIES — the most-used feature in every tool in this category, and
@@ -1301,7 +1737,21 @@ export const SAVED_REPLIES = [
 export const AUDIT = [
   { refId: 'aud-0001', at: ago(12), who: 'Sam Okafor', what: 'Replied on a thread', target: '@priyacooks', asBrand: true, detail: 'Instagram DM · sent' },
   { refId: 'aud-0002', at: ago(44), who: 'Jo Mara', what: 'Hid a comment', target: '@real_truth_2026', asBrand: true, detail: 'On the sustainability post' },
-  { refId: 'aud-0003', at: ago(46), who: 'Jo Mara', what: 'Blocked an account', target: '@acct_8821', asBrand: true, detail: 'Brigading · 5 comments' },
+  /*
+   * THIS ROW USED TO SAY "BLOCKED AN ACCOUNT" AND IT COULD NOT HAVE.
+   *
+   * There is no block endpoint in the Graph API and no block webhook, so a
+   * block done in the Instagram app never reaches us — we cannot see it
+   * happen and we cannot do it on anybody's behalf. The inbox stopped
+   * offering the verb and the moment record started separating what we saw
+   * from what somebody told us; this log was missed in both passes.
+   *
+   * It matters more here than anywhere else. The claim printed at the top of
+   * this screen is that the log is append-only and complete. One row
+   * asserting something we could not have witnessed costs the other eight
+   * their credibility, and this is the screen a lawyer reads.
+   */
+  { refId: 'aud-0003', at: ago(46), who: 'Jo Mara', what: 'Deleted a comment', target: '@acct_8821', asBrand: true, detail: 'Named a member of staff' },
   { refId: 'aud-0004', at: ago(180), who: 'Alex Mehta', what: 'Assigned 38 threads', target: 'Sam Okafor', asBrand: false, detail: 'Complaints · delivery' },
   { refId: 'aud-0005', at: ago(220), who: 'Alex Mehta', what: 'Changed a saved reply', target: 'Delivery is running late', asBrand: false, detail: null },
   { refId: 'aud-0006', at: days(1), who: 'Alex Mehta', what: 'Signed in', target: null, asBrand: false, detail: 'New device · London' },

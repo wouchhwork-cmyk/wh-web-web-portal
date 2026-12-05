@@ -1334,3 +1334,32 @@ tr.asbrand td { background: color-mix(in srgb, var(--accent-soft) 55%, var(--sur
    carrying it — the badge is the actual signal. */
 .actions li.act-noted { opacity: 0.92; }
 .actions li.act-recorded .badge { flex: none; }
+
+
+/*
+ * A checkbox and its words on one line.
+ *
+ * `.field label` is a block with weight, which is right for a form label
+ * above a control and wrong for the words beside a tickbox — it stacked the
+ * label over the box and bolded it. The box keeps its own width because the
+ * global input rule stretches controls to fill the field.
+ */
+label.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+  margin: 0;
+  cursor: pointer;
+}
+label.inline input[type='checkbox'] { width: auto; margin: 0; }
+
+
+/* Where a permission came from, set quietly beside what it allows: the
+ * grant is the message, the role is the follow-up question. */
+.permwhat .permvia {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink-faint);
+}

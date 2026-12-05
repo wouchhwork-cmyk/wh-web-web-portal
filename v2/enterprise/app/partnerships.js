@@ -35,13 +35,20 @@ page(
     async function draw() {
       await loading(body, () => data.partnerships.list(), (result) => {
         const t = result.totals;
+        /* A total built partly from our own guesses says so, in the place
+         * the total is read rather than in a caveat underneath it. */
+        const openEstimated = result.items.filter(
+          (p) => p.valueEstimated && p.stage !== 'agreed' && p.stage !== 'declined');
 
         mount(body, [
           el('div.heroes', [
             el('div.hero.flat', [
-              el('span.hero-n', money(t.openValue, t.currency)),
+              el('span.hero-n', [openEstimated.length ? '~' : '', money(t.openValue, t.currency)]),
               el('span.hero-k', 'still open'),
-              el('span.hero-why', `${t.openCount} ${t.openCount === 1 ? 'offer' : 'offers'} not yet agreed or declined.`),
+              el('span.hero-why', `${t.openCount} ${t.openCount === 1 ? 'offer' : 'offers'} not yet agreed or declined.`
+                + (openEstimated.length
+                  ? ` ${openEstimated.length === 1 ? 'One of them is' : `${openEstimated.length} of them are`} our estimate, not a figure anybody named.`
+                  : '')),
             ]),
             el('div.hero.flat', [
               el('span.hero-n', count(t.unowned)),
@@ -58,8 +65,9 @@ page(
 
           /* The honest caveat, said once and not repeated on every card: a
            * value we inferred is not a value somebody quoted. */
-          note('info', 'A value is whatever the sender named, or our estimate from what they described. '
-            + 'Hover a figure to see which. Press and gifting have no number and are not worth less for it.'),
+          note('info', 'A value is whatever the sender named, or — marked “our estimate” and prefixed '
+            + 'with a tilde — what we worked out from what they described. Press and gifting carry no '
+            + 'number at all and are not worth less for it.'),
 
           card(null, null, el('div.pipeline', result.stages.map((stage) => {
             const rows = result.items.filter((p) => p.stage === stage.key);
@@ -101,8 +109,22 @@ page(
           row.isVerified ? badge('verified', 'info') : null,
         ].filter(Boolean)),
 
-        el('span', { class: `pipecard-v${row.value === null ? ' unknown' : ''}`, title: row.valueNote },
-          money(row.value, currency)),
+        /*
+         * WHETHER THIS IS THEIR NUMBER OR OUR GUESS, IN THE OPEN.
+         *
+         * It used to live in a `title` and nothing else, so the single most
+         * important qualifier on the screen was invisible to anybody
+         * scanning, invisible on a touch device, and invisible to a screen
+         * reader that does not announce titles. A pipeline total is taken
+         * into a meeting; "about" is the difference between a forecast and a
+         * claim. The tilde carries it at a glance, the chip says it in a
+         * word, and the full reasoning stays on hover for whoever wants it.
+         */
+        el('span', { class: `pipecard-v${row.value === null ? ' unknown' : ''}`, title: row.valueNote }, [
+          row.valueEstimated ? '~' : '',
+          money(row.value, currency),
+        ]),
+        row.valueEstimated ? badge('our estimate', 'warn') : null,
 
         el('p', row.summary),
 

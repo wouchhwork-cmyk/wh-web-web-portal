@@ -88,6 +88,9 @@ page(
       await loading(body, () => data.brief.dashboard({ period: view.period }), (d) => {
         const t = d.totals;
         const replyRate = t.received ? t.answered / t.received : 0;
+        /* The published figure as whole points, so it shares the ratio
+         * chart's axis rather than needing one of its own. */
+        const benchmarkPoints = Math.round(d.sla.benchmark.replyRate * 100);
         const replyRatePrev = t.receivedPrev ? t.answeredPrev / t.receivedPrev : 0;
 
         mount(body, [
@@ -119,6 +122,47 @@ page(
               note('info', `${pct(d.sla.benchmark.switchIfIgnored)} of people say they buy from a competitor when a brand `
                 + `does not respond, and ${pct(d.sla.benchmark.expectWithinHour)} expect an answer inside the hour. `
                 + 'That is the number this chart is really about.'),
+            ])),
+
+          /*
+           * THE SAME DATA, ASKED THE OTHER WAY, AND THE CHART ABOVE NEEDS IT.
+           *
+           * Arrived (3,184) and answered (288) share one zero-based axis
+           * because they are the same unit and the gap between them is the
+           * product's reason to exist. That is right, and it has a cost: at
+           * that ratio the answered line sits on the floor, so the one thing
+           * the person on this screen is actually working on — whether their
+           * answering is getting better — is invisible. The tile beside it
+           * says +76% and the chart cannot show it.
+           *
+           * Truncating the first axis would fix the symptom by exaggerating
+           * every wobble, which is the most criticised trick in charting.
+           * Plotting the ratio is the honest version: it keeps its own zero,
+           * it is the number quoted in the sentence underneath, and it is
+           * the one that can be compared with the industry's seven per cent.
+           */
+          card('The share that got an answer',
+            'The same two lines as a ratio, against what the industry manages. This is the one that moves.',
+            el('div', [
+              lineChart([
+                { label: 'You', values: replyRateSeries(t.series), tone: 'accent', fill: true, summary: 'last' },
+                /* A reference line, not a series of readings — so `last`, or
+                 * the legend adds seven identical sevens into "49". */
+                { label: 'Industry', values: t.series.received.map(() => benchmarkPoints), tone: 'flat', summary: 'last' },
+              ], { days: t.dates, unit: 'per cent answered' }),
+              /*
+               * NAME WHAT THE LEGEND IS SHOWING, because it is not the number
+               * one card above it. The card above divides the week's answers
+               * by the week's arrivals and gets 9%; this legend reads the last
+               * point on the line and gets 11%. Both are right and they are
+               * different questions — where you ended up, against how the week
+               * went overall — and two unlabelled percentages a screen apart
+               * read as one of them being broken.
+               */
+              el('p.hint', { style: 'margin:14px 0 0' },
+                'Both lines are percentages on one axis starting at zero, so the distance between '
+                + 'them is the distance it looks like. The legend reads the last day, not the whole '
+                + `period — across the period it is ${pct(replyRate)}.`),
             ])),
 
           el('div.grid.cols-3', [
@@ -200,6 +244,19 @@ page(
     }
   },
 );
+
+/**
+ * Answered over arrived, per day, as whole percentage points.
+ *
+ * WHOLE POINTS, NOT A FRACTION, because the series shares an axis with the
+ * industry benchmark and a chart whose ceiling is 0.09 prints "0" on every
+ * gridline. A day with nothing arriving is 0 rather than a divide-by-zero
+ * gap — nothing arrived, so nothing went unanswered.
+ */
+function replyRateSeries(series) {
+  return series.received.map((received, i) =>
+    (received > 0 ? Math.round((series.answered[i] / received) * 100) : 0));
+}
 
 function tile(value, unit, now, before, goodWhen) {
   return el('div.hero.flat', [

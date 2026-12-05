@@ -67,8 +67,19 @@ export const CONFIG = {
    */
   service: { overdueHours: 24, expectWithinHourShare: 0.33 },
 
-  /** The floor the API enforces. The invite form and the generator both read it. */
+  /** The floor the API enforces. Every password field reads it. */
   minPasswordLength: 12,
+
+  /**
+   * Invitations.
+   *
+   * A LIVE INVITATION IS A LIVE CREDENTIAL, so it expires. Seven days
+   * survives a holiday and still stops a forwarded email working a month
+   * later. The invitee sets their own password when they accept — nobody
+   * else ever knows it, which is what makes "this reply came from Jo"
+   * evidence rather than an assumption.
+   */
+  invite: { expiryDays: 7 },
 
   /** Shown on the code screen while OTP_REALTIME_ENABLED=false. Blank it for real delivery. */
   devOtpHint: '000000',

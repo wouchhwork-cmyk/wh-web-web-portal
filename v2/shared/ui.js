@@ -440,9 +440,20 @@ export function columns(values, { days = [], tone = 'accent', unit = '' } = {}) 
     })),
     days.length
       ? el('div.chart-axis', days.map((day, i) =>
-          /* First, last and the peak. Seven dates under seven columns is a
-           * row of noise nobody reads. */
-          el('span', i === 0 || i === days.length - 1 || i === peakAt ? dayLabel(day) : '')))
+          /*
+           * FIRST, MIDDLE AND LAST — A FIXED AXIS, NOT THE PEAK.
+           *
+           * This used to label the peak column, which made every sparkline
+           * in a stack of them carry a different middle date: seven rows
+           * covering the same seven days, labelled 4 Dec, 3 Dec and 2 Dec.
+           * The rows are there to be compared with each other, and an axis
+           * that moves per row is an axis that has to be re-read per row.
+           * The peak already announces itself — it is the tall one, and it
+           * carries its own value above it.
+           */
+          el('span', i === 0 || i === days.length - 1 || i === Math.floor((days.length - 1) / 2)
+            ? dayLabel(day)
+            : '')))
       : null,
   ].filter(Boolean));
 }

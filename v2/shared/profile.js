@@ -17,7 +17,7 @@
  * only the blanks differ.
  */
 
-import { el, mount, card, badge, label, loading } from './ui.js';
+import { el, mount, card, badge, label, loading, note } from './ui.js';
 import { page } from './page.js';
 import { facts } from './shell.js';
 import { data } from './data/index.js';
@@ -63,7 +63,16 @@ export function renderProfile(portal) {
 export function renderPermissions(portal) {
   page({ portal, title: 'Permissions', subtitle: 'What your roles let you do here.' },
     async ({ host, me }) => {
-      await loading(host, () => data.team.permissions(), (catalogue) => {
+      await loading(host, async () => {
+        const [catalogue, roles] = await Promise.all([
+          data.team.permissions(),
+          /* Not everybody can read the Team screen, and this question is
+           * about yourself. A failure here costs the attribution line and
+           * nothing else, so it degrades rather than breaks the page. */
+          data.team.myRoles().catch(() => []),
+        ]);
+        return { catalogue, roles };
+      }, ({ catalogue, roles }) => {
         const held = new Set(me?.permissions || []);
 
         /*
@@ -71,12 +80,34 @@ export function renderPermissions(portal) {
          *
          * The catalogue used to be listed in full with a No beside everything
          * missing. It read as a menu — a page of things this business might
-         * be sold, printed in a portal where nobody can buy them. The rows
-         * somebody cannot act on are not theirs to see; "why can I not do X"
-         * is answered by the colleague who owns the roles, and the screen
-         * says so in a line.
+         * be sold, printed in a portal where nobody can buy them. That call
+         * stands: rows somebody cannot act on are not theirs to scroll past.
+         *
+         * WHAT WAS ACTUALLY BROKEN was the last line, "ask an owner to change
+         * them", which nobody could follow. A person who cannot do something
+         * does not know what the grant is called or which role carries it,
+         * so the instruction ended the page without answering it. Naming the
+         * role beside each row fixes that without reopening the menu: you
+         * can now say "I hold Agent, and I need whatever role carries the
+         * one you are describing."
+         *
+         * The count of what exists is stated as a number rather than a list,
+         * for the same reason — it answers "is there more?" honestly and
+         * still refuses to be a catalogue.
          */
         const mine = catalogue.filter((permission) => held.has(permission.code));
+
+        /* code -> the roles of yours that carry it. An Owner sees one name
+         * against everything; somebody with two roles sees which is doing
+         * the work, which is the case where this earns its space. */
+        const source = new Map();
+        for (const role of roles) {
+          for (const code of role.permissions || []) {
+            if (!held.has(code)) continue;
+            if (!source.has(code)) source.set(code, []);
+            source.get(code).push(role.name);
+          }
+        }
 
         /* Grouped by the noun they act on, not listed flat: a flat column of
          * sentences is a column nobody reads to the end. */
@@ -87,10 +118,35 @@ export function renderPermissions(portal) {
           groups.get(resource).push(permission);
         }
 
+        const missing = catalogue.length - mine.length;
+
         mount(host, [
           el('p.page-sub', mine.length === 0
             ? 'You hold none. What you can reach in this console is decided by your staff roles instead.'
-            : `${mine.length} in all. They come from the roles you have been given — ask an owner to change them.`),
+            : `${mine.length} of the ${catalogue.length} this product has.`),
+
+          /*
+           * WHERE THEY CAME FROM, AND WHAT TO ASK FOR. Two sentences, and
+           * the second only when there is actually something to ask about —
+           * telling an Owner they are missing nothing is noise.
+           */
+          roles.length
+            ? el('p.page-sub', [
+                'They come from ',
+                ...roles.map((r, i) => [
+                  i ? (i === roles.length - 1 ? ' and ' : ', ') : '',
+                  el('strong', r.name),
+                ]).flat(),
+                roles.length === 1 ? ', the only role you hold.' : ', the roles you hold.',
+              ])
+            : null,
+
+          missing > 0
+            ? note('info', `${missing} more ${missing === 1 ? 'exists' : 'exist'} that you do not hold. `
+                + 'An owner can see the full list on the Team screen and either widen one of your '
+                + 'roles or give you another — tell them what you were trying to do and they can '
+                + 'find the right one.')
+            : null,
 
           ...[...groups].map(([resource, permissions]) =>
             card(
@@ -102,13 +158,18 @@ export function renderPermissions(portal) {
                    * by shape or hue alone is a column some people cannot
                    * read. */
                   el('span.permmark', [
-                    el('span.permtick', { 'aria-hidden': 'true' }, '✓'),
+                    el('span.permtick', { 'aria-hidden': 'true' }, '\u2713'),
                     'Yes',
                   ]),
-                  el('span.permwhat', permission.description),
+                  el('span.permwhat', [
+                    permission.description,
+                    source.has(permission.code)
+                      ? el('span.permvia', `via ${[...new Set(source.get(permission.code))].join(' and ')}`)
+                      : null,
+                  ].filter(Boolean)),
                 ]))),
             )),
-        ]);
+        ].filter(Boolean));
       });
     });
 }

@@ -90,16 +90,18 @@ const byText = (d, sel, t) => [...d.querySelectorAll(sel)].find((n)=>n.textConte
   { // sorting is per column; the document order across columns is the pipeline order
     const cols=[...d.querySelectorAll('.pipecol')];
     const vals=cols.map(c=>[...c.querySelectorAll('.pipecard-v')].map(n=>n.textContent.trim()));
-    const descending=vals.every(col=>{const nums=col.filter(v=>v.startsWith('£')).map(v=>parseFloat(v.replace(/[£k]/g,''))); return nums.every((n,i)=>i===0||nums[i-1]>=n)});
+    const descending=vals.every(col=>{const nums=col.filter(v=>/^~?£/.test(v)).map(v=>parseFloat(v.replace(/[~£k]/g,''))); return nums.every((n,i)=>i===0||nums[i-1]>=n)});
     check('each column sorted by value, descending', descending, JSON.stringify(vals));
   }
   check('unvalued press offer says so', txt(d).includes('Not valued'));
-  const take = byText(d,'button','Take it');
-  check('an unowned offer offers Take it', !!take);
-  if (take) { take.click(); await sleep(1800); d=f.contentDocument;
-    const newCol=[...d.querySelectorAll('.pipecol')][0];
-    check('claiming moves it out of New', newCol.querySelectorAll('.pipecard').length===0, newCol.textContent.slice(0,80));
-    check('and it now has an owner', !byText(d,'button','Take it')); }
+  check('an estimated figure is marked in the open, not on hover',
+    txt(d).includes('Our estimate') && /~£/.test(txt(d)));
+  const unowned = [...d.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Take it').length;
+  check('unowned offers offer Take it', unowned > 0, `${unowned}`);
+  if (unowned) { byText(d,'button','Take it').click(); await sleep(1800); d=f.contentDocument;
+    const left = [...d.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Take it').length;
+    check('claiming one leaves the rest alone', left===unowned-1, `${unowned} -> ${left}`);
+    check('and somebody now owns it', !txt(d).includes('nobody on it') || left>0); }
   f.remove();
 
   // 5. abuse lane moderation
@@ -131,8 +133,14 @@ const byText = (d, sel, t) => [...d.querySelectorAll(sel)].find((n)=>n.textConte
   f = await open('/app/dashboard.html?period=90d');
   d = f.contentDocument;
   check('90d period selected', !!byText(d,'button.on','Last 90 days'));
-  check('line chart drew two series', d.querySelectorAll('.lc-line').length === 2);
-  check('legend present for two series', d.querySelectorAll('.legend-item').length === 2);
+  /* Two charts now: arrived-vs-answered, and the same pair as a ratio.
+   * The second exists because the first pins the answered line to the floor
+   * at a 11:1 gap and hides the trend the tiles claim is improving. */
+  check('both charts drew two series each', d.querySelectorAll('.lc-line').length === 4,
+    `${d.querySelectorAll('.lc-line').length}`);
+  check('each chart legends its series', d.querySelectorAll('.legend-item').length === 4);
+  check('the ratio chart is there, against the benchmark',
+    txt(d).includes('The share that got an answer') && txt(d).includes('Industry'));
   check('benchmark stated', txt(d).includes('industry-wide'));
   check('SLA table rendered', d.querySelectorAll('.slatable tbody tr').length === 5);
   f.remove();

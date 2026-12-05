@@ -19,6 +19,10 @@ const LATENCY_MS = 180;
 const PAGE = 20;
 const OFFBOARD_WINDOW_MS = CONFIG.channelOffboardHours * 60 * 60 * 1000;
 const MIN_PASSWORD = CONFIG.minPasswordLength;
+/* Past a dozen rules nobody reads any of them, which is the failure mode
+ * every alerting product dies of. Bounded here rather than in the UI so the
+ * API tells the same story. */
+const ALERT_RULE_LIMIT = 12;
 const MAX_ADDRESS_LINES = 6;
 const MAX_TERM = 60;
 const MAX_BULK = 200;
@@ -322,6 +326,7 @@ const state = {
   savedReplies: clone(F.SAVED_REPLIES),
   audit: clone(F.AUDIT),
   moderationLog: clone(F.MODERATION_LOG),
+  settings: clone(F.BUSINESS_SETTINGS),
 };
 
 export const source = {
@@ -812,12 +817,36 @@ export const source = {
         period,
         periods: F.PERIODS,
         totals: d,
-        sla: F.SLA,
+        /*
+         * MISSES ARE DERIVED, NOT STORED.
+         *
+         * `breaches` was a hand-written number beside a hand-written
+         * percentage, and four of the five happened to agree with the lane's
+         * volume while praise claimed 88% within target and 14 missed out of
+         * 1,840 messages. The arithmetic says 221. Nobody would have caught
+         * it by reading the row, because the row looks exactly like the four
+         * that are right.
+         *
+         * Two numbers that must agree should never both be typed. The share
+         * is the judgement; the count follows from it and the lane volume.
+         */
+        sla: {
+          ...F.SLA,
+          lanes: F.SLA.lanes.map((lane) => ({
+            ...lane,
+            breaches: Math.round((1 - lane.within) * (F.VOLUME.lanes[lane.key] ?? 0)),
+          })),
+        },
         lanes: F.LANES.filter((l) => l.key !== 'all').map((lane) => ({
           ...lane,
           count: F.VOLUME.lanes[lane.key] ?? 0,
           previous: F.VOLUME.previous[lane.key] ?? 0,
-          sla: F.SLA.lanes.find((l) => l.key === lane.key) ?? null,
+          sla: (() => {
+            const row = F.SLA.lanes.find((l) => l.key === lane.key);
+            return row
+              ? { ...row, breaches: Math.round((1 - row.within) * (F.VOLUME.lanes[lane.key] ?? 0)) }
+              : null;
+          })(),
         })),
         coverage: { ...F.COVERAGE, hoursSaved: F.COVERAGE.hoursSaved },
         questions: [...F.UNANSWERED].sort((a, b) => b.count - a.count),
@@ -1077,10 +1106,61 @@ export const source = {
    * ALERTS — the correction to the whole dashboard genre. A product you have
    * to remember to open is a product you stop opening.
    */
+  /**
+   * The settings a business owns.
+   *
+   * Read and written through one shape, so the screen never has to know
+   * which fields it is allowed to send. Both are validated against closed
+   * lists — a free-text time zone is a time zone that silently does nothing.
+   */
+  settings: {
+    async get() {
+      await wait();
+      return clone({
+        ...state.settings,
+        timezones: F.TIMEZONES,
+        /* Only people who could actually pick the work up. An invited or
+         * disabled colleague as the default owner is a queue going nowhere. */
+        assignable: state.employees
+          .filter((e) => e.status === 'active')
+          .map((e) => ({ refId: e.refId, name: e.name })),
+      });
+    },
+
+    async save({ timezone, defaultOwnerRefId = null }) {
+      await wait();
+      if (!F.TIMEZONES.includes(timezone)) {
+        throw new FixtureError('VALIDATION_FAILED', 'Choose one of the listed time zones.', 422);
+      }
+      if (defaultOwnerRefId) {
+        const owner = state.employees.find((e) => e.refId === defaultOwnerRefId);
+        if (!owner) throw notFound('EMPLOYEE');
+        if (owner.status !== 'active') {
+          throw new FixtureError('VALIDATION_FAILED', 'That person cannot pick up threads yet.', 422);
+        }
+      }
+      const before = { ...state.settings };
+      state.settings = { timezone, defaultOwnerRefId: defaultOwnerRefId || null };
+      if (before.timezone !== timezone) recordAudit('Changed the time zone', timezone, {});
+      if (before.defaultOwnerRefId !== state.settings.defaultOwnerRefId) {
+        const owner = state.employees.find((e) => e.refId === state.settings.defaultOwnerRefId);
+        recordAudit('Changed who unowned threads go to', owner ? owner.name : 'nobody', {});
+      }
+      return clone(state.settings);
+    },
+  },
+
   alerts: {
     async list() {
       await wait();
-      return clone({ items: state.alertRules, channels: F.ALERT_CHANNELS, quiet: F.QUIET_HOURS });
+      /* The window is an alert setting; the ZONE is a business setting, and
+       * reading it here is what stops a business in Sydney being given
+       * London's night. */
+      return clone({
+        items: state.alertRules,
+        channels: F.ALERT_CHANNELS,
+        quiet: { ...F.QUIET_HOURS, timezone: state.settings.timezone },
+      });
     },
 
     async toggle(refId, on) {
@@ -1090,6 +1170,89 @@ export const source = {
       rule.on = Boolean(on);
       recordAudit(rule.on ? 'Switched an alert on' : 'Switched an alert off', rule.name, {});
       return clone(rule);
+    },
+
+    /**
+     * The things a rule can watch.
+     *
+     * A CLOSED LIST, AND EVERY ENTRY IS SOMETHING THE BACKEND ALREADY
+     * COMPUTES PER MESSAGE. The temptation on a screen like this is a free
+     * expression builder; the result is rules nobody can evaluate and a
+     * product that quietly never fires them.
+     *
+     * NOTHING ABOUT THE REPLY WINDOW IS IN HERE, on purpose. The 24-hour
+     * limit is a constraint on our API call, not an event in the customer's
+     * business, and a rule that pages somebody about it at 2am is us
+     * dressing our plumbing as their emergency. See ALERT_RULES in eye.js
+     * for the one that was deleted and why.
+     */
+    async metrics() {
+      await wait();
+      return clone(F.ALERT_METRICS);
+    },
+
+    /**
+     * Writing a new rule.
+     *
+     * The validation here is the same test the screen prints at the top: if
+     * the sentence cannot be read aloud and judged right or wrong, it is
+     * written wrong. So a threshold is required and bounded, and the
+     * sentence is composed from the parts rather than typed free-hand.
+     */
+    async create({ metric, threshold, window, to = [], quiet = true }) {
+      await wait();
+      const spec = F.ALERT_METRICS.find((m) => m.key === metric);
+      if (!spec) throw new FixtureError('VALIDATION_FAILED', 'Choose something to watch.', 422);
+
+      const n = Number(threshold);
+      if (!Number.isFinite(n) || n < spec.min || n > spec.max) {
+        throw new FixtureError(
+          'VALIDATION_FAILED',
+          `${spec.noun} has to be between ${spec.min} and ${spec.max}.`,
+          422,
+        );
+      }
+      if (!to.length) {
+        throw new FixtureError('VALIDATION_FAILED', 'An alert with nowhere to go is a rule that never arrives.', 422);
+      }
+      const windows = spec.windows ?? [];
+      if (windows.length && !windows.includes(window)) {
+        throw new FixtureError('VALIDATION_FAILED', 'Pick one of the offered periods.', 422);
+      }
+      if (state.alertRules.length >= ALERT_RULE_LIMIT) {
+        throw new FixtureError(
+          'TOO_MANY_RULES',
+          `${ALERT_RULE_LIMIT} rules is the limit. Past that nobody reads any of them.`,
+          409,
+        );
+      }
+
+      const rule = {
+        refId: `alr-${Math.random().toString(36).slice(2, 7)}`,
+        on: true,
+        name: spec.name,
+        sentence: F.alertSentence(spec, n, window),
+        metric: spec.key,
+        window: window ?? spec.windows?.[0] ?? 'instant',
+        threshold: n,
+        to: [...to],
+        quiet: Boolean(quiet),
+        note: 'Written by somebody here, not shipped with the product.',
+        lastFired: null,
+        firedCount: 0,
+      };
+      state.alertRules.push(rule);
+      recordAudit('Wrote an alert rule', rule.name, {});
+      return clone(rule);
+    },
+
+    async remove(refId) {
+      await wait();
+      const rule = state.alertRules.find((r) => r.refId === refId);
+      if (!rule) throw notFound('ALERT_RULE');
+      state.alertRules = state.alertRules.filter((r) => r.refId !== refId);
+      recordAudit('Deleted an alert rule', rule.name, {});
+      return { ok: true };
     },
   },
 
@@ -1537,28 +1700,69 @@ export const source = {
      * `mustChangePassword` is what keeps a password one person chose for
      * another from becoming that person's standing credential.
      */
-    async invite({ name, email, roleRefId, password }) {
+    /**
+     * Invite by link and code. NOBODY ELSE EVER KNOWS THIS PERSON'S PASSWORD.
+     *
+     * This used to take a `password` the inviter typed and then read out, and
+     * it was the one place in the product that contradicted the product. Two
+     * reasons it had to go, and the second is the one that matters:
+     *
+     *   1. A password one person picks for another is a shared secret
+     *      travelling by whatever channel they happened to pick — Slack, SMS,
+     *      spoken across a desk. We sell the opposite of that.
+     *   2. It made ATTRIBUTION UNPROVABLE. The whole Keyring claim is that
+     *      every reply carries the name of the person who sent it. If an
+     *      owner knows a colleague's first password, "Jo sent this" is a
+     *      guess, and the audit log is decoration.
+     *
+     * The replacement needed no new concepts: `accept-invite.html` already
+     * proves the address and sets a password IN ONE STEP, which is what makes
+     * the code safe to email on its own. The invitee chooses their password;
+     * nobody else ever sees it.
+     */
+    async invite({ name, email, roleRefId }) {
       await wait();
-      if (!email) throw new FixtureError('VALIDATION_FAILED', 'An email is required.', 422);
-      if (!password) throw new FixtureError('VALIDATION_FAILED', 'A first password is required.', 422);
-      if (password.length < MIN_PASSWORD) {
-        throw new FixtureError('VALIDATION_FAILED', `A password needs at least ${MIN_PASSWORD} characters.`, 422);
-      }
+      if (!isEmail(email)) throw new FixtureError('VALIDATION_FAILED', 'Enter a valid email address.', 422);
+      if (!roleRefId) throw new FixtureError('VALIDATION_FAILED', 'Choose a role for them.', 422);
       const taken = state.employees.some((e) => e.email.toLowerCase() === email.toLowerCase());
       if (taken) throw new FixtureError('EMPLOYEE_EXISTS', 'Somebody with that email is already on the team.', 409);
 
       const role = state.roles.find((r) => r.refId === roleRefId);
+      if (!role) throw notFound('ROLE');
       const employee = {
         refId: `emp-${Math.random().toString(36).slice(2, 8)}`,
         name: name || email,
         email,
         status: 'invited',
-        roles: role ? [role.name] : [],
+        roles: [role.name],
         lastActiveAt: null,
-        mustChangePassword: true,
+        invitedAt: new Date().toISOString(),
+        /* A bounded life, because a live invitation is a live credential.
+         * Seven days is long enough to survive a holiday and short enough
+         * that a forwarded email stops working. */
+        inviteExpiresAt: new Date(Date.now() + CONFIG.invite.expiryDays * 86400000).toISOString(),
       };
       state.employees.push(employee);
-      return clone(employee);
+      return clone({
+        employee,
+        /* The link is returned so it can be copied by hand when mail is
+         * slow or filtered — it carries the address only. The CODE is what
+         * proves anything, and it only ever goes to the address itself. */
+        acceptUrl: `${location.origin}/accept-invite.html?email=${encodeURIComponent(email)}`,
+        expiresAt: employee.inviteExpiresAt,
+      });
+    },
+
+    /** Withdrawing an invitation that was never taken up. */
+    async revokeInvite(refId) {
+      await wait();
+      const employee = state.employees.find((e) => e.refId === refId);
+      if (!employee) throw notFound('EMPLOYEE');
+      if (employee.status !== 'invited') {
+        throw new FixtureError('NOT_INVITED', 'That person has already joined. Disable them instead.', 409);
+      }
+      state.employees = state.employees.filter((e) => e.refId !== refId);
+      return { ok: true };
     },
     async setStatus(refId, status) {
       await wait();
@@ -1570,6 +1774,26 @@ export const source = {
     async roles() {
       await wait();
       return clone(state.roles);
+    },
+
+    /**
+     * WHICH OF MY ROLES GRANTS WHAT.
+     *
+     * Separate from `team.roles()` on purpose: that one is the management
+     * view and is gated on `roles.view`, while this answers a question about
+     * yourself that nobody should need a permission to ask. An Agent who
+     * cannot open the Team screen still has to be able to find out which
+     * role to ask for.
+     *
+     * Returns only the roles the caller actually holds, so it is not the
+     * catalogue by another name.
+     */
+    async myRoles() {
+      await wait();
+      const mine = new Set(F.ME.enterprise.roles ?? []);
+      return clone(state.roles
+        .filter((r) => mine.has(r.name))
+        .map((r) => ({ name: r.name, description: r.description, permissions: r.permissions })));
     },
     async permissions() {
       await wait();

@@ -6,27 +6,54 @@
  * colleague expressible — the whole point of gating by code rather than by
  * resource. The editor therefore shows every code with its own checkbox, and
  * never groups them into a "can use the inbox" switch.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * NOBODY HERE EVER KNOWS ANYBODY ELSE'S PASSWORD, AND THAT IS THE PRODUCT.
+ *
+ * This screen used to invite people by having the owner type a first
+ * password and read it out. It generated a strong one, it forced a change at
+ * first sign-in, and it was still wrong — not because the password was weak
+ * but because of what knowing it costs:
+ *
+ *   A shared Instagram login is the problem this whole product exists to
+ *   solve. An invite flow that hands one person another person's credential
+ *   is that problem, rebuilt, on the screen that sells the cure.
+ *
+ *   Worse, it made ATTRIBUTION UNPROVABLE. "Every message has a name on it"
+ *   is the Keyring's load-bearing claim and the reason the activity log is
+ *   worth reading. If an owner knew Jo's first password, "Jo sent this" is
+ *   an assumption, and a log full of assumptions is decoration.
+ *
+ * The replacement needed nothing new: `accept-invite.html` already proves
+ * the address and sets a password in the same step. So the invite sends a
+ * code to the address and the invitee chooses their own. The link shown
+ * afterwards carries the address only, for when mail is slow — it is a
+ * convenience, not the credential.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * THE ROLE SELECT DEFAULTS TO THE NARROWEST ROLE, NOT THE FIRST ONE.
+ *
+ * It used to default to whatever came back first, which was Owner. Every
+ * invitation sent by somebody who did not read the form carefully granted
+ * everything. A default that is only safe when people pay attention is not a
+ * safe default.
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
-import { CONFIG } from '/shared/config.js';
 import {
   el, mount, card, table, badge, time, loading, button, form, field, input, select, toast, note,
+  confirmDialog,
 } from '/shared/ui.js';
 
 page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, async ({ host, me }) => {
   const canManage = me.permissions.includes('employees.manage');
   const canManageRoles = me.permissions.includes('roles.manage');
 
-  /*
-   * The one invite just sent, kept only until the next draw.
-   *
-   * A generated password the inviter cannot read back is a generated password
-   * nobody can hand over, and the form is cleared by the redraw that follows
-   * a successful invite. So it is held here and shown once, in the open,
-   * rather than hidden behind a dot mask the inviter would have to defeat.
-   */
-  let handover = null;
+  /* The invitation just sent, kept only until the next draw. */
+  let sent = null;
+  /* The invite form is hidden until asked for, so the People table runs
+   * straight into Roles — which is the thing this screen is really about. */
+  let inviting = false;
 
   await draw();
 
@@ -39,7 +66,17 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
     }, ({ people, roles, permissions }) => {
       mount(host, [
         card('People', null, [
-          handover ? note('good', `Invited ${handover.email}. Their first password is ${handover.password} — pass it on yourself; it is not emailed, and they are asked to change it when they first sign in.`) : null,
+          sent
+            ? note('good', [
+                `Invitation sent to ${sent.employee.email}. They get a code at that address and choose `
+                + 'their own password — nobody here ever sees it. It stops working ',
+                time(sent.expiresAt), '.',
+                el('div', { style: 'margin-top:8px' }, [
+                  el('span.hint', 'If the mail is slow, this link takes them to the same place: '),
+                  el('a.mono', { href: sent.acceptUrl, text: sent.acceptUrl }),
+                ]),
+              ])
+            : null,
           table(
             [
               { head: 'Name', cell: (e) => e.name },
@@ -47,21 +84,16 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
               { head: 'Roles', cell: (e) => (e.roles.length ? e.roles.join(', ') : el('span', { text: 'none', style: 'color:var(--ink-faint)' })) },
               { head: 'State', cell: (e) => badge(e.status) },
               { head: 'Last active', cell: (e) => time(e.lastActiveAt) },
-              {
-                head: '',
-                cell: (e) => (!canManage || e.refId === me.employeeRefId
-                  ? '—'
-                  : button(e.status === 'disabled' ? 'Enable' : 'Disable', async () => {
-                      await data.team.setStatus(e.refId, e.status === 'disabled' ? 'active' : 'disabled');
-                      toast('Updated.');
-                      void draw();
-                    }, 'quiet')),
-              },
+              /*
+               * An invitation that was never taken up is WITHDRAWN, not
+               * disabled: there is no account to disable yet, and "Disable"
+               * against a pending invite reads as though one exists.
+               */
+              { head: '', cell: (e) => rowAction(e) },
             ],
             people.items,
             { empty: 'Nobody here yet.' },
           ),
-          canManage ? inviteForm(roles) : null,
         ]),
 
         card('Roles', 'A role is a set of permission codes. Nothing else grants anything.', [
@@ -77,83 +109,94 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
           ),
           canManageRoles ? button('New role', () => editRole(null, permissions, roles)) : null,
         ]),
-      ]);
+
+        canManage
+          ? (inviting
+              ? card('Invite someone', 'They get a code at their address and choose their own password.',
+                  inviteForm(roles))
+              : el('div.row', button('Invite someone', () => { inviting = true; void draw(); })))
+          : null,
+      ].filter(Boolean));
     });
   }
 
   /**
-   * Invite, with a first password set here.
+   * One row's action.
    *
-   * WORTH SAYING OUT LOUD: a password one person chooses for another is a
-   * shared secret travelling by whatever channel they pick, and the inviter
-   * knows it. The generator exists so that secret is at least not "Welcome1";
-   * `mustChangePassword` is what stops it outliving the handover. A link that
-   * lets the new colleague set their own is the stronger shape, and the one
-   * to build when invite email is real.
+   * Three states, three different verbs, because collapsing them lies. A
+   * pending invitation has no account behind it, so it is withdrawn rather
+   * than disabled; and you cannot act on yourself, which is what stops an
+   * owner locking themselves out of their own business.
+   */
+  function rowAction(e) {
+    if (!canManage || e.refId === me.employeeRefId) return '—';
+
+    if (e.status === 'invited') {
+      return button('Revoke invite', async () => {
+        const ok = await confirmDialog({
+          title: `Revoke the invitation to ${e.email}?`,
+          body: ['The code stops working straight away. You can invite them again whenever you like.'],
+          confirmText: 'Revoke it',
+          cancelText: 'Leave it',
+        });
+        if (!ok) return;
+        try {
+          await data.team.revokeInvite(e.refId);
+          toast('Withdrawn.');
+          void draw();
+        } catch (err) { toast(err.message, 'bad'); }
+      }, 'quiet');
+    }
+
+    return button(e.status === 'disabled' ? 'Enable' : 'Disable', async () => {
+      await data.team.setStatus(e.refId, e.status === 'disabled' ? 'active' : 'disabled');
+      toast('Updated.');
+      void draw();
+    }, 'quiet');
+  }
+
+  /**
+   * Invite by code, to their address.
+   *
+   * NO PASSWORD FIELD, and its absence is the feature — see the note at the
+   * top of this file. What is left is the smallest set of facts somebody can
+   * answer about a colleague: who they are, where to reach them, and what
+   * they are allowed to do.
    */
   function inviteForm(roles) {
-    const password = input('password', {
-      required: true,
-      minlength: CONFIG.minPasswordLength,
-      autocomplete: 'off',
-      spellcheck: 'false',
-      placeholder: `At least ${CONFIG.minPasswordLength} characters`,
-    });
-
-    const generate = button('Generate one', () => {
-      password.value = makePassword();
-      password.focus();
-      password.select();
-    }, 'quiet');
+    /*
+     * ORDERED NARROWEST FIRST, so the default grants least.
+     *
+     * Permission count is the only ordering that stays correct when somebody
+     * adds a role of their own — sorting by name, or trusting the order the
+     * API returned, is how "Owner" ended up preselected on every invitation.
+     */
+    const byLeastPower = [...roles].sort((a, b) => a.permissions.length - b.permissions.length);
+    const narrowest = byLeastPower[0];
 
     return form([
-      el('h2', { text: 'Invite someone', style: 'margin-top:20px;font-size:14px' }),
-      field('Name', input('name')),
-      field('Email', input('email', { type: 'email', required: true })),
-      field('Role', select('roleRefId', roles.map((r) => ({ value: r.refId, text: r.name })))),
-      passwordField(password, generate),
-      el('button', { type: 'submit', text: 'Send invite' }),
+      field('Name', input('name'), 'Optional. Their email stands in until they set one.'),
+      field('Email', input('email', { type: 'email', required: true, autocomplete: 'off' }),
+        'The code goes here, and only here.'),
+      field('Role',
+        select('roleRefId', byLeastPower.map((r) => ({
+          value: r.refId,
+          text: `${r.name} — ${r.permissions.length} ${r.permissions.length === 1 ? 'permission' : 'permissions'}`,
+        })), narrowest?.refId),
+        'Start with the narrowest that lets them do the job. You can widen it later; '
+        + 'everything they do is recorded against their own name either way.'),
+      el('div.row', [
+        el('button', { type: 'submit', text: 'Send the invitation' }),
+        button('Cancel', () => { inviting = false; void draw(); }, 'quiet'),
+      ]),
     ], async (values) => {
       try {
-        await data.team.invite(values);
-        handover = { email: values.email, password: values.password };
-        toast('Invited.');
+        sent = await data.team.invite(values);
+        inviting = false;
+        toast('Invitation sent.');
         void draw();
       } catch (err) { toast(err.message, 'bad'); }
     });
-  }
-
-  /* The label has to point at the input, not at the row that holds it, or
-   * clicking "First password" focuses nothing. So the field is built around
-   * the input and the button moves in beside it afterwards. */
-  function passwordField(password, generate) {
-    const node = field(
-      'First password',
-      password,
-      'Shown in the open on purpose — you have to be able to read it to pass it on. They change it when they first sign in.',
-    );
-    const row = el('div.row');
-    password.replaceWith(row);
-    row.append(password, generate);
-    return node;
-  }
-
-  /*
-   * Random from `crypto`, never `Math.random()`: a password generator seeded
-   * by a predictable PRNG is a password generator that produces guessable
-   * passwords, and this one is handed to a person as their first credential.
-   *
-   * The alphabet drops the characters that get read wrong down a phone — O/0,
-   * l/1/I — because the whole point is that it survives being passed on.
-   */
-  function makePassword() {
-    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-    const bytes = new Uint32Array(16);
-    crypto.getRandomValues(bytes);
-    const chars = [...bytes].map((n) => alphabet[n % alphabet.length]);
-    /* Grouped, for the same reason: four short runs are dictated correctly;
-     * sixteen characters are not. */
-    return [0, 4, 8, 12].map((i) => chars.slice(i, i + 4).join('')).join('-');
   }
 
   function editRole(role, permissions, roles) {
