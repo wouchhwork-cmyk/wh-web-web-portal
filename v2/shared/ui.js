@@ -248,3 +248,45 @@ export async function loading(host, work, render) {
     console.error(err);
   }
 }
+
+/* --- proportion meter ----------------------------------------------------- */
+
+/**
+ * A part-to-whole bar: one row of segments, one row of named counts.
+ *
+ * COLOUR IS NEVER THE ONLY ENCODING. Every segment is named and counted in the
+ * legend beneath it, so the bar is a shape you can scan and the legend is the
+ * answer. That matters here beyond principle: the two colours that carry the
+ * most weight are the good green and the bad red, and under deuteranopia they
+ * separate by ΔE 6.2 — legible only because the labels, the 2px gaps and the
+ * texture on `unclear` are doing the work alongside the hue.
+ *
+ * `tone` is a STATUS, not a series index: good / bad / warn / flat / unknown /
+ * accent. Status colours are reserved and never recycled as "the fourth
+ * colour", which is why this takes a tone name rather than a palette slot.
+ *
+ * Zero-count segments are dropped from the bar and kept in the legend. A
+ * sliver one pixel wide is a lie about a category that has nothing in it, but
+ * "unhappy 0" is worth reading.
+ */
+export function meter(segments) {
+  const total = segments.reduce((sum, s) => sum + s.count, 0);
+
+  return el('div.meter', [
+    el('div.meter-bar', { role: 'img', 'aria-label': segments.map((s) => `${s.label} ${s.count}`).join(', ') },
+      total === 0
+        ? [el('div.meter-seg.flat', { style: 'flex:1' })]
+        : segments.filter((s) => s.count > 0).map((s) =>
+            el(`div.meter-seg.${s.tone || 'flat'}`, {
+              style: `flex:${s.count}`,
+              title: `${s.label}: ${s.count} of ${total}`,
+            }))),
+
+    el('ul.meter-key', segments.map((s) =>
+      el('li', [
+        el(`span.meter-dot.${s.tone || 'flat'}`, { 'aria-hidden': 'true' }),
+        el('span.meter-label', s.label),
+        el('span.meter-count', String(s.count)),
+      ]))),
+  ]);
+}

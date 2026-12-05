@@ -114,11 +114,11 @@ v2/
     privacy.html               what is collected, why, and who else sees it
     terms.html                 how the service behaves and what it does not promise
     careers.html               placeholder, with no invented roles or address
-    pages/ overview, inbox, customers, posts, team, settings,
+    app/ overview, inbox, customers, posts, team, settings,
            connections, rewards, ai-calls
   staff/                       ← our domain, unreachable from theirs
     index.html                 sign in, and nothing in front of it
-    pages/ overview, businesses, ai-credentials, platform-ai,
+    app/ overview, businesses, ai-credentials, platform-ai,
            model-health, rate-limits, staff
   server.js     two static servers, no dependencies
 ```
@@ -136,7 +136,7 @@ Only Instagram is live. Every other platform in the strip carries **Coming
 soon** rather than being left to imply otherwise — a row of logos reads as a
 list of things that work.
 
-Links inside a portal are **absolute** (`/pages/inbox.html`, `/shared/ui.js`):
+Links inside a portal are **absolute** (`/app/inbox.html`, `/shared/ui.js`):
 each portal is served at the root of its own origin, so a relative path would
 have to climb out of that root to reach `shared/`, which the server refuses.
 

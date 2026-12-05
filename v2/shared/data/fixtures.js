@@ -60,6 +60,14 @@ export const ME = {
     isImpersonated: false,
     enterprise: ENTERPRISES[0],
     employeeRefId: 'emp-0001-aaaa',
+    /*
+     * WHO, not just what they may do. The chrome has to greet somebody by
+     * name and show the address they signed in with — a portal that knows
+     * your permissions and not your name is a portal you never feel signed
+     * in to. The email matches the fixture account, so the menu agrees with
+     * what you typed at the door.
+     */
+    person: { name: 'Alex Mehta', email: 'a@a.com' },
     permissions: ALL_CODES,
   },
   /*
@@ -74,6 +82,7 @@ export const ME = {
     isImpersonated: false,
     enterprise: ENTERPRISES[0],
     employeeRefId: null,
+    person: { name: 'Platform Admin', email: 'staff@a.com' },
     permissions: ALL_CODES,
   },
   staff: {
@@ -82,6 +91,7 @@ export const ME = {
     isImpersonated: false,
     enterprise: null,
     employeeRefId: null,
+    person: { name: 'Platform Admin', email: 'staff@a.com' },
     permissions: [],
   },
 };
@@ -132,6 +142,80 @@ export const ACCOUNTS = [
     note: 'Platform staff, for the staff portal on its own origin.',
   },
 ];
+
+/**
+ * What the portal has to tell you, per portal.
+ *
+ * NOT A FEED AND NOT A LOG. Every row is something with a consequence and,
+ * where there is one, a place to go and deal with it. A notification you can
+ * only acknowledge trains people to dismiss the bar without reading it, and
+ * then the one that mattered goes with the rest.
+ *
+ * `tone` drives the colour and is a status, not decoration: `bad` is
+ * something already broken, `warn` is something about to break, `info` is
+ * something that happened. Each row also says its tone in words, because a
+ * bar read by colour alone is a bar some people cannot read.
+ *
+ * `dismissible: false` for the ones that must not be swiped away — a channel
+ * whose token has expired is not news, it is a broken integration, and it
+ * belongs on screen until it is fixed.
+ */
+export const NOTIFICATIONS = {
+  enterprise: [
+    {
+      refId: 'ntf-0001',
+      tone: 'bad',
+      toneLabel: 'Broken',
+      title: 'Instagram needs reconnecting',
+      body: 'The token expired, so nothing new is arriving and replies will fail.',
+      action: { href: '/app/connections.html', text: 'Reconnect' },
+      dismissible: false,
+      at: ago(140),
+    },
+    {
+      refId: 'ntf-0002',
+      tone: 'warn',
+      toneLabel: 'Needs you',
+      title: 'Two threads are waiting on a person',
+      body: 'The assistant stepped back and asked for a colleague.',
+      action: { href: '/app/inbox.html', text: 'Open the inbox' },
+      dismissible: true,
+      at: ago(22),
+    },
+    {
+      refId: 'ntf-0003',
+      tone: 'info',
+      toneLabel: 'New',
+      title: 'Rewards is switched on for your business',
+      body: 'You can set up a programme whenever you are ready.',
+      action: { href: '/app/rewards.html', text: 'Take a look' },
+      dismissible: true,
+      at: ago(2600),
+    },
+  ],
+  staff: [
+    {
+      refId: 'ntf-1001',
+      tone: 'warn',
+      toneLabel: 'Needs you',
+      title: 'One business is waiting to be onboarded',
+      body: 'A request came in through the public form and nobody has picked it up.',
+      action: null,
+      dismissible: true,
+      at: ago(180),
+    },
+    {
+      refId: 'ntf-1002',
+      tone: 'info',
+      toneLabel: 'New',
+      title: 'A model has been failing more than usual',
+      body: 'Nothing is down, but the error rate is above where it normally sits.',
+      action: { href: '/app/model-health.html', text: 'Model health' },
+      dismissible: true,
+      at: ago(60),
+    },
+  ],
+};
 
 /** The code every fixture challenge accepts. */
 export const OTP = '000000';
@@ -226,9 +310,20 @@ function customer(refId, displayName, extra = {}) {
   };
 }
 
+/**
+ * `reading` is what the Eye made of the thread: the literal `CustomerMood`,
+ * `TopicTrajectory` and `TurnReading` values the API returns.
+ *
+ * ONE OF THEM IS `unclear` ON PURPOSE. It is the default and the most common
+ * answer in real traffic — most of what arrives is too short to read — so a
+ * fixture set where every thread has a confident mood would make the dashboard
+ * look better than the product is and hide the column that has to cope with
+ * "I cannot tell".
+ */
 export const CONVERSATIONS = [
   {
     refId: 'cnv-0001',
+    reading: { mood: 'neutral', trajectory: 'in_progress', turn: 'moving' },
     conversationKind: 'direct_message',
     platform: 'instagram',
     status: 'open',
@@ -245,6 +340,7 @@ export const CONVERSATIONS = [
   },
   {
     refId: 'cnv-0002',
+    reading: { mood: 'happy', trajectory: 'closing', turn: 'resolving' },
     conversationKind: 'comment_thread',
     platform: 'instagram',
     status: 'open',
@@ -266,6 +362,7 @@ export const CONVERSATIONS = [
      * owner of the media, and the projector left postId null.
      */
     refId: 'cnv-0003',
+    reading: { mood: 'unclear', trajectory: 'in_progress', turn: 'moving' },
     conversationKind: 'comment_thread',
     platform: 'instagram',
     status: 'open',
@@ -287,6 +384,7 @@ export const CONVERSATIONS = [
   {
     /* The window closed. The screen must disable the box, not discover a 409. */
     refId: 'cnv-0004',
+    reading: { mood: 'unhappy', trajectory: 'escalating', turn: 'struggling' },
     conversationKind: 'direct_message',
     platform: 'instagram',
     status: 'open',
@@ -307,6 +405,7 @@ export const CONVERSATIONS = [
   },
   {
     refId: 'cnv-0005',
+    reading: { mood: 'happy', trajectory: 'closing', turn: 'resolving' },
     conversationKind: 'direct_message',
     platform: 'instagram',
     status: 'resolved',
@@ -386,7 +485,7 @@ export const POSTS = [
 /* --- team ----------------------------------------------------------------- */
 
 export const EMPLOYEES = [
-  { refId: 'emp-0001-aaaa', name: 'You', email: 'you@brewandbloom.test', status: 'active', roles: ['Owner'], lastActiveAt: ago(1) },
+  { refId: 'emp-0001-aaaa', name: 'Alex Mehta', email: 'a@a.com', status: 'active', roles: ['Owner'], lastActiveAt: ago(1) },
   { refId: 'emp-0002-bbbb', name: 'Sam Okafor', email: 'sam@brewandbloom.test', status: 'active', roles: ['Agent'], lastActiveAt: ago(55) },
   { refId: 'emp-0003-cccc', name: 'Jo Mara', email: 'jo@brewandbloom.test', status: 'invited', roles: ['Agent'], lastActiveAt: null },
   { refId: 'emp-0004-dddd', name: 'Chris Bell', email: 'chris@brewandbloom.test', status: 'disabled', roles: [], lastActiveAt: ago(40000) },
@@ -410,6 +509,40 @@ export const FEATURES = [
   { key: 'understanding', name: 'Understanding', enabled: true, requestable: false, description: 'Topics, goals and what was understood' },
   { key: 'rewards', name: 'Rewards', enabled: false, requestable: true, description: 'Loyalty programs and benefits' },
   { key: 'media_analysis', name: 'Media analysis', enabled: true, requestable: false, description: 'Descriptions of images and video' },
+];
+
+/**
+ * What a business BUYS, as opposed to what the server switches on.
+ *
+ * FEATURES ARE AN IMPLEMENTATION DETAIL AND BELONG BEHIND THIS. "Inbox,
+ * Assistant, Understanding, Media analysis — enabled, enabled, enabled,
+ * enabled" is a list of switches somebody else threw; nobody bought four
+ * things, they bought the Eye. Showing the switches invites the question
+ * "can I turn Understanding off then?", which is not a question we sell an
+ * answer to.
+ *
+ * `features` is what a product NEEDS, so status is derived rather than stored
+ * twice: a product is live when the business holds all of them, and partial
+ * is a real state worth naming — it is what a half-finished provisioning run
+ * looks like, and it should surface here rather than as a screen that is
+ * mysteriously empty.
+ *
+ * The ones with no features are not sold yet. They are listed because what is
+ * coming is part of what somebody is buying into, and a roadmap with no dates
+ * on it promises nothing it cannot keep.
+ */
+export const PRODUCTS = [
+  {
+    key: 'the-eye',
+    name: 'The Eye',
+    line: 'Look past the interaction, into the feeling underneath it.',
+    features: ['inbox', 'assistant', 'understanding', 'media_analysis'],
+    since: '2026-09-01',
+  },
+  { key: 'crm', name: 'CRM', line: 'The customer, kept — not just the thread they are in.', features: null, since: null },
+  { key: 'helpdesk', name: 'Helpdesk', line: 'Tickets for the things a conversation turns into.', features: null, since: null },
+  { key: 'interactions', name: 'Interactions', line: 'Everything said about you, not only what was said to you.', features: null, since: null },
+  { key: 'retention', name: 'Retention', line: 'Keeping the people you have already earned.', features: null, since: null },
 ];
 
 /* --- channels ------------------------------------------------------------- */

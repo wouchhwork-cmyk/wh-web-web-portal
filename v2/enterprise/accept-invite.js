@@ -60,7 +60,7 @@ function ask(error) {
             enterpriseRefId: outcome.enterprise?.enterpriseRefId ?? null,
             accessToken: outcome.accessToken,
           });
-          location.href = 'pages/overview.html';
+          location.href = 'app/dashboard.html';
         } catch (err) {
           ask(err);
         }

@@ -52,7 +52,7 @@ export function siteTopBar({ home = '/' } = {}) {
       el('div.account', current?.me
         ? [
             el('span', { text: current.me.enterprise?.name || 'Signed in', style: 'font-size:13px;color:var(--ink-faint)' }),
-            el('a.btn.solid', { href: '/pages/overview.html', text: 'Go to your portal' }),
+            el('a.btn.solid', { href: '/app/dashboard.html', text: 'Go to your portal' }),
             el('a.btn.plain', { href: '/signin.html?signout=1', text: 'Sign out' }),
           ]
         : [

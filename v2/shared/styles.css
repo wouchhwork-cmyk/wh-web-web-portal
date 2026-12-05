@@ -56,20 +56,48 @@ a { color: var(--accent); }
 
 /* --- the shell --------------------------------------------------------- */
 
-.app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+.app { min-height: 100vh; }
+
+/*
+ * One bar across the top, on every screen, and it does not scroll away.
+ *
+ * Which business you are in and which person you are are the two facts that
+ * make a destructive click safe to make — so they are the two that stay put.
+ * It is `sticky` rather than `fixed` so it occupies its own space and nothing
+ * underneath has to be padded out of the way by a number that goes stale the
+ * moment the bar's height changes.
+ */
+.appbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 20px 0 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.appbar .spacer { flex: 1; }
+
+.app-body { display: grid; grid-template-columns: 220px 1fr; align-items: start; }
 
 .side {
   background: var(--surface);
   border-right: 1px solid var(--line);
-  padding: 20px 12px;
+  padding: 16px 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  /* Its own scroll, under the bar, so a long nav never pushes the page down. */
+  position: sticky;
+  top: 56px;
+  min-height: calc(100vh - 56px);
 }
 
 .brand {
   font-weight: 650;
-  padding: 0 10px 14px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -101,7 +129,7 @@ a { color: var(--accent); }
 
 .main { padding: 24px 28px 64px; min-width: 0; }
 
-.page-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
 .page-head h1 { font-size: 21px; margin: 0; }
 .page-head .spacer { flex: 1; }
 .page-sub { color: var(--ink-soft); margin: 0 0 20px; max-width: 70ch; }
@@ -135,6 +163,13 @@ a { color: var(--accent); }
 .grid { display: grid; gap: var(--gap); }
 .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Four stat tiles and two cards side by side stop being readable long before
+ * a phone — they wrap at the width where the numbers would start to crowd. */
+@media (max-width: 860px) {
+  .grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid.cols-3, .grid.cols-2 { grid-template-columns: 1fr; }
+}
 
 .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
 .stat .n { font-size: 24px; font-weight: 600; }
@@ -325,3 +360,295 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .dial-option.on { background: var(--accent); color: #fff; }
 .dial-option[aria-selected='true']:not(.on) { font-weight: 600; }
 .dial-empty { padding: 8px; font-size: 13px; color: var(--ink-faint); }
+
+/* --- proportion meter --------------------------------------------------- */
+
+/*
+ * Tones, not series slots. These are the status colours the rest of the
+ * portal already uses, and they are reserved: nothing here may be recycled
+ * as "the next colour" for an unrelated category.
+ *
+ * `unknown` is grey AND hatched. Grey because "we could not tell" is the
+ * absence of a reading rather than a reading, and hatched because it is the
+ * one segment that must stay distinguishable from `flat` in print, in forced
+ * colours, and to a reader who sees no hue at all.
+ */
+.meter { margin: 2px 0 4px; }
+
+.meter-bar {
+  display: flex;
+  gap: 2px;              /* the surface showing through, so segments never fuse */
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.meter-seg { min-width: 4px; }
+.meter-seg.good    { background: var(--good); }
+.meter-seg.bad     { background: var(--bad); }
+.meter-seg.warn    { background: var(--warn); }
+.meter-seg.accent  { background: var(--accent); }
+.meter-seg.flat    { background: var(--ink-faint); }
+.meter-seg.unknown {
+  background: repeating-linear-gradient(
+    45deg, var(--ink-faint) 0 3px, var(--surface) 3px 6px
+  );
+}
+
+.meter-key {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.meter-key li { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.meter-dot { width: 9px; height: 9px; border-radius: 3px; flex: 0 0 auto; }
+.meter-dot.good    { background: var(--good); }
+.meter-dot.bad     { background: var(--bad); }
+.meter-dot.warn    { background: var(--warn); }
+.meter-dot.accent  { background: var(--accent); }
+.meter-dot.flat    { background: var(--ink-faint); }
+.meter-dot.unknown {
+  background: repeating-linear-gradient(
+    45deg, var(--ink-faint) 0 2px, var(--surface) 2px 4px
+  );
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* The count carries the value; text keeps text colours, never the series hue. */
+.meter-label { color: var(--ink-soft); }
+.meter-count { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* --- the notice bar ----------------------------------------------------- */
+
+/*
+ * Above everything, on every screen, and collapsible as a whole while each
+ * row is dismissed one at a time. Collapsing says "not now" and keeps the
+ * count; dismissing says "dealt with" and removes the row. A bar that offered
+ * only the second would force a choice between reading it and losing it.
+ */
+.notices {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  margin: 0 0 18px;
+  overflow: hidden;
+}
+.notices[hidden] { display: none; }
+
+.notices-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.notices-head .spacer { flex: 1; }
+/* The worst tone present, so a collapsed bar still says how bad it is. */
+.notices-pip { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+.notices-pip.bad  { background: var(--bad); }
+.notices-pip.warn { background: var(--warn); }
+.notices-pip.info { background: var(--accent); }
+
+.notices-toggle {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+.notices-toggle:hover { text-decoration: underline; }
+
+.notices-list { list-style: none; margin: 0; padding: 0; }
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.notice:last-child { border-bottom: 0; }
+/* A hairline of tone on the edge, so scanning the stack is possible without
+ * reading it — the tag beside it carries the same thing in words. */
+.notice.bad  { box-shadow: inset 3px 0 0 var(--bad); }
+.notice.warn { box-shadow: inset 3px 0 0 var(--warn); }
+.notice.info { box-shadow: inset 3px 0 0 var(--accent); }
+
+.notice-tag {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 5px;
+  margin-top: 1px;
+}
+.notice-tag.bad  { background: var(--bad-soft);  color: var(--bad); }
+.notice-tag.warn { background: var(--warn-soft); color: var(--warn); }
+.notice-tag.info { background: var(--accent-soft); color: var(--accent); }
+
+.notice-body { flex: 1; min-width: 0; }
+.notice-body strong { display: block; font-size: 14px; }
+.notice-body p { margin: 2px 0 0; font-size: 13px; color: var(--ink-soft); }
+.notice-when { font-size: 12px; color: var(--ink-faint); }
+
+.notice-go {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.notice-go:hover { background: var(--bg); }
+
+/* Absent, not disabled, on a notice that must not be hidden. A button that
+ * refuses is worse than no button. */
+.notice-x {
+  flex: 0 0 auto;
+  background: none;
+  border: 0;
+  color: var(--ink-faint);
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+  cursor: pointer;
+  border-radius: 5px;
+}
+.notice-x:hover { background: var(--bg); color: var(--ink); }
+
+/* --- the account menu --------------------------------------------------- */
+
+.acct { position: relative; flex: 0 0 auto; }
+
+.acct-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 9px 5px 5px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+.acct-toggle:hover { border-color: var(--ink-faint); }
+.acct-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.acct-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  flex: 0 0 auto;
+}
+.acct-who { display: grid; text-align: left; line-height: 1.25; }
+.acct-name { font-size: 13px; font-weight: 600; }
+.acct-role { font-size: 11px; color: var(--ink-faint); }
+.acct-caret { color: var(--ink-faint); font-size: 11px; }
+
+.acct-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 240px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
+  overflow: hidden;
+}
+.acct-panel[hidden] { display: none; }
+
+.acct-head { display: grid; gap: 2px; padding: 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.acct-head strong { font-size: 13px; }
+/* The address can be long and must not widen the panel or wrap into three
+ * lines; it is a reminder of which account this is, not something to read. */
+.acct-head span { font-size: 12px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.acct-items { padding: 5px; }
+.acct-items.last { border-top: 1px solid var(--line); }
+.acct-items a {
+  display: block;
+  padding: 7px 9px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.acct-items a:hover { background: var(--bg); }
+.acct-items a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.acct-items a.danger { color: var(--bad); }
+
+/* --- what a business bought --------------------------------------------- */
+
+.prodlist { display: grid; gap: 2px; }
+.prodrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.prodrow:last-child { border-bottom: 0; }
+/* The ones not sold yet recede, rather than being dressed up as offers. */
+.prodrow:not(.on) .prodrow-main strong,
+.prodrow:not(.on) .prodrow-main p { color: var(--ink-faint); }
+.prodrow-main { flex: 1; min-width: 0; }
+.prodrow-main strong { font-size: 15px; }
+.prodrow-main p { margin: 1px 0 0; font-size: 13px; color: var(--ink-soft); }
+
+@media (max-width: 720px) {
+  .acct-who { display: none; }
+  .notice { flex-wrap: wrap; }
+  /* The sidebar stops being a column and becomes a strip above the page; the
+   * bar keeps the brand and the account, which is the point of it being up
+   * there in the first place. */
+  .app-body { grid-template-columns: 1fr; }
+  .side { position: static; min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  .side nav { display: flex; flex-wrap: wrap; gap: 2px; }
+  .side .foot { display: none; }
+}
+
+/* --- the permission list ------------------------------------------------ */
+
+.permlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.permlist li {
+  display: grid;
+  grid-template-columns: 46px 170px 1fr;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+/* A word, not a tick alone — and the held ones carry the ink while the rest
+ * recede, so "what do I have" is answerable by scanning one column. */
+.permmark { font-size: 11px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.04em; }
+.permlist li.has .permmark { color: var(--good); }
+.permcode { font-family: var(--mono); font-size: 12px; color: var(--ink-faint); }
+.permlist li.has .permcode { color: var(--ink); }
+.permwhat { color: var(--ink-soft); }
+.permlist li:not(.has) .permwhat { color: var(--ink-faint); }
+
+@media (max-width: 720px) {
+  .permlist li { grid-template-columns: 40px 1fr; }
+  .permwhat { grid-column: 2; }
+}

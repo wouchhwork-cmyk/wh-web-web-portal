@@ -206,15 +206,15 @@ tells none of them whether it is their turn.
 
 ### 3.2 New screens
 
-- **`/pages/onboarding.html`** — the queue. Columns: business, email, phone,
+- **`/app/onboarding.html`** — the queue. Columns: business, email, phone,
   website, when, status, who has it. Filter by status, default `new`.
   Deterministic ordering (`created_at desc, ref_id desc`) so pagination does
   not repeat rows.
 - **Request detail** — everything they sent, the status actions, and the
   convert action.
-- **`/pages/demos.html`** — the demo queue. Same shape as the onboarding
+- **`/app/demos.html`** — the demo queue. Same shape as the onboarding
   queue, different people acting on it.
-- **`/pages/enquiries.html`** — the same list for contact / help / careers,
+- **`/app/enquiries.html`** — the same list for contact / help / careers,
   with a kind filter. One screen, not three.
 
 ### 3.3 The convert action

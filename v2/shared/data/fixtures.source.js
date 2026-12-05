@@ -379,6 +379,27 @@ export const source = {
     },
   },
 
+  /* --- notifications ------------------------------------------------------ */
+
+  /**
+   * What the chrome puts at the top of every screen.
+   *
+   * SCOPED BY PORTAL at the source, not filtered in the view. The staff
+   * console and a business's portal have nothing to say to each other, and a
+   * list that held both and relied on a screen to filter it is one bug away
+   * from showing a business our internal alerts.
+   *
+   * Dismissal lives in the browser here. Against the real API it has to be
+   * per identity and server-side, or a notice cleared on a laptop reappears
+   * on a phone — see the notes in v2/docs.
+   */
+  notifications: {
+    async list(portal) {
+      await wait();
+      return clone(F.NOTIFICATIONS[portal] || []);
+    },
+  },
+
   /* --- demo requests ----------------------------------------------------- */
 
   /**
@@ -678,6 +699,29 @@ export const source = {
   /* --- the business ----------------------------------------------------- */
 
   enterprise: {
+    /**
+     * What the business has BOUGHT, derived from what it holds.
+     *
+     * Derived and not stored, so the two can never disagree: a product is
+     * live when every feature it needs is on, `partial` when some are, and
+     * `coming_soon` when it is not sold yet. A stored status plus a feature
+     * list is two sources for one fact, and the stale one always wins the
+     * argument in front of a customer.
+     */
+    async products() {
+      await wait();
+      const on = new Set(state.features.filter((f) => f.enabled).map((f) => f.key));
+      return F.PRODUCTS.map((product) => {
+        if (!product.features) return { ...product, status: 'coming_soon', missing: [] };
+        const missing = product.features.filter((key) => !on.has(key));
+        return {
+          ...product,
+          status: missing.length === 0 ? 'live' : missing.length === product.features.length ? 'off' : 'partial',
+          missing,
+        };
+      });
+    },
+
     async features() {
       await wait();
       return clone(state.features);

@@ -14,6 +14,19 @@
  */
 const KEY = (portal, name) => `wouchh.${portal}.${name}`;
 
+/**
+ * Bump this when the stored `me` gains a field the chrome reads.
+ *
+ * A SESSION IS A SNAPSHOT, and an old one does not grow new fields. When the
+ * account menu started reading `me.person`, every tab already signed in kept
+ * rendering a session written before that existed — initials "B&" over the
+ * business's name, which looks like a bug and is really just yesterday's
+ * shape. Rather than teach every screen to cope with every past shape, a
+ * mismatched version signs you out: the sign-in is two fields and the
+ * alternative is a portal that half-works until somebody thinks to clear it.
+ */
+const SHAPE = 2;
+
 export function makeSession(portal) {
   const read = (name) => {
     try {
@@ -25,10 +38,17 @@ export function makeSession(portal) {
   const write = (name, value) =>
     sessionStorage.setItem(KEY(portal, name), JSON.stringify(value));
 
+  /* Checked once per page, before anything reads the session. */
+  const stored = read('session');
+  if (stored && stored.shape !== SHAPE) {
+    sessionStorage.removeItem(KEY(portal, 'session'));
+    sessionStorage.removeItem(KEY(portal, 'pending'));
+  }
+
   return {
     portal,
     get: () => read('session'),
-    set: (patch) => write('session', { ...(read('session') ?? {}), ...patch }),
+    set: (patch) => write('session', { ...(read('session') ?? {}), ...patch, shape: SHAPE }),
     clear: () => {
       sessionStorage.removeItem(KEY(portal, 'session'));
       sessionStorage.removeItem(KEY(portal, 'pending'));

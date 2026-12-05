@@ -15,33 +15,33 @@
  * This is presentation only. The server decides; the screen agrees with it.
  */
 
-import { el, mount, badge } from './ui.js';
-import { usingFixtures } from './data/index.js';
+import { el, mount, badge, when } from './ui.js';
+import { data, usingFixtures } from './data/index.js';
 
 /**
  * need: a permission code, an array (any of), or null for "always".
  * feature: an entitlement key the business must hold, or null.
  */
 export const ENTERPRISE_NAV = [
-  { href: 'pages/overview.html', text: 'Overview', need: null, feature: null },
-  { href: 'pages/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox' },
-  { href: 'pages/customers.html', text: 'Customers', need: 'customers.view', feature: null },
-  { href: 'pages/posts.html', text: 'Posts', need: 'posts.view', feature: null },
-  { href: 'pages/rewards.html', text: 'Rewards', need: 'rewards.view', feature: 'rewards' },
-  { href: 'pages/connections.html', text: 'Channels', need: 'connections.view', feature: null },
-  { href: 'pages/team.html', text: 'Team', need: ['employees.view', 'roles.view'], feature: null },
-  { href: 'pages/ai-calls.html', text: 'Assistant activity', need: 'enterprise.view', feature: 'assistant' },
-  { href: 'pages/settings.html', text: 'Settings', need: 'enterprise.view', feature: null },
+  { href: 'app/dashboard.html', text: 'Dashboard', need: null, feature: null },
+  { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox' },
+  { href: 'app/customers.html', text: 'Customers', need: 'customers.view', feature: null },
+  { href: 'app/posts.html', text: 'Posts', need: 'posts.view', feature: null },
+  { href: 'app/rewards.html', text: 'Rewards', need: 'rewards.view', feature: 'rewards' },
+  { href: 'app/connections.html', text: 'Channels', need: 'connections.view', feature: null },
+  { href: 'app/team.html', text: 'Team', need: ['employees.view', 'roles.view'], feature: null },
+  { href: 'app/ai-calls.html', text: 'Assistant activity', need: 'enterprise.view', feature: 'assistant' },
+  { href: 'app/settings.html', text: 'Settings', need: 'enterprise.view', feature: null },
 ];
 
 export const STAFF_NAV = [
-  { href: 'pages/overview.html', text: 'Overview' },
-  { href: 'pages/businesses.html', text: 'Businesses' },
-  { href: 'pages/ai-credentials.html', text: 'AI keys' },
-  { href: 'pages/platform-ai.html', text: 'Assistant defaults' },
-  { href: 'pages/model-health.html', text: 'Model health' },
-  { href: 'pages/rate-limits.html', text: 'Rate limits' },
-  { href: 'pages/staff.html', text: 'Staff' },
+  { href: 'app/overview.html', text: 'Overview' },
+  { href: 'app/businesses.html', text: 'Businesses' },
+  { href: 'app/ai-credentials.html', text: 'AI keys' },
+  { href: 'app/platform-ai.html', text: 'Assistant defaults' },
+  { href: 'app/model-health.html', text: 'Model health' },
+  { href: 'app/rate-limits.html', text: 'Rate limits' },
+  { href: 'app/staff.html', text: 'Staff' },
 ];
 
 function allowed(item, me) {
@@ -62,6 +62,180 @@ function allowed(item, me) {
  * who should not have found it — so its root is the sign-in itself.
  */
 const SIGN_IN = { enterprise: '/signin.html', staff: '/index.html' };
+
+/**
+ * Who you are, top right, with the things you do to yourself.
+ *
+ * SEPARATE FROM THE NAV ON PURPOSE. The sidebar is the product; this is the
+ * account. Mixing "Sign out" into a list of screens is how somebody leaves by
+ * accident, and keeping identity in the corner is where every person who has
+ * used software before will look for it.
+ *
+ * It closes on focusout via `relatedTarget` rather than `document.activeElement`
+ * — during a focusout the active element is usually `body`, so the obvious
+ * test shuts the menu the instant you click an item inside it.
+ */
+function accountMenu({ portal, me }) {
+  const person = me?.person || {};
+  /*
+   * The business's name is the fallback, not the word "Signed in". A session
+   * stored before this field existed still renders something true, and "SI"
+   * in the avatar with "Signed in" beside it looks like a bug rather than an
+   * older session.
+   */
+  const name = person.name
+    || (portal === 'staff' ? 'Platform staff' : me?.enterprise?.name || 'Your account');
+
+  const panel = el('div.acct-panel', { hidden: true, role: 'menu' }, [
+    el('div.acct-head', [
+      el('strong', name),
+      person.email ? el('span', person.email) : null,
+      el('span', portal === 'staff'
+        ? 'Platform console'
+        : me?.enterprise?.name || 'No business'),
+    ]),
+    el('div.acct-items', [
+      el('a', { href: '/app/profile.html', text: 'Profile', role: 'menuitem' }),
+      el('a', { href: '/app/permissions.html', text: 'Permissions', role: 'menuitem' }),
+      /*
+       * Help is the business's public page, on this same origin. The staff
+       * console has no such page and needs none — the people in it are the
+       * help — so the item is absent there rather than a dead link.
+       */
+      portal === 'enterprise'
+        ? el('a', { href: '/help.html', text: 'Help', role: 'menuitem' })
+        : null,
+    ]),
+    el('div.acct-items.last', [
+      el('a.danger', { href: `${SIGN_IN[portal]}?signout=1`, text: 'Sign out', role: 'menuitem' }),
+    ]),
+  ]);
+
+  const toggle = el('button.acct-toggle', {
+    type: 'button',
+    'aria-haspopup': 'menu',
+    'aria-expanded': 'false',
+  }, [
+    el('span.acct-avatar', { 'aria-hidden': 'true' }, initials(name)),
+    el('span.acct-who', [
+      el('span.acct-name', name),
+      el('span.acct-role', whoLine(me)),
+    ]),
+    el('span.acct-caret', { 'aria-hidden': 'true' }, '▾'),
+  ]);
+
+  const root = el('div.acct', [toggle, panel]);
+
+  const setOpen = (open) => {
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  };
+  toggle.onmousedown = (event) => { event.preventDefault(); setOpen(panel.hidden); toggle.focus(); };
+  toggle.onclick = (event) => event.preventDefault();
+  toggle.onkeydown = (event) => {
+    if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      setOpen(true);
+      panel.querySelector('a')?.focus();
+    }
+    if (event.key === 'Escape') setOpen(false);
+  };
+  root.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') { setOpen(false); toggle.focus(); }
+  });
+  root.addEventListener('focusout', (event) => {
+    if (!root.contains(event.relatedTarget)) setOpen(false);
+  });
+
+  return root;
+}
+
+function initials(name) {
+  return String(name).trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || '?';
+}
+
+/**
+ * The notice bar above every screen.
+ *
+ * COLLAPSIBLE AS A WHOLE, DISMISSIBLE ONE AT A TIME, and the difference
+ * matters. Collapsing says "not now" and keeps the count in view; dismissing
+ * says "dealt with" and takes the row away. A bar that only offered the second
+ * forces a choice between reading it and losing it.
+ *
+ * NOT EVERYTHING CAN BE DISMISSED. A channel whose token has expired is not
+ * news, it is a broken integration: swiping it away would hide the reason
+ * nothing is arriving. Those rows have no dismiss control at all rather than
+ * one that refuses — a button that does nothing is worse than no button.
+ *
+ * Dismissals live in sessionStorage, which is the honest scope for a
+ * prototype: they survive navigation, and they are gone next time, so nothing
+ * here can permanently hide a notice that the API will have to own properly.
+ */
+function noticeBar(portal) {
+  const bar = el('section.notices', { hidden: true, 'aria-label': 'Notifications' });
+  const key = `v2.notices.${portal}.dismissed`;
+
+  const dismissed = () => new Set(JSON.parse(sessionStorage.getItem(key) || '[]'));
+  const dismiss = (refId) => {
+    const set = dismissed();
+    set.add(refId);
+    sessionStorage.setItem(key, JSON.stringify([...set]));
+  };
+
+  let collapsed = sessionStorage.getItem(`v2.notices.${portal}.collapsed`) === '1';
+
+  data.notifications.list(portal).then((all) => paint(all));
+
+  function paint(all) {
+    const live = all.filter((n) => !dismissed().has(n.refId));
+    if (live.length === 0) { bar.hidden = true; return; }
+    bar.hidden = false;
+
+    const worst = live.some((n) => n.tone === 'bad') ? 'bad'
+      : live.some((n) => n.tone === 'warn') ? 'warn' : 'info';
+
+    bar.replaceChildren(
+      el('div.notices-head', [
+        el(`span.notices-pip.${worst}`, { 'aria-hidden': 'true' }),
+        el('strong', live.length === 1 ? '1 notification' : `${live.length} notifications`),
+        el('div.spacer'),
+        el('button.notices-toggle', {
+          type: 'button',
+          'aria-expanded': String(!collapsed),
+          text: collapsed ? 'Show' : 'Hide',
+          onclick: () => {
+            collapsed = !collapsed;
+            sessionStorage.setItem(`v2.notices.${portal}.collapsed`, collapsed ? '1' : '0');
+            paint(all);
+          },
+        }),
+      ]),
+
+      collapsed ? null : el('ul.notices-list', live.map((n) =>
+        el(`li.notice.${n.tone}`, [
+          /* The tone in words, beside the colour that repeats it. */
+          el(`span.notice-tag.${n.tone}`, n.toneLabel),
+          el('div.notice-body', [
+            el('strong', n.title),
+            el('p', n.body),
+            el('span.notice-when', when(n.at)),
+          ]),
+          n.action ? el('a.notice-go', { href: n.action.href, text: n.action.text }) : null,
+          n.dismissible
+            ? el('button.notice-x', {
+                type: 'button',
+                title: 'Dismiss',
+                'aria-label': `Dismiss: ${n.title}`,
+                text: '×',
+                onclick: () => { dismiss(n.refId); paint(all); },
+              })
+            : null,
+        ]))),
+    );
+  }
+
+  return bar;
+}
 
 /**
  * Renders the chrome and returns the element pages draw into.
@@ -89,12 +263,35 @@ export function renderShell({ portal, me, title, subtitle, actions }) {
     ),
   );
 
-  const side = el('aside.side', [
+  /*
+   * The brand and the account live in ONE BAR ACROSS THE TOP, fixed on every
+   * screen — not in the sidebar's head and the page's head respectively.
+   *
+   * Which business you are in and which person you are are the two facts that
+   * must never scroll away: they are what makes a destructive click safe to
+   * make. Splitting them put the first above the nav and the second beside
+   * the page title, so neither was anywhere in particular and both moved as
+   * the page grew.
+   *
+   * It also leaves the sidebar doing one job — where to go — and the page
+   * head doing one job: what this screen is and what you can do on it.
+   */
+  const topbar = el('header.appbar', [
     el('div.brand', [
       el('span', portal === 'staff' ? 'Wouchh' : me?.enterprise?.name || 'Wouchh'),
       el('small', portal === 'staff' ? 'platform' : 'portal'),
     ]),
+    el('div.spacer'),
+    accountMenu({ portal, me }),
+  ]);
+
+  const side = el('aside.side', [
     nav,
+    /*
+     * Sign-out stays here as well as in the account menu. It is the one action
+     * somebody looks for in both places, and the cost of two doors to it is
+     * nothing next to hunting for the only one.
+     */
     el('div.foot', [
       el('div.who', me?.enterprise?.name || (portal === 'staff' ? 'Platform console' : 'Not signed in')),
       el('div.sub', whoLine(me)),
@@ -114,6 +311,7 @@ export function renderShell({ portal, me, title, subtitle, actions }) {
       : me?.actorKind === 'staff'
         ? el('div.reach', `You are in ${me?.enterprise?.name || 'a business'}'s portal as platform staff.`)
         : null,
+    noticeBar(portal),
     el('div.page-head', [
       el('h1', title),
       el('div.spacer'),
@@ -123,7 +321,7 @@ export function renderShell({ portal, me, title, subtitle, actions }) {
     host,
   ]);
 
-  mount(document.body, el('div.app', [side, main]));
+  mount(document.body, el('div.app', [topbar, el('div.app-body', [side, main])]));
   if (usingFixtures) document.body.append(el('div.fixture-flag', 'Dummy data'));
   return host;
 }
