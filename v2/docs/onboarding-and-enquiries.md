@@ -81,6 +81,24 @@ not in shape, and three tables would make re-routing a queue a deploy.
 Enquiries are deliberately **not** deduplicated. Somebody writing in twice
 usually has a second thing to say.
 
+**The in-portal help page** (`/app/help.html`) submits the same shape, with
+name, email and business taken from the session and never shown — the fields
+are not editable because the real endpoint must take all three from the token,
+so anything on screen could only disagree with what gets stored.
+
+It also reads the caller's own history, which is the one endpoint on this list
+with a security shape worth stating twice:
+
+> `GET /enquiries/mine` must scope by the **token**, never by an email in the
+> query. An address-keyed version is an endpoint that returns anybody's support
+> history for the price of guessing their email. The fixture takes an address
+> because fixtures have no token; the HTTP source must not pass one.
+
+History needs `status` (`open | answered | closed`), `answer` and `answeredAt`
+on the row, plus a staff action to answer one. A ticket list that shows only
+what you sent is a list you have to leave to find out what happened — which is
+the moment people send the same question again.
+
 ---
 
 ## 2. Backend work
@@ -94,7 +112,10 @@ usually has a second thing to say.
   (nullable), mobile country + number, note (nullable), status, assigned
   staff, scheduled slot (nullable), created / updated.
 - `public_enquiries` — kind (enum), name, email, message, optional business
-  name / role / link, status, assigned staff, created / updated.
+  name / role / link, status, answer, answered_at, assigned staff, created /
+  updated. Index on `(lower(email), created_at desc)` for the history read,
+  and an identity FK once the sender is signed in — the email is how a request
+  sent before they had an account still finds them.
 
 Both need:
 
@@ -135,6 +156,7 @@ Enquiries are simpler: `new → handled` (+ `spam`).
 | POST | `/platform/onboarding-requests/:refId/convert` | staff | **creates the business** |
 | GET | `/platform/demo-requests` | staff | filter by status |
 | POST | `/platform/demo-requests/:refId/status` | staff | scheduled / done / no-show |
+| GET | `/enquiries/mine` | **session** | the caller's own history |
 | GET | `/platform/enquiries` | staff | filter by `kind` and status |
 | POST | `/platform/enquiries/:refId/status` | staff | |
 

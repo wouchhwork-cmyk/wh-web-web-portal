@@ -117,7 +117,7 @@ const state = {
   platformEnterprises: clone(F.PLATFORM_ENTERPRISES),
   messages: clone(F.MESSAGES),
   onboardingRequests: clone(F.ONBOARDING_REQUESTS),
-  enquiries: [],
+  enquiries: clone(F.ENQUIRIES),
   demoRequests: clone(F.DEMO_REQUESTS),
 };
 
@@ -528,10 +528,34 @@ export const source = {
         referenceId: `enq-${String(state.enquiries.length + 1).padStart(4, '0')}`,
         kind,
         ...trimmed,
+        status: 'open',
+        answer: null,
         receivedAt: new Date().toISOString(),
+        answeredAt: null,
       };
       state.enquiries.push(record);
       return { referenceId: record.referenceId, kind };
+    },
+
+    /**
+     * What this person has sent before, newest first.
+     *
+     * SCOPED BY EMAIL AT THE SOURCE, not filtered in the view. Against the
+     * real API this must come from the TOKEN rather than from an address the
+     * caller supplies, or it is an endpoint that reads anybody's support
+     * history for the price of guessing their email. The argument here is a
+     * stand-in for that claim, and the note is in v2/docs so it does not get
+     * implemented literally.
+     */
+    async mine({ email, kind = null }) {
+      await wait();
+      const address = String(email || '').trim().toLowerCase();
+      if (!address) return [];
+      return clone(
+        state.enquiries
+          .filter((e) => e.email === address && (kind === null || e.kind === kind))
+          .sort((left, right) => (left.receivedAt < right.receivedAt ? 1 : -1)),
+      );
     },
   },
 

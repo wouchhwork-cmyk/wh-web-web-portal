@@ -290,6 +290,50 @@ export const DEMO_REQUESTS = [
  */
 export const ENQUIRY_KINDS = ['contact', 'help', 'careers'];
 
+/**
+ * Requests already sent, so a signed-in person has a history to look at.
+ *
+ * KEYED BY EMAIL, because that is the only thing a public form and a
+ * signed-in one share. Somebody who wrote in before they had an account, then
+ * signed up with the same address, should find that first request waiting for
+ * them — the alternative is a history that starts the day we learned who they
+ * were, which is exactly the request they are most likely to be chasing.
+ *
+ * `answer` is what we said back. A ticket list that shows only what you sent
+ * is a list you have to leave to find out what happened, which is the moment
+ * people give up and send the same question again.
+ */
+export const ENQUIRIES = [
+  {
+    referenceId: 'enq-0001',
+    kind: 'help',
+    name: 'Alex Mehta',
+    email: 'a@a.com',
+    businessName: 'Brew & Bloom',
+    role: '',
+    link: '',
+    message: 'A comment reply failed with "reply window expired" but the comment was from this morning.',
+    status: 'answered',
+    answer: 'Instagram closes the reply window 7 days after the LAST customer message, not the first. That thread had been quiet since the 2nd.',
+    receivedAt: ago(8600),
+    answeredAt: ago(8300),
+  },
+  {
+    referenceId: 'enq-0002',
+    kind: 'help',
+    name: 'Alex Mehta',
+    email: 'a@a.com',
+    businessName: 'Brew & Bloom',
+    role: '',
+    link: '',
+    message: 'Can we stop the assistant replying on weekends?',
+    status: 'open',
+    answer: null,
+    receivedAt: ago(2800),
+    answeredAt: null,
+  },
+];
+
 /* --- the inbox ------------------------------------------------------------ */
 
 function customer(refId, displayName, extra = {}) {

@@ -1,0 +1,146 @@
+/**
+ * Help, inside the portal.
+ *
+ * NOT THE PUBLIC PAGE. `/help.html` is written for somebody who has not signed
+ * in: it wears the marketing chrome, offers Log in and Get onboarded, and asks
+ * who you are. Sending a signed-in person there drops them out of the product
+ * into an advert, past a nav bar inviting them to create the account they
+ * already have — and then makes them type three things we already know.
+ *
+ * SO IT ASKS ONE QUESTION AND SHOWS THEM NOTHING ABOUT THEMSELVES. Name,
+ * address and business go with the request and are never on screen: a field
+ * somebody cannot change is a field that only costs them the time to read it,
+ * and three of them above a textarea turn one question into a form. The real
+ * endpoint will take all three from the token, so anything shown here could
+ * only ever be decoration that might disagree with what gets stored.
+ *
+ * KNOWING WHO THEY ARE BUYS SOMETHING BETTER: their history. Everything they
+ * have sent before, with what we said back, on the page where they are about
+ * to send another one. That is what stops the third copy of a question
+ * somebody already answered.
+ *
+ * SAME ROW AS THE PUBLIC FORM — `kind: 'help'`, one table, one staff queue.
+ * Where it was typed is not a different kind of question.
+ */
+
+import { el, mount, card, form, field, note, badge, when, loading } from './ui.js';
+import { page } from './page.js';
+import { CONFIG } from './config.js';
+import { data } from './data/index.js';
+
+export function renderAppHelp(portal) {
+  page({ portal, title: 'Help', subtitle: 'Something not working, or not behaving the way you expected?' },
+    async ({ host, me }) => {
+      const person = me?.person || {};
+      const address = CONFIG.enquiryEmails?.help;
+
+      /* Sent with the message, never rendered. */
+      const identity = {
+        name: person.name || '',
+        email: person.email || '',
+        businessName: me?.enterprise?.name || '',
+      };
+
+      const form_ = el('div');
+      const history = el('div');
+      mount(host, [form_, history]);
+
+      ask();
+      void refreshHistory();
+
+      function ask(draft = '', error) {
+        const issue = new Map((error?.details || []).map((d) => [d.field, d.issue])).get('message');
+
+        mount(form_, card(
+          'Tell us what happened',
+          'What you were doing, and what happened instead. If it involves a particular conversation or customer, say which — we can look it up.',
+          el('div', [
+            error ? note('bad', error.message || 'That did not go through.') : null,
+            form(
+              [
+                field('', el('textarea', { name: 'message', rows: 7, required: true, text: draft }), issue),
+                el('div.row', { style: 'margin-top:4px' }, [
+                  el('button', { type: 'submit', text: 'Send' }),
+                  address
+                    ? el('span', { style: 'font-size:13px;color:var(--ink-faint)' }, [
+                        'or email ', el('a', { href: `mailto:${address}`, text: address }),
+                      ])
+                    : null,
+                ]),
+              ],
+              submit,
+            ),
+          ]),
+        ));
+      }
+
+      function refreshHistory() {
+        return loading(history, () => data.enquiries.mine({ email: identity.email, kind: 'help' }), (rows) => {
+          if (rows.length === 0) {
+            /* Nothing at all is better than an empty table with headings: it
+             * says "you have not asked us anything" rather than "something
+             * failed to load". */
+            mount(history, []);
+            return;
+          }
+
+          mount(history, card(
+            rows.length === 1 ? 'Your other request' : 'Your previous requests',
+            'Everything you have sent us, and what we said back.',
+            el('ul.tickets', rows.map((ticket) =>
+              el('li.ticket', [
+                el('div.ticket-head', [
+                  /* A word as well as a colour — a status read by hue alone
+                   * is a status some people cannot read. */
+                  badge(ticket.status === 'answered' ? 'Answered' : 'Open',
+                    ticket.status === 'answered' ? 'good' : 'warn'),
+                  el('span.ticket-ref', ticket.referenceId),
+                  el('span.ticket-when', when(ticket.receivedAt)),
+                ]),
+                el('p.ticket-said', ticket.message),
+                ticket.answer
+                  ? el('div.ticket-answer', [
+                      el('strong', 'We said'),
+                      el('p', ticket.answer),
+                      el('span.ticket-when', when(ticket.answeredAt)),
+                    ])
+                  : el('p.ticket-waiting', 'No answer yet. We will reply by email.'),
+              ]))),
+          ));
+        });
+      }
+
+      async function submit(values, formNode) {
+        /* Dead for the length of the call: two in-flight sends render
+         * whichever lands last, which is how somebody reads the answer to a
+         * request they did not make. */
+        const action = formNode.querySelector('button[type=submit]');
+        if (action.disabled) return;
+        action.disabled = true;
+        action.textContent = 'Sending…';
+
+        try {
+          const { referenceId } = await data.enquiries.submit({
+            kind: 'help',
+            ...identity,
+            message: values.message,
+          });
+
+          mount(form_, card('We have it', null, el('div', [
+            el('p', 'Thanks for the detail — it is the part that makes these quick to answer. We will reply by email.'),
+            el('p', { style: 'color:var(--ink-soft)' }, ['Your reference is ', el('strong', referenceId), '.']),
+            el('div.row', [
+              el('button', { type: 'button', class: 'quiet', text: 'Send another', onclick: () => ask() }),
+            ]),
+          ])));
+
+          /* The new one joins the list immediately. A history that needs a
+           * refresh to show what you just sent reads as though it did not
+           * arrive — which is what makes people send it twice. */
+          void refreshHistory();
+        } catch (err) {
+          ask(values.message, err);
+        }
+      }
+    });
+}

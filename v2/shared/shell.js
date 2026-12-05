@@ -98,12 +98,14 @@ function accountMenu({ portal, me }) {
       el('a', { href: '/app/profile.html', text: 'Profile', role: 'menuitem' }),
       el('a', { href: '/app/permissions.html', text: 'Permissions', role: 'menuitem' }),
       /*
-       * Help is the business's public page, on this same origin. The staff
-       * console has no such page and needs none — the people in it are the
-       * help — so the item is absent there rather than a dead link.
+       * The IN-PORTAL help page, not the public one. `/help.html` wears the
+       * marketing chrome and invites a signed-in person to create the account
+       * they already have. The staff console has neither page and needs
+       * neither — the people in it are the help — so the item is absent there
+       * rather than a dead link.
        */
       portal === 'enterprise'
-        ? el('a', { href: '/help.html', text: 'Help', role: 'menuitem' })
+        ? el('a', { href: '/app/help.html', text: 'Help', role: 'menuitem' })
         : null,
     ]),
     el('div.acct-items.last', [
@@ -305,9 +307,9 @@ export function renderShell({ portal, me, title, subtitle, actions, notices = fa
      */
     el('div.foot', [
       el('div.who', me?.enterprise?.name || (portal === 'staff' ? 'Platform console' : 'Not signed in')),
-      /* The business's public help page, on this same origin. The staff
-       * console has none and needs none — the people in it are the help. */
-      portal === 'enterprise' ? el('a', { href: '/help.html', text: 'Help' }) : null,
+      /* In-portal, like the one in the account menu — a Help link inside the
+       * product should not drop you out of it. */
+      portal === 'enterprise' ? el('a', { href: '/app/help.html', text: 'Help' }) : null,
       el('a', { href: `${SIGN_IN[portal]}?signout=1`, text: 'Sign out' }),
     ]),
   ]);
