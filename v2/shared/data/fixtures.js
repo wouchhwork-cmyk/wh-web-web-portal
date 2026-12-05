@@ -47,8 +47,6 @@ export const PERMISSIONS = [
   { code: 'connections.manage', description: 'Connect and disconnect channels', scope: 'enterprise' },
   { code: 'enterprise.view', description: 'See business settings', scope: 'enterprise' },
   { code: 'enterprise.manage', description: 'Change business settings', scope: 'enterprise' },
-  { code: 'rewards.view', description: 'See reward programs', scope: 'enterprise' },
-  { code: 'rewards.manage', description: 'Create and change reward programs', scope: 'enterprise' },
 ];
 
 const ALL_CODES = PERMISSIONS.map((p) => p.code);
@@ -186,9 +184,9 @@ export const NOTIFICATIONS = {
       refId: 'ntf-0003',
       tone: 'info',
       toneLabel: 'New',
-      title: 'Rewards is switched on for your business',
-      body: 'You can set up a programme whenever you are ready.',
-      action: { href: '/app/rewards.html', text: 'Take a look' },
+      title: 'Mentions are now read as well as comments',
+      body: 'When somebody tags you on their own post, it arrives in the inbox with the post it came from.',
+      action: { href: '/app/inbox.html', text: 'Open the inbox' },
       dismissible: true,
       at: ago(2600),
     },
@@ -541,7 +539,7 @@ export const ROLES = [
   {
     /* Read-without-write: the case the feature gate could not express. */
     refId: 'rol-0003', name: 'Analyst', description: 'Sees everything, touches nothing', isSystem: false, employeeCount: 0,
-    permissions: ['conversations.view', 'customers.view', 'posts.view', 'rewards.view'],
+    permissions: ['conversations.view', 'customers.view', 'posts.view'],
   },
 ];
 
@@ -551,7 +549,6 @@ export const FEATURES = [
   { key: 'inbox', name: 'Inbox', enabled: true, requestable: false, description: 'Conversations from connected channels' },
   { key: 'assistant', name: 'Assistant', enabled: true, requestable: false, description: 'Drafted and automatic replies' },
   { key: 'understanding', name: 'Understanding', enabled: true, requestable: false, description: 'Topics, goals and what was understood' },
-  { key: 'rewards', name: 'Rewards', enabled: false, requestable: true, description: 'Loyalty programs and benefits' },
   { key: 'media_analysis', name: 'Media analysis', enabled: true, requestable: false, description: 'Descriptions of images and video' },
 ];
 
@@ -599,20 +596,6 @@ export const CHANNELS = [
   { refId: 'chn-0001', platform: 'instagram', handle: '@brewandbloom', status: 'connected', connectedAt: ago(20000), tokenExpiresAt: ago(-60 * 24 * 40), scopes: ['instagram_manage_messages', 'instagram_manage_comments'] },
   { refId: 'chn-0002', platform: 'facebook', handle: 'Brew & Bloom', status: 'disconnected', connectedAt: ago(90000), tokenExpiresAt: null, scopes: [] },
 ];
-
-/* --- rewards -------------------------------------------------------------- */
-
-export const REWARD_PROGRAMS = [
-  { refId: 'rwp-0001', name: 'Tenth coffee free', status: 'active', triggerKey: 'visit_count', benefitCount: 1, beneficiaryCount: 214, version: 3, updatedAt: ago(1400) },
-  { refId: 'rwp-0002', name: 'Birthday pastry', status: 'draft', triggerKey: 'birthday', benefitCount: 1, beneficiaryCount: 0, version: 1, updatedAt: ago(220) },
-];
-
-export const REWARD_DASHBOARD = {
-  activePrograms: 1,
-  beneficiaries: 214,
-  awardedThisMonth: 47,
-  outstandingObligations: 63,
-};
 
 /* --- the platform console ------------------------------------------------- */
 

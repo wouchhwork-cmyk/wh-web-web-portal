@@ -22,15 +22,23 @@ import { data, usingFixtures } from './data/index.js';
  * need: a permission code, an array (any of), or null for "always".
  * feature: an entitlement key the business must hold, or null.
  */
+/*
+ * WHAT THE EYE IS, AND NOTHING ELSE. Rewards and Assistant activity came out:
+ * neither is part of the product a business buys today, and a nav entry for
+ * something not on sale is a door to a room nobody paid for — either it 403s,
+ * or worse, it works and sets an expectation we then have to take back.
+ *
+ * The API still has both. The fixtures still answer for both. It is the
+ * PORTAL that stopped offering them, which is the same shape as the self-serve
+ * signup: one list here decides, and putting either back is this line.
+ */
 export const ENTERPRISE_NAV = [
   { href: 'app/dashboard.html', text: 'Dashboard', need: null, feature: null },
   { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox' },
   { href: 'app/customers.html', text: 'Customers', need: 'customers.view', feature: null },
   { href: 'app/posts.html', text: 'Posts', need: 'posts.view', feature: null },
-  { href: 'app/rewards.html', text: 'Rewards', need: 'rewards.view', feature: 'rewards' },
   { href: 'app/connections.html', text: 'Channels', need: 'connections.view', feature: null },
   { href: 'app/team.html', text: 'Team', need: ['employees.view', 'roles.view'], feature: null },
-  { href: 'app/ai-calls.html', text: 'Assistant activity', need: 'enterprise.view', feature: 'assistant' },
   { href: 'app/settings.html', text: 'Settings', need: 'enterprise.view', feature: null },
 ];
 

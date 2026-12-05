@@ -778,48 +778,6 @@ export const source = {
      * never hints. A business must not be able to enumerate the platform's
      * keys from its own settings screen.
      */
-    async aiSettings(enterpriseRefId) {
-      await wait();
-      const chosen = state.aiSettings[enterpriseRefId] || null;
-      return clone({
-        chosen,
-        options: state.credentials
-          .filter((c) => c.status === 'active')
-          .map((c) => ({ refId: c.refId, name: c.name, provider: c.provider })),
-        providers: F.AI_PROVIDERS,
-      });
-    },
-    async chooseAi(enterpriseRefId, { credentialRefId, model }) {
-      await wait();
-      if (credentialRefId === null) {
-        delete state.aiSettings[enterpriseRefId];
-        return { chosen: null };
-      }
-      const credential = state.credentials.find((c) => c.refId === credentialRefId && c.status === 'active');
-      if (!credential) throw notFound('AI_CREDENTIAL');
-      state.aiSettings[enterpriseRefId] = {
-        credentialRefId,
-        credentialName: credential.name,
-        provider: credential.provider,
-        model: model || null,
-        effectiveModel: model || credential.model,
-        chosenKeyUnavailable: false,
-        updatedAt: new Date().toISOString(),
-        updatedBy: 'You (employee)',
-      };
-      return clone({ chosen: state.aiSettings[enterpriseRefId] });
-    },
-  },
-
-  rewards: {
-    async dashboard() {
-      await wait();
-      return clone(F.REWARD_DASHBOARD);
-    },
-    async programs({ cursor = null } = {}) {
-      await wait();
-      return page(F.REWARD_PROGRAMS, cursor);
-    },
   },
 
   /* --- the platform console --------------------------------------------- */
@@ -922,12 +880,34 @@ export const source = {
         providers: F.AI_PROVIDERS,
       });
     },
-    async assignAiSettings(enterpriseRefId, input) {
+    /**
+     * ONLY STAFF CHOOSE A BUSINESS'S KEY, so the logic lives here now.
+     *
+     * It used to delegate to an `enterprise.chooseAi` that the business's own
+     * settings screen called. That screen is gone: which provider and which
+     * model satisfy the product is ours to change without asking, and a
+     * customer who can read "gemini-2.5-flash" starts having opinions about
+     * it. One writer left, one place it is written.
+     */
+    async assignAiSettings(enterpriseRefId, { credentialRefId, model }) {
       await wait();
-      return source.enterprise.chooseAi(enterpriseRefId, input).then((result) => {
-        if (result.chosen) result.chosen.updatedBy = 'Platform Admin (staff)';
-        return result;
-      });
+      if (credentialRefId === null) {
+        delete state.aiSettings[enterpriseRefId];
+        return { chosen: null };
+      }
+      const credential = state.credentials.find((c) => c.refId === credentialRefId && c.status === 'active');
+      if (!credential) throw notFound('AI_CREDENTIAL');
+      state.aiSettings[enterpriseRefId] = {
+        credentialRefId,
+        credentialName: credential.name,
+        provider: credential.provider,
+        model: model || null,
+        effectiveModel: model || credential.model,
+        chosenKeyUnavailable: false,
+        updatedAt: new Date().toISOString(),
+        updatedBy: 'Platform Admin (staff)',
+      };
+      return clone({ chosen: state.aiSettings[enterpriseRefId] });
     },
     async chatSettings() {
       await wait();
