@@ -156,18 +156,37 @@ function recordAudit(what, target, { asBrand = false, detail = null } = {}) {
   });
 }
 
+/**
+ * ONE DEFINITION OF OPEN, in one place.
+ *
+ * The rule itself is unchanged — a deal is open until it is agreed or
+ * declined — but it used to be written out longhand everywhere it was
+ * needed, including once in a screen. The number it produces is the one the
+ * Today tile puts in front of an owner and the one somebody takes into a
+ * meeting; a definition spelled out in four files eventually disagrees with
+ * itself in one of them, and the pipeline total goes quietly wrong.
+ */
+const isOpen = (p) => p.stage !== 'agreed' && p.stage !== 'declined';
+
 function pipelineTotals() {
-  const open = state.partnerships.filter((p) => p.stage !== 'declined' && p.stage !== 'agreed');
+  const open = state.partnerships.filter(isOpen);
+  const value = (rows) => rows.reduce((sum, p) => sum + (p.value ?? 0), 0);
   return {
     stages: F.PIPELINE.map((stage) => ({
       ...stage,
       count: state.partnerships.filter((p) => p.stage === stage.key).length,
-      value: state.partnerships.filter((p) => p.stage === stage.key)
-        .reduce((sum, p) => sum + (p.value ?? 0), 0),
+      value: value(state.partnerships.filter((p) => p.stage === stage.key)),
     })),
     openCount: open.length,
-    openValue: open.reduce((sum, p) => sum + (p.value ?? 0), 0),
-    unowned: state.partnerships.filter((p) => !p.owner && p.stage !== 'declined').length,
+    openValue: value(open),
+    /* How much of the open total we inferred rather than were told. The
+     * screen used to work this out itself, which meant the rule for "open"
+     * lived in a view as well as here. */
+    openEstimatedCount: open.filter((p) => p.valueEstimated).length,
+    agreedValue: value(state.partnerships.filter((p) => p.stage === 'agreed')),
+    /* An offer nobody took is the offer that goes cold — but only while it
+     * is still live. A closed one needs no owner. */
+    unowned: state.partnerships.filter((p) => !p.owner && isOpen(p)).length,
     currency: CONFIG.currency,
   };
 }
@@ -187,7 +206,17 @@ function headline() {
   const waiting = waitingSummary();
   const own = unowned();
   const pipeline = pipelineTotals();
-  const topQuestion = [...F.UNANSWERED].sort((a, b) => b.count - a.count)[0];
+  /*
+   * MAY BE NOTHING, AND NOTHING IS A REAL ANSWER.
+   *
+   * This read `[0]` straight into a property access, so an enterprise with
+   * no repeated unanswered question threw a TypeError before the brief was
+   * built — which is to say the first screen of the product crashed for
+   * every brand-new account, the one population guaranteed to have no
+   * history. The four tiles are fixed, so the tile stays; what varies is
+   * whether it has a question to name.
+   */
+  const topQuestion = [...F.UNANSWERED].sort((a, b) => b.count - a.count)[0] ?? null;
   return {
     waiting,
     /*
@@ -199,7 +228,9 @@ function headline() {
     pipelineValue: pipeline.openValue,
     pipelineCount: pipeline.openCount,
     currency: CONFIG.currency,
-    topQuestion: { key: topQuestion.key, label: topQuestion.label, count: topQuestion.count, reach: topQuestion.reach },
+    topQuestion: topQuestion
+      ? { key: topQuestion.key, label: topQuestion.label, count: topQuestion.count, reach: topQuestion.reach }
+      : { key: null, label: null, count: 0, reach: 0 },
     reachAtStake: F.VOLUME.reachAtStake,
     longestWaitHours: F.VOLUME.longestWaitHours,
     rising: F.SIGNALS.filter((signal) => signal.count > signal.previous * 1.5).length,
@@ -435,7 +466,23 @@ export const source = {
 
     async me(portal) {
       await wait();
-      return clone(portal === 'staff' ? F.ME.staff : F.ME.enterprise);
+      if (portal === 'staff') return clone(F.ME.staff);
+      /*
+       * THE ENTITLEMENTS, WHICH WERE NEVER SENT.
+       *
+       * `shell.js` has always gated nav items on `me.features`, and `me` has
+       * never carried the field — so the check read `me?.features &&` and
+       * fell through to "show it" every single time. The `inbox` flag has
+       * been inert since it was written, and anything added after it would
+       * have been inert too, silently, with no error anywhere.
+       *
+       * Derived from the feature catalogue rather than stored twice, so
+       * switching one off in one place switches it off everywhere.
+       */
+      return clone({
+        ...F.ME.enterprise,
+        features: state.features.filter((f) => f.enabled).map((f) => f.key),
+      });
     },
 
     /**

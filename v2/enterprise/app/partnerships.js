@@ -36,18 +36,22 @@ page(
       await loading(body, () => data.partnerships.list(), (result) => {
         const t = result.totals;
         /* A total built partly from our own guesses says so, in the place
-         * the total is read rather than in a caveat underneath it. */
-        const openEstimated = result.items.filter(
-          (p) => p.valueEstimated && p.stage !== 'agreed' && p.stage !== 'declined');
+         * the total is read rather than in a caveat underneath it.
+         *
+         * Counted by the source, not here. This line used to re-state what
+         * "open" means — `stage !== 'agreed' && stage !== 'declined'` — which
+         * put the pipeline's central definition in a view, three files away
+         * from the other copy of it. */
+        const openEstimated = t.openEstimatedCount;
 
         mount(body, [
           el('div.heroes', [
             el('div.hero.flat', [
-              el('span.hero-n', [openEstimated.length ? '~' : '', money(t.openValue, t.currency)]),
+              el('span.hero-n', [openEstimated ? '~' : '', money(t.openValue, t.currency)]),
               el('span.hero-k', 'still open'),
               el('span.hero-why', `${t.openCount} ${t.openCount === 1 ? 'offer' : 'offers'} not yet agreed or declined.`
-                + (openEstimated.length
-                  ? ` ${openEstimated.length === 1 ? 'One of them is' : `${openEstimated.length} of them are`} our estimate, not a figure anybody named.`
+                + (openEstimated
+                  ? ` ${openEstimated === 1 ? 'One of them is' : `${openEstimated} of them are`} our estimate, not a figure anybody named.`
                   : '')),
             ]),
             el('div.hero.flat', [
@@ -56,8 +60,7 @@ page(
               el('span.hero-why', 'An offer nobody took is the offer that goes cold.'),
             ]),
             el('div.hero.flat', [
-              el('span.hero-n', money(
-                result.items.filter((p) => p.stage === 'agreed').reduce((sum, p) => sum + (p.value ?? 0), 0), t.currency)),
+              el('span.hero-n', money(t.agreedValue, t.currency)),
               el('span.hero-k', 'agreed'),
               el('span.hero-why', 'Said yes and handed on.'),
             ]),

@@ -114,24 +114,42 @@ page(
           hero(
             count(h.unowned.count),
             h.unowned.count === 1 ? 'thread nobody owns' : 'threads nobody owns',
-            `No name against them, reaching ${compact(h.unowned.reach)} people between them. `
-              + 'Assign them to somebody and they stop being everybody’s problem.',
+            h.unowned.count
+              ? `No name against them, reaching ${compact(h.unowned.reach)} people between them. `
+                + 'Assign them to somebody and they stop being everybody’s problem.'
+              : 'Everything still open has somebody’s name against it.',
             '/app/inbox.html?lane=all&assigned=none',
           ),
 
           hero(
             money(h.pipelineValue, h.currency),
             'waiting in unanswered offers',
-            `${h.pipelineCount} inbound ${h.pipelineCount === 1 ? 'offer' : 'offers'} not yet agreed or declined. `
-              + 'The only screen here where being slow has a number attached.',
+            h.pipelineCount
+              ? `${h.pipelineCount} inbound ${h.pipelineCount === 1 ? 'offer' : 'offers'} not yet agreed or declined. `
+                + 'The only screen here where being slow has a number attached.'
+              : 'Every offer that came in has been agreed or declined. Nothing is sitting still.',
             '/app/partnerships.html',
           ),
 
+          /*
+           * THE TILE STAYS WHEN THERE IS NO QUESTION TO NAME.
+           *
+           * The four tiles are the screen's frame and the frame does not
+           * move: somebody who glances at the fourth position every morning
+           * must find the same question there, or they have to read the
+           * screen instead of scanning it. A tile that disappears on a quiet
+           * week is also unreadable in the other direction — you cannot tell
+           * "nothing is being asked twice" from "I have lost the permission"
+           * or "it broke". So zero is stated, in words, in place.
+           */
           hero(
             count(h.topQuestion.count),
             'asked the same thing, unanswered',
-            `“${h.topQuestion.label}” — reaching ${compact(h.topQuestion.reach)} people between them. `
-              + 'Most of these are a fact somebody already knows and nobody wrote down.',
+            h.topQuestion.label
+              ? `“${h.topQuestion.label}” — reaching ${compact(h.topQuestion.reach)} people between them. `
+                + 'Most of these are a fact somebody already knows and nobody wrote down.'
+              : 'Nothing is being asked repeatedly and left. The week one question starts repeating, '
+                + 'it appears here and one saved reply answers all of it.',
             '/app/dashboard.html#questions',
           ),
         ]),

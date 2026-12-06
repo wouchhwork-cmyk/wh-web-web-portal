@@ -567,6 +567,17 @@ export const FEATURES = [
    * It is switched on: Team, Roles and the Activity log all work, and a
    * business is using them. The catalogue simply never said so.
    */
+  /*
+   * PARTNERSHIPS IS AN ENTITLEMENT, NOT A SCREEN EVERY BUSINESS CARRIES.
+   *
+   * Inbound collaboration offers are a real workload for a brand people want
+   * to be seen with, and nothing at all for most others. A nav slot that is
+   * permanently empty teaches somebody that part of the product is dead, and
+   * they stop looking at the group it sits in. `requestable` so a business
+   * that starts getting offers can ask for it rather than discovering it
+   * does not exist.
+   */
+  { key: 'partnerships', name: 'Partnerships', enabled: true, requestable: true, description: 'Inbound collaboration and wholesale offers, tracked by value' },
   { key: 'employees', name: 'Colleagues', enabled: true, requestable: false, description: 'More than one person, each with their own sign-in' },
   { key: 'roles', name: 'Roles', enabled: true, requestable: false, description: 'What each colleague is allowed to do' },
   { key: 'audit', name: 'Activity log', enabled: true, requestable: false, description: 'Who did what, append-only' },

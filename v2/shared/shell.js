@@ -66,7 +66,7 @@ export const ENTERPRISE_NAV = [
   { href: 'app/today.html', text: 'Today', need: null, feature: null, group: 'Work' },
   { href: 'app/signals.html', text: 'Signals', need: 'conversations.view', feature: null, group: 'Work' },
   { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox', group: 'Work' },
-  { href: 'app/partnerships.html', text: 'Partnerships', need: 'conversations.view', feature: null, group: 'Work' },
+  { href: 'app/partnerships.html', text: 'Partnerships', need: 'conversations.view', feature: 'partnerships', group: 'Work' },
   { href: 'app/people.html', text: 'People', need: 'customers.view', feature: null, group: 'Work' },
 
   { href: 'app/dashboard.html', text: 'Dashboard', need: 'conversations.view', feature: null, group: 'Measure' },
