@@ -533,7 +533,12 @@ export const GOALS = {
 export const EMPLOYEES = [
   { refId: 'emp-0001-aaaa', name: 'Alex Mehta', email: 'a@a.com', status: 'active', roles: ['Owner'], lastActiveAt: ago(1) },
   { refId: 'emp-0002-bbbb', name: 'Sam Okafor', email: 'sam@brewandbloom.test', status: 'active', roles: ['Agent'], lastActiveAt: ago(55) },
-  { refId: 'emp-0003-cccc', name: 'Jo Mara', email: 'jo@brewandbloom.test', status: 'invited', roles: ['Agent'], lastActiveAt: null },
+  /* ACTIVE, because Jo answers threads throughout these fixtures — assigned
+   * to conversations, named on replies, and carrying a week of resolved work.
+   * Left as 'invited' this read as nine threads stranded on somebody who had
+   * never signed in, which the Workload screen correctly reported and which
+   * was never true. The invited state is covered by Chris instead. */
+  { refId: 'emp-0003-cccc', name: 'Jo Mara', email: 'jo@brewandbloom.test', status: 'active', roles: ['Agent'], lastActiveAt: ago(120) },
   { refId: 'emp-0004-dddd', name: 'Chris Bell', email: 'chris@brewandbloom.test', status: 'disabled', roles: [], lastActiveAt: ago(40000) },
 ];
 
@@ -555,12 +560,12 @@ export const FEATURES = [
   { key: 'understanding', name: 'Understanding', enabled: true, requestable: false, description: 'Topics, goals and what was understood' },
   { key: 'media_analysis', name: 'Media analysis', enabled: true, requestable: false, description: 'Descriptions of images and video' },
   /*
-   * THE KEYRING'S THREE SWITCHES, WHICH WERE MISSING.
+   * THE PASS'S THREE SWITCHES, WHICH WERE MISSING.
    *
-   * `PRODUCTS['the-keyring'].features` has always named these, and nothing
+   * `PRODUCTS['the-pass'].features` has always named these, and nothing
    * in this list did — so `live()` found an unknown key, called the product
    * not switched on, and billing put an amber banner at the top of the page
-   * reading "The Keyring is on your bill but not fully switched on" directly
+   * reading "The Pass is on your bill but not fully switched on" directly
    * above a row reading "Free, always". Wrong on both halves at once, on a
    * billing page, which is the page where being wrong costs most.
    *
@@ -612,7 +617,7 @@ export const PRODUCTS = [
     since: '2026-09-01',
   },
   /**
-   * THE KEYRING — free, and free on purpose.
+   * THE PASS — free, and free on purpose.
    *
    * Three reasons it is given away rather than sold, in the order they
    * matter commercially:
@@ -633,9 +638,9 @@ export const PRODUCTS = [
    *      for the reading, not the readers. Add the whole marketing team.
    */
   {
-    key: 'the-keyring',
-    name: 'The Keyring',
-    line: 'A key per surface. Answer the DMs without being able to post.',
+    key: 'the-pass',
+    name: 'The Pass',
+    line: 'A pass per surface. Answer the DMs without being able to post.',
     features: ['employees', 'roles', 'audit'],
     since: '2026-09-01',
     free: true,
@@ -670,7 +675,7 @@ export const BILLING = {
     /* Billed at zero rather than hidden. A line that says £0 is a promise
      * somebody can hold us to next year; a product left off the invoice is a
      * product that can quietly start costing money. */
-    { productKey: 'the-keyring', unit: 'free, always', amount: 0, quantity: 1 },
+    { productKey: 'the-pass', unit: 'free, always', amount: 0, quantity: 1 },
   ],
   /* Usage that is billed but is not a product: named so it cannot be mistaken
    * for one on the screen. */

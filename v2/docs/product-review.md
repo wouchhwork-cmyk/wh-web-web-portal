@@ -26,7 +26,7 @@ rebuilds the exact practice the product exists to abolish.
 
 1. The invite flow asks an admin to type a password for a colleague and read
    it out — which is credential sharing, and it destroys the attribution
-   claim the whole Keyring story rests on.
+   claim the whole Pass story rests on.
 2. The activity log claims we recorded a block. We cannot see a block. It is
    the same fault that was removed from the inbox and the moment record and
    it survived here.
@@ -166,13 +166,13 @@ treatment.
   be able to read it to pass it on."* This is credential sharing with extra
   steps. It also means an admin knows a colleague's password, which makes
   "every message has a name on it" unprovable — the exact guarantee the
-  Keyring is sold on. `accept-invite.html` already exists: send a single-use
+  Pass is sold on. `accept-invite.html` already exists: send a single-use
   link and let the person set their own password.
 - **Wrong (safe defaults).** The role dropdown defaults to **Owner**. The
   most privileged role should never be the default.
 - **Rough.** An invited-but-not-joined person offers "Disable" rather than
   "Revoke invite".
-- **Misplaced.** Roles — the Keyring itself — sit below an invite form.
+- **Misplaced.** Roles — the Pass itself — sit below an invite form.
 
 ### Activity log — **keep, delete one row**
 
@@ -189,7 +189,7 @@ one is a genuine trust feature almost nobody ships.
 
 ### Billing — **keep, fix the banner**
 
-- **Wrong.** The amber banner says *"The Keyring is on your bill but not
+- **Wrong.** The amber banner says *"The Pass is on your bill but not
   fully switched on"* directly above a row reading **Free, always** — and the
   Team and Roles screens plainly work. Wrong on both halves.
 - **Rough.** "Invoices — Coming soon" is our roadmap on the customer's
@@ -233,7 +233,7 @@ backlog.
 | 4 | Inbox | Two-pane layout | List and reading pane side by side; the first row is selected on load (not written to the URL, so a shared link still means what it said). |
 | 5 | Inbox | Window note to quiet; fix "1 are" | One `info` note replaces two stacked notices, one of which was red. `windowLine()` agrees with its own count. |
 | 6 | Alerts | Fix the stale quiet-hours footnote | The footnote is derived from the rules rather than typed, so it cannot go stale again. |
-| 7 | Billing | Fix the Keyring banner; drop "coming soon" | Root cause was `PRODUCTS['the-keyring'].features` naming three keys the catalogue never had. Added `employees`, `roles`, `audit`; the banner is correctly silent. Invoices says how to get one. |
+| 7 | Billing | Fix the Pass banner; drop "coming soon" | Root cause was `PRODUCTS['the-pass'].features` naming three keys the catalogue never had. Added `employees`, `roles`, `audit`; the banner is correctly silent. Invoices says how to get one. |
 | 8 | Dashboard | Reply-rate series; reconcile lane misses | New **The share that got an answer** card. Lane misses are now derived from lane volume × (1 − within), which corrected Praise from 14 to 221. |
 | 9 | Today | Say whose reach each "waiting" number counts | "followers behind the people waiting", not "followers waiting". |
 | 10 | Partnerships | Mark estimates visibly | `~` prefix and an `our estimate` badge in the open, on the cards and on the open total. |

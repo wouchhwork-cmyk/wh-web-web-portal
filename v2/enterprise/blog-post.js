@@ -91,7 +91,7 @@ if (!post) {
       el('section.postcta', [
         el('h2', 'See it on your own account'),
         el('p', 'The Eye reads everything that arrives, sorts it by what it costs to miss, and '
-          + 'leaves the writing to your team. The Keyring — permissions and the activity log — '
+          + 'leaves the writing to your team. The Pass — permissions and the activity log — '
           + 'is free with it.'),
         el('div.row', { style: 'gap:10px' }, [
           el('a.btn.solid', { href: '/demo.html', text: 'Book a free demo' }),

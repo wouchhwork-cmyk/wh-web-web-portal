@@ -77,7 +77,7 @@ mount(document.body, [
   ]),
 
   /*
-   * THE KEYRING, SOLD AS A REASON TO SAY YES RATHER THAN A FEATURE LIST.
+   * THE PASS, SOLD AS A REASON TO SAY YES RATHER THAN A FEATURE LIST.
    *
    * THE ARGUMENT IS ALL-OR-NOTHING ACCESS, not password hygiene. A brand's
    * social team is not one person: there is an agency, community managers,
@@ -98,7 +98,7 @@ mount(document.body, [
   el('section.band', [
     el('div.wrap', [
       el('p.eyebrow', 'Included, free, always'),
-      el('h2', { style: 'font-size:30px;margin:0 0 8px;letter-spacing:-0.02em' }, 'The Keyring'),
+      el('h2', { style: 'font-size:30px;margin:0 0 8px;letter-spacing:-0.02em' }, 'The Pass'),
       el('p.pcard-line', { style: 'max-width:34ch;font-size:22px;margin:0 0 20px' },
         'Letting somebody answer your DMs should not mean letting them post.'),
       el('p', { style: 'max-width:62ch;margin:0 0 26px;line-height:1.7;color:var(--ink-soft)' },
@@ -108,14 +108,14 @@ mount(document.body, [
         + 'a post, read every private message, reply as you to anyone, rewrite the bio and lock '
         + 'out the person who let them in.'),
       el('p', { style: 'max-width:62ch;margin:0 0 26px;line-height:1.7;color:var(--ink-soft)' },
-        'The Keyring makes the sentence sayable. You connect the account once, and each person '
+        'The Pass makes the sentence sayable. You connect the account once, and each person '
         + 'gets a key to one surface: this one answers direct messages and cannot post, cannot '
         + 'see the comments, cannot touch the profile. Take the key back in a click \u2014 no '
         + 'password change, nobody else disturbed.'),
       el('div.three', [
         el('div', [
           el('h3', 'DMs only, and it means only'),
-          el('p', 'Direct messages, comments and mentions are separate keys, and so are reading '
+          el('p', 'Direct messages, comments and mentions are separate passes, and so are reading '
             + 'and replying. Somebody can answer every DM that arrives and never see a comment, '
             + 'never publish anything, never open the profile. On the platform itself that '
             + 'arrangement does not exist at any price.'),

@@ -40,7 +40,7 @@ const PRODUCTS = [
     actions: [{ href: '/demo.html', text: 'Book a free demo', kind: 'solid' }],
   },
   /*
-   * Second, not first, and never on its own. The Keyring answers the
+   * Second, not first, and never on its own. The Pass answers the
    * objection — "I am not giving nine people the keys to our Instagram" —
    * and an objection is only worth answering once somebody wants the thing
    * it is blocking. Leading with it would sell access control to people who
@@ -51,7 +51,7 @@ const PRODUCTS = [
    * account, so letting somebody answer a DM also lets them post.
    */
   {
-    name: 'The Keyring',
+    name: 'The Pass',
     line: 'Let somebody answer your DMs without letting them post.',
     actions: [{ href: '/products.html', text: 'Free with The Eye', kind: 'line' }],
   },

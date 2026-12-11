@@ -20,7 +20,7 @@
  *   is that problem, rebuilt, on the screen that sells the cure.
  *
  *   Worse, it made ATTRIBUTION UNPROVABLE. "Every message has a name on it"
- *   is the Keyring's load-bearing claim and the reason the activity log is
+ *   is the Pass's load-bearing claim and the reason the activity log is
  *   worth reading. If an owner knew Jo's first password, "Jo sent this" is
  *   an assumption, and a log full of assumptions is decoration.
  *

@@ -159,7 +159,7 @@ const byText = (d, sel, t) => [...d.querySelectorAll(sel)].find((n)=>n.textConte
   // 8. the free product
   f = await open('/app/billing.html');
   d = f.contentDocument;
-  check('Keyring billed at Free', txt(d).includes('The Keyring') && txt(d).includes('Free'));
+  check('The Pass billed at Free', txt(d).includes('The Pass') && txt(d).includes('Free'));
   check('no £0.00 line', !txt(d).includes('£0.00'));
   f.remove();
 

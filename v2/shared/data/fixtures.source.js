@@ -14,6 +14,7 @@
 
 import * as F from './fixtures.js';
 import { CONFIG } from '../config.js';
+import { narrow } from '../asrole.js';
 
 const LATENCY_MS = 180;
 const PAGE = 20;
@@ -481,6 +482,14 @@ export const source = {
        */
       return clone({
         ...F.ME.enterprise,
+        /*
+         * NARROWED BY THE "VIEW AS" CONTROL, which can only ever subtract —
+         * see shared/asrole.js. Applied here rather than in the chrome so
+         * that every screen, every guard and every nav item answers the
+         * question the same way a smaller account would, instead of the
+         * handful of places somebody remembered to check.
+         */
+        permissions: narrow(F.ME.enterprise.permissions),
         features: state.features.filter((f) => f.enabled).map((f) => f.key),
       });
     },
@@ -1757,7 +1766,7 @@ export const source = {
      *   1. A password one person picks for another is a shared secret
      *      travelling by whatever channel they happened to pick — Slack, SMS,
      *      spoken across a desk. We sell the opposite of that.
-     *   2. It made ATTRIBUTION UNPROVABLE. The whole Keyring claim is that
+     *   2. It made ATTRIBUTION UNPROVABLE. The whole Pass claim is that
      *      every reply carries the name of the person who sent it. If an
      *      owner knows a colleague's first password, "Jo sent this" is a
      *      guess, and the audit log is decoration.
@@ -1817,6 +1826,139 @@ export const source = {
       if (!employee) throw notFound('EMPLOYEE');
       employee.status = status;
       return clone(employee);
+    },
+
+    /**
+     * What each colleague is carrying, and what came of it.
+     *
+     * OPEN AND OLDEST ARE DERIVED FROM THE THREADS THEMSELVES; everything
+     * else is the period's record. That split is not tidiness — it is what
+     * makes the reassign button on this screen tell the truth. A stored
+     * `open` count would sit there unchanged after work had been moved, and
+     * the one action the screen offers would appear to do nothing.
+     */
+    async workload({ period = '7d' } = {}) {
+      await wait();
+      if (!F.WORKLOAD_PERIODS.some((p) => p.key === period)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a period we keep.', 422);
+      }
+      const openOf = (refId) => state.eyeConversations.filter(
+        (c) => c.status === 'open' && c.assignedTo?.refId === refId);
+      const hoursSince = (at) => (Date.now() - new Date(at).getTime()) / 3600000;
+
+      /*
+       * HOW MANY OF EACH PERSON'S OPEN THREADS ARE ACTUALLY WRITTEN OUT.
+       *
+       * The period figures describe a real inbox; the twenty-four threads in
+       * the fixtures are a sample of one. Captured once, so that moving work
+       * in this session moves the number on the screen by exactly what was
+       * moved, instead of either doing nothing visible or dropping the count
+       * to the handful of threads that happen to exist here.
+       */
+      state.workloadBaseline ??= Object.fromEntries(
+        state.employees.map((e) => [e.refId, openOf(e.refId).length]));
+
+      const people = F.WORKLOAD[period].map((row) => {
+        const employee = state.employees.find((e) => e.refId === row.employeeRefId);
+        const mine = openOf(row.employeeRefId);
+        const moved = mine.length - (state.workloadBaseline[row.employeeRefId] ?? 0);
+        const open = Math.max(row.open + moved, 0);
+        return {
+          ...row,
+          name: employee?.name ?? 'Somebody who has left',
+          email: employee?.email ?? null,
+          status: employee?.status ?? 'unknown',
+          roles: employee?.roles ?? [],
+          open,
+          openThreads: clone(mine.map((c) => ({
+            refId: c.refId, subject: c.subject, lane: c.lane, handle: c.handle,
+            waitingSince: c.waitingSince ?? c.lastAt,
+          }))),
+          oldestOpenHours: mine.length
+            ? Math.round(Math.max(...mine.map((c) => hoursSince(c.waitingSince ?? c.lastAt))))
+            : row.oldestOpenHours,
+        };
+      });
+
+      return clone({
+        period,
+        periods: F.WORKLOAD_PERIODS,
+        lanes: F.LANES.filter((l) => l.key !== 'all'),
+        /* Named here rather than typed into the screen, so a business that
+         * writes its own role gets it in the list without an edit. */
+        roles: state.roles.map((r) => r.name),
+        people,
+        totals: {
+          open: people.reduce((sum, p) => sum + p.open, 0),
+          resolved: people.reduce((sum, p) => sum + p.resolved, 0),
+          /* Work against somebody who can no longer sign in. The number this
+           * screen exists to surface, and the one nothing else would. */
+          strandedOpen: people.filter((p) => p.status !== 'active')
+            .reduce((sum, p) => sum + p.open, 0),
+          strandedPeople: people.filter((p) => p.status !== 'active' && p.open > 0).length,
+        },
+      });
+    },
+
+    /**
+     * Change which roles somebody holds.
+     *
+     * AN ENTERPRISE CANNOT BE LEFT WITH NO OWNER. The check is here rather
+     * than on the screen because it is an invariant of the business, not a
+     * nicety of one form — and a business whose last owner demoted themselves
+     * is a business only we can rescue, by hand, on a support call.
+     */
+    async setRoles(refId, roles) {
+      await wait();
+      const employee = state.employees.find((e) => e.refId === refId);
+      if (!employee) throw notFound('EMPLOYEE');
+      const names = new Set(state.roles.map((r) => r.name));
+      const wanted = [...new Set(roles || [])];
+      const unknown = wanted.filter((name) => !names.has(name));
+      if (unknown.length) {
+        throw new FixtureError('VALIDATION_FAILED', `No such role: ${unknown.join(', ')}.`, 422);
+      }
+      const owners = state.employees.filter(
+        (e) => e.refId !== refId && e.status === 'active' && (e.roles || []).includes('Owner'));
+      if ((employee.roles || []).includes('Owner') && !wanted.includes('Owner') && !owners.length) {
+        throw new FixtureError('LAST_OWNER', 'Somebody has to be the owner. Give the role to somebody else first.', 409);
+      }
+      const from = (employee.roles || []).join(', ') || 'no role';
+      employee.roles = wanted;
+      recordAudit('Changed what somebody may do', employee.name,
+        { detail: `${from} to ${wanted.join(', ') || 'no role'}` });
+      return clone(employee);
+    },
+
+    /**
+     * Move everything open from one person to another, or to nobody.
+     *
+     * ONE ACTION, NOT TWENTY-THREE. The case this exists for is somebody
+     * leaving or going off sick, and doing it a thread at a time means it
+     * gets half done. Returning the count matters: "moved 23" is checkable
+     * against the number the screen showed a second earlier, and a silent
+     * success on a bulk action is how people stop trusting bulk actions.
+     */
+    async reassignAll(fromRefId, toRefId) {
+      await wait();
+      const from = state.employees.find((e) => e.refId === fromRefId);
+      if (!from) throw notFound('EMPLOYEE');
+      const to = toRefId ? state.employees.find((e) => e.refId === toRefId) : null;
+      if (toRefId && !to) throw notFound('EMPLOYEE');
+      if (to && to.status !== 'active') {
+        throw new FixtureError('VALIDATION_FAILED', 'That colleague cannot sign in, so work given to them goes nowhere.', 422);
+      }
+      if (fromRefId === toRefId) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is the same person.', 422);
+      }
+      const moving = state.eyeConversations.filter(
+        (c) => c.status === 'open' && c.assignedTo?.refId === fromRefId);
+      for (const conversation of moving) {
+        conversation.assignedTo = to ? { refId: to.refId, name: to.name } : null;
+      }
+      recordAudit('Moved somebody\u2019s open work', from.name,
+        { detail: `${moving.length} to ${to ? to.name : 'nobody'}` });
+      return clone({ moved: moving.length, to: to ? { refId: to.refId, name: to.name } : null });
     },
     async roles() {
       await wait();

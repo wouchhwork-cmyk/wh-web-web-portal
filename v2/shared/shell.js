@@ -17,6 +17,7 @@
 
 import { el, mount, badge, when } from './ui.js';
 import { data, usingFixtures } from './data/index.js';
+import { fixtureChip } from './asrole.js';
 
 /**
  * need: a permission code, an array (any of), or null for "always".
@@ -70,6 +71,7 @@ export const ENTERPRISE_NAV = [
   { href: 'app/people.html', text: 'People', need: 'customers.view', feature: null, group: 'Work' },
 
   { href: 'app/dashboard.html', text: 'Dashboard', need: 'conversations.view', feature: null, group: 'Measure' },
+  { href: 'app/workload.html', text: 'Workload', need: 'employees.view', feature: 'employees', group: 'Measure' },
   { href: 'app/account.html', text: 'Your account', need: 'connections.view', feature: null, group: 'Measure' },
 
   { href: 'app/connections.html', text: 'Connected accounts', need: 'connections.view', feature: null, group: 'Set up' },

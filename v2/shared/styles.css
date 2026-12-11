@@ -300,6 +300,53 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   font-weight: 600;
   z-index: 50;
 }
+.fixture-flag[role='button'] { cursor: pointer; }
+.fixture-flag[role='button']:hover { background: color-mix(in srgb, var(--warn) 22%, transparent); }
+/* Viewing as somebody smaller is a state worth seeing from across the room:
+ * a portal quietly showing two thirds of itself looks broken, not restricted. */
+.fixture-flag.viewing { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* A row's mix of lanes, so a volume column cannot make the person on the
+   hard queue look like the slow one. */
+.lanebar { display: flex; height: 8px; width: 100%; min-width: 90px; border-radius: 999px; overflow: hidden; background: var(--bg); }
+.lanebar > span { display: block; height: 100%; }
+.lanebar > span + span { box-shadow: inset 1px 0 0 var(--surface); }
+.lanebar > .good { background: var(--good); }
+.lanebar > .bad { background: var(--bad); }
+.lanebar > .warn { background: var(--warn); }
+.lanebar > .accent { background: var(--accent); }
+.lanebar > .flat { background: var(--ink-faint); }
+
+/* --- the "view as" panel --------------------------------------------------- */
+.viewas-back {
+  position: fixed; inset: 0; z-index: 60;
+  background: color-mix(in srgb, #0b1220 42%, transparent);
+  display: flex; align-items: flex-end; justify-content: flex-end; padding: 16px;
+}
+.viewas {
+  width: min(420px, 100%); max-height: min(78vh, 760px); overflow: auto;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 16px; box-shadow: 0 18px 50px rgba(11, 18, 32, 0.22);
+}
+.viewas-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.viewas-head strong { font-size: 15px; }
+.viewas-head .x { margin-left: auto; background: none; border: 0; color: var(--ink-faint); cursor: pointer; font-size: 14px; padding: 2px 6px; }
+.viewas-presets { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
+.viewas-presets button {
+  background: var(--bg); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 999px; padding: 4px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.viewas-presets button:hover { border-color: var(--accent); color: var(--accent); }
+.viewas-group { padding: 10px 0; border-top: 1px solid var(--line); }
+.viewas-area { display: block; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 6px; }
+.viewas-group label.inline { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; font-size: 13px; }
+.viewas-group label.inline input { margin-top: 2px; }
+.viewas-group .mono { font-size: 12px; }
+.viewas-foot {
+  position: sticky; bottom: -16px; display: flex; align-items: center; gap: 8px;
+  margin-top: 14px; padding: 12px 0 2px; border-top: 1px solid var(--line); background: var(--surface);
+  font-size: 13px; color: var(--ink-soft);
+}
 
 /* --- the country picker ------------------------------------------------- */
 
@@ -1357,7 +1404,6 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 
 /* Where a permission came from, set quietly beside what it allows: the
  * grant is the message, the role is the follow-up question. */
-.permwhat .permvia {
   display: block;
   margin-top: 2px;
   font-size: 12px;

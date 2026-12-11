@@ -884,6 +884,133 @@ export const TEAM_LOAD = [
   { employeeRefId: 'emp-0001-aaaa', name: 'Alex Mehta', open: 4, oldestHours: 2, handledToday: 11 },
 ];
 
+/* ══════════════════════════════════════════════════════════════════════════
+ * WORKLOAD — what each colleague is carrying, and what came of it.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * THIS IS THE MOST DANGEROUS SCREEN IN THE PRODUCT AND IT IS WORTH SAYING SO
+ * BEFORE THE FIRST FIELD.
+ *
+ * Every other screen measures the outside world. This one measures the people
+ * who will be sitting in the room when somebody opens it, and a number about
+ * a person becomes a target the moment it is shown to their manager. So the
+ * shape of the data decides the behaviour it produces, and three choices here
+ * are deliberate:
+ *
+ *   1. NO SCORE. There is no blended figure that ranks Sam above Jo. Any
+ *      single number collapses "handled a lot" and "handled it well" into
+ *      one, and the fastest way to win it is to take the easy threads and
+ *      close them quickly. The screen shows load beside outcome and refuses
+ *      to add them up.
+ *
+ *   2. LANES ARE NOT INTERCHANGEABLE. Forty praise threads and forty
+ *      complaints are not forty threads twice. `byLane` exists so that a
+ *      person carrying the hard queue cannot be read as slow, which is the
+ *      single most common injustice this kind of screen does.
+ *
+ *   3. `reassignedAway` IS NOT A BLACK MARK, and the screen says so. Handing
+ *      a thread to somebody better placed is the behaviour we want; counting
+ *      it as a failure teaches people to sit on work they cannot finish.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * EVERYTHING HERE IS OBSERVED, NOT STATED.
+ *
+ * Each field is something this product watched happen — an assignment, a
+ * resolve, an outbound message, a timestamp. Nothing is somebody's account of
+ * their own week. That is the same distinction the audit log draws, and it
+ * matters more here than anywhere: the one thing worse than measuring people
+ * is measuring them with numbers that cannot be checked.
+ *
+ * WHAT IS DELIBERATELY ABSENT: anything about time at a desk. No hours
+ * logged, no idle time, no first-login-of-the-day. We can see none of it, and
+ * a product that guesses at it is a surveillance product wearing a dashboard.
+ */
+export const WORKLOAD_PERIODS = [
+  { key: '7d', label: 'Last 7 days', days: 7 },
+  { key: '28d', label: 'Last 28 days', days: 28 },
+];
+
+export const WORKLOAD = {
+  '7d': [
+    {
+      employeeRefId: 'emp-0002-bbbb',
+      /* Open now, not opened in the period: the only number on this screen
+       * that describes this minute rather than the week behind it. */
+      open: 23, oldestOpenHours: 31,
+      assigned: 71, resolved: 54, reassignedAway: 4, replies: 118,
+      medianFirstReplyMinutes: 96, withinTarget: 0.72,
+      byLane: { needs_you: 18, complaints: 34, opportunities: 3, abuse: 2, praise: 14 },
+      resolvedSeries: [6, 9, 7, 8, 11, 6, 7],
+    },
+    {
+      employeeRefId: 'emp-0003-cccc',
+      open: 9, oldestOpenHours: 6,
+      assigned: 46, resolved: 41, reassignedAway: 1, replies: 73,
+      medianFirstReplyMinutes: 38, withinTarget: 0.91,
+      byLane: { needs_you: 12, complaints: 6, opportunities: 9, abuse: 0, praise: 19 },
+      resolvedSeries: [5, 7, 6, 4, 8, 6, 5],
+    },
+    {
+      employeeRefId: 'emp-0001-aaaa',
+      open: 4, oldestOpenHours: 2,
+      assigned: 14, resolved: 12, reassignedAway: 0, replies: 21,
+      medianFirstReplyMinutes: 54, withinTarget: 0.83,
+      byLane: { needs_you: 3, complaints: 2, opportunities: 7, abuse: 0, praise: 2 },
+      resolvedSeries: [1, 3, 2, 1, 2, 2, 1],
+    },
+    /*
+     * A DISABLED COLLEAGUE WITH WORK STILL AGAINST THEIR NAME.
+     *
+     * This row is the reason the screen has a reassign control on it. Chris
+     * left; three threads did not, and nothing in the product was ever going
+     * to notice. A workload screen that quietly drops people who can no
+     * longer sign in hides exactly the work nobody is going to do.
+     */
+    {
+      employeeRefId: 'emp-0004-dddd',
+      open: 3, oldestOpenHours: 412,
+      assigned: 0, resolved: 0, reassignedAway: 0, replies: 0,
+      medianFirstReplyMinutes: null, withinTarget: null,
+      byLane: { needs_you: 0, complaints: 0, opportunities: 0, abuse: 0, praise: 0 },
+      resolvedSeries: [0, 0, 0, 0, 0, 0, 0],
+    },
+  ],
+  '28d': [
+    {
+      employeeRefId: 'emp-0002-bbbb',
+      open: 23, oldestOpenHours: 31,
+      assigned: 268, resolved: 241, reassignedAway: 11, replies: 502,
+      medianFirstReplyMinutes: 104, withinTarget: 0.69,
+      byLane: { needs_you: 74, complaints: 128, opportunities: 11, abuse: 9, praise: 46 },
+      resolvedSeries: [31, 38, 34, 41, 36, 33, 28],
+    },
+    {
+      employeeRefId: 'emp-0003-cccc',
+      open: 9, oldestOpenHours: 6,
+      assigned: 181, resolved: 166, reassignedAway: 3, replies: 294,
+      medianFirstReplyMinutes: 41, withinTarget: 0.89,
+      byLane: { needs_you: 48, complaints: 24, opportunities: 33, abuse: 1, praise: 75 },
+      resolvedSeries: [22, 26, 21, 25, 24, 27, 21],
+    },
+    {
+      employeeRefId: 'emp-0001-aaaa',
+      open: 4, oldestOpenHours: 2,
+      assigned: 52, resolved: 47, reassignedAway: 1, replies: 86,
+      medianFirstReplyMinutes: 58, withinTarget: 0.8,
+      byLane: { needs_you: 11, complaints: 9, opportunities: 24, abuse: 0, praise: 8 },
+      resolvedSeries: [6, 8, 5, 7, 7, 8, 6],
+    },
+    {
+      employeeRefId: 'emp-0004-dddd',
+      open: 3, oldestOpenHours: 412,
+      assigned: 9, resolved: 6, reassignedAway: 0, replies: 14,
+      medianFirstReplyMinutes: 212, withinTarget: 0.33,
+      byLane: { needs_you: 2, complaints: 4, opportunities: 0, abuse: 0, praise: 0 },
+      resolvedSeries: [2, 1, 0, 2, 1, 0, 0],
+    },
+  ],
+};
+
 export { ago as eyeAgo, days as eyeDays };
 
 /**

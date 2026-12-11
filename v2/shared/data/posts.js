@@ -246,7 +246,7 @@ export const POSTS = [
       ['stat', '~£50k/year', 'what granular roles and a real audit trail currently cost', 'At the enterprise tier. Below it: five fixed roles, no custom permissions, and a basic activity list.'],
       ['p', 'So the honest summary of the market is that proper access control for your own social accounts exists, and it is priced as a feature for companies with a procurement department.'],
       ['h2', 'We give it away'],
-      ['p', 'The Keyring is our permissions and audit layer, and it is free with The Eye. Not a trial and not a tier. Three reasons, in the order they actually matter:'],
+      ['p', 'The Pass is our permissions and audit layer, and it is free with The Eye. Not a trial and not a tier. Three reasons, in the order they actually matter:'],
       ['list', [
         'It costs us nothing. It is not a module we bolted on, it is how the product is built. Charging for it would be charging you for our own architecture.',
         'It answers the objection that stops the sale. The reason a brand will not connect its account is that there has never been a way to let somebody answer a message without also letting them publish. Answering that for free is cheaper than answering it in a procurement call.',
