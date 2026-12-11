@@ -167,6 +167,35 @@ page(
             ? el('span', { class: p.oldestOpenHours > 48 ? 'bad' : '' }, hours(p.oldestOpenHours))
             : el('span.hint', '—')),
         },
+        {
+          /*
+           * STORIES AND MENTIONS, IN THEIR OWN COLUMN AND NEVER ADDED TO
+           * "OPEN".
+           *
+           * They are work — somebody reads them, decides, answers or closes
+           * them — and a person whose morning went on the mention grid looked
+           * idle on this screen until they were counted. But a thread and a
+           * tagged story are not the same unit: one is a conversation that
+           * can run for days, the other is usually a glance. Summing them
+           * would produce a total that looks comparable between two people
+           * doing completely different jobs, which is the exact failure this
+           * screen is built to avoid.
+           *
+           * Reopened is called out because it is the one that means something
+           * went wrong: closed, and back again.
+           */
+          head: 'Tags and stories',
+          cell: (p) => {
+            const i = p.interactions;
+            if (!i || (!i.stories && !i.mentions)) return el('span.hint', '—');
+            return el('span', { style: 'display:flex;flex-wrap:wrap;gap:8px' }, [
+              el('span', { style: 'font-variant-numeric:tabular-nums' },
+                `${i.stories} stor${i.stories === 1 ? 'y' : 'ies'} · ${i.mentions} mention${i.mentions === 1 ? '' : 's'}`),
+              i.open ? badge(`${i.open} open`, i.open > 3 ? 'warn' : null) : null,
+              i.reopened ? badge(`${i.reopened} reopened`, 'warn') : null,
+            ].filter(Boolean));
+          },
+        },
         { head: 'Given', cell: (p) => count(p.assigned) },
         { head: 'Finished', cell: (p) => count(p.resolved) },
         {

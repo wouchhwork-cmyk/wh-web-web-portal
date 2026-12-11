@@ -358,8 +358,285 @@ const state = {
   savedReplies: clone(F.SAVED_REPLIES),
   audit: clone(F.AUDIT),
   moderationLog: clone(F.MODERATION_LOG),
+  storyMentions: clone(F.STORY_MENTIONS),
+  mentions: clone(F.MENTIONS),
+  postComments: clone(F.POST_COMMENTS),
   settings: clone(F.BUSINESS_SETTINGS),
 };
+
+/**
+ * ONE FILTER VOCABULARY FOR EVERYTHING IN A GRID.
+ *
+ * Story mentions and plain mentions are different objects on different
+ * screens, and a person moving between them is asking the same question both
+ * times: what is still mine to do. If "unassigned" meant one thing here and
+ * another there, every count downstream would be arguing with itself.
+ *
+ * THE FILTERS ARE AND-ed, NOT OR-ed. `complaint` + `waiting12` means
+ * complaints that have been waiting twelve hours, which is the question
+ * somebody actually has. Two chips that widened the list each time they were
+ * pressed would make the narrow case — the only case worth a chip — unreachable.
+ *
+ * UNKNOWN KEYS ARE REFUSED rather than ignored. A filter the server quietly
+ * drops shows a longer list than the chip promises, and the person reads that
+ * list believing it is narrower than it is.
+ */
+export const INTERACTION_FILTERS = [
+  { key: 'unassigned', label: 'Nobody has it', group: 'who' },
+  { key: 'mine', label: 'Mine', group: 'who' },
+  { key: 'open', label: 'Still open', group: 'state' },
+  { key: 'reopened', label: 'Reopened', group: 'state' },
+  { key: 'closed', label: 'Closed', group: 'state' },
+  { key: 'no_action', label: 'Nothing needed', group: 'state' },
+  { key: 'not_valid', label: 'Not valid', group: 'state' },
+  { key: 'unanswered', label: 'No reply sent', group: 'state' },
+  { key: 'waiting6', label: 'Waiting 6h+', group: 'age' },
+  { key: 'waiting12', label: 'Waiting 12h+', group: 'age' },
+  { key: 'complaint', label: 'Complaints', group: 'read' },
+  { key: 'enquiry', label: 'Questions', group: 'read' },
+  { key: 'praise', label: 'Praise', group: 'read' },
+  { key: 'abuse', label: 'Abuse', group: 'read' },
+  { key: 'unhappy', label: 'Unhappy', group: 'read' },
+  { key: 'happy', label: 'Happy', group: 'read' },
+];
+
+const FILTER_KEYS = new Set(INTERACTION_FILTERS.map((f) => f.key));
+
+/**
+ * CLOSING HAS THREE ENDINGS AND THEY ARE NOT THE SAME FACT.
+ *
+ *   done       — somebody dealt with it.
+ *   no_action  — read, understood, and correctly left alone.
+ *   not_valid  — spam, a wrong tag, or not about this business at all.
+ *
+ * One "closed" state covering all three would destroy the only number on
+ * these screens worth acting on. A hundred closed comments is excellent if
+ * they are `done` and alarming if they are `not_valid` — same count, opposite
+ * meaning — and a team deciding whether anybody is keeping up cannot tell
+ * those apart from a total.
+ *
+ * `no_action` IS A REAL OUTCOME, not a polite nothing. Most of what arrives
+ * wants nothing from the business, and a product with no way to say so
+ * teaches people to answer things that did not need answering just to clear
+ * the count.
+ */
+export const CLOSED_STATES = ['done', 'no_action', 'not_valid'];
+
+export const OUTCOME_LABEL = {
+  done: 'Dealt with',
+  no_action: 'Nothing needed',
+  not_valid: 'Not valid',
+};
+
+const isClosedInteraction = (row) => CLOSED_STATES.includes(row.handled);
+
+/** Open means not closed. A reopened thing is open again — that is the word. */
+const isOpenInteraction = (row) => !isClosedInteraction(row);
+
+function waitedHours(row) {
+  return (Date.now() - new Date(row.at).getTime()) / 3_600_000;
+}
+
+function applyInteractionFilters(rows, filters, meRefId) {
+  const wanted = Array.isArray(filters) ? filters.filter(Boolean) : [];
+  const unknown = wanted.filter((key) => !FILTER_KEYS.has(key));
+  if (unknown.length) {
+    throw new FixtureError('VALIDATION_FAILED', `Not a filter: ${unknown.join(', ')}.`, 422);
+  }
+  const has = (key) => wanted.includes(key);
+  return rows.filter((row) => {
+    /*
+     * "NOBODY HAS IT" MEANS NOBODY HAS IT *AND IT IS STILL OPEN*.
+     *
+     * A closed thing with no owner is not work waiting on anyone — it is
+     * finished. Counting it here would put the one number on these screens
+     * that is supposed to mean "this will become a complaint" permanently
+     * above the truth, and the number would get worse the more work the
+     * team actually cleared.
+     */
+    if (has('unassigned') && (row.assignedTo || !isOpenInteraction(row))) return false;
+    /*
+     * "MINE" MEANS MY OPEN WORK, the same way "nobody has it" means open and
+     * unowned. Both are the same question — what is still waiting on a
+     * person — and if one counted finished work and the other did not, the
+     * two chips sitting side by side would be measuring different things
+     * under labels that promise they do not.
+     *
+     * What somebody closed is still reachable: press Closed, and every card
+     * names who closed it.
+     */
+    if (has('mine') && (row.assignedTo?.refId !== meRefId || !isOpenInteraction(row))) return false;
+    if (has('open') && !isOpenInteraction(row)) return false;
+    if (has('reopened') && row.handled !== 'reopened') return false;
+    if (has('closed') && !isClosedInteraction(row)) return false;
+    if (has('no_action') && row.handled !== 'no_action') return false;
+    if (has('not_valid') && row.handled !== 'not_valid') return false;
+    /*
+     * OBSERVED, NOT STATED. `replied` is true only because a reply actually
+     * left through this product; `handled: 'done'` is somebody saying they
+     * are finished. They are different claims and this filter asks the first
+     * one, so a card closed without an answer still matches it — which is
+     * exactly the case worth finding.
+     */
+    if (has('unanswered') && (row.replied ?? row.answered)) return false;
+    if (has('waiting6') && !(isOpenInteraction(row) && waitedHours(row) >= 6)) return false;
+    if (has('waiting12') && !(isOpenInteraction(row) && waitedHours(row) >= 12)) return false;
+    for (const category of ['complaint', 'enquiry', 'praise', 'abuse']) {
+      if (has(category) && row.category !== category) return false;
+    }
+    if (has('unhappy') && row.mood !== 'unhappy') return false;
+    if (has('happy') && row.mood !== 'happy') return false;
+    return true;
+  });
+}
+
+/**
+ * THE NUMBER ON A CHIP IS THE NUMBER OF ROWS THAT CHIP WILL SHOW.
+ *
+ * Not approximately, and not by a second hand-written rule that has to be
+ * kept in step: every count here is produced by running that chip's own
+ * filter. A chip reading 4 that opens onto 3 rows is the sort of fault
+ * nobody reports and everybody quietly stops trusting, and the only way to
+ * make it impossible is to have one derivation rather than two.
+ *
+ * It also means a filter added to INTERACTION_FILTERS gets its count for
+ * free, and cannot be added without one.
+ */
+function interactionCounts(rows, meRefId) {
+  const out = { total: rows.length };
+  for (const filter of INTERACTION_FILTERS) {
+    out[filter.key] = applyInteractionFilters(rows, [filter.key], meRefId).length;
+  }
+  return out;
+}
+
+/**
+ * ONE WRITE PATH FOR EVERYTHING THAT CAN BE ASSIGNED OR CLOSED, keyed off the
+ * ref's own prefix. A story, a mention and a comment under our own post are
+ * three different objects, but "give it to Sam" and "close it, nothing was
+ * needed" mean exactly the same thing on all three, and three copies of that
+ * logic is three chances for them to drift apart.
+ */
+function findInteraction(refId) {
+  const ref = String(refId);
+  if (ref.startsWith('stm-')) {
+    return { row: state.storyMentions.find((r) => r.refId === ref) || null };
+  }
+  if (ref.startsWith('mnt-')) {
+    return { row: state.mentions.find((r) => r.refId === ref) || null };
+  }
+  if (ref.startsWith('cmt-')) {
+    for (const list of Object.values(state.postComments)) {
+      const row = list.find((r) => r.refId === ref);
+      if (row) return { row };
+    }
+  }
+  return { row: null };
+}
+
+/**
+ * WHAT IS UNDER A POST, counted by the two things a person wants to know
+ * before opening it: how the room feels, and how much of it is still ours to
+ * answer. Derived from the comment rows every time rather than stored on the
+ * post, so a comment closed in the modal changes the number on the grid
+ * behind it — two numbers that must agree are never both typed.
+ */
+function commentStats(rows) {
+  /*
+   * EVERY TALLY A CHIP ALSO SHOWS COMES FROM `interactionCounts`, which
+   * derives it by running that chip's own filter. This adds only what no
+   * chip covers.
+   *
+   * It used to define `open`, `unassigned`, `mine` and the rest alongside the
+   * spread, and those quietly won — so the number on the chip and the number
+   * in the strip were two definitions of one word. `mine` had already
+   * drifted: the strip counted my open ones and the chip counted everything
+   * of mine, closed included, and the two were never going to be noticed
+   * disagreeing by one.
+   */
+  const by = (key, value) => rows.filter((r) => r[key] === value).length;
+  return {
+    ...interactionCounts(rows, F.ME.enterprise.employeeRefId),
+    neutral: by('mood', 'neutral'),
+    assigned: rows.filter((r) => r.assignedTo && isOpenInteraction(r)).length,
+  };
+}
+
+/**
+ * THE ORDER COMMENTS ARE READ IN IS A DECISION, so it is a control.
+ *
+ * Newest first is the platform's order and the one that matches what somebody
+ * half-remembers scrolling past, which is why it is the default. It is also
+ * the worst possible order for clearing a backlog: the oldest unanswered
+ * question is the one that has cost the most, and it is at the bottom.
+ */
+const COMMENT_SORTS = {
+  newest: (a, b) => new Date(b.at) - new Date(a.at),
+  oldest: (a, b) => new Date(a.at) - new Date(b.at),
+  unanswered: (a, b) => (a.answered === b.answered)
+    ? new Date(a.at) - new Date(b.at)
+    : (a.answered ? 1 : -1),
+};
+
+/**
+ * WHICH OF THE THREE REPLY ACTS APPLIES, derived from the object itself.
+ *
+ * Everything here maps onto something the backend can actually perform. A
+ * fourth option — "reply to a post we were tagged in by DM", say — would be
+ * a button that cannot work, and a prototype that offers one teaches the
+ * wrong shape to everybody who builds against it.
+ */
+function replyTargets(row) {
+  const ref = String(row.refId);
+  if (ref.startsWith('stm-')) {
+    return [{ key: 'dm', label: 'Reply in the DM', line: 'Goes to them as a direct message, in the thread the story arrived in.' }];
+  }
+  if (ref.startsWith('cmt-')) {
+    return [{ key: 'comment_reply', label: 'Reply to the comment', line: 'Published under their comment on our own post.' }];
+  }
+  if (ref.startsWith('mnt-')) {
+    if (row.kind === 'comment') {
+      return [{ key: 'mention_comment_reply', label: 'Reply to the comment', line: 'Published under their comment, on their post.' }];
+    }
+    const targets = [{
+      key: 'mention_media_comment',
+      label: 'Comment on their post',
+      line: 'A top-level comment, seen by everybody reading the post.',
+    }];
+    if ((row.taggedComments || []).length) {
+      targets.push({
+        key: 'mention_comment_reply',
+        label: 'Reply to a comment that tagged you',
+        line: 'Goes under that one comment, seen mainly by the person who wrote it.',
+      });
+    }
+    return targets;
+  }
+  return [];
+}
+
+/**
+ * THE HANDLES ALREADY IN THE ROOM.
+ *
+ * Offered as chips so nobody retypes a username they are looking straight at.
+ * Getting one character wrong in an @mention does not fail loudly — it
+ * silently tags nobody, or tags a stranger — and the people most likely to be
+ * mistyped are exactly the ones on screen.
+ */
+function replyHandles(row) {
+  const out = [];
+  const add = (handle, why) => {
+    if (!handle || out.some((h) => h.handle === handle)) return;
+    out.push({ handle, why });
+  };
+  add(row.handle, row.refId.startsWith('cmt-') ? 'wrote this comment' : 'mentioned you');
+  for (const comment of row.taggedComments || []) add(comment.handle, 'tagged you under it');
+  if (row.conversationRefId) {
+    const conversation = findConversation(row.conversationRefId);
+    add(conversation?.customer?.handle, 'in this thread');
+  }
+  return out;
+}
 
 export const source = {
   kind: 'fixtures',
@@ -1221,15 +1498,20 @@ export const source = {
      * but expired ones are kept and can be asked for, because our copy
      * outlives the story and that is the whole point of holding them.
      */
-    async storyMentions({ includeExpired = false } = {}) {
+    async storyMentions({ includeExpired = false, filters = [] } = {}) {
       await wait();
-      const rows = F.STORY_MENTIONS
-        .filter((m) => (includeExpired ? true : !m.expired))
+      const inWindow = state.storyMentions.filter((m) => (includeExpired ? true : !m.expired));
+      const rows = applyInteractionFilters(inWindow, filters, F.ME.enterprise.employeeRefId)
         .sort((a, b) => new Date(b.at) - new Date(a.at));
       return clone({
         items: rows,
-        liveCount: F.STORY_MENTIONS.filter((m) => !m.expired).length,
-        expiredCount: F.STORY_MENTIONS.filter((m) => m.expired).length,
+        /* Counted over the window, not over the filtered rows: the chips are
+         * how somebody decides what to press, and a count that only described
+         * what is already on screen would read zero for every chip they have
+         * not pressed yet. */
+        counts: interactionCounts(inWindow, F.ME.enterprise.employeeRefId),
+        liveCount: state.storyMentions.filter((m) => !m.expired).length,
+        expiredCount: state.storyMentions.filter((m) => m.expired).length,
         /* Hours a story survives on the platform. Config, not a literal in a
          * sentence, because it is the same number the inbox window note and
          * the service clock both read. */
@@ -1237,22 +1519,221 @@ export const source = {
       });
     },
 
-    async mentions({ kind = null } = {}) {
+    async mentions({ kind = null, filters = [] } = {}) {
       await wait();
       if (kind && !['post', 'comment'].includes(kind)) {
         throw new FixtureError('VALIDATION_FAILED', 'That is not a kind of mention.', 422);
       }
-      const rows = F.MENTIONS
-        .filter((m) => (kind ? m.kind === kind : true))
+      const ofKind = state.mentions.filter((m) => (kind ? m.kind === kind : true));
+      const rows = applyInteractionFilters(ofKind, filters, F.ME.enterprise.employeeRefId)
         .sort((a, b) => new Date(b.at) - new Date(a.at));
       return clone({
         items: rows,
+        counts: interactionCounts(ofKind, F.ME.enterprise.employeeRefId),
         /* Being talked about is not being talked to, and the split is worth
          * stating: half of these sit under somebody else's post where no
          * reply from us would make any sense. */
-        onOurs: F.MENTIONS.filter((m) => m.ours).length,
-        onTheirs: F.MENTIONS.filter((m) => !m.ours).length,
+        onOurs: state.mentions.filter((m) => m.ours).length,
+        onTheirs: state.mentions.filter((m) => !m.ours).length,
       });
+    },
+
+    /**
+     * REPLYING, AND THE FOUR PLACES A REPLY CAN GO.
+     *
+     * The backend can perform exactly five outbound acts, and three of them
+     * are replies. Which one applies is decided by what was replied to, not
+     * by a dropdown somebody could get wrong:
+     *
+     *   a story mention          → a direct message, in the thread it arrived in
+     *   a comment on our post    → a reply under that comment
+     *   a comment mentioning us  → a reply under that comment, on their post
+     *   a caption mentioning us  → EITHER a comment on their post, OR a reply
+     *                              to one of the comments that tagged us
+     *
+     * ONLY THE LAST ONE IS A CHOICE, and it is a real one: a top-level
+     * comment addresses their whole audience, and a reply addresses the
+     * person who tagged us. They reach different people and the screen must
+     * not pick for them.
+     *
+     * A STORY REPLY IS A DM AND OBEYS THE DM CLOCK. The story expiring is
+     * irrelevant — the thread outlives it — but the reply window does not,
+     * and this refuses exactly where the platform would.
+     */
+    async reply(refId, { body, target = null, commentRefId = null } = {}) {
+      await wait();
+      const { row } = findInteraction(refId);
+      if (!row) throw notFound('INTERACTION');
+
+      const text = String(body ?? '').trim();
+      if (!text) throw new FixtureError('VALIDATION_FAILED', 'Write something first.', 422);
+      if (text.length > 2200) {
+        throw new FixtureError('VALIDATION_FAILED', 'Instagram will not take more than 2,200 characters.', 422);
+      }
+
+      const allowed = replyTargets(row);
+      const chosen = target || (allowed.length === 1 ? allowed[0].key : null);
+      if (!chosen) {
+        throw new FixtureError('VALIDATION_FAILED', 'Say where the reply should go.', 422);
+      }
+      if (!allowed.some((t) => t.key === chosen)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That reply cannot be sent from here.', 422);
+      }
+      if (chosen === 'mention_comment_reply' && !commentRefId) {
+        throw new FixtureError('VALIDATION_FAILED', 'Pick the comment to reply to.', 422);
+      }
+
+      if (chosen === 'dm') {
+        const conversation = row.conversationRefId
+          ? findConversation(row.conversationRefId)
+          : null;
+        if (!conversation) throw notFound('CONVERSATION');
+        if (!conversation.canReply) {
+          throw new FixtureError(
+            conversation.replyBlockedReason || 'REPLY_NOT_ALLOWED',
+            'The window on this thread has closed, so a direct message cannot be sent.',
+            409,
+          );
+        }
+        const message = {
+          refId: `msg-${Math.random().toString(36).slice(2, 8)}`,
+          direction: 'outbound',
+          body: text,
+          sentAt: new Date().toISOString(),
+          authorName: F.ME.enterprise.person.name,
+          deliveryStatus: 'sent',
+          attachments: [],
+        };
+        (state.messages[row.conversationRefId] ||= []).push(message);
+        conversation.messageCount += 1;
+        conversation.lastMessageAt = message.sentAt;
+        conversation.unreadCount = 0;
+      }
+
+      /*
+       * OBSERVED, AND ONLY NOW. `replied`/`answered` turn true because a
+       * reply actually left through this product — never because somebody
+       * closed the card. That is the whole basis of the "no reply sent"
+       * filter and of the conservative unanswered counts on Our posts.
+       */
+      if ('replied' in row) row.replied = true;
+      if ('answered' in row) { row.answered = true; row.answeredBy = F.ME.enterprise.person.name; }
+      row.lastReply = {
+        at: new Date().toISOString(),
+        by: F.ME.enterprise.person.name,
+        target: chosen,
+        commentRefId: commentRefId || null,
+        body: text,
+      };
+      return clone({ row, target: chosen });
+    },
+
+    /** Where a reply to this thing is allowed to go, and what to call it. */
+    async replyTargets(refId) {
+      await wait();
+      const { row } = findInteraction(refId);
+      if (!row) throw notFound('INTERACTION');
+      return clone({ targets: replyTargets(row), handles: replyHandles(row) });
+    },
+
+    /**
+     * THE FILTER VOCABULARY, SERVED RATHER THAN TYPED INTO EACH SCREEN.
+     *
+     * It comes through the seam like everything else because it is a contract
+     * and not decoration: the same list validates the query on the way in. A
+     * screen holding its own copy would eventually offer a chip the server
+     * refuses, and the person pressing it would get an error for asking a
+     * question the screen itself suggested.
+     */
+    async filters() {
+      await wait();
+      return clone({ items: INTERACTION_FILTERS, outcomes: OUTCOME_LABEL });
+    },
+
+    /**
+     * HAND ONE TO SOMEBODY.
+     *
+     * Refused for a person who cannot sign in. Workload exists partly to find
+     * work stranded on a disabled account, and letting this call create that
+     * state would be building the fault the other screen reports. A null
+     * employee un-assigns, which is a different act and allowed.
+     */
+    async assign(refId, employeeRefId) {
+      await wait();
+      const { row } = findInteraction(refId);
+      if (!row) throw notFound('INTERACTION');
+      if (employeeRefId === null) {
+        row.assignedTo = null;
+        return clone(row);
+      }
+      const employee = state.employees.find((e) => e.refId === employeeRefId);
+      if (!employee) throw notFound('EMPLOYEE');
+      if (employee.status !== 'active') {
+        throw new FixtureError(
+          'EMPLOYEE_INACTIVE',
+          `${employee.name} cannot sign in, so work handed over would sit untouched.`,
+          422,
+        );
+      }
+      row.assignedTo = { refId: employee.refId, name: employee.name };
+      return clone(row);
+    },
+
+    /**
+     * CLOSE IT. Records who said so and when, and nothing else — closing is a
+     * statement by a person, not evidence that anything was sent. `replied`
+     * is the observed half and this call must never touch it, or the one
+     * filter that finds things closed without an answer stops working.
+     */
+    async close(refId, outcome = 'done') {
+      await wait();
+      const { row } = findInteraction(refId);
+      if (!row) throw notFound('INTERACTION');
+      if (!CLOSED_STATES.includes(outcome)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a way to close something.', 422);
+      }
+      if (isClosedInteraction(row)) {
+        throw new FixtureError('ALREADY_CLOSED', 'This is already closed.', 409);
+      }
+      row.handled = outcome;
+      row.handledBy = F.ME.enterprise.person.name;
+      row.handledAt = new Date().toISOString();
+      return clone(row);
+    },
+
+    /**
+     * OPEN IT AGAIN, with a reason.
+     *
+     * The reason is required rather than optional. A reopen with no reason is
+     * indistinguishable from a misclick to everybody who reads it afterwards,
+     * and the whole value of the state is that somebody later can see what
+     * "done" failed to settle.
+     *
+     * WHO CLOSED IT IS NOT ERASED. The record keeps handledBy and handledAt
+     * so the history reads as a sequence rather than as a correction.
+     */
+    async reopen(refId, reason) {
+      await wait();
+      const { row } = findInteraction(refId);
+      if (!row) throw notFound('INTERACTION');
+      if (!isClosedInteraction(row)) {
+        throw new FixtureError('NOT_CLOSED', 'Only something closed can be reopened.', 409);
+      }
+      /* The ending it had is kept, so "reopened from not valid" and
+       * "reopened from dealt with" stay different stories. */
+      row.closedAs = row.handled;
+      const text = String(reason ?? '').trim();
+      if (!text) {
+        throw new FixtureError('VALIDATION_FAILED', 'Say why it is being reopened.', 422);
+      }
+      if (text.length > 280) {
+        throw new FixtureError('VALIDATION_FAILED', 'Keep the reason under 280 characters.', 422);
+      }
+      row.handled = 'reopened';
+      row.reopenedAt = new Date().toISOString();
+      row.reopenedBy = F.ME.enterprise.person.name;
+      row.reopenReason = text;
+      return clone(row);
     },
 
     /** Our own posts, newest first, each carrying its latest comment. */
@@ -1261,26 +1742,90 @@ export const source = {
       const rows = [...F.POSTS]
         .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt))
         .map((post) => {
-          const comments = F.POST_COMMENTS[post.refId] || [];
+          const comments = state.postComments[post.refId] || [];
           return {
             ...post,
             latestComment: comments.length ? clone(comments[0]) : null,
             /* What we read underneath, which is the half the platform does
              * not give you. Counted here so two screens cannot disagree. */
             unansweredComments: comments.filter((c) => !c.answered).length,
+            stats: commentStats(comments),
           };
         });
-      return clone({ items: rows });
+      /*
+       * THE SAME TALLY ACROSS EVERY POST, summed from the per-post ones and
+       * never counted separately. The grid header and the card it sits above
+       * disagreeing by one is the kind of fault nobody reports and everybody
+       * stops trusting.
+       */
+      const everything = F.POSTS.flatMap((post) => state.postComments[post.refId] || []);
+      return clone({ items: rows, stats: commentStats(everything) });
+    },
+
+    /**
+     * One story mention, with the DM thread it arrived in.
+     *
+     * The thread is the point rather than a nicety. A story mention IS a
+     * direct message — the story owner is the sender — so opening one should
+     * land somebody in the same conversation they would find in the inbox,
+     * with the story sitting in it where the platform puts it.
+     */
+    async storyMention(refId) {
+      await wait();
+      const story = state.storyMentions.find((m) => m.refId === refId);
+      if (!story) throw notFound('STORY_MENTION');
+      const conversation = story.conversationRefId
+        ? state.eyeConversations.find((c) => c.refId === story.conversationRefId)
+        : null;
+      return clone({
+        story,
+        conversation: conversation ?? null,
+        messages: story.conversationRefId ? (state.messages[story.conversationRefId] || []) : [],
+      });
+    },
+
+    /**
+     * One mention, opened.
+     *
+     * The thread is optional and its absence is ordinary: a tag in somebody
+     * else's caption reached us as a notification and never became a
+     * conversation, so there is nothing to show but the mention itself. That
+     * is not a failed lookup and the screen must not render it as one.
+     */
+    async mention(refId) {
+      await wait();
+      const mention = state.mentions.find((m) => m.refId === refId);
+      if (!mention) throw notFound('MENTION');
+      const conversation = mention.conversationRefId
+        ? state.eyeConversations.find((c) => c.refId === mention.conversationRefId)
+        : null;
+      return clone({
+        mention,
+        conversation: conversation ?? null,
+        messages: mention.conversationRefId ? (state.messages[mention.conversationRefId] || []) : [],
+      });
     },
 
     /** One post with everything said under it, newest first. */
-    async post(refId) {
+    async post(refId, { filters = [], sort = 'newest' } = {}) {
       await wait();
       const post = F.POSTS.find((p) => p.refId === refId);
       if (!post) throw notFound('POST');
-      const comments = [...(F.POST_COMMENTS[refId] || [])]
-        .sort((a, b) => new Date(b.at) - new Date(a.at));
-      return clone({ post, comments });
+      if (!COMMENT_SORTS[sort]) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not an order we keep.', 422);
+      }
+      const all = state.postComments[refId] || [];
+      const comments = applyInteractionFilters(all, filters, F.ME.enterprise.employeeRefId)
+        .sort(COMMENT_SORTS[sort]);
+      return clone({
+        post,
+        comments,
+        sort,
+        /* Over every comment on the post, not over the filtered ones — the
+         * chips are how somebody chooses, so they have to describe the whole. */
+        stats: commentStats(all),
+        hiddenByFilter: all.length - comments.length,
+      });
     },
   },
 
@@ -1554,7 +2099,37 @@ export const source = {
       assigned = null, windowState = null,
     } = {}) {
       await wait();
-      let rows = [...state.eyeConversations, ...state.conversations];
+      /*
+       * THE INBOX IS THE PAGE'S REAL DM INBOX AND NOTHING ELSE.
+       *
+       * It used to hold everything that had ever been said at us — comment
+       * threads under our posts, tags in somebody's caption, the lot — on the
+       * reasoning that they all need an answer. They do, but they do not need
+       * one HERE, and conflating them cost three separate things:
+       *
+       *   A reply to a comment and a reply to a DM are different acts with
+       *   different rules, different audiences and different platform limits.
+       *   One is published under a post where everybody can read it; the
+       *   other is private. A single list invites somebody to answer a public
+       *   complaint as though it were a private one.
+       *
+       *   It made the inbox impossible to reconcile against the thing it is
+       *   named after. Somebody comparing this screen to the Instagram app's
+       *   own inbox found rows here that are not there, which makes every
+       *   other count on the screen suspect.
+       *
+       *   And it left Interactions with nothing to be. Comments and tags have
+       *   their own screens now, in the shape they actually arrived in.
+       *
+       * A STORY MENTION STAYS, and that is not an exception to the rule — it
+       * IS the rule. A story mention is delivered as a message in the DM
+       * thread; the story owner is the message sender. It is in the page's
+       * real DM inbox, so it is here, and Story mentions is a second view of
+       * the same thing rather than a different place.
+       */
+      let rows = [...state.eyeConversations, ...state.conversations]
+        .filter((c) => c.conversationKind === 'direct_message'
+          || (c.conversationKind === 'mention' && c.mentionContext?.kind === 'story'));
 
       if (lane && lane !== 'all') {
         const known = F.LANES.find((l) => l.key === lane);
@@ -1594,7 +2169,8 @@ export const source = {
         lane: lane ?? 'all',
         sort,
         /* The lane's real size for the window, not the sample's length. */
-        total: lane && lane !== 'all' ? (F.VOLUME.lanes[lane] ?? rows.length) : F.VOLUME.total,
+        /* DM-ONLY TOTALS, because this list is DM-only. See VOLUME.dmLanes. */
+        total: lane && lane !== 'all' ? (F.VOLUME.dmLanes[lane] ?? rows.length) : F.VOLUME.dmLanes.all,
         sampled: rows.length,
         /* Summed over the whole lane's sample: what is at stake if nobody
          * answers. */
@@ -1614,8 +2190,8 @@ export const source = {
       await wait();
       return clone(F.LANES.map((lane) => ({
         ...lane,
-        count: F.VOLUME.lanes[lane.key] ?? F.VOLUME.total,
-        previous: F.VOLUME.previous[lane.key] ?? null,
+        count: F.VOLUME.dmLanes[lane.key] ?? F.VOLUME.dmLanes.all,
+        previous: F.VOLUME.dmPrevious[lane.key] ?? null,
       })));
     },
 
@@ -1936,6 +2512,30 @@ export const source = {
       state.workloadBaseline ??= Object.fromEntries(
         state.employees.map((e) => [e.refId, openOf(e.refId).length]));
 
+      /*
+       * STORIES AND MENTIONS COUNT AS WORK, because they are work: somebody
+       * reads them, decides, answers or closes them. Leaving them out of the
+       * only screen that says who is carrying what would make a person whose
+       * whole morning went on the mention grid look idle.
+       *
+       * COUNTED LIVE RATHER THAN WRITTEN INTO THE PERIOD ROWS, so assigning
+       * one on the grid moves this number immediately. They stay in their own
+       * columns and are never folded into `open`: a thread and a tagged story
+       * are not the same unit of work and adding them would invent a total
+       * nobody could act on.
+       */
+      const interactionsOf = (refId) => {
+        const rows = [...state.storyMentions, ...state.mentions]
+          .filter((r) => r.assignedTo?.refId === refId);
+        return {
+          stories: rows.filter((r) => r.refId.startsWith('stm-')).length,
+          mentions: rows.filter((r) => r.refId.startsWith('mnt-')).length,
+          open: rows.filter(isOpenInteraction).length,
+          reopened: rows.filter((r) => r.handled === 'reopened').length,
+          closed: rows.filter(isClosedInteraction).length,
+        };
+      };
+
       const people = F.WORKLOAD[period].map((row) => {
         const employee = state.employees.find((e) => e.refId === row.employeeRefId);
         const mine = openOf(row.employeeRefId);
@@ -1955,6 +2555,7 @@ export const source = {
           oldestOpenHours: mine.length
             ? Math.round(Math.max(...mine.map((c) => hoursSince(c.waitingSince ?? c.lastAt))))
             : row.oldestOpenHours,
+          interactions: interactionsOf(row.employeeRefId),
         };
       });
 

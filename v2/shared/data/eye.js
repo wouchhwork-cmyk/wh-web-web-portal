@@ -85,6 +85,41 @@ export const VOLUME = {
     praise: 1402,
     all: 2106,
   },
+  /*
+   * THE SAME LANES, COUNTING ONLY WHAT ARRIVED AS A DIRECT MESSAGE.
+   *
+   * The inbox holds the page's real DMs and nothing else, so it cannot be
+   * labelled with `lanes` above — those count every channel, and a tab
+   * reading 1,840 over a list that can only ever hold the DM share is a
+   * number that contradicts the screen under it. The abuse lane made the
+   * fault impossible to miss: nearly all abuse arrives in public, so the tab
+   * read 23 and opened on nothing.
+   *
+   * THE SPLIT IS THE INTERESTING PART, not the totals. Praise is almost all
+   * public — people say nice things where their friends can see. Abuse is
+   * almost all public too, because it is performed for an audience. The
+   * handful that arrives by DM is the worse kind: it has no audience, so
+   * nobody but the person reading the inbox ever sees it.
+   *
+   * Public comments are not lost by this split. They are counted here, shown
+   * on Our posts and Mentions, and moderated there.
+   */
+  dmLanes: {
+    needs_you: 21,
+    complaints: 34,
+    opportunities: 11,
+    abuse: 2,
+    praise: 214,
+    all: 282,
+  },
+  dmPrevious: {
+    needs_you: 24,
+    complaints: 11,
+    opportunities: 6,
+    abuse: 1,
+    praise: 170,
+    all: 212,
+  },
   /* The combined following of everybody waiting on a person right now. */
   reachAtStake: 4_240_000,
   /* What the team got through in the window. */
@@ -875,6 +910,122 @@ export const EYE_CONVERSATIONS = [
     assignedTo: null, messages: 1, lastAt: ago(700),
     mentionContext: { kind: 'comment', note: 'Tagged under somebody else\u2019s post. Nothing here is addressed to you.' },
   }),
+
+  thread('cnv-0125', {
+    /*
+     * ABUSE THAT ARRIVED PRIVATELY, and the only reason this thread exists.
+     *
+     * Both other abuse threads are public comments, so once the inbox was
+     * restricted to real DMs the abuse tab opened on an empty list. That was
+     * a fixture gap standing in for a real case: abuse does arrive by DM,
+     * and when it does nobody but the person on the inbox ever sees it.
+     * There is no audience to moderate it for and no comment to hide — the
+     * only acts available are reading it, recording it, and leaving it
+     * alone. `canModerate` is false here for exactly that reason.
+     */
+    lane: 'abuse', category: 'abuse', mood: 'unhappy', trajectory: 'stalled', kind: 'direct_message',
+    subject: '[hidden \u2014 abusive language, sent privately]',
+    topicSubject: 'Abuse, by direct message',
+    handle: '@n0_one_reads_this', customerRefId: 'cus-0118',
+    followerCount: 3, standing: 'hostile', canModerate: false,
+    assignedTo: null, unread: 1, messages: 2, lastAt: ago(410), waitingSince: ago(410),
+  }),
+
+  /*
+   * ONE DM THREAD PER STORY MENTION, because that is what a story mention is.
+   *
+   * Instagram does not deliver a story tag as a notification beside the
+   * inbox — it delivers it INTO the inbox, as a message whose sender is the
+   * person whose story it is. So every row in STORY_MENTIONS has a thread
+   * here, and replying to a story is replying in that thread. An earlier
+   * version left most of them with no conversation, which made the one
+   * action a story actually supports look impossible.
+   *
+   * THE REPLY WINDOW IS THE DM WINDOW. These are subject to the same clock as
+   * any other direct message, and the story expiring has nothing to do with
+   * it: our copy of the media outlives the story, and the thread outlives
+   * both.
+   */
+  thread('cnv-0201', {
+    lane: 'praise', category: 'appreciation', mood: 'happy', kind: 'mention',
+    subject: 'mentioned you in a story — “the compostable liner actually works”',
+    topicSubject: 'Story mention',
+    handle: '@slowbrewdaily', displayName: 'Slow Brew Daily', customerRefId: 'cus-0103',
+    followerCount: 184_000, followsUs: true, standing: 'champion',
+    assignedTo: null, unread: 0, messages: 2, lastAt: ago(44),
+    
+    mentionContext: { kind: 'story', storyMentionRefId: 'stm-0001' },
+  }),
+  thread('cnv-0202', {
+    lane: 'all', category: 'other', mood: 'unclear', kind: 'mention',
+    subject: 'mentioned you in a story',
+    topicSubject: 'Story mention',
+    handle: '@thebeanjournal', displayName: 'The Bean Journal', customerRefId: null,
+    followerCount: null, followsUs: false, standing: 'neutral',
+    assignedTo: null, unread: 1, messages: 1, lastAt: ago(130),
+    waitingSince: ago(130),
+    mentionContext: { kind: 'story', storyMentionRefId: 'stm-0002' },
+  }),
+  thread('cnv-0203', {
+    lane: 'praise', category: 'appreciation', mood: 'happy', kind: 'mention',
+    subject: 'mentioned you in a story — “bristol roast, third bag this month”',
+    topicSubject: 'Story mention',
+    handle: '@aisha.noor', displayName: 'Aisha Noor', customerRefId: 'cus-0108',
+    followerCount: 3_100, followsUs: true, standing: 'champion',
+    assignedTo: null, unread: 1, messages: 1, lastAt: ago(260),
+    waitingSince: ago(260),
+    mentionContext: { kind: 'story', storyMentionRefId: 'stm-0003' },
+  }),
+  thread('cnv-0204', {
+    lane: 'all', category: 'other', mood: 'neutral', kind: 'mention',
+    subject: 'mentioned you in a story — “new on the shelf”',
+    topicSubject: 'Story mention',
+    handle: '@cliftonlarder', displayName: 'Clifton Larder', customerRefId: null,
+    followerCount: 4_200, followsUs: false, standing: 'neutral',
+    assignedTo: null, unread: 1, messages: 1, lastAt: ago(420),
+    waitingSince: ago(420),
+    mentionContext: { kind: 'story', storyMentionRefId: 'stm-0004' },
+  }),
+  thread('cnv-0205', {
+    lane: 'praise', category: 'appreciation', mood: 'happy', kind: 'mention',
+    subject: 'mentioned you in a story',
+    topicSubject: 'Story mention',
+    handle: '@benj_makes', displayName: 'Ben J', customerRefId: 'cus-0109',
+    followerCount: 2_400, followsUs: true, standing: 'champion',
+    assignedTo: null, unread: 0, messages: 2, lastAt: ago(700),
+    
+    mentionContext: { kind: 'story', storyMentionRefId: 'stm-0005' },
+  }),
+  thread('cnv-0206', {
+    lane: 'praise', category: 'appreciation', mood: 'happy', kind: 'mention',
+    subject: 'mentioned you in a story — “sunday setup”',
+    topicSubject: 'Story mention',
+    handle: '@morning.pours', displayName: 'Morning Pours', customerRefId: null,
+    followerCount: null, followsUs: false, standing: 'neutral',
+    assignedTo: null, unread: 1, messages: 1, lastAt: ago(1180),
+    waitingSince: ago(1180),
+    mentionContext: { kind: 'story', storyMentionRefId: 'stm-0006' },
+  }),
+  thread('cnv-0207', {
+    lane: 'complaints', category: 'complaint', mood: 'unhappy', kind: 'mention',
+    subject: 'mentioned you in a story — “the box does not fit my letterbox”',
+    topicSubject: 'Story mention',
+    handle: '@h_okonjo', displayName: 'Hana Okonjo', customerRefId: 'cus-0110',
+    followerCount: 9_200, followsUs: false, standing: 'neutral',
+    assignedTo: null, unread: 1, messages: 1, lastAt: ago(1600),
+    waitingSince: ago(1600),
+    mentionContext: { kind: 'story', storyMentionRefId: 'stm-0007' },
+  }),
+  thread('cnv-0208', {
+    lane: 'all', category: 'other', mood: 'unclear', kind: 'mention',
+    subject: 'mentioned you in a story — “wrong tag, different brew & bloom”',
+    topicSubject: 'Story mention',
+    handle: '@tour_dates_uk', displayName: 'Tour Dates UK', customerRefId: null,
+    followerCount: 31_000, followsUs: false, standing: 'neutral',
+    assignedTo: null, unread: 1, messages: 1, lastAt: ago(1900),
+    waitingSince: ago(1900),
+    mentionContext: { kind: 'story', storyMentionRefId: 'stm-0008' },
+  }),
 ];
 
 /** Who is carrying what, for the one brief line about load. */
@@ -1129,6 +1280,40 @@ export const EYE_MESSAGES = {
   ],
   'cnv-0124': [
     { refId: 'msg-124a', direction: 'inbound', body: 'brew & bloom are playing the Fleece on the 14th, tickets going fast', sentAt: ago(700), authorName: 'Tour Dates UK', deliveryStatus: null, attachments: [] },
+  ],
+  /*
+   * Withheld like the other two. Nothing about this arriving privately makes
+   * it safer to put in front of somebody who has not asked to see it.
+   */
+  'cnv-0125': [
+    { refId: 'msg-125a', direction: 'inbound', body: null, withheld: 'abusive language', sentAt: ago(430), authorName: null, deliveryStatus: null, attachments: [] },
+    { refId: 'msg-125b', direction: 'inbound', body: null, withheld: 'abusive language', sentAt: ago(410), authorName: null, deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0201': [
+    { refId: 'msg-0201a', direction: 'inbound', body: 'the compostable liner actually works', sentAt: ago(44), authorName: 'Slow Brew Daily', deliveryStatus: null, attachments: [] },
+    { refId: 'msg-0201b', direction: 'outbound', body: 'Thank you — that means a lot. Enjoy it.', sentAt: ago(44), authorName: 'Jo Mara', deliveryStatus: 'sent', attachments: [] },
+  ],
+  'cnv-0202': [
+    { refId: 'msg-0202a', direction: 'inbound', body: null, sentAt: ago(130), authorName: 'The Bean Journal', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0203': [
+    { refId: 'msg-0203a', direction: 'inbound', body: 'bristol roast, third bag this month', sentAt: ago(260), authorName: 'Aisha Noor', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0204': [
+    { refId: 'msg-0204a', direction: 'inbound', body: 'new on the shelf', sentAt: ago(420), authorName: 'Clifton Larder', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0205': [
+    { refId: 'msg-0205a', direction: 'inbound', body: null, sentAt: ago(700), authorName: 'Ben J', deliveryStatus: null, attachments: [] },
+    { refId: 'msg-0205b', direction: 'outbound', body: 'Thank you — that means a lot. Enjoy it.', sentAt: ago(700), authorName: 'Jo Mara', deliveryStatus: 'sent', attachments: [] },
+  ],
+  'cnv-0206': [
+    { refId: 'msg-0206a', direction: 'inbound', body: 'sunday setup', sentAt: ago(1180), authorName: 'Morning Pours', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0207': [
+    { refId: 'msg-0207a', direction: 'inbound', body: 'the box does not fit my letterbox', sentAt: ago(1600), authorName: 'Hana Okonjo', deliveryStatus: null, attachments: [] },
+  ],
+  'cnv-0208': [
+    { refId: 'msg-0208a', direction: 'inbound', body: 'wrong tag, different brew & bloom', sentAt: ago(1900), authorName: 'Tour Dates UK', deliveryStatus: null, attachments: [] },
   ],
 };
 
@@ -2170,58 +2355,87 @@ export const ACCOUNT = {
  */
 export const STORY_MENTIONS = [
   {
-    refId: 'stm-0001', conversationRefId: 'cnv-0109', customerRefId: 'cus-0103',
+    refId: 'stm-0001', conversationRefId: 'cnv-0201', customerRefId: 'cus-0103',
     handle: '@slowbrewdaily', displayName: 'Slow Brew Daily', followerCount: 184_000,
     mediaKind: 'image', at: ago(44), expiresAt: ago(-60 * 23),
     caption: 'the compostable liner actually works', replied: true, mood: 'happy',
+    category: 'praise', reading: 'Praised the new liner and says it did compost. Nothing is being asked for.',
+    assignedTo: { refId: 'emp-0003-cccc', name: 'Jo Mara' }, handled: 'done', handledBy: 'Jo Mara', handledAt: ago(40),
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'stm-0002', conversationRefId: null, customerRefId: null,
+    refId: 'stm-0002', conversationRefId: 'cnv-0202', customerRefId: null,
     handle: '@thebeanjournal', displayName: 'The Bean Journal', followerCount: null,
     mediaKind: 'image', at: ago(130), expiresAt: ago(-60 * 20),
     caption: null, replied: false, mood: 'unclear',
+    /* NOTHING WRITTEN ON IT, so there is nothing to read. The reading comes
+     * from words, and a card with no words gets no category rather than a
+     * guessed one. */
+    category: null, reading: null,
+    assignedTo: null, handled: 'open', handledBy: null, handledAt: null,
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
     /* A video stored as an image. Known, unfixed, and written down here so
      * the screen is built against the data we have rather than the data the
      * field name claims: the CDN serves video/mp4 and the front end only
      * renders it because it retries a failed image as a <video>. */
-    refId: 'stm-0003', conversationRefId: null, customerRefId: 'cus-0108',
+    refId: 'stm-0003', conversationRefId: 'cnv-0203', customerRefId: 'cus-0108',
     handle: '@aisha.noor', displayName: 'Aisha Noor', followerCount: 3_100,
     mediaKind: 'image', actuallyVideo: true, at: ago(260), expiresAt: ago(-60 * 19),
     caption: 'bristol roast, third bag this month', replied: false, mood: 'happy',
+    category: 'praise', reading: 'A regular saying so publicly \u2014 third bag this month. No question in it.',
+    assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' }, handled: 'open', handledBy: null, handledAt: null,
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'stm-0004', conversationRefId: null, customerRefId: null,
+    refId: 'stm-0004', conversationRefId: 'cnv-0204', customerRefId: null,
     handle: '@cliftonlarder', displayName: 'Clifton Larder', followerCount: null,
     mediaKind: 'image', at: ago(420), expiresAt: ago(-60 * 17),
     caption: 'new on the shelf', replied: false, mood: 'neutral',
+    category: 'other', reading: 'A shop showing your bags on their shelf. Nothing is asked here.',
+    assignedTo: null, handled: 'open', handledBy: null, handledAt: null,
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'stm-0005', conversationRefId: null, customerRefId: 'cus-0109',
+    refId: 'stm-0005', conversationRefId: 'cnv-0205', customerRefId: 'cus-0109',
     handle: '@benj_makes', displayName: 'Ben J', followerCount: 2_400,
     mediaKind: 'image', at: ago(700), expiresAt: ago(-60 * 12),
     caption: null, replied: true, mood: 'happy',
+    category: null, reading: null,
+    assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'done', handledBy: 'Alex Mehta', handledAt: ago(660),
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'stm-0006', conversationRefId: null, customerRefId: null,
+    refId: 'stm-0006', conversationRefId: 'cnv-0206', customerRefId: null,
     handle: '@morning.pours', displayName: 'Morning Pours', followerCount: null,
     mediaKind: 'image', at: ago(1180), expiresAt: ago(-60 * 4),
     caption: 'sunday setup', replied: false, mood: 'happy',
+    category: 'praise', reading: 'Your bag in a Sunday morning setup. Warm, and asks nothing.',
+    assignedTo: null, handled: 'open', handledBy: null, handledAt: null,
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
     /* Past twenty-four hours: gone from Instagram, still here. The case the
      * screen exists to make. */
-    refId: 'stm-0007', conversationRefId: null, customerRefId: 'cus-0110',
+    refId: 'stm-0007', conversationRefId: 'cnv-0207', customerRefId: 'cus-0110',
     handle: '@h_okonjo', displayName: 'Hana Okonjo', followerCount: 9_200,
     mediaKind: 'image', at: ago(1600), expiresAt: ago(160), expired: true,
     caption: 'the box does not fit my letterbox', replied: false, mood: 'unhappy',
+    category: 'complaint', reading: 'A complaint about the new box size, put in a story rather than to you.',
+    /* CLOSED, THEN REOPENED. The story expired in between, which changes
+     * nothing: our copy is why there is still something to reopen. */
+    assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' }, handled: 'reopened', handledBy: 'Sam Okafor', handledAt: ago(900),
+    reopenedAt: ago(200), reopenedBy: 'Alex Mehta', reopenReason: 'She posted the same complaint again.',
   },
   {
-    refId: 'stm-0008', conversationRefId: null, customerRefId: null,
+    refId: 'stm-0008', conversationRefId: 'cnv-0208', customerRefId: null,
     handle: '@tour_dates_uk', displayName: 'Tour Dates UK', followerCount: null,
     mediaKind: 'image', at: ago(1900), expiresAt: ago(460), expired: true,
     caption: 'wrong tag, different brew & bloom', replied: false, mood: 'unclear',
+    category: 'other', reading: 'Tagged the wrong account. Nothing in it is about you.',
+    assignedTo: null, handled: 'done', handledBy: 'Alex Mehta', handledAt: ago(1800),
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
 ];
 
@@ -2237,6 +2451,15 @@ export const MENTIONS = [
     at: ago(260), likeCount: 312, commentCount: 18, ours: false,
     caption: 'genuinely the only compostable liner i have used that composts',
     permalink: null, mood: 'happy', replied: false,
+    category: 'praise', reading: 'Praised the compostable liner by name and called it the only one that worked.',
+    assignedTo: { refId: 'emp-0003-cccc', name: 'Jo Mara' }, handled: 'done', handledBy: 'Jo Mara', handledAt: ago(240),
+    /* Comments under THEIR post that tagged us. The reply endpoint takes a
+     * comment id or the media id, so these are the second target. */
+    taggedComments: [
+      { refId: 'tcm-0001', handle: '@kettle.and.co', at: ago(250), body: 'which one is it? @brewandbloom do you ship these on their own?' },
+      { refId: 'tcm-0002', handle: '@dani.l', at: ago(180), body: '@brewandbloom this is the one you sent me right' },
+    ],
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
     refId: 'mnt-0002', kind: 'comment', conversationRefId: 'cnv-0124', customerRefId: 'cus-0117',
@@ -2244,6 +2467,19 @@ export const MENTIONS = [
     at: ago(700), likeCount: 4, commentCount: 0, ours: false,
     caption: 'brew & bloom are playing the Fleece on the 14th',
     permalink: null, mood: 'unclear', replied: false,
+    category: 'other', reading: 'A gig listing for a band with your name. Not about this business.',
+    assignedTo: null, handled: 'done', handledBy: 'Alex Mehta', handledAt: ago(690),
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
+  },
+  {
+    refId: 'mnt-0008', kind: 'comment', conversationRefId: 'cnv-0003', customerRefId: 'cus-0003',
+    handle: '@dani.l', displayName: 'Dani L.', followerCount: 11_400,
+    at: ago(92), likeCount: 6, commentCount: 0, ours: false,
+    caption: '@brewandbloom has the best flat white in town',
+    permalink: null, mood: 'unclear', replied: false,
+    category: 'praise', reading: 'Named you as the best flat white in Bristol, under somebody else\u2019s post.',
+    assignedTo: null, handled: 'open', handledBy: null, handledAt: null,
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
     refId: 'mnt-0003', kind: 'post', conversationRefId: null, customerRefId: null,
@@ -2251,6 +2487,10 @@ export const MENTIONS = [
     at: days(2), likeCount: 9_840, commentCount: 221, ours: false,
     caption: 'six roasters we are watching this spring',
     permalink: null, mood: 'happy', replied: false,
+    category: 'praise', reading: 'Listed you among six roasters worth watching. Favourable, and in front of 2.1M.',
+    assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'open', handledBy: null, handledAt: null,
+    taggedComments: [],
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
     refId: 'mnt-0004', kind: 'comment', conversationRefId: 'cnv-0115', customerRefId: 'cus-0103',
@@ -2258,6 +2498,43 @@ export const MENTIONS = [
     at: ago(210), likeCount: 41, commentCount: 3, ours: true,
     caption: 'what time do you open on the 26th?',
     permalink: 'https://instagram.com/p/example1', mood: 'neutral', replied: false,
+    category: 'enquiry', reading: 'Asked your opening hours for the 26th. A plain question, still unanswered.',
+    assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' }, handled: 'open', handledBy: null, handledAt: null,
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
+  },
+  {
+    refId: 'mnt-0007', kind: 'post', conversationRefId: 'cnv-0120', customerRefId: 'cus-0108',
+    handle: '@aisha.noor', displayName: 'Aisha Noor', followerCount: 3_100,
+    at: ago(130), likeCount: 96, commentCount: 4, ours: false,
+    caption: 'third bag this month. the Bristol roast is unreal',
+    permalink: null, mood: 'happy', replied: false,
+    category: 'praise', reading: 'Praised the Bristol roast and said it is their third bag this month.',
+    assignedTo: null, handled: 'open', handledBy: null, handledAt: null,
+    taggedComments: [],
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
+  },
+  {
+    /*
+     * A COMPLAINT WE CANNOT PUT IN THE INBOX. It is a post on their own
+     * account, so there is no thread to open and no comment of ours to hide
+     * \u2014 the only act available is a mention reply. The reading is the whole
+     * value of the card: somebody has to know a refund is being demanded in
+     * public before they can decide whether to answer it in public.
+     */
+    refId: 'mnt-0009', kind: 'post', conversationRefId: null, customerRefId: null,
+    handle: '@priyacooks', displayName: 'Priya R', followerCount: 46_000,
+    at: ago(300), likeCount: 870, commentCount: 112, ours: false,
+    caption: 'second box from @brewandbloom arrived smashed. two weeks, no refund, no reply.',
+    permalink: null, mood: 'unhappy', replied: false,
+    category: 'complaint', reading: 'Says a second order arrived broken and a refund is two weeks overdue. Asking for the refund in public.',
+    assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' }, handled: 'reopened', handledBy: 'Sam Okafor', handledAt: ago(260),
+    taggedComments: [
+      { refId: 'tcm-0003', handle: '@m.castellano', at: ago(280), body: 'same here @brewandbloom, mine turned up in bits too' },
+    ],
+    reopenedAt: ago(90), reopenedBy: 'Alex Mehta', reopenReason: 'Refund still not issued; she has posted again.',
+    /* ANSWERED ONCE, AND IT CAME BACK. The reopen reason is the useful
+     * part of the record \u2014 "done" that did not stay done is the shape a
+     * team learns from. */
   },
   {
     refId: 'mnt-0005', kind: 'post', conversationRefId: null, customerRefId: null,
@@ -2265,6 +2542,10 @@ export const MENTIONS = [
     at: days(3), likeCount: 1_420, commentCount: 64, ours: false,
     caption: 'where to get a decent flat white before 8am',
     permalink: null, mood: 'happy', replied: false,
+    category: 'praise', reading: 'A city round-up that put you first for early coffee. Favourable, not addressed to you.',
+    assignedTo: null, handled: 'done', handledBy: 'Alex Mehta', handledAt: days(2),
+    taggedComments: [],
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
     refId: 'mnt-0006', kind: 'comment', conversationRefId: null, customerRefId: null,
@@ -2272,6 +2553,11 @@ export const MENTIONS = [
     at: days(2), likeCount: 0, commentCount: 0, ours: true,
     caption: null, withheld: 'abusive language',
     permalink: 'https://instagram.com/p/example2', mood: 'unhappy', replied: false,
+    /* THE CATEGORY IS SHOWN, THE WORDS ARE NOT. Knowing what it is is the
+     * reason somebody opened this screen; reading it is not. */
+    category: 'abuse', reading: 'Abuse aimed at the sourcing post. Same wording as five other accounts.',
+    assignedTo: null, handled: 'open', handledBy: null, handledAt: null,
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
 ];
 
@@ -2285,25 +2571,28 @@ export const MENTIONS = [
  */
 export const POST_COMMENTS = {
   'pst-0001': [
-    { refId: 'cmt-1001', handle: '@benj_makes', at: ago(40), likeCount: 12, body: 'the liner actually composts. tested it. unreal.', mood: 'happy', answered: false },
-    { refId: 'cmt-1002', handle: '@h_okonjo', at: ago(520), likeCount: 31, body: 'lovely box but it does not fit my letterbox any more', mood: 'unhappy', answered: false },
-    { refId: 'cmt-1003', handle: '@dani.l', at: ago(640), likeCount: 2, body: 'is the liner nut free? severe allergy here', mood: 'neutral', answered: true, answeredBy: 'Jo Mara' },
-    { refId: 'cmt-1004', handle: '@morningritual', at: ago(900), likeCount: 88, body: 'who designed this, genuinely beautiful', mood: 'happy', answered: true, answeredBy: 'Alex Mehta' },
-    { refId: 'cmt-1005', handle: '@kettle.and.co', at: days(1), likeCount: 5, body: 'do you do this for wholesale orders too?', mood: 'neutral', answered: false },
+    { refId: 'cmt-1001', handle: '@benj_makes', at: ago(40), likeCount: 12, body: 'the liner actually composts. tested it. unreal.', mood: 'happy', answered: false, category: 'praise', reading: 'Says the liner composted as claimed, and says they tested it.', assignedTo: null, handled: 'open', handledBy: null, handledAt: null },
+    { refId: 'cmt-1006', conversationRefId: 'cnv-0106', handle: '@tom.whitfield', at: ago(90), likeCount: 27, body: 'anyone else still waiting on an order from the 28th? mine has not moved in six days', mood: 'unhappy', answered: true, answeredBy: 'Jo Mara', category: 'complaint', reading: 'An order six days late, asked in public under our own post.', assignedTo: { refId: 'emp-0003-cccc', name: 'Jo Mara' }, handled: 'done', handledBy: 'Jo Mara', handledAt: ago(88) },
+    { refId: 'cmt-1007', conversationRefId: 'cnv-0109', handle: '@slowbrewdaily', at: ago(44), likeCount: 64, body: 'unboxed this on my story \u2014 the compostable liner actually works', mood: 'happy', answered: true, answeredBy: 'Jo Mara', category: 'praise', reading: 'Praised the liner and says they put it on their story.', assignedTo: { refId: 'emp-0003-cccc', name: 'Jo Mara' }, handled: 'done', handledBy: 'Jo Mara', handledAt: ago(42) },
+    { refId: 'cmt-1002', conversationRefId: 'cnv-0118', handle: '@h_okonjo', at: ago(520), likeCount: 31, body: 'lovely box but it does not fit my letterbox any more', mood: 'unhappy', answered: false, category: 'complaint', reading: 'The new box no longer fits her letterbox. A real fault with the change.', assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' }, handled: 'open', handledBy: null, handledAt: null },
+    { refId: 'cmt-1003', handle: '@dani.l', at: ago(640), likeCount: 2, body: 'is the liner nut free? severe allergy here', mood: 'neutral', answered: true, answeredBy: 'Jo Mara', category: 'enquiry', reading: 'Asked whether the liner is nut free, and says the allergy is severe.', assignedTo: { refId: 'emp-0003-cccc', name: 'Jo Mara' }, handled: 'done', handledBy: 'Jo Mara', handledAt: ago(630) },
+    { refId: 'cmt-1004', handle: '@morningritual', at: ago(900), likeCount: 88, body: 'who designed this, genuinely beautiful', mood: 'happy', answered: true, answeredBy: 'Alex Mehta', category: 'praise', reading: 'Admired the design. Nothing is being asked for.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'done', handledBy: 'Alex Mehta', handledAt: ago(880) },
+    { refId: 'cmt-1005', handle: '@kettle.and.co', at: days(1), likeCount: 5, body: 'do you do this for wholesale orders too?', mood: 'neutral', answered: false, category: 'enquiry', reading: 'Asked whether the packaging comes on wholesale orders too.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'open', handledBy: null, handledAt: null },
   ],
   'pst-0002': [
-    { refId: 'cmt-2001', handle: '@real_truth_2026', at: days(2), likeCount: 0, body: null, withheld: 'coordinated, same wording as six others', mood: 'unhappy', answered: false },
-    { refId: 'cmt-2002', handle: '@greenwash_watch_', at: days(2), likeCount: 0, body: null, withheld: 'abusive language', mood: 'unhappy', answered: false },
-    { refId: 'cmt-2003', handle: '@thebeanjournal', at: days(2), likeCount: 44, body: 'appreciate that you published the whole thing rather than a summary', mood: 'happy', answered: true, answeredBy: 'Alex Mehta' },
+    { refId: 'cmt-2001', conversationRefId: 'cnv-0123', handle: '@real_truth_2026', at: days(2), likeCount: 0, body: null, withheld: 'coordinated, same wording as six others', mood: 'unhappy', answered: false, category: 'abuse', reading: 'Copied wording, posted by six accounts within a minute.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'not_valid', handledBy: 'Alex Mehta', handledAt: days(2) },
+    { refId: 'cmt-2002', conversationRefId: 'cnv-0107', handle: '@greenwash_watch_', at: days(2), likeCount: 0, body: null, withheld: 'abusive language', mood: 'unhappy', answered: false, category: 'abuse', reading: 'Abuse aimed at the sourcing report.', assignedTo: null, handled: 'open', handledBy: null, handledAt: null },
+    { refId: 'cmt-2003', handle: '@thebeanjournal', at: days(2), likeCount: 44, body: 'appreciate that you published the whole thing rather than a summary', mood: 'happy', answered: true, answeredBy: 'Alex Mehta', category: 'praise', reading: 'Credited us for publishing the report in full rather than a summary.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'done', handledBy: 'Alex Mehta', handledAt: days(2) },
   ],
   'pst-0003': [
-    { refId: 'cmt-3001', handle: '@aisha.noor', at: ago(130), likeCount: 19, body: 'third bag this month. the Bristol roast is unreal', mood: 'happy', answered: false },
-    { refId: 'cmt-3002', handle: '@slowbrewdaily', at: ago(210), likeCount: 7, body: 'what time do you open on the 26th?', mood: 'neutral', answered: false },
-    { refId: 'cmt-3003', handle: '@cliftonlarder', at: ago(2100), likeCount: 3, body: 'any chance of stocking you in Clifton?', mood: 'neutral', answered: false },
+    { refId: 'cmt-3001', conversationRefId: 'cnv-0120', handle: '@aisha.noor', at: ago(130), likeCount: 19, body: 'third bag this month. the Bristol roast is unreal', mood: 'happy', answered: false, category: 'praise', reading: 'A regular saying so \u2014 third bag this month.', assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' }, handled: 'no_action', handledBy: 'Sam Okafor', handledAt: ago(120) },
+    { refId: 'cmt-3002', conversationRefId: 'cnv-0115', handle: '@slowbrewdaily', at: ago(210), likeCount: 7, body: 'what time do you open on the 26th?', mood: 'neutral', answered: false, category: 'enquiry', reading: 'Asked the opening time on the 26th. Still unanswered.', assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' }, handled: 'open', handledBy: null, handledAt: null },
+    { refId: 'cmt-3003', handle: '@cliftonlarder', at: ago(2100), likeCount: 3, body: 'any chance of stocking you in Clifton?', mood: 'neutral', answered: false, category: 'enquiry', reading: 'A shop asking to stock you in Clifton. A wholesale enquiry in a comment.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'open', handledBy: null, handledAt: null },
+    { refId: 'cmt-3004', conversationRefId: 'cnv-0002', handle: '@j.reddick', at: ago(37), likeCount: 9, body: 'this place saved my morning \u2615', mood: 'happy', answered: false, category: 'praise', reading: 'Warm, unprompted, and asks for nothing.', assignedTo: null, handled: 'open', handledBy: null, handledAt: null },
   ],
   'pst-0004': [
-    { refId: 'cmt-4001', handle: '@priyacooks', at: ago(410), likeCount: 61, body: 'oat, and i will not be taking questions', mood: 'happy', answered: false },
-    { refId: 'cmt-4002', handle: '@m.castellano', at: ago(1100), likeCount: 8, body: 'neither. straight espresso or nothing.', mood: 'neutral', answered: false },
+    { refId: 'cmt-4001', handle: '@priyacooks', at: ago(410), likeCount: 61, body: 'oat, and i will not be taking questions', mood: 'happy', answered: false, category: 'other', reading: 'Joining in with the post. Not addressed to the business.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'no_action', handledBy: 'Alex Mehta', handledAt: ago(400) },
+    { refId: 'cmt-4002', handle: '@m.castellano', at: ago(1100), likeCount: 8, body: 'neither. straight espresso or nothing.', mood: 'neutral', answered: false, category: 'other', reading: 'Joining in with the post. Not addressed to the business.', assignedTo: null, handled: 'open', handledBy: null, handledAt: null },
   ],
 };
 

@@ -30,33 +30,80 @@ import { data } from '/shared/data/index.js';
 import {
   el, mount, card, count, compact, loading, badge, note, button, toast,
 } from '/shared/ui.js';
-import { mediaTile, authorHead, cardFoot, when } from '/shared/gallery.js';
+import {
+  mediaTile, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
+  filterBar, handledChips, reopenNote, handleActions, tallyStrip, MOOD_TALLIES, WORK_TALLIES,
+  composer,
+} from '/shared/gallery.js';
+
+/**
+ * THE ORDER COMMENTS ARE READ IN.
+ *
+ * Newest first matches the app and matches what somebody half-remembers
+ * scrolling past, so it is the default. It is also the worst order for
+ * clearing a backlog — the oldest unanswered question is the one that has
+ * cost the most and it is at the bottom — which is why the other two exist.
+ */
+const SORTS = [
+  { key: 'newest', label: 'Newest first' },
+  { key: 'oldest', label: 'Oldest first' },
+  { key: 'unanswered', label: 'Unanswered first' },
+];
 
 const MOOD_TONE = { happy: 'good', unhappy: 'bad', neutral: null, unclear: null };
 
 page(
   { portal: 'enterprise', title: 'Our posts', subtitle: 'What we published, and what came back.' },
-  async ({ host }) => {
+  async ({ host, me }) => {
     const body = el('div');
     mount(host, body);
+    const [people, filterSet] = await Promise.all([
+      data.team.employees({}), data.interactions.filters(),
+    ]);
+    const canAssign = me.permissions.includes('conversations.assign');
+    /* Replying is a write and so is closing. A role granted `conversations.view`
+     * alone is here to read, and must not be shown controls that change what
+     * everybody else on the account sees. */
+    const canReply = me.permissions.includes('conversations.reply');
+    const canHandle = canReply || canAssign;
 
-    await loading(body, () => data.interactions.ourPosts(), (result) => {
-      const unanswered = result.items.reduce((sum, p) => sum + p.unansweredComments, 0);
-      mount(body, [
-        el('div.heroes', [
-          hero(count(result.items.length), 'posts', 'Everything on the account we can read comments under.'),
-          hero(count(unanswered), 'comments left unanswered',
-            'Counted from what went out through here. A reply typed in the app is invisible to us, '
-            + 'so this errs high rather than low.'),
-        ]),
+    await draw();
 
-        card('Everything we published', 'Newest first. Open one to read what was said under it.',
-          el('div.grid-gallery', result.items.map(postTile))),
-      ]);
-    });
+    async function draw() {
+      await loading(body, () => data.interactions.ourPosts(), (result) => {
+        const unanswered = result.items.reduce((sum, p) => sum + p.unansweredComments, 0);
+        mount(body, [
+          el('div.heroes', [
+            hero(count(result.items.length), 'posts', 'Everything on the account we can read comments under.'),
+            hero(count(unanswered), 'comments left unanswered',
+              'Counted from what went out through here. A reply typed in the app is invisible to us, '
+              + 'so this errs high rather than low.'),
+            hero(count(result.stats.mine), 'assigned to you',
+              'Comments on our own posts that are yours to deal with, across every post below.'),
+            hero(count(result.stats.unassigned), 'on nobody',
+              'Still open and not on anybody in particular.'),
+          ]),
+
+          /*
+           * THE SAME TWO STRIPS AS EACH CARD, summed over every post. They are
+           * the same derivation served by the data layer, not a second count
+           * taken here, so the header and the cards under it cannot disagree.
+           */
+          card('Everything said under our posts',
+            'What the platform will not tell you: what the comments are, and how much of it is still ours.',
+            el('div', [
+              tallyStrip(result.stats, MOOD_TALLIES),
+              tallyStrip(result.stats, WORK_TALLIES),
+            ].filter(Boolean))),
+
+          card('Everything we published', 'Newest first. Open one to read what was said under it.',
+            el('div.grid-gallery', result.items.map(postTile))),
+        ]);
+      });
+    }
 
     function postTile(post) {
-      const open = () => void openPost(post.refId);
+      const open = () => openPost(post.refId);
       return el('div.gtile', [
         /* No corner label: `mediaTile` already prints the media type at top
          * left, and passing it again rendered "IMAGE" and "Image" on the
@@ -67,6 +114,8 @@ page(
           onclick: open,
         }),
         el('p.gtile-cap', post.caption),
+        tallyStrip(post.stats, MOOD_TALLIES),
+        tallyStrip(post.stats, WORK_TALLIES),
         post.latestComment
           ? el('p.gtile-cap', { style: 'padding-top:6px' }, [
               el('span.hint', 'latest: '),
@@ -84,8 +133,8 @@ page(
            * good one — an absent badge and "nothing left" are different
            * claims and the second is worth making. */
           post.unansweredComments ? null : badge('all answered', 'good'),
-          button('Open', open, 'quiet'),
         ]),
+        cardActions([button('Open', open, 'quiet')]),
       ].filter(Boolean));
     }
 
@@ -98,70 +147,133 @@ page(
      * comments their own scrolling column means a post with four hundred of
      * them is still usable, which a single stacked page is not.
      */
-    async function openPost(refId) {
-      const backdrop = el('div.postback');
-      const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
-      const onKey = (event) => { if (event.key === 'Escape') close(); };
-      document.addEventListener('keydown', onKey);
-      backdrop.onclick = (event) => { if (event.target === backdrop) close(); };
-
-      const shell = el('div.postwrap', el('div', { style: 'padding:24px' }, 'Opening…'));
-      backdrop.append(shell);
-      document.body.append(backdrop);
-
-      let result;
-      try {
-        result = await data.interactions.post(refId);
-      } catch (error) {
-        mount(shell, el('div', { style: 'padding:24px' },
-          note('bad', error.message || 'That post could not be opened.')));
-        return;
-      }
-
-      const { post, comments } = result;
-      mount(shell, [
-        el('div.postleft', [
-          mediaTile(post),
-          el('div.postmeta', [
-            el('p', post.caption),
-            cardFoot([
-              when(post.publishedAt),
-              el('span', `${compact(post.likeCount)} likes`),
-              el('span', `${compact(post.commentCount)} comments`),
-            ]),
-            post.permalink
-              ? el('a.btn-link', { href: post.permalink, target: '_blank', rel: 'noreferrer' },
-                  'See it on Instagram →')
-              : null,
-            post.momentRefId
-              ? el('a.btn-link', { href: `/app/moment.html?m=${post.momentRefId}`, style: 'display:block' },
-                  'Why this one spiked →')
-              : null,
-          ].filter(Boolean)),
-        ]),
-
-        el('div.postright', [
-          el('div.postright-head', [
-            `${count(comments.length)} ${comments.length === 1 ? 'comment' : 'comments'} we hold`,
-            el('button.x', { type: 'button', text: '✕', 'aria-label': 'Close', onclick: close }),
+    function openPost(refId) {
+      /*
+       * THE FILTERS LIVE WITH THE OPEN POST, not with the screen. Somebody
+       * narrowing to "complaints, nobody has them" under one post is asking
+       * about that post; carrying the chips over to the next one they open
+       * would quietly answer a question they did not ask, and most often
+       * answer it with an empty list.
+       */
+      const view = { filters: [], sort: 'newest' };
+      openDetail({
+        load: () => data.interactions.post(refId, { filters: view.filters, sort: view.sort }),
+        render: ({ post, comments, stats, hiddenByFilter }, close, reload) => [
+          el('div.postleft', [
+            mediaTile(post),
+            el('div.postmeta', [
+              el('p', post.caption),
+              cardFoot([
+                when(post.publishedAt),
+                el('span', `${compact(post.likeCount)} likes`),
+                el('span', `${compact(post.commentCount)} comments`),
+              ]),
+              post.permalink
+                ? el('a.btn-link', { href: post.permalink, target: '_blank', rel: 'noreferrer' },
+                    'See it on Instagram \u2192')
+                : null,
+              post.momentRefId
+                ? el('a.btn-link', { href: `/app/moment.html?m=${post.momentRefId}`, style: 'display:block' },
+                    'Why this one spiked \u2192')
+                : null,
+            ].filter(Boolean)),
           ]),
-          /*
-           * "WE HOLD", not "there are". The platform reports 612 on this post
-           * and we have five: the rest arrived before we were connected, and
-           * claiming otherwise would make the one number on this screen
-           * nobody can check also the one that is wrong.
-           */
-          comments.length
-            ? el('ul.comments', comments.map(commentRow))
-            : el('div', { style: 'padding:16px' },
-                note('info', 'Nothing has come in under this one since we were connected.')),
-        ]),
-      ]);
+
+          el('div.postright', [
+            /*
+             * "WE HOLD", not "there are". The platform reports 612 on this
+             * post and we have five: the rest arrived before we were
+             * connected, and claiming otherwise would make the one number on
+             * this screen nobody can check also the one that is wrong.
+             *
+             * The head counts everything we hold, not the filtered rows —
+             * what the chips left is said underneath them instead, where it
+             * reads as a consequence of the filter rather than as the truth
+             * about the post.
+             */
+            detailHead(`${count(stats.total)} ${stats.total === 1 ? 'comment' : 'comments'} we hold`, close),
+            el('div.postcontrols', [
+              tallyStrip(stats, MOOD_TALLIES),
+              tallyStrip(stats, WORK_TALLIES),
+              filterBar(filterSet.items, view.filters, stats, (next) => {
+                view.filters = next;
+                void reload();
+              }),
+              el('div.periods', SORTS.map(({ key, label }) => {
+                const node = el(`button${view.sort === key ? '.on' : ''}`, {
+                  type: 'button', text: label,
+                  'aria-pressed': view.sort === key ? 'true' : 'false',
+                });
+                node.onclick = () => { view.sort = key; void reload(); };
+                return node;
+              })),
+              hiddenByFilter
+                ? el('p.hint', { style: 'margin:0' },
+                    `${count(hiddenByFilter)} more under this post, hidden by the chips above.`)
+                : null,
+            ].filter(Boolean)),
+            comments.length
+              ? el('ul.comments', comments.map((comment) => commentRow(comment, reload)))
+              : el('div', { style: 'padding:16px' },
+                  note('info', view.filters.length
+                    ? 'Nothing under this post matches all of those at once.'
+                    : 'Nothing has come in under this one since we were connected.')),
+          ]),
+        ],
+      });
     }
 
-    function commentRow(comment) {
-      return el('li', [
+    /**
+     * ONE COMMENT, SHAPED THE WAY THE APP SHAPES IT — avatar, handle, the
+     * words, then the small print — because the person reading this is
+     * matching it against something they scrolled past on their phone.
+     *
+     * EVERYTHING WE ADD SITS BELOW THEIR WORDS: the reading, who has it, what
+     * can be done. Above the words is theirs; below it is ours.
+     */
+    /**
+     * THE REPLY OPENS UNDER THE COMMENT IT ANSWERS, and nowhere else.
+     *
+     * A single composer at the foot of the column would make somebody scroll
+     * back up to check which comment they were answering, and the reply would
+     * publish under whichever one the code happened to hold. Opening it in
+     * place keeps the words being answered on screen beside the words being
+     * written.
+     *
+     * IT TOGGLES. A second press closes it, because the commonest thing after
+     * opening a reply box by accident is wanting it gone.
+     */
+    function openReply(comment, reload) {
+      const row = document.querySelector(`[data-comment="${comment.refId}"]`);
+      if (!row) return;
+      const existing = row.querySelector('.composer');
+      if (existing) { existing.remove(); return; }
+      void data.interactions.replyTargets(comment.refId).then((reply) => {
+        const node = composer({
+          handles: reply.handles,
+          targets: reply.targets,
+          placeholder: `Reply to ${comment.handle}…`,
+          onSend: async ({ body, target, commentRefId }) => {
+            try {
+              await data.interactions.reply(comment.refId, { body, target, commentRefId });
+              toast('Published under their comment.');
+              await reload();
+              await draw();
+            } catch (error) {
+              toast(error.message, 'bad');
+            }
+          },
+        });
+        row.append(node);
+        node.querySelector('.composer-input')?.focus();
+      });
+    }
+
+    function commentRow(comment, reload) {
+      const mine = comment.assignedTo?.refId === me.employeeRefId;
+      return el(`li${mine ? '.mine' : ''}`, { 'data-comment': comment.refId }, [
         el('div.comment-head', [
+          el('span.gtile-av.sm', (comment.handle || '?').replace('@', '').slice(0, 2).toUpperCase()),
           el('strong', comment.handle),
           when(comment.at),
           comment.likeCount ? el('span', `${count(comment.likeCount)} likes`) : null,
@@ -169,14 +281,46 @@ page(
           comment.answered
             ? badge(comment.answeredBy ? `answered by ${comment.answeredBy}` : 'answered', 'good')
             : null,
+          /* The "yours" badge lives with the other state chips below, and the
+           * row's own tint is what makes it findable at a glance — saying it
+           * here as well printed it twice on the same comment. */
         ].filter(Boolean)),
         comment.withheld
           ? el('p.comment-body', el('span.hint', `Held back — ${comment.withheld}.`))
           : el('p.comment-body', comment.body),
-        !comment.answered && !comment.withheld
-          ? el('div', { style: 'margin-top:6px' },
-              button('Reply', () => toast('Not wired in the prototype.', 'warn'), 'quiet'))
-          : null,
+        readingBlock(comment, { compactLine: true }),
+        el('div.gtile-state', handledChips(comment, me.employeeRefId)),
+        reopenNote(comment),
+        /*
+         * A PUBLIC COMMENT IS A THREAD, AND THIS IS NOW ITS ONLY DOOR.
+         *
+         * Comment threads left the inbox when the inbox became strictly the
+         * page's DMs, which is right — a reply under a post is published
+         * where everybody can read it and a DM is not. But it left nine
+         * threads with no screen to reach them from, which is how a rule
+         * that is correct ships as a regression. The post they sit under is
+         * the honest home for them.
+         */
+        el('div', { style: 'margin-top:6px;display:flex;gap:8px;align-items:center' }, [
+          comment.conversationRefId
+            ? el('a.btn-link', { href: `/app/inbox.html?c=${comment.conversationRefId}` }, 'Open the thread →')
+            : null,
+          !comment.withheld && canReply
+            ? button(comment.answered ? 'Reply again' : 'Reply', () => openReply(comment, reload), 'quiet')
+            : null,
+          /*
+           * The same three acts as every other grid, from the same module.
+           * A comment handed to Sam here shows up on Sam's Workload row
+           * beside the threads and stories, because it is the same kind of
+           * claim on the same person's day.
+           */
+          ...handleActions(comment, {
+            people: people.items,
+            canAssign,
+            canHandle,
+            after: async () => { await reload(); await draw(); },
+          }),
+        ].filter(Boolean)),
       ].filter(Boolean));
     }
 

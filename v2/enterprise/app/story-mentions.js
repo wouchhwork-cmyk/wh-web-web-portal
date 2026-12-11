@@ -30,26 +30,60 @@
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
-import { el, mount, card, count, loading, badge, note, hours, button, toast } from '/shared/ui.js';
-import { mediaTile, authorHead, cardFoot, when } from '/shared/gallery.js';
+import {
+  el, mount, card, count, loading, badge, note, hours, button, toast,
+} from '/shared/ui.js';
+import {
+  mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, threadMessage, readingBlock,
+  filterBar, handledChips, reopenNote, handleActions, composer,
+} from '/shared/gallery.js';
 
 page(
   { portal: 'enterprise', title: 'Story mentions', subtitle: 'Who put you on their story.' },
-  async ({ host }) => {
-    const view = { includeExpired: true };
+  async ({ host, me }) => {
+    const view = { includeExpired: true, filters: [] };
+    const [people, filterSet] = await Promise.all([
+      data.team.employees({}), data.interactions.filters(),
+    ]);
+    const canAssign = me.permissions.includes('conversations.assign');
+    /* Replying is a write and so is closing. A role granted `conversations.view`
+     * alone is here to read, and must not be shown controls that change what
+     * everybody else on the account sees. */
+    const canReply = me.permissions.includes('conversations.reply');
+    const canHandle = canReply || canAssign;
+    const filters = el('div');
     const body = el('div');
-    mount(host, body);
+    mount(host, [filters, body]);
     await draw();
 
+    function drawFilters(counts) {
+      mount(filters, filterBar(filterSet.items, view.filters, counts, (next) => {
+        view.filters = next;
+        void draw();
+      }));
+    }
+
     async function draw() {
-      await loading(body, () => data.interactions.storyMentions({ includeExpired: view.includeExpired }),
+      await loading(body, () => data.interactions.storyMentions({
+        includeExpired: view.includeExpired, filters: view.filters,
+      }),
         (result) => {
+          drawFilters(result.counts);
           mount(body, [
+            /*
+             * EVERY NUMBER HERE COMES FROM `counts`, which describes the whole
+             * window rather than the rows the chips left on screen. Counting
+             * the visible rows instead would make each tile fall to match
+             * whatever was just filtered — a headline that agrees with the
+             * filter is a headline that tells you nothing.
+             */
             el('div.heroes', [
               hero(count(result.liveCount), 'up right now',
                 `A story lives ${hours(result.windowHours)}. These are the ones still on somebody's profile.`),
-              hero(count(result.items.filter((m) => !m.replied && !m.expired).length), 'not answered yet',
-                'Somebody put you in front of their followers and heard nothing back.'),
+              hero(count(result.counts.open), 'still open',
+                'Nobody has finished with these, whether or not the story itself has gone.'),
+              hero(count(result.counts.unassigned), 'nobody has it',
+                'Open, and not on anybody in particular. This is the number that turns into a complaint.'),
               hero(count(result.expiredCount), 'gone from Instagram',
                 'Expired, and still here — we keep our own copy and can re-sign the link to it.'),
             ]),
@@ -59,8 +93,10 @@ page(
               'Newest first. Everything here was posted by somebody else, about you.',
               result.items.length
                 ? el('div.grid-gallery', result.items.map(tile))
-                : note('info', 'Nobody has mentioned you in a story today. '
-                    + 'They arrive here the moment somebody does.'),
+                : note('info', view.filters.length
+                    ? 'Nothing matches all of those at once. Take one of the chips off.'
+                    : 'Nobody has mentioned you in a story today. '
+                      + 'They arrive here the moment somebody does.'),
             ),
           ]);
         });
@@ -70,8 +106,13 @@ page(
       const left = item.expired ? null : msLeft(item.expiresAt);
       return el(`div.gtile${item.expired ? '.gone' : ''}`, [
         authorHead(item),
-        mediaTile(item, { label: item.expired ? 'our copy' : left }),
+        mediaTile(item, {
+          label: item.expired ? 'our copy' : left,
+          onclick: () => open(item.refId),
+        }),
         item.caption ? el('p.gtile-cap', `“${item.caption}”`) : null,
+        readingBlock(item, { compactLine: true }),
+        el('div.gtile-state', handledChips(item, me.employeeRefId)),
         cardFoot([
           when(item.at),
           /*
@@ -80,19 +121,119 @@ page(
            * this any more and we can.
            */
           item.expired ? badge('gone from Instagram · we kept it', 'info') : null,
-          item.replied ? badge('answered', 'good') : null,
+          /* `handledChips` above already says this; it was printed twice. */
           item.actuallyVideo ? el('span.hint', 'video') : null,
-          item.conversationRefId
-            ? el('a.btn-link', { href: `/app/inbox.html?c=${item.conversationRefId}` }, 'Open the thread →')
-            : /*
-               * A STORY MENTION ALWAYS HAS A THREAD BEHIND IT, because that is
-               * how it reached us — it arrives as a message, not as a feed
-               * event. Where the fixture has no ref it is a mention we saw but
-               * never opened, and the verb is to start one.
-               */
-              button('Reply to them', () => toast('Not wired in the prototype.', 'warn'), 'quiet'),
+        ]),
+        cardActions([
+          button('Open', () => open(item.refId), 'quiet'),
+          ...handleActions(item, { people: people.items, canAssign, canHandle, after: draw }),
         ]),
       ].filter(Boolean));
+    }
+
+    /**
+     * One story, opened: the media on the left, the DM it arrived in on the
+     * right.
+     *
+     * THE RIGHT-HAND COLUMN IS THE DM THREAD, not a summary of it, because a
+     * story mention IS a direct message — the story owner is the sender. So
+     * opening one lands in the same conversation the inbox would show, with
+     * the story sitting inside it where Instagram puts it: a thumbnail under
+     * the words "mentioned you in a story".
+     *
+     * That shape is deliberate. Somebody checking this against their phone is
+     * looking for the thing they half-remember seeing, and a line of text
+     * reading "[story mention]" makes them do the matching in their head.
+     */
+    function open(refId) {
+      openDetail({
+        load: async () => {
+          const [detail, reply] = await Promise.all([
+            data.interactions.storyMention(refId),
+            data.interactions.replyTargets(refId),
+          ]);
+          return { ...detail, reply };
+        },
+        render: ({ story, conversation, messages, reply }, close, reload) => [
+          /* `.tall` because a story is portrait. The shared shell is built
+           * for a feed post and crops to 4:3, which is the wrong shape for
+           * the one kind of media that is never that shape. */
+          el('div.postleft.tall', [
+            mediaTile(story, { label: story.expired ? 'our copy' : msLeft(story.expiresAt) }),
+            el('div.postmeta', [
+              authorHead(story),
+              el('p', story.caption ? `“${story.caption}”` : el('span.hint', 'No text on the story.')),
+              readingBlock(story),
+              el('div.gtile-state', handledChips(story, me.employeeRefId)),
+              reopenNote(story),
+              cardFoot([
+                when(story.at),
+                story.expired ? badge('gone from Instagram · we kept it', 'info') : null,
+                story.actuallyVideo ? el('span.hint', 'video') : null,
+              ]),
+              story.expired
+                ? note('info', 'The story itself has expired, so nobody can see it on Instagram any '
+                    + 'more — including the person who posted it. This is our copy, and the link to '
+                    + 'the media is re-signed on demand.')
+                : null,
+            ].filter(Boolean)),
+          ]),
+
+          el('div.postright', [
+            detailHead(story.replied ? 'The conversation' : 'The conversation · not answered', close),
+            messages.length
+              ? el('div', { style: 'overflow:auto' },
+                  /* The story rides on the message it arrived in — the first
+                   * inbound one — rather than being drawn separately above
+                   * the thread, because that is where the platform puts it. */
+                  messages.map((m, i) => threadMessage(m, {
+                    story: i === messages.findIndex((x) => x.direction === 'inbound') ? story : null,
+                  })))
+              : el('div', { style: 'padding:16px' },
+                  note('info', 'We have the mention but not the thread it arrived in — nothing was '
+                    + 'said either way after it.')),
+            story.conversationRefId
+              ? el('div', { style: 'padding:12px 16px;border-top:1px solid var(--line)' },
+                  el('a.btn-link', { href: `/app/inbox.html?c=${story.conversationRefId}` },
+                    'Open it in the inbox →'))
+              : null,
+            /*
+             * THE REPLY GOES INTO THE THREAD, not next to it. A story mention
+             * arrives as a direct message, so the only thing that can be sent
+             * back is a direct message — the composer sits at the foot of the
+             * conversation exactly as it does in the inbox, because it is the
+             * same conversation.
+             *
+             * WHEN THE WINDOW HAS CLOSED THE BOX IS NOT SHOWN. The reason is
+             * said instead. A composer that accepts a reply the platform will
+             * refuse is worse than no composer.
+             */
+            !canReply
+              ? el('div', { style: 'padding:12px 16px' }, note('info',
+                  'You can read this thread but not reply in it. Somebody with the reply '
+                  + 'permission has to send it.'))
+              : conversation && conversation.canReply === false
+              ? el('div', { style: 'padding:12px 16px' }, note('warn',
+                  'The reply window on this thread has closed, so a direct message cannot be sent. '
+                  + 'The story and everything said in the thread stay here.'))
+              : composer({
+                  handles: reply.handles,
+                  targets: reply.targets,
+                  placeholder: 'Reply in the DM…',
+                  onSend: async ({ body, target, commentRefId }) => {
+                    try {
+                      await data.interactions.reply(story.refId, { body, target, commentRefId });
+                      toast('Sent.');
+                      await reload();
+                      await draw();
+                    } catch (error) {
+                      toast(error.message, 'bad');
+                    }
+                  },
+                }),
+          ].filter(Boolean)),
+        ],
+      });
     }
 
     function msLeft(at) {

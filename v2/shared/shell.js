@@ -17,7 +17,7 @@
 
 import { el, mount, badge, when } from './ui.js';
 import { data, usingFixtures } from './data/index.js';
-import { fixtureChip } from './asrole.js';
+import { fixtureChip, narrow } from './asrole.js';
 
 /**
  * need: a permission code, an array (any of), or null for "always".
@@ -329,7 +329,17 @@ export function renderShell({ portal, me, title, subtitle, actions, notices = fa
   document.title = `${title} · ${portal === 'staff' ? 'Platform' : me?.enterprise?.name || 'Portal'}`;
 
   const items = (portal === 'staff' ? STAFF_NAV : ENTERPRISE_NAV).filter((i) => allowed(i, me));
-  const here = location.pathname.split('/').pop();
+  /*
+   * THE WHOLE PATH, NOT THE FILE NAME.
+   *
+   * This compared file names with `endsWith`, which held until two screens
+   * were named so that one ending contained the other: on /app/mentions.html,
+   * "app/story-mentions.html".endsWith("mentions.html") is true, so Story
+   * mentions lit up as the current page alongside Mentions. Two highlighted
+   * rows is a nav that cannot be trusted to say where you are, and it would
+   * come back the moment anybody adds "our-posts.html" beside "posts.html".
+   */
+  const here = location.pathname;
 
   /* The rule marks where the work stops and the housekeeping starts. Drawn
    * only when something is above AND below it, so a cut-down permission set
@@ -350,7 +360,7 @@ export function renderShell({ portal, me, title, subtitle, actions, notices = fa
       el('a', {
         href: `/${item.href}`,
         text: item.text,
-        'aria-current': item.href.endsWith(here) ? 'page' : null,
+        'aria-current': `/${item.href}` === here ? 'page' : null,
       }),
     ].filter(Boolean);
   }));
@@ -444,7 +454,21 @@ export function requireSignIn(session) {
     location.replace(`${SIGN_IN[session.portal]}?next=${encodeURIComponent(location.pathname)}`);
     return null;
   }
-  return current.me;
+  /*
+   * NARROWED HERE, ONCE, FOR EVERY SCREEN.
+   *
+   * `data.me()` already applied the "view as" narrowing, but most screens
+   * never call it — they take `me` from the page context, which is this. So
+   * the harness was narrowing one copy of the permission list while every
+   * screen read the other, and a role with no write permissions was still
+   * shown every button. The whole point of the harness is to find exactly
+   * that fault, so it had to be the thing it could not see.
+   *
+   * STILL NOT A SECURITY BOUNDARY, and nothing here pretends otherwise: the
+   * real API decides the same question again, server-side, on every request.
+   * This only stops the screen from offering what the server would refuse.
+   */
+  return { ...current.me, permissions: narrow(current.me.permissions || []) };
 }
 
 /** A small key/value block — used by nearly every detail screen. */
