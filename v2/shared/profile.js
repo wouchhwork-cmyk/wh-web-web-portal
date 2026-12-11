@@ -26,38 +26,108 @@ export function renderProfile(portal) {
   page({ portal, title: 'Profile', subtitle: 'The account you are signed in with.' },
     async ({ host, me }) => {
       const person = me?.person || {};
+      const isStaff = me?.actorKind === 'staff';
 
-      mount(host, [
-        card('You', null, facts([
-          ['Name', person.name || '—'],
-          ['Email', person.email || '—'],
-          [portal === 'staff' ? 'Console' : 'Business', me?.enterprise?.name || (portal === 'staff' ? 'Platform' : '—')],
-          ['Signed in as', badge(me?.actorKind === 'staff' ? 'platform staff' : 'employee',
-            me?.actorKind === 'staff' ? 'warn' : 'info')],
-          /*
-           * Shown only when true. "Impersonated: no" on every screen trains
-           * people to skip the line, and then the one time it says yes it
-           * reads exactly like all the others.
-           */
-          me?.isImpersonated ? ['Impersonation', badge('active', 'bad')] : null,
-        ])),
+      /*
+       * YOUR ROLE, NOT YOUR ACTOR KIND.
+       *
+       * This row used to read "Signed in as: employee", which answers a
+       * question nobody opens their own profile to ask. `actorKind` separates
+       * a colleague from platform staff — a distinction that matters to the
+       * code on every request and to the reader almost never, because
+       * somebody in the enterprise portal already knows they are not us.
+       *
+       * The question they actually came with is "what am I here" — Owner,
+       * Analyst, whatever somebody made them — and that was the one fact
+       * about themselves the screen declined to state, while linking to a
+       * second page to find it out.
+       *
+       * Staff keep the badge, because on that console "platform staff" IS
+       * the answer and there are no roles to name.
+       */
+      await loading(host, async () => (isStaff ? [] : data.team.myRoles().catch(() => null)), (roles) => {
+        mount(host, [
+          card('You', null, facts([
+            ['Name', person.name || '—'],
+            ['Email', person.email || '—'],
+            [portal === 'staff' ? 'Console' : 'Business', me?.enterprise?.name || (portal === 'staff' ? 'Platform' : '—')],
+            isStaff
+              ? ['Signed in as', badge('platform staff', 'warn')]
+              : [roles && roles.length === 1 ? 'Your role' : 'Your roles', roleCell(roles, me)],
+            /*
+             * Shown only when true. "Impersonated: no" on every screen trains
+             * people to skip the line, and then the one time it says yes it
+             * reads exactly like all the others.
+             */
+            me?.isImpersonated ? ['Impersonation', badge('active', 'bad')] : null,
+          ])),
 
-        card(
-          'Changing any of this',
-          null,
-          el('div', [
-            el('p', portal === 'staff'
-              ? 'Your name and address belong to your identity, not to this console. Another platform admin changes them on the Staff screen.'
-              : 'Your name and address belong to your identity. An owner or anybody with team permissions changes them on the Team screen.'),
-            el('p', [
-              'What you are allowed to do is set by your roles — ',
-              el('a', { href: '/app/permissions.html', text: 'see what you hold' }),
-              '.',
+          card(
+            'Changing any of this',
+            null,
+            el('div', [
+              el('p', portal === 'staff'
+                ? 'Your name and address belong to your identity, not to this console. Another platform admin changes them on the Staff screen.'
+                : 'Your name and address belong to your identity. An owner or anybody with team permissions changes them on the Team screen.'),
+              el('p', [
+                'What you are allowed to do is set by your roles — ',
+                el('a', { href: '/app/permissions.html', text: 'see what you hold' }),
+                '.',
+              ]),
             ]),
-          ]),
-        ),
-      ]);
+          ),
+        ]);
+      });
     });
+}
+
+/**
+ * The roles somebody holds, named, with what each is for.
+ *
+ * THREE STATES, AND THE THIRD IS NOT AN ERROR. A person can hold several
+ * roles, exactly one, or none at all — and none is an ordinary thing on the
+ * day somebody is invited and nobody has decided what they are yet. Printing
+ * nothing there would read as a screen that failed to load; saying so, with
+ * who to ask, is the whole value of the row.
+ *
+ * `null` is the fourth case and means the lookup itself failed. It falls back
+ * to the names carried on `me`, which every session has, so a dead request
+ * costs the descriptions rather than the answer.
+ */
+function roleCell(roles, me) {
+  const fallback = (me?.enterprise?.roles ?? []).map((name) => ({ name, description: null, permissions: null }));
+  const held = roles ?? fallback;
+
+  if (!held.length) {
+    return el('span', [
+      badge('no role yet', 'warn'),
+      el('span.hint', { style: 'display:block;margin-top:4px' },
+        'You can sign in, and that is all until somebody gives you a role. An owner does it on the Team screen.'),
+    ]);
+  }
+
+  const counted = held.filter((r) => Array.isArray(r.permissions));
+  /* Counted across the roles rather than added up, because two roles that
+   * both grant `conversations.view` grant it once. Summing would report more
+   * power than the person actually has. */
+  const total = new Set(counted.flatMap((r) => r.permissions)).size;
+
+  /* Each description is a sentence fragment written for a list ("Everything",
+   * "Reads and replies"), so they are joined as a list and punctuated here
+   * rather than run together — the first draft rendered "Everything 15
+   * permissions between them." */
+  const described = held.map((r) => r.description).filter(Boolean);
+  const sentence = [
+    described.length ? `${described.join('. ')}.` : '',
+    counted.length
+      ? `${total} ${total === 1 ? 'permission' : 'permissions'}${held.length > 1 ? ' between them' : ''}.`
+      : '',
+  ].filter(Boolean).join(' ');
+
+  return el('span', [
+    el('span', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, held.map((r) => badge(r.name, 'info'))),
+    sentence ? el('span.hint', { style: 'display:block;margin-top:6px' }, sentence) : null,
+  ].filter(Boolean));
 }
 
 export function renderPermissions(portal) {
