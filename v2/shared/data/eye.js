@@ -2131,6 +2131,182 @@ export const ACCOUNT = {
  * people talk about, and what did they say". The second half of that is the
  * thing only we can answer, because we read the comments.
  */
+/* ══════════════════════════════════════════════════════════════════════════
+ * INTERACTIONS — everything said about you, not only what was said to you.
+ *
+ * The inbox answers "who is talking TO us". These answer "who is talking
+ * ABOUT us", which is a different question with a different shape: there is
+ * often nothing to reply to, the thing is public, and most of it expires.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * WHAT WE CAN ACTUALLY HAVE, WHICH IS LESS THAN THE OBVIOUS DESIGN WANTS.
+ *
+ * A mention gives us the author's id, username and profile picture, the
+ * media, and a timestamp. It does NOT give us their follower count, their
+ * following count, or whether their account is private: those come from
+ * `business_discovery`, which the Graph API refuses with `(#10)` until App
+ * Review grants it. So none of those appear here. They are not rendered as
+ * blanks or dashes either — an empty field is a promise that the number
+ * exists and we mislaid it.
+ *
+ * Follower counts DO appear against people already in the audience, because
+ * those are people we have a relationship with rather than strangers who
+ * tagged us once. Where we have it, it is shown; where we do not, the card
+ * simply does not have that line.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * THE STORY CLOCK, WHICH CUTS BOTH WAYS AND IS A FEATURE.
+ *
+ * A story is gone from Instagram twenty-four hours after it is posted, and
+ * the permalink dies with it. Our copy does not: `GET /{mid}?fields=story`
+ * re-issues a freshly signed CDN link on demand, so the media stays viewable
+ * long after the story itself has expired.
+ *
+ * That is worth saying on the card rather than hiding, because it is the one
+ * thing this product does that the Instagram app cannot: somebody who posted
+ * about you yesterday is unreachable and unseeable by the account itself, and
+ * still here. `expired: true` is therefore not an error state and must never
+ * be greyed out like one.
+ */
+export const STORY_MENTIONS = [
+  {
+    refId: 'stm-0001', conversationRefId: 'cnv-0109', customerRefId: 'cus-0103',
+    handle: '@slowbrewdaily', displayName: 'Slow Brew Daily', followerCount: 184_000,
+    mediaKind: 'image', at: ago(44), expiresAt: ago(-60 * 23),
+    caption: 'the compostable liner actually works', replied: true, mood: 'happy',
+  },
+  {
+    refId: 'stm-0002', conversationRefId: null, customerRefId: null,
+    handle: '@thebeanjournal', displayName: 'The Bean Journal', followerCount: null,
+    mediaKind: 'image', at: ago(130), expiresAt: ago(-60 * 20),
+    caption: null, replied: false, mood: 'unclear',
+  },
+  {
+    /* A video stored as an image. Known, unfixed, and written down here so
+     * the screen is built against the data we have rather than the data the
+     * field name claims: the CDN serves video/mp4 and the front end only
+     * renders it because it retries a failed image as a <video>. */
+    refId: 'stm-0003', conversationRefId: null, customerRefId: 'cus-0108',
+    handle: '@aisha.noor', displayName: 'Aisha Noor', followerCount: 3_100,
+    mediaKind: 'image', actuallyVideo: true, at: ago(260), expiresAt: ago(-60 * 19),
+    caption: 'bristol roast, third bag this month', replied: false, mood: 'happy',
+  },
+  {
+    refId: 'stm-0004', conversationRefId: null, customerRefId: null,
+    handle: '@cliftonlarder', displayName: 'Clifton Larder', followerCount: null,
+    mediaKind: 'image', at: ago(420), expiresAt: ago(-60 * 17),
+    caption: 'new on the shelf', replied: false, mood: 'neutral',
+  },
+  {
+    refId: 'stm-0005', conversationRefId: null, customerRefId: 'cus-0109',
+    handle: '@benj_makes', displayName: 'Ben J', followerCount: 2_400,
+    mediaKind: 'image', at: ago(700), expiresAt: ago(-60 * 12),
+    caption: null, replied: true, mood: 'happy',
+  },
+  {
+    refId: 'stm-0006', conversationRefId: null, customerRefId: null,
+    handle: '@morning.pours', displayName: 'Morning Pours', followerCount: null,
+    mediaKind: 'image', at: ago(1180), expiresAt: ago(-60 * 4),
+    caption: 'sunday setup', replied: false, mood: 'happy',
+  },
+  {
+    /* Past twenty-four hours: gone from Instagram, still here. The case the
+     * screen exists to make. */
+    refId: 'stm-0007', conversationRefId: null, customerRefId: 'cus-0110',
+    handle: '@h_okonjo', displayName: 'Hana Okonjo', followerCount: 9_200,
+    mediaKind: 'image', at: ago(1600), expiresAt: ago(160), expired: true,
+    caption: 'the box does not fit my letterbox', replied: false, mood: 'unhappy',
+  },
+  {
+    refId: 'stm-0008', conversationRefId: null, customerRefId: null,
+    handle: '@tour_dates_uk', displayName: 'Tour Dates UK', followerCount: null,
+    mediaKind: 'image', at: ago(1900), expiresAt: ago(460), expired: true,
+    caption: 'wrong tag, different brew & bloom', replied: false, mood: 'unclear',
+  },
+];
+
+/**
+ * Mentions that are not stories: a tag in somebody's own post, or in a
+ * comment under one. These do not expire, and roughly half are not addressed
+ * to us at all — being talked about is not being talked to.
+ */
+export const MENTIONS = [
+  {
+    refId: 'mnt-0001', kind: 'post', conversationRefId: 'cnv-0121', customerRefId: 'cus-0109',
+    handle: '@benj_makes', displayName: 'Ben J', followerCount: 2_400,
+    at: ago(260), likeCount: 312, commentCount: 18, ours: false,
+    caption: 'genuinely the only compostable liner i have used that composts',
+    permalink: null, mood: 'happy', replied: false,
+  },
+  {
+    refId: 'mnt-0002', kind: 'comment', conversationRefId: 'cnv-0124', customerRefId: 'cus-0117',
+    handle: '@tour_dates_uk', displayName: 'Tour Dates UK', followerCount: null,
+    at: ago(700), likeCount: 4, commentCount: 0, ours: false,
+    caption: 'brew & bloom are playing the Fleece on the 14th',
+    permalink: null, mood: 'unclear', replied: false,
+  },
+  {
+    refId: 'mnt-0003', kind: 'post', conversationRefId: null, customerRefId: null,
+    handle: '@thecoffeearchive', displayName: 'The Coffee Archive', followerCount: 2_100_000,
+    at: days(2), likeCount: 9_840, commentCount: 221, ours: false,
+    caption: 'six roasters we are watching this spring',
+    permalink: null, mood: 'happy', replied: false,
+  },
+  {
+    refId: 'mnt-0004', kind: 'comment', conversationRefId: 'cnv-0115', customerRefId: 'cus-0103',
+    handle: '@slowbrewdaily', displayName: 'Slow Brew Daily', followerCount: 184_000,
+    at: ago(210), likeCount: 41, commentCount: 3, ours: true,
+    caption: 'what time do you open on the 26th?',
+    permalink: 'https://instagram.com/p/example1', mood: 'neutral', replied: false,
+  },
+  {
+    refId: 'mnt-0005', kind: 'post', conversationRefId: null, customerRefId: null,
+    handle: '@bristolfoodscene', displayName: 'Bristol Food Scene', followerCount: null,
+    at: days(3), likeCount: 1_420, commentCount: 64, ours: false,
+    caption: 'where to get a decent flat white before 8am',
+    permalink: null, mood: 'happy', replied: false,
+  },
+  {
+    refId: 'mnt-0006', kind: 'comment', conversationRefId: null, customerRefId: null,
+    handle: '@greenwash_watch_', displayName: null, followerCount: null,
+    at: days(2), likeCount: 0, commentCount: 0, ours: true,
+    caption: null, withheld: 'abusive language',
+    permalink: 'https://instagram.com/p/example2', mood: 'unhappy', replied: false,
+  },
+];
+
+/**
+ * Comments under our own posts, newest first.
+ *
+ * `answered` is observed — it means a reply went out through this product and
+ * has a name against it. A reply typed in the Instagram app is invisible to
+ * us and must not be counted, which is why the number here will sometimes be
+ * lower than what the account can see in the app.
+ */
+export const POST_COMMENTS = {
+  'pst-0001': [
+    { refId: 'cmt-1001', handle: '@benj_makes', at: ago(40), likeCount: 12, body: 'the liner actually composts. tested it. unreal.', mood: 'happy', answered: false },
+    { refId: 'cmt-1002', handle: '@h_okonjo', at: ago(520), likeCount: 31, body: 'lovely box but it does not fit my letterbox any more', mood: 'unhappy', answered: false },
+    { refId: 'cmt-1003', handle: '@dani.l', at: ago(640), likeCount: 2, body: 'is the liner nut free? severe allergy here', mood: 'neutral', answered: true, answeredBy: 'Jo Mara' },
+    { refId: 'cmt-1004', handle: '@morningritual', at: ago(900), likeCount: 88, body: 'who designed this, genuinely beautiful', mood: 'happy', answered: true, answeredBy: 'Alex Mehta' },
+    { refId: 'cmt-1005', handle: '@kettle.and.co', at: days(1), likeCount: 5, body: 'do you do this for wholesale orders too?', mood: 'neutral', answered: false },
+  ],
+  'pst-0002': [
+    { refId: 'cmt-2001', handle: '@real_truth_2026', at: days(2), likeCount: 0, body: null, withheld: 'coordinated, same wording as six others', mood: 'unhappy', answered: false },
+    { refId: 'cmt-2002', handle: '@greenwash_watch_', at: days(2), likeCount: 0, body: null, withheld: 'abusive language', mood: 'unhappy', answered: false },
+    { refId: 'cmt-2003', handle: '@thebeanjournal', at: days(2), likeCount: 44, body: 'appreciate that you published the whole thing rather than a summary', mood: 'happy', answered: true, answeredBy: 'Alex Mehta' },
+  ],
+  'pst-0003': [
+    { refId: 'cmt-3001', handle: '@aisha.noor', at: ago(130), likeCount: 19, body: 'third bag this month. the Bristol roast is unreal', mood: 'happy', answered: false },
+    { refId: 'cmt-3002', handle: '@slowbrewdaily', at: ago(210), likeCount: 7, body: 'what time do you open on the 26th?', mood: 'neutral', answered: false },
+    { refId: 'cmt-3003', handle: '@cliftonlarder', at: ago(2100), likeCount: 3, body: 'any chance of stocking you in Clifton?', mood: 'neutral', answered: false },
+  ],
+  'pst-0004': [
+    { refId: 'cmt-4001', handle: '@priyacooks', at: ago(410), likeCount: 61, body: 'oat, and i will not be taking questions', mood: 'happy', answered: false },
+    { refId: 'cmt-4002', handle: '@m.castellano', at: ago(1100), likeCount: 8, body: 'neither. straight espresso or nothing.', mood: 'neutral', answered: false },
+  ],
+};
+
 export const POSTS = [
   {
     refId: 'pst-0001', mediaType: 'carousel', permalink: 'https://instagram.com/p/example1',

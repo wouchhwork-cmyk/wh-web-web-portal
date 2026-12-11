@@ -306,6 +306,52 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
  * a portal quietly showing two thirds of itself looks broken, not restricted. */
 .fixture-flag.viewing { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 
+/* --- the interactions gallery ---------------------------------------------
+   The one place this product borrows the platform's shape: somebody checking
+   what was said about them is matching it against what they half-remember
+   seeing in the app, and a table of captions makes them do that in their
+   head. See shared/gallery.js. */
+.grid-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--gap); }
+.gtile { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; display: flex; flex-direction: column; }
+.gtile.gone { border-style: dashed; }
+.gtile-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+.gtile-av { width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #33415580; flex: none; }
+.gtile-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.gtile-who strong { font-size: 13px; }
+.gtile-who .hint { font-size: 11px; }
+.gtile-head .badge { margin-left: auto; }
+.gtile-media { position: relative; aspect-ratio: 1; display: block; }
+.gtile-media[role='button'] { cursor: pointer; }
+.gtile-media[role='button']:hover { filter: brightness(0.96); }
+.gtile-kind {
+  position: absolute; left: 8px; top: 8px; background: rgba(15, 23, 42, 0.55); color: #fff;
+  border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.gtile-badge { position: absolute; right: 8px; top: 8px; background: var(--surface); color: var(--ink-soft); border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 600; }
+.gtile-cap { margin: 0; padding: 10px 12px 0; font-size: 13px; color: var(--ink-soft); }
+.gtile-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; margin-top: auto; font-size: 12px; color: var(--ink-faint); }
+
+/* --- one post, opened --------------------------------------------------- */
+.postback { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, #0b1220 55%, transparent); display: grid; place-items: center; padding: 18px; }
+.postwrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); width: min(1000px, 100%); max-height: 86vh; background: var(--surface); border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
+.postleft { padding: 0; border-right: 1px solid var(--line); overflow: auto; }
+.postleft .gtile-media { aspect-ratio: 4 / 3; }
+.postmeta { padding: 14px 16px; }
+.postmeta p { margin: 0 0 10px; font-size: 14px; }
+.postright { display: flex; flex-direction: column; min-height: 0; }
+.postright-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.postright-head .x { margin-left: auto; background: none; border: 0; color: var(--ink-faint); cursor: pointer; font-size: 14px; padding: 2px 6px; }
+.comments { list-style: none; margin: 0; padding: 4px 0; overflow: auto; }
+.comments li { padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.comments li:last-child { border-bottom: 0; }
+.comment-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-faint); }
+.comment-head strong { font-size: 13px; color: var(--ink); }
+.comment-body { margin: 4px 0 0; font-size: 13px; }
+@media (max-width: 860px) {
+  .postwrap { grid-template-columns: 1fr; }
+  .postleft { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+
 /* A row's mix of lanes, so a volume column cannot make the person on the
    hard queue look like the slow one. */
 .lanebar { display: flex; height: 8px; width: 100%; min-width: 90px; border-radius: 999px; overflow: hidden; background: var(--bg); }

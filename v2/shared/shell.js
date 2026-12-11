@@ -44,19 +44,29 @@ import { fixtureChip } from './asrole.js';
  * Everything below People is housekeeping and sits below a rule.
  */
 /**
- * The enterprise nav, in three groups.
+ * The enterprise nav, in four groups.
  *
- * THE GROUPS ARE THE PRODUCT ARGUMENT, not tidying. Thirteen flat links is a
+ * THE GROUPS ARE THE PRODUCT ARGUMENT, not tidying. Sixteen flat links is a
  * list somebody scans once and then navigates by muscle memory, which means
- * the screens at the bottom are never found. Three headings say what kind of
+ * the screens at the bottom are never found. Four headings say what kind of
  * question each screen answers:
  *
- *   WORK      something is waiting for you. Changes hourly. Every row is a
- *             door, and the person who lives here opens the tab six times a
- *             day.
- *   MEASURE   nothing here needs you today. Changes weekly, compares
- *             periods, and exists to be shown to somebody else.
- *   SET UP    you touch it twice a year and need to find it instantly.
+ *   WORK          something is waiting for you. Changes hourly. Every row is
+ *                 a door, and the person who lives here opens the tab six
+ *                 times a day.
+ *   INTERACTIONS  the raw material, as it arrived. Everything said to us and
+ *                 about us, in the shape it was said in.
+ *   MEASURE       nothing here needs you today. Changes weekly, compares
+ *                 periods, and exists to be shown to somebody else.
+ *   SET UP        you touch it twice a year and need to find it instantly.
+ *
+ * INBOX MOVED OUT OF WORK AND INTO INTERACTIONS, which looks like a demotion
+ * and is not. Work is the product's opinion about what matters — a briefing,
+ * ranked signals, offers by value. Interactions is the evidence underneath
+ * it, unranked and unjudged: every story, every mention, every comment, in
+ * the order it happened. The inbox was always the second kind of screen, and
+ * sitting it beside Today implied the two were alternatives when one is the
+ * argument and the other is the source.
  *
  * Today and Dashboard being in different groups is the whole point: they are
  * not duplicates, they have different readers and different clocks. Putting a
@@ -66,9 +76,13 @@ import { fixtureChip } from './asrole.js';
 export const ENTERPRISE_NAV = [
   { href: 'app/today.html', text: 'Today', need: null, feature: null, group: 'Work' },
   { href: 'app/signals.html', text: 'Signals', need: 'conversations.view', feature: null, group: 'Work' },
-  { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox', group: 'Work' },
   { href: 'app/partnerships.html', text: 'Partnerships', need: 'conversations.view', feature: 'partnerships', group: 'Work' },
   { href: 'app/people.html', text: 'People', need: 'customers.view', feature: null, group: 'Work' },
+
+  { href: 'app/story-mentions.html', text: 'Story mentions', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
+  { href: 'app/mentions.html', text: 'Mentions', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
+  { href: 'app/posts.html', text: 'Our posts', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
+  { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
 
   { href: 'app/dashboard.html', text: 'Dashboard', need: 'conversations.view', feature: null, group: 'Measure' },
   { href: 'app/workload.html', text: 'Workload', need: 'employees.view', feature: 'employees', group: 'Measure' },

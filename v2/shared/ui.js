@@ -73,7 +73,18 @@ export function when(value) {
   if (minutes < 60) return `${minutes}m ago`;
   if (minutes < 60 * 24) return `${Math.round(minutes / 60)}h ago`;
   if (minutes < 60 * 24 * 7) return `${Math.round(minutes / 1440)}d ago`;
-  return at.toLocaleDateString();
+  /*
+   * NAMED MONTH, NEVER 04/12/2026.
+   *
+   * `toLocaleDateString()` reads day-first or month-first depending on the
+   * browser's locale, and the two are indistinguishable for the first twelve
+   * days of any month. This product prints dates on an append-only activity
+   * log and against published posts — the two places where being wrong about
+   * which day something happened is the whole cost — and it printed them in
+   * the one format that cannot be read without knowing where the reader is
+   * sitting. Four digits of year, because a log outlives its decade.
+   */
+  return at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function stamp(value) {

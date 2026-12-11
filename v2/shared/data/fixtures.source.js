@@ -1206,6 +1206,84 @@ export const source = {
     },
   },
 
+  /**
+   * INTERACTIONS — what was said ABOUT us, as opposed to TO us.
+   *
+   * Three reads and no writes. Everything actionable on these screens hands
+   * off to the inbox, because a reply belongs on a thread with a name against
+   * it and not in a gallery.
+   */
+  interactions: {
+    /**
+     * Story mentions.
+     *
+     * Default is the last 24 hours — the window a story actually lives in —
+     * but expired ones are kept and can be asked for, because our copy
+     * outlives the story and that is the whole point of holding them.
+     */
+    async storyMentions({ includeExpired = false } = {}) {
+      await wait();
+      const rows = F.STORY_MENTIONS
+        .filter((m) => (includeExpired ? true : !m.expired))
+        .sort((a, b) => new Date(b.at) - new Date(a.at));
+      return clone({
+        items: rows,
+        liveCount: F.STORY_MENTIONS.filter((m) => !m.expired).length,
+        expiredCount: F.STORY_MENTIONS.filter((m) => m.expired).length,
+        /* Hours a story survives on the platform. Config, not a literal in a
+         * sentence, because it is the same number the inbox window note and
+         * the service clock both read. */
+        windowHours: 24,
+      });
+    },
+
+    async mentions({ kind = null } = {}) {
+      await wait();
+      if (kind && !['post', 'comment'].includes(kind)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a kind of mention.', 422);
+      }
+      const rows = F.MENTIONS
+        .filter((m) => (kind ? m.kind === kind : true))
+        .sort((a, b) => new Date(b.at) - new Date(a.at));
+      return clone({
+        items: rows,
+        /* Being talked about is not being talked to, and the split is worth
+         * stating: half of these sit under somebody else's post where no
+         * reply from us would make any sense. */
+        onOurs: F.MENTIONS.filter((m) => m.ours).length,
+        onTheirs: F.MENTIONS.filter((m) => !m.ours).length,
+      });
+    },
+
+    /** Our own posts, newest first, each carrying its latest comment. */
+    async ourPosts() {
+      await wait();
+      const rows = [...F.POSTS]
+        .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt))
+        .map((post) => {
+          const comments = F.POST_COMMENTS[post.refId] || [];
+          return {
+            ...post,
+            latestComment: comments.length ? clone(comments[0]) : null,
+            /* What we read underneath, which is the half the platform does
+             * not give you. Counted here so two screens cannot disagree. */
+            unansweredComments: comments.filter((c) => !c.answered).length,
+          };
+        });
+      return clone({ items: rows });
+    },
+
+    /** One post with everything said under it, newest first. */
+    async post(refId) {
+      await wait();
+      const post = F.POSTS.find((p) => p.refId === refId);
+      if (!post) throw notFound('POST');
+      const comments = [...(F.POST_COMMENTS[refId] || [])]
+        .sort((a, b) => new Date(b.at) - new Date(a.at));
+      return clone({ post, comments });
+    },
+  },
+
   alerts: {
     async list() {
       await wait();
