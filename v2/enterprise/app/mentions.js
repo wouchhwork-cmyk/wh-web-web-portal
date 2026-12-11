@@ -24,9 +24,17 @@
  * have, and the shortcode cannot be derived from the media id because the two
  * use different numbering systems entirely.
  *
- * So the card says "no link — the post is not ours" rather than rendering a
- * dead button. That sentence is the honest one and it is also the useful one:
- * it tells somebody not to go looking.
+ * So there is no button. What there is NOT is a sentence explaining the Graph
+ * API: the card used to carry "No link — the post is not ours, so the platform
+ * gives us none" on every one of the seven cards that sit on somebody else's
+ * post, which is our integration's problem written across the customer's
+ * screen. Whether we are allowed to resolve a permalink is not a fact about
+ * their business and there is nothing they can do with it.
+ *
+ * A link that is there can be clicked and one that is not is absent. The
+ * opened view keeps three words — "No link to it" — because somebody who has
+ * gone in looking for it should not be left wondering whether the screen is
+ * broken. The grid does not need it seven times.
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
@@ -156,7 +164,7 @@ page(
             : null,
           item.permalink
             ? el('a.btn-link', { href: item.permalink, target: '_blank', rel: 'noreferrer' }, 'See it on Instagram →')
-            : el('span.hint', 'No link — the post is not ours, so the platform gives us none.'),
+            : null,
         ]),
         cardActions([
           button('Open', () => open(item.refId), 'quiet'),
@@ -203,7 +211,7 @@ page(
               mention.permalink
                 ? el('a.btn-link', { href: mention.permalink, target: '_blank', rel: 'noreferrer' },
                     'See it on Instagram →')
-                : el('p.hint', 'No link — the post is not ours, so the platform gives us none.'),
+                : el('p.hint', 'No link to it.'),
             ].filter(Boolean)),
           ]),
 
@@ -211,15 +219,36 @@ page(
             detailHead(messages.length
               ? `${count(messages.length)} ${messages.length === 1 ? 'message' : 'messages'}`
               : 'Nothing was said after it', close),
+            /*
+             * NOTHING IS SAID ABOUT THERE BEING NOTHING.
+             *
+             * This column used to open on "This arrived as a notification and
+             * never became a conversation. Nothing here is addressed to you,
+             * and most mentions are not." Two faults in one note.
+             *
+             * The second sentence is flatly WRONG on the cards that matter.
+             * One of these is somebody demanding a refund in public, and the
+             * reading three inches away says so — the note contradicted our
+             * own reading of the same mention, and did it in the confident
+             * voice of a fact. A claim the screen itself disproves is worse
+             * than no claim.
+             *
+             * And "most mentions are not" is a statistic about mentions in
+             * general, told to somebody looking at one. It changes nothing
+             * they are about to do.
+             *
+             * The note existed to stop an empty column looking broken. The
+             * column is not empty any more — the composer is in it — so the
+             * job is gone, and the header already says "Nothing was said
+             * after it" once, which is the whole fact.
+             */
             messages.length
               ? el('div', { style: 'overflow:auto' }, messages.map((m) => threadMessage(m)))
-              : el('div', { style: 'padding:16px' }, [
-                  note('info', 'This arrived as a notification and never became a conversation. '
-                    + 'Nothing here is addressed to you, and most mentions are not.'),
-                  mention.conversationRefId
-                    ? el('a.btn-link', { href: `/app/inbox.html?c=${mention.conversationRefId}` }, 'Open the thread →')
-                    : null,
-                ].filter(Boolean)),
+              : (mention.conversationRefId
+                ? el('div', { style: 'padding:16px' },
+                    el('a.btn-link', { href: `/app/inbox.html?c=${mention.conversationRefId}` },
+                      'Open the thread →'))
+                : null),
             /*
              * WHAT CAN BE SENT BACK DEPENDS ON WHERE THE TAG WAS, and the
              * composer asks the data layer rather than deciding here. A

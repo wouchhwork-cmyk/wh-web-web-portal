@@ -27,7 +27,7 @@
 import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, table, badge, time, stamp, label, loading, button, note, toast, select,
+  el, mount, card, table, badge, time, label, loading, button, note, toast, select,
   compact, count, avatar, confirmDialog,
   windowChip, hours,
 } from '/shared/ui.js';
@@ -532,8 +532,12 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
 
 
               c.mentionContext?.post
+                /* No trailing explanation of why there is no permalink. Whether
+                 * the Graph API lets us resolve one is our problem, not a fact
+                 * about this customer's business, and there is nothing they can
+                 * do with it. */
                 ? note('good', `Mentioned under ${c.mentionContext.post.authorName || 'someone'}'s post: "${c.mentionContext.post.caption || 'no caption'}"`
-                    + (c.mentionContext.post.permalink ? '' : ' — no link: the post is not ours, so the platform gives us none.'))
+                    + (c.mentionContext.post.permalink ? '' : ' — no link to it.'))
                 : null,
               c.mentionContext?.note ? note('info', c.mentionContext.note) : null,
 
