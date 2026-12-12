@@ -2206,17 +2206,32 @@ export const COVERAGE = {
   flaggedNote: 'Of the threads put in front of a person, the share a person agreed needed one.',
 };
 
-/** Moderation, which only exists once you give people the verbs. */
+/**
+ * Moderation, which only exists once you give people the verbs.
+ *
+ * TWO VERBS, NOT FOUR. This listed Block and Report as well, and neither is
+ * real: the Instagram Graph API exposes no endpoint for either, and the
+ * outbound ledger carries exactly five event types — comment_reply,
+ * mention_reply, direct_message, comment_hide, comment_delete.
+ *
+ * The inbox had already dropped them from what it renders, but they stayed
+ * here, which is the more dangerous half: this is the served contract, so
+ * `moderation.act()` would have accepted `block`, written it to the log, and
+ * closed the thread — recording that an account was blocked when nothing had
+ * happened to it. The next screen to render this list would have put the
+ * buttons back without anybody deciding to.
+ *
+ * What is missing is named on the inbox instead. "You cannot block from here,
+ * do it in the app" is a usable sentence; a button that lies is not.
+ */
 export const MODERATION_ACTIONS = [
   { key: 'hide', label: 'Hide', line: 'Hidden from everyone but them. They are not told.', tone: 'warn', api: true },
   { key: 'delete', label: 'Delete', line: 'Gone. Ours to delete only because it is on our post.', tone: 'bad', api: true },
-  { key: 'block', label: 'Block the account', line: 'They cannot comment or message again.', tone: 'bad', api: true },
-  { key: 'report', label: 'Report to the platform', line: 'Sent to Meta. We cannot promise what they do with it.', tone: null, api: true },
 ];
 
 export const MODERATION_LOG = [
   { at: ago(44), action: 'hide', count: 19, by: 'Jo Mara', where: 'Sustainability post' },
-  { at: ago(46), action: 'block', count: 6, by: 'Jo Mara', where: 'Accounts created this month' },
+  { at: ago(46), action: 'delete', count: 6, by: 'Jo Mara', where: 'Accounts created this month' },
   { at: days(5), action: 'hide', count: 3, by: 'Sam Okafor', where: 'Packaging post' },
 ];
 

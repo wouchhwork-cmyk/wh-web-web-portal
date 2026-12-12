@@ -85,7 +85,7 @@ page(
               hero(count(result.counts.unassigned), 'nobody has it',
                 'Open, and not on anybody in particular. This is the number that turns into a complaint.'),
               hero(count(result.expiredCount), 'gone from Instagram',
-                'Expired, and still here — we keep our own copy and can re-sign the link to it.'),
+                'Expired there, and still here. Nobody else can see these any more — you can.'),
             ]),
 
             card(
@@ -171,10 +171,12 @@ page(
                 story.expired ? badge('gone from Instagram · we kept it', 'info') : null,
                 story.actuallyVideo ? el('span.hint', 'video') : null,
               ]),
+              /* The first half is their fact: it is gone from Instagram and
+               * they can still see it. How we keep the link alive is ours,
+               * and nothing they could act on. */
               story.expired
-                ? note('info', 'The story itself has expired, so nobody can see it on Instagram any '
-                    + 'more — including the person who posted it. This is our copy, and the link to '
-                    + 'the media is re-signed on demand.')
+                ? note('info', 'This has expired on Instagram, so nobody can see it there any more '
+                    + '— including the person who posted it. You can still see it here.')
                 : null,
             ].filter(Boolean)),
           ]),

@@ -74,10 +74,14 @@ page(
         const unanswered = result.items.reduce((sum, p) => sum + p.unansweredComments, 0);
         mount(body, [
           el('div.heroes', [
-            hero(count(result.items.length), 'posts', 'Everything on the account we can read comments under.'),
+            hero(count(result.items.length), 'posts', 'Everything published on the account.'),
+            /* The caveat stays — it is a number people act on and it can
+             * overstate — but said from their side. "Invisible to us" and
+             * "errs high rather than low" describe our measurement; what they
+             * need to know is that answering in the app does not count here. */
             hero(count(unanswered), 'comments left unanswered',
-              'Counted from what went out through here. A reply typed in the app is invisible to us, '
-              + 'so this errs high rather than low.'),
+              'A reply sent from the Instagram app is not counted here, so this can read higher '
+              + 'than the truth. It will never read lower.'),
             hero(count(result.stats.mine), 'assigned to you',
               'Comments on our own posts that are yours to deal with, across every post below.'),
             hero(count(result.stats.unassigned), 'on nobody',
@@ -89,8 +93,11 @@ page(
            * the same derivation served by the data layer, not a second count
            * taken here, so the header and the cards under it cannot disagree.
            */
+          /* Not "what the platform will not tell you" — that is a line about
+           * our competition, on a screen somebody is trying to work from. The
+           * subtitle says what the strips are. */
           card('Everything said under our posts',
-            'What the platform will not tell you: what the comments are, and how much of it is still ours.',
+            'What kind of comments came in, and how much of it is still open.',
             el('div', [
               tallyStrip(result.stats, MOOD_TALLIES),
               tallyStrip(result.stats, WORK_TALLIES),
@@ -181,17 +188,22 @@ page(
 
           el('div.postright', [
             /*
-             * "WE HOLD", not "there are". The platform reports 612 on this
-             * post and we have five: the rest arrived before we were
-             * connected, and claiming otherwise would make the one number on
-             * this screen nobody can check also the one that is wrong.
+             * "SINCE YOU CONNECTED", not "there are". Instagram reports 612 on
+             * this post and there are five here: the rest arrived before the
+             * account was connected, and claiming otherwise would make the one
+             * number on this screen nobody can check also the one that is
+             * wrong.
+             *
+             * It said "comments we hold", which is the same caveat told from
+             * our side of the integration. When the account was connected is
+             * the customer's own fact and the one that explains the gap.
              *
              * The head counts everything we hold, not the filtered rows —
              * what the chips left is said underneath them instead, where it
              * reads as a consequence of the filter rather than as the truth
              * about the post.
              */
-            detailHead(`${count(stats.total)} ${stats.total === 1 ? 'comment' : 'comments'} we hold`, close),
+            detailHead(`${count(stats.total)} ${stats.total === 1 ? 'comment' : 'comments'} since you connected`, close),
             el('div.postcontrols', [
               tallyStrip(stats, MOOD_TALLIES),
               tallyStrip(stats, WORK_TALLIES),
@@ -217,7 +229,7 @@ page(
               : el('div', { style: 'padding:16px' },
                   note('info', view.filters.length
                     ? 'Nothing under this post matches all of those at once.'
-                    : 'Nothing has come in under this one since we were connected.')),
+                    : 'Nothing has come in under this one since you connected the account.')),
           ]),
         ],
       });

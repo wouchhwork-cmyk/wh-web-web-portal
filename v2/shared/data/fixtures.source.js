@@ -1989,8 +1989,14 @@ export const source = {
 
   /**
    * MODERATION. Surfacing abuse without the verbs is showing somebody a fire
-   * and no extinguisher — and the verbs are real: Meta's API takes hide,
-   * delete, block and report, so none of this is a promise we cannot keep.
+   * and no extinguisher.
+   *
+   * THE VERBS ARE HIDE AND DELETE, AND THAT IS ALL. This comment used to say
+   * "Meta's API takes hide, delete, block and report, so none of this is a
+   * promise we cannot keep", which was simply wrong — there is no endpoint
+   * for either, and the outbound ledger carries five event types, none of
+   * them a block or a report. A fixture that accepts a verb the server
+   * cannot perform hides the one case the screen must handle.
    */
   moderation: {
     async actions() {
@@ -2012,7 +2018,7 @@ export const source = {
       if (rows.length !== ids.length) throw notFound('CONVERSATION');
       for (const row of rows) {
         row.moderated = { action, at: new Date().toISOString(), by: F.ME.enterprise.person.name };
-        if (action === 'delete' || action === 'block') row.status = 'closed';
+        if (action === 'delete') row.status = 'closed';
       }
       state.moderationLog.unshift({
         at: new Date().toISOString(), action, count: rows.length,

@@ -86,8 +86,10 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
       card('Every thread', null,
         person.conversations.length
           ? el('ul.threadlist', person.conversations.map(threadRow))
-          : el('p.hint', { style: 'margin:0' },
-              'Nothing in the sample this prototype holds. The real page lists every thread, oldest last.')),
+          /* An empty state about THIS PERSON, not about how much of the
+           * product is built. What we have or have not finished is not a fact
+           * about the customer they are looking at. */
+          : el('p.hint', { style: 'margin:0' }, 'No threads with this person yet.')),
     ]);
   });
 });

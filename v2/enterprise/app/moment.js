@@ -190,9 +190,12 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
               'Nothing recorded yet. Even \u201Cdecided to do nothing\u201D is worth writing down \u2014 '
               + 'it is the answer somebody will want in three weeks.'),
 
+        /* The distinction is material — it is why the two columns differ — so
+         * it stays. Told as what each column means, not as what our
+         * integration can and cannot see. */
         el('p.hint', { style: 'margin:12px 0 0' },
-          'Done here is what went through this product, so we saw it. Said so is somebody\u2019s own '
-          + 'note \u2014 work done in the Instagram app never reaches us, blocking included.'),
+          'Done here was done through this portal and is recorded. Said so is somebody\u2019s own '
+          + 'note \u2014 anything done in the Instagram app is not recorded here, blocking included.'),
 
         closed ? null : actionForm(moment, r),
       ].filter(Boolean)),

@@ -125,8 +125,10 @@ page(
              * explain — it is a new account, two days in. */
             : note('info', 'Not enough days yet. A line needs two readings, and there is one so far.')),
 
+        /* Where the first two columns come from is our business. The
+         * subtitle names the columns. */
         card('Your posts',
-          'Likes and comments are what the platform gives us. The last column is what we read underneath.',
+          'Likes, comments, and what the comments were about.',
           el('ul.posts', a.posts.map(postRow))),
 
       ]);

@@ -52,7 +52,7 @@ page(
 
           card(
             'How the week felt, day by day',
-            'Every message we read this week, inbound and outbound.',
+            'Every message on the account this week, inbound and outbound.',
             stacked(signals.moodByDay, MOODS, { unit: 'messages' }),
           ),
 
