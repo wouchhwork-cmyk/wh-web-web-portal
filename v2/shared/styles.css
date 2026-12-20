@@ -1837,3 +1837,58 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   margin-bottom: 3px; }
 .lastnote-head .hint { font-size: 11px; }
 .lastnote-said { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink); }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   A READING A PERSON HAS OVERRULED.
+
+   The corrected badge leads — it is what the product believes and what every
+   chip counts. The model's answer is kept underneath and attributed to the
+   model in those words, because a reading somebody checked is worth more than
+   an unchecked one and nothing else would say which this is. It is also the
+   only free measurement of the model we get: how often people disagree, and
+   which way.
+   ───────────────────────────────────────────────────────────────────────── */
+.reading-edit { padding: 2px 7px; margin-left: auto; font-size: 11px;
+  font-family: inherit; font-weight: 400; color: var(--ink-faint);
+  background: none; border: 1px solid var(--line); border-radius: 999px;
+  cursor: pointer; }
+.reading-edit:hover { color: var(--accent); border-color: var(--accent); }
+.reading.corrected { border-left: 2px solid var(--accent); }
+.reading-was { margin: 5px 0 0; font-size: 11px; line-height: 1.45; }
+.reading-was strong { font-weight: 600; }
+
+/* The mood scale in the correction dialog: an ordered row, not loose pills. */
+.moodrow { display: inline-flex; border: 1px solid var(--line);
+  border-radius: 999px; overflow: hidden; }
+.moodpick { padding: 6px 13px; font-size: 12px; font-family: inherit;
+  font-weight: 400; color: var(--ink-soft); background: var(--surface);
+  border: 0; border-right: 1px solid var(--line); cursor: pointer; }
+.moodpick:last-child { border-right: 0; }
+.moodpick:hover { background: var(--bg); color: var(--ink); }
+.moodpick.on { background: var(--accent); color: #fff; }
+.dialog-sub { margin: 14px 0 6px; font-size: 11px; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--ink-faint); }
+.dialog-sub:first-of-type { margin-top: 10px; }
+
+/* The handle is a door — written on every card and in every comment section,
+   and the one thing all of those surfaces know about the person. */
+.wholink { color: inherit; text-decoration: none; }
+.wholink:hover strong { color: var(--accent); text-decoration: underline; }
+.igc-who { font-weight: 600; margin-right: 2px; color: var(--ink);
+  text-decoration: none; }
+.igc-who:hover { color: var(--accent); text-decoration: underline; }
+
+/* Where the interactions came from: four threads and four tags are a
+   different relationship from eight of either. */
+.breakdown { display: flex; flex-wrap: wrap; gap: 6px 20px;
+  margin: 0 0 var(--gap); padding: 10px 14px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px;
+  color: var(--ink-soft); }
+.breakdown-cell strong { font-variant-numeric: tabular-nums; color: var(--ink); }
+.breakdown-cell a { color: var(--accent); }
+.breakdown-cell.none { color: var(--ink-faint); }
+.breakdown-cell.none strong { color: var(--ink-faint); }
+
+.spread { display: flex; flex-wrap: wrap; gap: 10px 32px; }
+.spread-half { flex: 1 1 220px; }
+.spread-half .dialog-sub { margin-top: 0; }

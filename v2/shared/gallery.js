@@ -118,10 +118,20 @@ export function authorHead(item, { at = null, likeCount = null } = {}) {
 
   const meta = parts.flatMap((part, i) => (i ? [' · ', part] : [part]));
 
+  /*
+   * THE HANDLE IS A DOOR. It is written on every card, in every comment
+   * section and on every thread, and it is the one thing every one of those
+   * surfaces knows about the person — so it goes to their page, which is
+   * reachable by handle for exactly this reason. A name printed forty times
+   * that cannot be clicked is forty dead ends.
+   */
   return el('div.gtile-head', [
     el('span.gtile-av', { style: `background:${wash(item.handle || item.refId)}` }, initials),
     el('span.gtile-who', [
-      el('strong', item.handle || 'somebody'),
+      item.handle
+        ? el('a.wholink', { href: `/app/person.html?h=${encodeURIComponent(item.handle)}` },
+            el('strong', item.handle))
+        : el('strong', 'somebody'),
       parts.length ? el('span.hint', meta) : null,
     ].filter(Boolean)),
     item.mood && MOOD_TONE[item.mood] ? badge(item.mood, MOOD_TONE[item.mood]) : null,
@@ -159,6 +169,7 @@ const CATEGORY_TONE = {
 };
 
 const CATEGORY_LABEL = {
+  null: 'nothing',
   praise: 'Praise',
   complaint: 'Complaint',
   abuse: 'Abuse',
@@ -166,22 +177,125 @@ const CATEGORY_LABEL = {
   other: 'Nothing for you',
 };
 
-export function readingBlock(item, { compactLine = false } = {}) {
+const MOOD_WORD = { unhappy: 'unhappy', neutral: 'neutral', happy: 'happy' };
+
+/**
+ * A READING A PERSON HAS OVERRULED, drawn so you can see both verdicts.
+ *
+ * The corrected badge leads, because it is what the product now believes and
+ * what every chip on the page counts. The model's answer is kept underneath,
+ * attributed to the model in those words — not deleted, because a reading
+ * somebody checked is worth more than an unchecked one and nothing else would
+ * say which this was.
+ *
+ * THE SENTENCE IS STILL THE MODEL'S and stays in the model's voice. It is not
+ * editable: letting somebody rewrite it would put a human paragraph under a
+ * label reading "read as", and that label is the one claim this block exists
+ * to make honestly. Where they want to say more, they leave a note.
+ */
+export function readingBlock(item, { compactLine = false, onCorrect = null } = {}) {
+  const change = onCorrect
+    ? (() => {
+        const node = el('button.reading-edit', { type: 'button' }, 'Change');
+        node.onclick = (event) => { event.stopPropagation(); onCorrect(); };
+        return node;
+      })()
+    : null;
+
   if (!item.category && !item.reading) {
     return el('div.reading.reading-none', [
-      el('span.reading-mark', 'read as'),
-      el('span.hint', 'nothing \u2014 there are no words on it'),
+      el('div.reading-top', [
+        el('span.reading-mark', 'read as'),
+        el('span.hint', 'nothing \u2014 there are no words on it'),
+        change,
+      ].filter(Boolean)),
     ]);
   }
-  return el('div.reading', [
+
+  const fixed = item.correction || null;
+  return el(`div.reading${fixed ? '.corrected' : ''}`, [
     el('div.reading-top', [
-      el('span.reading-mark', 'read as'),
+      el('span.reading-mark', fixed ? 'changed to' : 'read as'),
       item.category
         ? badge(CATEGORY_LABEL[item.category] || item.category, CATEGORY_TONE[item.category])
-        : null,
+        : el('span.hint', 'no category'),
+      fixed ? el('span.hint', [`by ${fixed.by} \u00b7 `, time(fixed.at)]) : null,
+      change,
     ].filter(Boolean)),
     item.reading ? el(`p.reading-what${compactLine ? '.clamp' : ''}`, item.reading) : null,
+    /* What the model said, kept and attributed. The only free measurement of
+     * the model we get: how often people disagree, and which way. */
+    fixed ? el('p.reading-was', [
+      el('span.hint', 'The model read it as '),
+      el('strong', CATEGORY_LABEL[fixed.wasCategory] || 'nothing'),
+      el('span.hint', fixed.wasMood ? `, ${MOOD_WORD[fixed.wasMood]}.` : '.'),
+    ]) : null,
   ].filter(Boolean));
+}
+
+/**
+ * THE CORRECTION DIALOG.
+ *
+ * Both halves are asked at once because they are one judgement: somebody who
+ * decides this is a complaint and not praise has almost certainly also
+ * decided it is not a happy one, and making them reopen a second dialog to
+ * say so is how a half-corrected row happens.
+ *
+ * The vocabulary comes from the data layer, never from here — the same list
+ * validates the write, so this cannot offer an option the write refuses.
+ */
+export async function correctReadingDialog(item, vocab, after) {
+  let category = item.category ?? null;
+  let mood = item.mood ?? null;
+
+  const picks = el('div.targets-row', { role: 'radiogroup', 'aria-label': 'What it is' });
+  const drawPicks = () => mount(picks, vocab.categories.map((option) => {
+    const on = category === option.key;
+    const node = el(`button.targetpick${on ? '.on' : ''}`, {
+      type: 'button', role: 'radio', 'aria-checked': on ? 'true' : 'false',
+    }, [
+      el('span.targetdot'),
+      el('strong', option.label),
+      option.line ? el('span.hint', option.line) : null,
+    ].filter(Boolean));
+    node.onclick = () => { category = option.key; drawPicks(); };
+    return node;
+  }));
+  drawPicks();
+
+  const moods = el('div.moodrow', { role: 'radiogroup', 'aria-label': 'How they sound' });
+  const drawMoods = () => mount(moods, vocab.moods.map((option) => {
+    const on = mood === option.key;
+    const node = el(`button.moodpick${on ? '.on' : ''}`, {
+      type: 'button', role: 'radio', 'aria-checked': on ? 'true' : 'false',
+    }, option.label);
+    node.onclick = () => { mood = option.key; drawMoods(); };
+    return node;
+  }));
+  drawMoods();
+
+  const why = noteBox({ placeholder: 'What did it miss? Helps whoever tunes the model.' });
+  const ok = await confirmDialog({
+    title: 'Change what this was read as',
+    body: [
+      'The badge and every count follow this. What the model said is kept on the record.',
+      el('p.dialog-sub', 'What it is'),
+      picks,
+      el('p.dialog-sub', 'How they sound'),
+      moods,
+      why,
+    ],
+    confirmText: 'Save the change',
+    tone: '',
+  });
+  if (!ok) return;
+  try {
+    await data.interactions.correctReading(item.refId, { category, mood, note: why.value });
+    toast('Changed.');
+    await after();
+  } catch (error) {
+    toast(error.message, 'bad');
+  }
 }
 
 /** The line under a card: when, and anything observed about what we did. */
@@ -343,7 +457,8 @@ export function igComments(room, { meRefId = null, onOpen = null, here = null } 
      */
     const body = el('p.igc-text', [
       mine
-        ? el('strong.igc-who', comment.handle)
+        ? el('a.igc-who', { href: `/app/person.html?h=${encodeURIComponent(comment.handle)}` },
+            comment.handle)
         : el('span.igc-anon', 'Instagram hides this name'),
       ' ',
       comment.withheld
@@ -909,7 +1024,7 @@ export function noteBox({ placeholder = 'Why? Anyone on the account can read thi
   return node;
 }
 
-export function handleActions(item, { people, canAssign, canHandle = true, after, links = [] }) {
+export function handleActions(item, { people, canAssign, canHandle = true, after, links = [], vocab = null }) {
   const actions = [];
 
   /*
@@ -942,6 +1057,18 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
    * order to leave the note, or the finding is lost. Gated with the other
    * writes: it changes what the whole account sees.
    */
+  /*
+   * OVERRULING THE MODEL IS A WRITE, and gated like the rest of them. The
+   * category is what the lanes route on and what every chip counts, so a
+   * reader with `conversations.view` changing it would move numbers for
+   * everybody on the account from a role granted on the promise that it
+   * could not.
+   */
+  if (canHandle && vocab?.categories) {
+    actions.push(menuAction('Change what it was read as\u2026',
+      () => correctReadingDialog(item, vocab, after)));
+  }
+
   if (canHandle) {
     actions.push(menuAction('Add a note\u2026', async () => {
       const why = noteBox({ placeholder: 'What should the next person know?' });

@@ -614,6 +614,26 @@ export const AUDIENCE = [
     conversationCount: 1, unanswered: 0, mood: 'unclear', lastSeenAt: ago(700),
     topics: ['Not about this account'], firstSeenAt: ago(700),
   },
+  /*
+   * SOMEBODY WE KNOW ONLY FROM A TAG, and the reason the person page has two
+   * shapes.
+   *
+   * A city round-up account put us in a post and has never messaged us. We
+   * therefore hold NO scoped id for them, and `getInstagramUserProfile` —
+   * the only source of the picture, the follower count, the verified flag
+   * and the two follow flags — is keyed on exactly that. `business_discovery`
+   * would answer it and is refused with `(#10)` until App Review.
+   *
+   * So those fields are NULL rather than absent-and-defaulted-to-zero. "We
+   * do not know" and "nought followers" are different claims and the page
+   * must never make the second one on the platform's behalf.
+   */
+  {
+    refId: 'cus-0130', handle: '@bristolfoodscene', displayName: 'Bristol Food Scene',
+    platform: 'instagram', followerCount: null, isVerified: null, followsUs: null,
+    standing: 'neutral', conversationCount: 0, unanswered: 0, mood: 'happy',
+    lastSeenAt: days(3), topics: [], firstSeenAt: days(3),
+  },
 ];
 
 /**

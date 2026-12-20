@@ -340,6 +340,7 @@ page(
             people: people.items,
             canAssign,
             canHandle,
+            vocab: filterSet,
             after: async () => { await reload(); await draw(); },
           }),
         ].filter(Boolean)),

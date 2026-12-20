@@ -473,6 +473,36 @@ export const INTERACTION_FILTERS = [
 ];
 
 /**
+ * THE READING'S OWN VOCABULARY — the values a person may correct it to.
+ *
+ * Served rather than typed into the dialog, for the same reason the filter
+ * list is: it is a contract, not decoration. The same list validates the
+ * write on the way in, so a screen cannot offer a category the data layer
+ * will refuse and leave somebody with an error for answering a question the
+ * screen itself asked.
+ *
+ * `null` is a real answer in both. A person saying "this has no category" or
+ * "I cannot tell the tone either" is a judgement, and it is not the same
+ * event as the model never producing one — the correction record is what
+ * keeps those two apart.
+ */
+export const READING_CATEGORIES = [
+  { key: 'complaint', label: 'Complaint', line: 'Something went wrong and they are saying so.' },
+  { key: 'enquiry', label: 'Question', line: 'They want an answer from us.' },
+  { key: 'praise', label: 'Praise', line: 'Favourable, and nothing is being asked.' },
+  { key: 'abuse', label: 'Abuse', line: 'Aimed at us or at somebody, and not worth printing.' },
+  { key: 'other', label: 'Nothing for us', line: 'Real, but not about this business.' },
+  { key: null, label: 'Cannot say', line: 'Not enough here to put it in any of them.' },
+];
+
+export const READING_MOODS = [
+  { key: 'unhappy', label: 'Unhappy' },
+  { key: 'neutral', label: 'Neutral' },
+  { key: 'happy', label: 'Happy' },
+  { key: null, label: 'Cannot tell' },
+];
+
+/**
  * What each facet is called, and whether it is a decision or a description.
  *
  * TWENTY CHIPS FOR NINE ROWS was the state of this bar: six facets, every one
@@ -728,6 +758,7 @@ function seedHistory(row) {
  * closed.
  */
 const AUDIT_WORDS = {
+  corrected: 'Corrected a reading',
   noted: 'Left a note on a mention',
   assigned: 'Handed over a mention',
   unassigned: 'Took a mention off somebody',
@@ -755,6 +786,13 @@ const AUDIT_WORDS = {
  * them say so, because a box next to a reply composer that quietly published
  * would be the worst mistake this feature could make.
  */
+/** "Complaint, unhappy" — one phrasing, used by the trail and the audit. */
+function labelReading(category, mood) {
+  const named = READING_CATEGORIES.find((entry) => entry.key === (category ?? null));
+  const feel = READING_MOODS.find((entry) => entry.key === (mood ?? null));
+  return [named?.label ?? 'Cannot say', (feel?.label ?? 'Cannot tell').toLowerCase()].join(', ');
+}
+
 function cleanNote(text, { required = false, what = 'note' } = {}) {
   const value = String(text ?? '').trim();
   if (!value) {
@@ -2091,6 +2129,81 @@ export const source = {
      * take an action they do not want to take in order to leave the note, or
      * the finding is lost.
      */
+    /**
+     * A PERSON OVERRULING THE MODEL.
+     *
+     * The reading is a claim, it is labelled as one on every card, and until
+     * now nobody could act on disagreeing with it. That is the wrong way
+     * round: the category is what the lanes route on, what every chip counts
+     * and what the filters select, so a reading the model got wrong filed the
+     * row wrong permanently and quietly taught the counts to be wrong too.
+     *
+     * THE CORRECTED VALUE BECOMES THE ROW'S VALUE, because it is what the
+     * product now believes and every surface should say the same thing. What
+     * the model said is NOT discarded — it moves into the correction record
+     * as `wasCategory` / `wasMood`. Two reasons, and both matter:
+     *
+     *   1. It is the only measurement of the model we will ever get for free.
+     *      How often people correct it, and in which direction, is the signal
+     *      that says whether a prompt change helped. Overwriting in place
+     *      destroys the before, and the before is the whole experiment.
+     *   2. A row a person has checked is worth more than an unreviewed one,
+     *      and nothing would say which was which.
+     *
+     * NOT A FREE-TEXT EDIT. The sentence under the badge stays the model's
+     * own words. Letting somebody rewrite it would produce a card where a
+     * human paragraph sits under a label reading "read as", which is the one
+     * claim this block exists to make honestly.
+     */
+    async correctReading(refId, { category, mood, note = null } = {}) {
+      await wait();
+      const { row } = findInteraction(refId);
+      if (!row) throw notFound('INTERACTION');
+
+      const known = (list, value) => list.some((entry) => entry.key === (value ?? null));
+      if (category !== undefined && !known(READING_CATEGORIES, category)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a category we keep.', 422);
+      }
+      if (mood !== undefined && !known(READING_MOODS, mood)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a mood we keep.', 422);
+      }
+      const why = cleanNote(note);
+
+      const nextCategory = category === undefined ? (row.category ?? null) : (category ?? null);
+      const nextMood = mood === undefined ? (row.mood ?? null) : (mood ?? null);
+      const sameCategory = (row.category ?? null) === nextCategory;
+      const sameMood = (row.mood ?? null) === nextMood;
+      /* Refused rather than written as a no-op: an empty correction in the
+       * trail is a person appearing to have overruled the model while
+       * changing nothing, which is worse than no record at all. */
+      if (sameCategory && sameMood) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is what it already says.', 422);
+      }
+
+      /* THE FIRST correction keeps the MODEL's values. A second correction
+       * must not overwrite them with the first person's answer, or two edits
+       * erase what the model actually said. */
+      const original = row.correction
+        ? { wasCategory: row.correction.wasCategory, wasMood: row.correction.wasMood }
+        : { wasCategory: row.category ?? null, wasMood: row.mood ?? null };
+
+      row.category = nextCategory;
+      row.mood = nextMood;
+      row.correction = {
+        ...original,
+        by: F.ME.enterprise.person.name,
+        at: new Date().toISOString(),
+        note: why,
+      };
+      remember(row, {
+        what: 'corrected',
+        from: labelReading(original.wasCategory, original.wasMood),
+        to: labelReading(nextCategory, nextMood),
+        note: why,
+      });
+      return clone(row);
+    },
+
     async note(refId, { body } = {}) {
       await wait();
       const { row } = findInteraction(refId);
@@ -2135,7 +2248,10 @@ export const source = {
      */
     async filters() {
       await wait();
-      return clone({ items: INTERACTION_FILTERS, groups: FILTER_GROUPS, outcomes: OUTCOME_LABEL });
+      return clone({
+        items: INTERACTION_FILTERS, groups: FILTER_GROUPS, outcomes: OUTCOME_LABEL,
+        categories: READING_CATEGORIES, moods: READING_MOODS,
+      });
     },
 
     /**
@@ -2561,6 +2677,121 @@ export const source = {
       }
       rows = [...rows].sort(SORTS[sort] ?? SORTS.reach);
       return page(rows, cursor);
+    },
+
+    /**
+     * ONE PERSON, EVERYWHERE THEY HAVE TOUCHED US.
+     *
+     * Resolvable BY HANDLE as well as by ref, because every place a handle is
+     * written — a mention card, a comment in somebody else's comment section,
+     * a thread — is somewhere a person will click it, and the handle is all
+     * those surfaces have.
+     *
+     * TWO SHAPES, AND THE DIFFERENCE IS NOT COSMETIC.
+     *
+     * Somebody who has MESSAGED us leaves a scoped id, and that id is the key
+     * `getInstagramUserProfile` is built on — the only source of the picture,
+     * the follower count, the verified flag, and whether each of us follows
+     * the other. Somebody who has only ever TAGGED us leaves no such id, and
+     * `business_discovery` — which would answer it anyway — is refused with
+     * `(#10)` until App Review.
+     *
+     * So the page says which of the two it is looking at, and the platform
+     * fields are `null` rather than defaulted. "We do not know their follower
+     * count" and "they have no followers" are different claims and only one
+     * of them is ours to make.
+     *
+     * EVERYTHING ELSE IS OBSERVED, and is available for both: every mention,
+     * story mention and comment they have left us is ours, counted by us,
+     * and needs nobody's permission.
+     */
+    async profile({ refId = null, handle = null } = {}) {
+      await wait();
+      const people = state.audience ?? F.AUDIENCE;
+      const wanted = handle ? String(handle).trim().toLowerCase() : null;
+      const person = refId
+        ? people.find((row) => row.refId === refId)
+        : people.find((row) => String(row.handle).toLowerCase() === wanted);
+      if (!person) throw notFound('PERSON');
+
+      const mine = (row) => row.handle === person.handle;
+      const mentions = state.mentions.filter(mine);
+      const stories = state.storyMentions.filter(mine);
+      const comments = Object.entries(state.postComments)
+        .flatMap(([postRefId, rows]) => rows.filter(mine).map((row) => ({ ...row, postRefId })));
+      const conversations = state.eyeConversations.filter((c) => c.customer.refId === person.refId);
+
+      const everything = [...mentions, ...stories, ...comments];
+      const tally = (field) => everything.reduce((acc, row) => {
+        const key = row[field] ?? 'unknown';
+        acc[key] = (acc[key] || 0) + 1;
+        return acc;
+      }, {});
+
+      /*
+       * TOPICS ARE SHORT LABELS, NOT SENTENCES. Pooling the readings in here
+       * put two four-word chips beside two full sentences in the same row —
+       * and the sentences are already on the cards below, where they belong.
+       * A thread's subject is a topic; a reading is a description of one
+       * thing that happened.
+       */
+      /* A thread subject is "Delivery and tracking · third time this year";
+       * the topic is the part before the separator. Pooling the whole string
+       * produced three chips for one topic, each a near-copy of the last. */
+      const topicOf = (text) => String(text).split('\u00b7')[0].trim();
+      const topics = [...new Set([
+        ...(person.topics || []),
+        ...conversations.map((c) => c.topic?.subject || c.subject)
+          .filter(Boolean).map(topicOf),
+      ])].filter(Boolean);
+
+      /*
+       * ONE TOTAL, AND THE BREAKDOWN UNDER IT ADDS UP TO IT.
+       *
+       * This counted mentions, stories and comments and called it "times
+       * they have touched us" while the breakdown beside it also listed
+       * threads — so the headline read 2 over four cells summing to 4. Same
+       * fault as the summary strip that used to sit above the filter bar:
+       * two numbers that must agree, derived twice.
+       */
+      const times = [
+        ...everything.map((row) => row.at),
+        ...conversations.map((c) => c.lastMessageAt),
+      ].map((at) => new Date(at)).filter((d) => !Number.isNaN(+d));
+      const open = everything.filter((row) => isOpenInteraction(row));
+      const openThreads = conversations.filter((c) => c.status === 'open');
+
+      return clone({
+        ...person,
+        /* A customer is somebody we have a thread with. Being tagged by
+         * somebody does not make them one, and the page must not imply a
+         * relationship we do not have. */
+        isCustomer: conversations.length > 0 || person.conversationCount > 0,
+        /* Whether the platform will tell us anything about them at all. */
+        platformProfile: person.conversationCount > 0 ? 'full' : 'observed-only',
+        conversations,
+        interactions: {
+          total: everything.length + conversations.length,
+          mentions: mentions.length,
+          stories: stories.length,
+          comments: comments.length,
+          threads: conversations.length,
+          open: open.length + openThreads.length,
+          /* Observed, as everywhere else: a reply that went out through this
+           * product. A thread we have never sent into counts, which is the
+           * case worth finding. */
+          unanswered: everything.filter((row) => !(row.replied ?? row.answered)).length
+            + (person.unanswered || 0),
+          firstAt: times.length ? new Date(Math.min(...times)).toISOString() : null,
+          lastAt: times.length ? new Date(Math.max(...times)).toISOString() : null,
+        },
+        moods: tally('mood'),
+        categories: tally('category'),
+        topics,
+        /* Newest first: on a person page the question is "what now", not
+         * "how did this start". */
+        touches: [...everything].sort((a, b) => new Date(b.at) - new Date(a.at)),
+      });
     },
 
     async get(refId) {

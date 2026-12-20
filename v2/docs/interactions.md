@@ -352,3 +352,79 @@ bar.
   the caption mention inside its own comment section. A caption mention *is*
   the post; splicing it in would put the thing you are looking at inside the
   list of reactions to it.
+
+## 15. A person may overrule the reading
+
+The reading is the model's claim, labelled as one on every card — and until
+now nobody could act on disagreeing with it. That is the wrong way round: the
+category is what the lanes route on, what every chip counts and what the
+filters select, so a reading the model got wrong filed the row wrong
+permanently **and taught the counts to be wrong with it**.
+
+`correctReading(refId, { category, mood, note })` takes both halves at once,
+because they are one judgement — somebody who decides this is a complaint and
+not praise has almost certainly also decided it is not a happy one, and making
+them reopen a second dialog is how a half-corrected row happens.
+
+**The corrected value becomes the row's value.** It is what the product now
+believes, and every surface should say the same thing — the badge, the chips,
+the counts, the filters all move together. What the model said is *not*
+discarded; it moves into `correction.wasCategory` / `wasMood`:
+
+1. It is the **only free measurement of the model we will ever get**. How
+   often people correct it, and in which direction, is the signal that says
+   whether a prompt change helped. Overwriting in place destroys the before,
+   and the before is the whole experiment.
+2. A row a person has checked is worth more than an unreviewed one, and
+   nothing else would say which this was.
+
+A **second** correction keeps the *model's* originals rather than the first
+person's answer, or two edits erase what the model actually said. A correction
+that changes nothing is **refused**, not written as a no-op: an empty entry in
+the trail is somebody appearing to have overruled the model while changing
+nothing, which is worse than no record.
+
+**The sentence stays the model's.** It is not editable. Letting somebody
+rewrite it would put a human paragraph under a label reading *read as*, and
+that label is the one claim the block exists to make honestly. Where they want
+to say more, they leave a note (§12).
+
+The vocabulary — including `null` for *Cannot say* and *Cannot tell* — is
+served from the data layer, never typed into the dialog, for the same reason
+the filter list is: the same list validates the write, so the screen cannot
+offer an option the write refuses.
+
+## 16. One person, everywhere they have touched us
+
+A handle is written on every card, in every comment section and on every
+thread. It was a dead end on all of them. It now goes to a person page that is
+reachable **by handle** as well as by ref, because the handle is all those
+surfaces know.
+
+**The page has two shapes and the difference is not cosmetic.**
+
+| | Has messaged us | Only ever tagged us |
+|---|---|---|
+| Scoped id | yes, from the conversations edge | **no** |
+| `getInstagramUserProfile` | picture, real name, follower count, verified, **and both follow flags** | unavailable — it is keyed on that id |
+| `business_discovery` | — | refused `(#10)` until App Review |
+| What we can show | all of the above, plus everything observed | **only what we have observed** |
+
+So the platform fields are `null` rather than defaulted, and the page draws
+nothing where it knows nothing: no follower count, no "not verified" badge.
+*We do not know their follower count* and *they have no followers* are
+different claims and only one of them is ours to make. A page that looked
+identical for somebody with nine threads and somebody who tagged us once would
+invite the reader to assume a relationship that does not exist — and then to
+write a reply in a voice that assumes it too.
+
+**Everything else is observed, and works for both.** The page used to count
+`conversationCount` and call that the relationship, which quietly said that
+somebody who has tagged us in four posts and never opened a DM has no history
+with this business. They have four. A tag is an interaction; so is a comment;
+so is a story. The headline number is now every surface, with a breakdown
+beneath it — four threads and four tags are a different relationship from
+eight of either — then what they keep coming about (the model's words pooled
+across **everything**, not only threads), what they send and how it sounds,
+and a grid of every post, story and comment of theirs with its reading, its
+state and its metrics.

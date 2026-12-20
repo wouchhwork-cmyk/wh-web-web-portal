@@ -44,6 +44,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, threadMessage, readingBlock,
   filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, igComments, menuButton,
+  correctReadingDialog,
 } from '/shared/gallery.js';
 
 page(
@@ -184,7 +185,7 @@ page(
            * things shouting equally, and opening a card commits to nothing. */
           button(canReply ? 'Open and reply' : 'Open', () => open(item.refId), 'quiet'),
           menuButton(handleActions(item, {
-            people: people.items, canAssign, canHandle, after: draw,
+            people: people.items, canAssign, canHandle, after: draw, vocab: filterSet,
             links: [
               item.conversationRefId
                 ? { label: 'Open the thread', href: `/app/inbox.html?c=${item.conversationRefId}` }
@@ -224,7 +225,8 @@ page(
               mention.withheld
                 ? el('p', el('span.hint', `Held back — ${mention.withheld}.`))
                 : el('p', mention.caption ? `“${mention.caption}”` : el('span.hint', 'No caption.')),
-              readingBlock(mention),
+              readingBlock(mention, { onCorrect: canHandle
+                ? () => correctReadingDialog(mention, filterSet, async () => { await reload(); await draw(); }) : null }),
               noteStrip(mention),
               el('div.gtile-state', handledChips(mention, me.employeeRefId)),
               reopenNote(mention),

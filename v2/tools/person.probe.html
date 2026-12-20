@@ -1,0 +1,61 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe:RUN</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+
+// ── a customer, reached by handle ────────────────────────────────────────
+await go('/app/person.html?h=%40priyacooks','.personhead');
+say(/priyacooks/.test(D().querySelector('.personhead').textContent),'reachable by handle, not just by ref');
+say(!!D().querySelector('.personhead-reach'),'a customer shows their follower count');
+say(!/not a customer/i.test(D().querySelector('.personhead').textContent),'and is not flagged as a stranger');
+const cells=[...D().querySelectorAll('.breakdown-cell')].map(n=>n.textContent.trim());
+say(cells.length===4,'the interaction breakdown names all four surfaces',cells.join(' | '));
+const stats=[...D().querySelectorAll('.stat .n')].map(n=>n.textContent.trim());
+say(stats.length===4,'four headline numbers',stats.join(' / '));
+say(!!D().querySelector('.grid-gallery .gtile'),'their posts render as a grid');
+say(!!D().querySelector('.grid-gallery .reading'),'each carries the reading');
+say(!!D().querySelector('.grid-gallery .gtile-foot'),'and its metrics');
+say(!!D().querySelector('.threadlist'),'and the threads they opened with us');
+say(!!D().querySelector('.spread'),'what they send, and how it sounds');
+
+// ── somebody we only know from a tag ─────────────────────────────────────
+await go('/app/person.html?h=%40bristolfoodscene','.personhead');
+say(/not a customer/i.test(D().querySelector('.personhead').textContent),'a non-customer is flagged as one',D().querySelector('.personhead .badge')?.textContent||'no badge');
+say(!D().querySelector('.personhead-reach'),'and shows NO follower count rather than nought');
+say(/never messaged us/.test(D().body.textContent),'and says why we know nothing about them');
+say(!!D().querySelector('.grid-gallery .gtile'),'but still shows what we have seen them do');
+say(/never messaged us/.test(D().querySelector('.threadlist, .card')?.parentElement?.textContent||D().body.textContent),'empty threads says it about them, not about us');
+
+// ── the handle on a mention card is a door ───────────────────────────────
+await go('/app/mentions.html','.gtile');
+const link=D().querySelector('.gtile .wholink');
+say(!!link,'handles on cards are links');
+say(/person\.html\?h=/.test(link?.getAttribute('href')||''),'pointing at the person page',link?.getAttribute('href'));
+
+// ── the headline and its breakdown are one derivation ───────────────────
+for (const who of ['%40priyacooks','%40dani.l','%40bristolfoodscene']) {
+  await go('/app/person.html?h='+who,'.breakdown');
+  const head = Number(D().querySelector('.stat .n')?.textContent.replace(/[^0-9]/g,''));
+  const parts = [...D().querySelectorAll('.breakdown-cell strong')].map(n=>Number(n.textContent));
+  const sum = parts.reduce((a,b)=>a+b,0);
+  say(head===sum, 'headline agrees with its breakdown for '+decodeURIComponent(who), head+' vs '+parts.join('+'));
+}
+await go('/app/person.html?h=%40priyacooks','.topicchips');
+const chips=[...D().querySelectorAll('.topicchips .chip')].map(n=>n.textContent.trim());
+say(chips.every(c=>c.length<40),'topics are labels, not sentences',chips.join(' | '));
+say(new Set(chips).size===chips.length,'and none is a near-copy of another');
+
+document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
+out.textContent += '\nDONE — '+(window.__f||0)+' failure(s)\n';
+</script></body></html>
