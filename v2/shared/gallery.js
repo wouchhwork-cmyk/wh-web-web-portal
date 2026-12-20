@@ -112,11 +112,8 @@ export function authorHead(item, { at = null, likeCount = null } = {}) {
   const parts = [
     item.displayName && item.displayName !== item.handle ? item.displayName : null,
     item.followerCount ? `${compact(item.followerCount)} followers` : null,
-    likeCount ? `${compact(likeCount)} likes` : null,
-    at ? time(at) : null,
+    likeCount ? `${compact(likeCount)} ${likeCount === 1 ? 'like' : 'likes'}` : null,
   ].filter(Boolean);
-
-  const meta = parts.flatMap((part, i) => (i ? [' · ', part] : [part]));
 
   /*
    * THE HANDLE IS A DOOR. It is written on every card, in every comment
@@ -125,16 +122,39 @@ export function authorHead(item, { at = null, likeCount = null } = {}) {
    * reachable by handle for exactly this reason. A name printed forty times
    * that cannot be clicked is forty dead ends.
    */
+  /*
+   * TWO LINES, ALWAYS TWO LINES.
+   *
+   * Everything used to run into one sentence — name, followers, likes, how
+   * long ago — which on a card 250px wide wrapped to three lines for some
+   * people and two for others. Every tile below the head then started at a
+   * different height, so a grid of squares read as a grid of almost-squares,
+   * and the eye spent its first moment on the raggedness rather than on the
+   * pictures. The second line is held to one line and ellipsised, with the
+   * whole of it in the hover, so the head is the same height on every card
+   * whoever is on it.
+   *
+   * WHO on the first line with WHEN; HOW BIG on the second with our reading
+   * of their mood. The top line is the person, the bottom line is what we
+   * can say about them.
+   */
   return el('div.gtile-head', [
     el('span.gtile-av', { style: `background:${wash(item.handle || item.refId)}` }, initials),
     el('span.gtile-who', [
-      item.handle
-        ? el('a.wholink', { href: `/app/person.html?h=${encodeURIComponent(item.handle)}` },
-            el('strong', item.handle))
-        : el('strong', 'somebody'),
-      parts.length ? el('span.hint', meta) : null,
+      el('span.gtile-line', [
+        item.handle
+          ? el('a.wholink', { href: `/app/person.html?h=${encodeURIComponent(item.handle)}` },
+              el('strong', item.handle))
+          : el('strong', 'somebody'),
+        at ? el('span.gtile-when', time(at)) : null,
+      ].filter(Boolean)),
+      parts.length || (item.mood && MOOD_TONE[item.mood])
+        ? el('span.gtile-line.gtile-sub', [
+            parts.length ? el('span.hint', { title: parts.join(' · ') }, parts.join(' · ')) : null,
+            item.mood && MOOD_TONE[item.mood] ? badge(item.mood, MOOD_TONE[item.mood]) : null,
+          ].filter(Boolean))
+        : null,
     ].filter(Boolean)),
-    item.mood && MOOD_TONE[item.mood] ? badge(item.mood, MOOD_TONE[item.mood]) : null,
   ].filter(Boolean));
 }
 
@@ -203,12 +223,18 @@ export function readingBlock(item, { compactLine = false, onCorrect = null } = {
     : null;
 
   if (!item.category && !item.reading) {
+    /* THE SAME SHAPE AS EVERY OTHER READING: the mark and what it came to
+     * on the top row, the sentence underneath. Running the sentence along
+     * the top row instead squeezed the ten-pixel \u201cREAD AS\u201d until it broke
+     * over two lines, so the one block on the card meant to look identical
+     * everywhere looked different wherever we had nothing to say. */
     return el('div.reading.reading-none', [
       el('div.reading-top', [
         el('span.reading-mark', 'read as'),
-        el('span.hint', 'nothing \u2014 there are no words on it'),
+        el('span.hint', 'nothing'),
         change,
       ].filter(Boolean)),
+      el('p.reading-what', 'There are no words on it to read.'),
     ]);
   }
 
@@ -432,6 +458,19 @@ export function detailHead(text, close) {
  * story mention inside the DM as a thumbnail, so the person reconciling this
  * screen against their phone is looking for exactly that.
  */
+/**
+ * Scrolls a thread pane to its newest message once it is on the page.
+ *
+ * A chat that opens at the top is a chat you have to scroll before you can
+ * read the thing you are replying to. The node is not in the document when
+ * it is built, so the scroll waits one frame — by then it has been mounted
+ * and laid out and `scrollHeight` is a real number.
+ */
+export function atBottom(node) {
+  requestAnimationFrame(() => { node.scrollTop = node.scrollHeight; });
+  return node;
+}
+
 export function chatThread(messages, { who = null, storyFor = null, onWithheld = null } = {}) {
   const rows = [];
   let lastDay = null;
@@ -1526,20 +1565,38 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
  * ignorable, and the strip's whole job is to be scannable. The good news is
  * carried by a badge instead, which is a claim rather than an absence.
  */
-export function tallyStrip(stats, keys) {
+export function tallyStrip(stats, keys, caption = null) {
   const parts = keys
     .filter(({ key }) => stats?.[key])
     .map(({ key, label, tone }) => el(`span.tally${tone ? '.' + tone : ''}`, [
       el('strong', String(stats[key])),
       el('span', label),
     ]));
-  return parts.length ? el('div.tallies', parts) : null;
+  if (!parts.length) return null;
+  /* NAMED WHERE THERE IS ROOM TO NAME IT. Two strips of counts stacked on
+   * each other, unlabelled, make a reader work out from the words alone
+   * that the first row is what the comments ARE and the second is what has
+   * happened to them. On a card 250px wide the caption costs a line it
+   * cannot spare, so it is the caller's choice. */
+  return el('div.tallies', (caption ? [el('span.tallies-cap', caption)] : []).concat(parts));
 }
 
+/*
+ * TWO HUES AND INK, NOT FOUR HUES.
+ *
+ * Every count in both strips used to carry a colour — red, amber, green,
+ * blue — which put four hues in a twelve-pixel line, twice over, on every
+ * post tile. Nothing was emphasised because everything was, and blue in
+ * particular means "you can press this" everywhere else in this product.
+ *
+ * Mood keeps its two colours, because mood is what this product reads and
+ * those two steps were measured for it. Everything else is a census and
+ * wears the text ink: the word beside each number already says what it is.
+ */
 export const MOOD_TALLIES = [
   { key: 'complaint', label: 'complaints', tone: 'bad' },
   { key: 'unhappy', label: 'unhappy', tone: 'bad' },
-  { key: 'enquiry', label: 'asking', tone: 'warn' },
+  { key: 'enquiry', label: 'asking', tone: null },
   { key: 'praise', label: 'praise', tone: 'good' },
   { key: 'happy', label: 'happy', tone: 'good' },
   { key: 'abuse', label: 'abuse', tone: 'bad' },
@@ -1547,9 +1604,10 @@ export const MOOD_TALLIES = [
 
 export const WORK_TALLIES = [
   { key: 'open', label: 'open', tone: null },
-  { key: 'mine', label: 'mine', tone: 'accent' },
+  { key: 'mine', label: 'mine', tone: null },
+  /* The one state that is asking for a person. */
   { key: 'unassigned', label: 'nobody', tone: 'warn' },
-  { key: 'closed', label: 'closed', tone: 'good' },
+  { key: 'closed', label: 'closed', tone: null },
   { key: 'no_action', label: 'nothing needed', tone: null },
   { key: 'not_valid', label: 'not valid', tone: null },
 ];

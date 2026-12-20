@@ -31,8 +31,48 @@
   --bad: #b3261e;
   --bad-soft: #fdeceb;
 
+  /*
+   * ─── CHART FILLS, SEPARATE FROM THE STATUS COLOURS ───────────────────────
+   *
+   * Mood is the product's most-used encoding — every signal row, every post,
+   * every day of the week — and until this was measured it was drawn in the
+   * status greens and reds. Measured, in OKLab, with the three common kinds
+   * of colour blindness simulated:
+   *
+   *     happy #11794b / unhappy #b3261e   deuteranopia  ΔE 4.6
+   *     happy #11794b / neutral #5f6168   deuteranopia  ΔE 3.5
+   *
+   * The target is 8. At 3.5 a deuteranope — about one man in twelve — cannot
+   * tell the happy bar from the neutral one AT ALL, and 12.1 normal-vision
+   * separation means plenty of full-colour readers were struggling too.
+   *
+   * These steps were searched for rather than picked: hue held, lightness and
+   * chroma moved, because when hue collapses under CVD lightness is the only
+   * channel still carrying a difference. The result:
+   *
+   *     happy / neutral    normal 16.5   worst CVD 10.8
+   *     happy / unhappy    normal 28.2   worst CVD  8.0
+   *     neutral / unhappy  normal 23.9   worst CVD  8.0
+   *
+   * All three clear the 15 normal-vision floor, which is the one that cannot
+   * be bought off with a legend. The two 8.0 pairs sit exactly at target, so
+   * SECONDARY ENCODING IS NOT OPTIONAL anywhere these appear: a legend with
+   * the counts, and a texture rather than a fourth hue for "could not tell".
+   *
+   * THEY ARE FILLS, NOT TEXT. Contrast against white is 3.7 and 4.2 — right
+   * for a mark, short of the 4.5 a label needs. Legends and values stay in
+   * the text inks with a swatch beside them, which is the rule anyway: text
+   * never wears the series colour.
+   */
+  --mood-happy: #3d9466;
+  --mood-neutral: #5d5d5d;
+  --mood-unhappy: #e24135;
+
   --radius: 8px;
   --gap: 16px;
+  /* Prose stops being readable past about 75 characters. Measured in ch so it
+   * follows the font rather than a guess in pixels. */
+  --measure: 74ch;
   --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -155,7 +195,7 @@ a { color: var(--accent); }
 .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
 .page-head h1 { font-size: 21px; margin: 0; }
 .page-head .spacer { flex: 1; }
-.page-sub { color: var(--ink-soft); margin: 0 0 20px; max-width: 70ch; }
+.page-sub { color: var(--ink-soft); margin: 0 0 20px; max-width: var(--measure); }
 
 /*
  * A banner that cannot be dismissed, on every staff screen. Being in the wrong
@@ -181,7 +221,16 @@ a { color: var(--accent); }
   margin-bottom: var(--gap);
 }
 .card > h2 { font-size: 15px; margin: 0 0 4px; }
-.card > .hint { color: var(--ink-soft); font-size: 13px; margin: 0 0 14px; }
+.card > .hint { color: var(--ink-soft); font-size: 13px; margin: 0 0 14px; max-width: var(--measure); }
+/* Explanatory prose inside a card is read, not scanned, so it is capped at a
+ * line somebody can get back from without losing their place. Numbers, rows
+ * and charts still take the full width — only the sentences are capped. */
+.card > p { max-width: var(--measure); }
+/* The same cap for the explanatory paragraphs that sit under charts, rules
+ * and tables. They are prose wherever they appear, and nested a level or
+ * two down they were escaping the rule above and running the full width of
+ * a 1,140px card. A `span.hint` is unaffected: it is never a paragraph. */
+p.hint { max-width: var(--measure); }
 
 .grid { display: grid; gap: var(--gap); }
 .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -267,10 +316,17 @@ button.quiet { background: var(--surface); color: var(--ink); border-color: var(
 button.danger { background: var(--bad); border-color: var(--bad); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 .row { display: flex; gap: 8px; align-items: center; }
+/* The field gives way, the button does not: "Write it down" was breaking
+ * across two lines beside an input that had three hundred pixels to spare. */
+.row > input, .row > select, .row > textarea { min-width: 0; }
+.row > button { flex: none; white-space: nowrap; }
 
 /* --- messages ---------------------------------------------------------- */
 
-.note { border-radius: 6px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; }
+/* A note is prose, so it obeys the prose measure. Full-width it ran to
+ * about 150 characters a line, which is twice what anybody reads back from
+ * without losing their place. */
+.note { border-radius: 6px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; max-width: var(--measure); }
 .note.bad { background: var(--bad-soft); color: var(--bad); }
 .note.good { background: var(--good-soft); color: var(--good); }
 .note.warn { background: var(--warn-soft); color: var(--warn); }
@@ -316,10 +372,16 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .gtile.gone { border-style: dashed; }
 .gtile-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
 .gtile-av { width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #33415580; flex: none; }
-.gtile-who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.gtile-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; line-height: 1.25; }
 .gtile-who strong { font-size: 13px; }
 .gtile-who .hint { font-size: 11px; }
-.gtile-head .badge { margin-left: auto; }
+/* Each line stays one line: the handle and the meta ellipsise, the time and
+ * the mood badge keep their size and sit at the right-hand end. */
+.gtile-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.gtile-line > .wholink, .gtile-line > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gtile-line > .hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gtile-when { margin-left: auto; flex: none; font-size: 11px; color: var(--ink-faint); }
+.gtile-sub > .badge { margin-left: auto; flex: none; }
 .gtile-media { position: relative; aspect-ratio: 1; display: block; }
 .gtile-media[role='button'] { cursor: pointer; }
 .gtile-media[role='button']:hover { filter: brightness(0.96); }
@@ -345,11 +407,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   background: var(--bg); border-radius: 0 6px 6px 0; }
 .reading-top { display: flex; align-items: center; gap: 8px; }
 .reading-mark { font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--ink-faint); }
+  color: var(--ink-faint); white-space: nowrap; }
 .reading-what { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); }
 .reading-what.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
   overflow: hidden; }
-.reading-none { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .postmeta .reading { margin-left: 0; margin-right: 0; }
 
 /* The faceted filter bar, tiered. Each facet is a labelled group whose chips
@@ -464,7 +525,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .tally.good strong { color: var(--good); }
 .tally.warn strong { color: var(--warn); }
 .tally.bad strong { color: var(--bad); }
-.tally.accent strong { color: var(--accent); }
+.tallies-cap { flex: none; min-width: 94px; font-size: 10px; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--ink-faint); align-self: center; }
 
 /* Where a card stands, under the reading. */
 /* Two `margin-top:auto` boxes in one flex column split the slack between
@@ -639,11 +701,17 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .lanebar { display: flex; height: 8px; width: 100%; min-width: 90px; border-radius: 999px; overflow: hidden; background: var(--bg); }
 .lanebar > span { display: block; height: 100%; }
 .lanebar > span + span { box-shadow: inset 1px 0 0 var(--surface); }
-.lanebar > .good { background: var(--good); }
-.lanebar > .bad { background: var(--bad); }
+.lanebar > .good { background: var(--mood-happy); }
+.lanebar > .bad { background: var(--mood-unhappy); }
 .lanebar > .warn { background: var(--warn); }
 .lanebar > .accent { background: var(--accent); }
-.lanebar > .flat { background: var(--ink-faint); }
+.lanebar > .flat { background: var(--mood-neutral); }
+/* Everything that is not the lane being named. Recessive on purpose: it is
+ * the ground the share is read against, not a sixth series. */
+.lanebar > .lanerest { background: #dcdee4; }
+.lanecell { display: flex; flex-direction: column; gap: 5px; min-width: 132px; }
+.lanecell-say { font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.lanecell-say strong { color: var(--ink); font-weight: 600; }
 
 /* --- the "view as" panel --------------------------------------------------- */
 .viewas-back {
@@ -782,11 +850,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   background: var(--bg);
 }
 .meter-seg { min-width: 4px; }
-.meter-seg.good    { background: var(--good); }
-.meter-seg.bad     { background: var(--bad); }
+.meter-seg.good    { background: var(--mood-happy); }
+.meter-seg.bad     { background: var(--mood-unhappy); }
 .meter-seg.warn    { background: var(--warn); }
 .meter-seg.accent  { background: var(--accent); }
-.meter-seg.flat    { background: var(--ink-faint); }
+.meter-seg.flat    { background: var(--mood-neutral); }
 .meter-seg.unknown {
   background: repeating-linear-gradient(
     45deg, var(--ink-faint) 0 3px, var(--surface) 3px 6px
@@ -803,11 +871,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .meter-key li { display: flex; align-items: center; gap: 7px; font-size: 13px; }
 .meter-dot { width: 9px; height: 9px; border-radius: 3px; flex: 0 0 auto; }
-.meter-dot.good    { background: var(--good); }
-.meter-dot.bad     { background: var(--bad); }
+.meter-dot.good    { background: var(--mood-happy); }
+.meter-dot.bad     { background: var(--mood-unhappy); }
 .meter-dot.warn    { background: var(--warn); }
 .meter-dot.accent  { background: var(--accent); }
-.meter-dot.flat    { background: var(--ink-faint); }
+.meter-dot.flat    { background: var(--mood-neutral); }
 .meter-dot.unknown {
   background: repeating-linear-gradient(
     45deg, var(--ink-faint) 0 2px, var(--surface) 2px 4px
@@ -1131,7 +1199,12 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* --- the hero strip ------------------------------------------------------ */
 
-.heroes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); margin-bottom: var(--gap); }
+/* As many tiles as the row was given, each taking an equal share of it.
+ * This was a fixed four-column grid, so Workload's three tiles stopped three
+ * quarters of the way across and left a tile-shaped hole beside a card that
+ * ran the full width — the page read as though something had failed to
+ * load. auto-fit collapses the track that has no tile in it. */
+.heroes { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--gap); margin-bottom: var(--gap); }
 .hero {
   display: block;
   background: var(--surface);
@@ -1143,10 +1216,32 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .hero:hover { border-color: var(--accent); }
 .hero:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* The first tile is reach, and it is bigger on purpose: it is the number
- * the product is selling, and a strip of four equal tiles says nothing is
- * more important than anything else. */
-.heroes .hero:first-child .hero-n { color: var(--accent); }
+/*
+ * NO COLOUR BY POSITION.
+ *
+ * This used to read `.heroes .hero:first-child .hero-n { color: accent }`,
+ * with a comment saying the first tile is reach and reach is what the
+ * product is selling. It stopped being true on three screens at once:
+ *
+ *   Today's first tile is "3.6M followers behind the people waiting" — a
+ *   warning, painted the calm accent blue while a genuinely alarming red
+ *   note sat two inches below it in plain black.
+ *
+ *   Workload's first tile is "39 open right now", accented, beside "3 on
+ *   people who cannot sign in", not.
+ *
+ * The strongest emphasis on the screen was being handed out by DOM order.
+ * Emphasis now comes from the tone the data sets — the same rule the rest
+ * of the product follows, and the reason a tone exists at all.
+ */
+.hero.warn .hero-n { color: var(--warn); }
+.hero.bad .hero-n  { color: var(--bad); }
+.hero.good .hero-n { color: var(--good); }
+/* The tone is never only a colour: the tile wears a matching edge so it is
+ * still marked where hue is unavailable. */
+.hero.warn { border-left: 3px solid var(--warn); }
+.hero.bad  { border-left: 3px solid var(--bad); }
+.hero.good { border-left: 3px solid var(--good); }
 .hero-n { display: block; font-size: 30px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .hero-k { display: block; font-size: 13px; color: var(--ink-soft); margin-top: 3px; }
 .hero-why { display: block; font-size: 12px; color: var(--ink-faint); margin-top: 8px; }
@@ -1210,7 +1305,21 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* --- charts -------------------------------------------------------------- */
 
 .chart { display: block; }
-.chart-cols { display: flex; align-items: flex-end; gap: 4px; height: 90px; }
+/*
+ * A WEEK OF COUNTS IS NOT A WALL.
+ *
+ * The slots are `flex: 1`, so left to themselves seven days across a
+ * full-width card came out 160px wide and 90px tall: bars wider than they
+ * were high, which reads as a stack of blocks rather than the shape of a
+ * week. The cap applies to the axis too, or the labels stop sitting under
+ * the bars they name.
+ */
+/* The zero line, drawn. Every one of these charts says in its subtitle that
+ * the axis starts at zero and none of them had a mark to show it — the bars
+ * floated on the card's background. */
+.chart-cols { display: flex; align-items: flex-end; gap: 4px; height: 90px;
+  border-bottom: 1px solid var(--line); }
+.chart-cols, .chart-axis { max-width: 520px; }
 /* A full-width chart gets height to match, and its columns stop growing past
  * a sensible bar so seven of them across a wide card stay columns. */
 .chart.tall .chart-cols { height: 170px; gap: 10px; }
@@ -1221,9 +1330,14 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* 4px rounded data-ends, anchored to the baseline. */
 .chart-col { border-radius: 4px 4px 0 0; min-height: 2px; }
 .chart-col.accent { background: var(--accent); }
-.chart-col.good { background: var(--good); }
-.chart-col.bad { background: var(--bad); }
+.chart-col.good { background: var(--mood-happy); }
+.chart-col.bad { background: var(--mood-unhappy); }
 .chart-col.warn { background: var(--warn); }
+/* A column tone has to exist for every tone a chart can be handed. Signals
+ * started drawing no-majority rows as `flat` and this rule was missing, so
+ * Oat milk — 19 happy, 20 neutral — rendered seven invisible columns under
+ * a peak label with nothing beneath it. */
+.chart-col.flat { background: var(--mood-neutral); }
 .chart-peak {
   position: absolute; top: -16px; left: 0; right: 0;
   text-align: center; font-size: 11px; font-weight: 600;
@@ -1233,11 +1347,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
  * as one block. */
 .chart-stack { display: flex; flex-direction: column-reverse; gap: 2px; border-radius: 4px 4px 0 0; overflow: hidden; }
 .chart-seg { min-height: 2px; }
-.chart-seg.good { background: var(--good); }
-.chart-seg.bad { background: var(--bad); }
+.chart-seg.good { background: var(--mood-happy); }
+.chart-seg.bad { background: var(--mood-unhappy); }
 .chart-seg.warn { background: var(--warn); }
 .chart-seg.accent { background: var(--accent); }
-.chart-seg.flat { background: var(--ink-faint); }
+.chart-seg.flat { background: var(--mood-neutral); }
 .chart-seg.unknown {
   background: repeating-linear-gradient(45deg, #c9cbd2 0 4px, #dcdee4 4px 8px);
 }
@@ -1248,18 +1362,35 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* --- signals ------------------------------------------------------------- */
 
 .signals { list-style: none; margin: 0; padding: 0; }
+/*
+ * A WEEK BESIDE A SENTENCE IS A SPARKLINE, NOT A BAR CHART.
+ *
+ * The chart column was `minmax(160px, 1fr)`, so on a wide card it took about
+ * 400px and seven days were drawn as 57px slabs: the heaviest marks in the
+ * product, carrying the smallest series in it. The 1.3fr text column never
+ * filled either, so a ~215px gutter sat between the sentence and the chart
+ * with nothing in it, and the eye had to jump the gap to pair them.
+ *
+ * The chart is now a fixed sparkline width and the text takes what is left.
+ * That closes the gutter and puts the seven columns at ~21px — thin enough
+ * to read as the shape of a week rather than a row of blocks.
+ */
 .signal {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(160px, 1fr) auto;
-  align-items: center; gap: 18px;
+  grid-template-columns: minmax(0, 1fr) 164px auto;
+  align-items: center; gap: 24px;
   padding: 16px 2px; border-bottom: 1px solid var(--line);
 }
+.signal-main { min-width: 0; }
+.signal-chart { width: 164px; justify-self: end; }
+.signal-chart .chart-cols { height: 54px; gap: 3px; }
+.signal-chart .chart-axis { gap: 3px; margin-top: 5px; }
 .signals li:last-child { border-bottom: 0; }
 .signal-head { display: flex; align-items: baseline; gap: 9px; }
 .signal-head strong { font-size: 15px; }
 .signal-sub { font-size: 12px; color: var(--ink-faint); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .signal-mood { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
-.signal-go { display: flex; flex-direction: column; gap: 6px; text-align: right; }
+.signal-go { display: flex; flex-direction: column; gap: 6px; text-align: right; justify-self: end; }
 .moodchip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
 .btn-link { font-size: 13px; font-weight: 550; text-decoration: none; white-space: nowrap; }
 .btn-link:hover { text-decoration: underline; }
@@ -1327,7 +1458,20 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* --- the inbox ----------------------------------------------------------- */
 
-.inboxgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+/*
+ * A MESSAGING SCREEN IS A FRAME, NOT A PAGE THAT GROWS.
+ *
+ * Both columns were content-height, so a thread with one message in it drew
+ * a small white box in the top right corner of a window that was otherwise
+ * empty down to the fold, and a long thread pushed the whole page into a
+ * scroll that moved the list and the conversation together. Every messaging
+ * app people already use holds the frame still and scrolls the two columns
+ * inside it; this one now does too.
+ */
+.inboxgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: stretch; height: calc(100vh - 248px); min-height: 480px; }
+.inboxgrid > * { min-height: 0; overflow: auto; }
+.inboxgrid > * > .card { margin-bottom: 0; }
 
 .lanetabs { display: flex; gap: 6px; margin-bottom: var(--gap); flex-wrap: wrap; }
 .lanetab {
@@ -1477,7 +1621,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 @media (max-width: 1100px) {
   .heroes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .inboxgrid { grid-template-columns: minmax(0, 1fr); }
+  /* One column under the fold: the frame has to let go, or the list and the
+   * conversation share four hundred pixels between them. */
+  .inboxgrid { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .inboxgrid > * { overflow: visible; }
+  .chatpane { height: auto; max-height: calc(100vh - 150px); }
   .signal { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .signal-go { flex-direction: row; justify-content: flex-start; }
 }
@@ -1541,9 +1689,16 @@ nav .nav-group:first-child { margin-top: 2px; }
 .lc-line.flat   { stroke: var(--ink-faint); }
 .lc-line.good   { stroke: var(--good); }
 .lc-line.bad    { stroke: var(--bad); }
+/* A single series, filled to the floor: the magnitude of the one thing drawn. */
 .lc-area { opacity: .10; }
 .lc-area.accent { fill: var(--accent); }
 .lc-area.flat   { fill: var(--ink-faint); }
+/* The band between the two lines — the quantity the chart is about. Pale
+ * enough that both lines and the gridlines stay readable through it. */
+.lc-gap { opacity: .13; }
+.lc-gap.flat   { fill: var(--ink-faint); }
+.lc-gap.accent { fill: var(--accent); }
+.lc-gaplab { fill: var(--ink-soft); font-size: 12px; font-weight: 600; font-family: var(--font); }
 .lc-dot { stroke: var(--surface); stroke-width: 2; }
 .lc-dot.accent { fill: var(--accent); }
 .lc-dot.flat   { fill: var(--ink-faint); }
@@ -1555,8 +1710,8 @@ nav .nav-group:first-child { margin-top: 2px; }
 .legend-item strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 .legend-swatch { width: 12px; height: 3px; border-radius: 2px; background: var(--ink-faint); flex: none; }
 .legend-swatch.accent { background: var(--accent); }
-.legend-swatch.good { background: var(--good); }
-.legend-swatch.bad { background: var(--bad); }
+.legend-swatch.good { background: var(--mood-happy); }
+.legend-swatch.bad { background: var(--mood-unhappy); }
 .legend-swatch.warn { background: var(--warn); }
 
 /* --- the unanswered-questions list ---------------------------------------- */
@@ -1594,7 +1749,12 @@ nav .nav-group:first-child { margin-top: 2px; }
   background: var(--surface); text-decoration: none; color: inherit;
 }
 .pipecard:hover { border-color: var(--accent); }
-.pipecard-who { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-weight: 600; font-size: 14px; }
+/* One line: the handle gives way before the badge does. A wrapped "Verified"
+ * on its own row pushed the value down and made every card in the column a
+ * different height. */
+.pipecard-who { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; font-size: 14px; }
+.pipecard-handle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pipecard-who .badge { flex: none; }
 .pipecard-v { display: block; margin-top: 6px; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pipecard-v.unknown { font-size: 14px; font-weight: 600; color: var(--ink-faint); }
 .pipecard p { margin: 6px 0 0; font-size: 13px; color: var(--ink-soft); }
@@ -1673,6 +1833,10 @@ tr.asbrand td { background: color-mix(in srgb, var(--accent-soft) 55%, var(--sur
 .postrow { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .postrow-cap { margin: 0; font-size: 15px; font-weight: 600; }
 .postrow-meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: var(--ink-faint); }
+/* The mood bar is the thing being compared from post to post, so it gets
+ * room. At 420px its own counts wrapped onto a second line under every post
+ * while a third of the row sat empty to the right of them. */
+.postrow-mood { margin-top: 10px; max-width: 580px; }
 .postrow-n { display: flex; gap: 18px; text-align: right; font-variant-numeric: tabular-nums; }
 .postrow-n div span { display: block; font-size: 11px; color: var(--ink-faint); }
 .postrow-n div strong { font-size: 17px; }
@@ -1825,7 +1989,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 
 /* ─── The thread pane around it ───────────────────────────────────────────── */
 .chatpane { display: flex; flex-direction: column; min-height: 0;
-  max-height: calc(100vh - 150px); background: var(--surface);
+  height: 100%; background: var(--surface);
   border: 1px solid var(--line); border-radius: var(--radius); }
 .chathead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   padding: 12px 16px; border-bottom: 1px solid var(--line); }
@@ -1834,7 +1998,11 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .chathead-who .hint { font-size: 12px; }
 .chathead-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   margin-left: auto; }
-.chatbody { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 16px; }
+/* A short thread sits at the bottom, against the composer, the way it does
+ * in every messaging app — not stranded at the top of an empty pane. */
+.chatbody { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 16px;
+  display: flex; flex-direction: column; }
+.chatbody > .chat { margin-top: auto; }
 .chatnotes { padding: 10px 16px 0; }
 .chatfoot { flex: 0 0 auto; padding: 10px 16px 12px; border-top: 1px solid var(--line); }
 /* The composer as a pill, the way every one of these looks. */
@@ -2050,12 +2218,22 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 /* ─── People, counted as people ─────────────────────────────────────────────
    Under the tiles rather than in them: it reframes all four rather than
    adding a fifth. Quiet weight — it is a sentence, not a number. */
-.peopleline { margin: -4px 0 16px; padding: 10px 14px; font-size: 13.5px;
-  line-height: 1.6; color: var(--ink-soft); background: var(--surface);
-  border: 1px solid var(--line); border-radius: var(--radius); }
+/*
+ * A CAPTION FOR THE NUMBERS ABOVE IT, NOT A PANEL OF ITS OWN.
+ *
+ * This was boxed like a card, so under the four tiles sat a white strip and
+ * then a red one, back to back: two full-width surfaces carrying one
+ * sentence each, which read as leftovers rather than as a summary of the
+ * row they belong to. Unboxed and capped to a readable line, it reads as
+ * what it is — the sentence the tiles add up to.
+ */
+.peopleline { margin: -2px 0 16px; font-size: 13.5px;
+  line-height: 1.6; color: var(--ink-soft); max-width: var(--measure); }
 .peopleline strong { color: var(--ink); font-weight: 600; }
 .peopleline-wait strong { color: var(--warn); }
-.peopleline .hint { font-size: 12px; }
+/* The caveat is not the headline: its own line, smaller, so the sentence
+ * above can be read without stepping over it. */
+.peopleline .hint { display: block; font-size: 12px; margin-top: 3px; }
 
 /* Whose post this was, on a tile about somebody else's doing. */
 .gtile-by { margin: 0 0 6px; font-size: 12px; color: var(--ink-faint); }
@@ -2071,5 +2249,8 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .breakdown-cell.none strong { color: var(--ink-faint); }
 
 .spread { display: flex; flex-wrap: wrap; gap: 10px 32px; }
-.spread-half { flex: 1 1 220px; }
+/* Grows to what it holds, not to half the card. `flex: 1 1 220px` made two
+ * columns of one chip each sit 580px apart on a wide card, with the second
+ * heading so far from the first that they read as unrelated panels. */
+.spread-half { flex: 0 1 auto; min-width: 180px; }
 .spread-half .dialog-sub { margin-top: 0; }

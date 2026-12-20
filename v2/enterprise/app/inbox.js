@@ -31,7 +31,7 @@ import {
   compact, count, avatar, confirmDialog,
   windowChip, hours,
 } from '/shared/ui.js';
-import { chatThread } from '/shared/gallery.js';
+import { chatThread, atBottom } from '/shared/gallery.js';
 
 const SORTS = [
   { value: 'reach', text: 'Furthest reach first' },
@@ -566,7 +566,12 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                 ].filter(Boolean))
               : null,
 
-            el('div.chatbody', chatThread(thread.messages, { who: customer })),
+            /*
+             * OPENED AT THE NEWEST MESSAGE, like every messaging app.
+             * A thread that opens at its oldest line makes the reader
+             * scroll before they can see what they are answering.
+             */
+            atBottom(el('div.chatbody', chatThread(thread.messages, { who: customer }))),
 
             el('div.chatfoot', replyBox(c)),
           ].filter(Boolean)),

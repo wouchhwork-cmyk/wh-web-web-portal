@@ -56,13 +56,13 @@ const PERIODS = [
   { key: '28d', label: 'Last 28 days' },
 ];
 
-const LANE_TONE = {
-  needs_you: 'warn',
-  complaints: 'bad',
-  opportunities: 'accent',
-  abuse: 'bad',
-  praise: 'good',
-};
+/*
+ * The lane's own tone travels with the lane, in the data. This screen used
+ * to keep a second copy of that map, and the copy had drifted: it drew
+ * opportunities in the accent blue, which is the colour this product uses
+ * for "you can press this" and for nothing else.
+ */
+const laneTone = (lane) => lane.tone || 'flat';
 
 page(
   { portal: 'enterprise', title: 'Workload', subtitle: 'What each person is carrying, and what came of it.' },
@@ -141,9 +141,13 @@ page(
           head: 'Who',
           cell: (p) => el('div', [
             el('strong', p.name),
+            /* A badge is already a separate object on the line, so the
+             * middot that used to sit in front of it bought nothing — and
+             * in a narrow cell the badge wrapped and left the separator
+             * hanging off the end of "no role ·". */
             el('div.hint', [
-              (p.roles || []).join(', ') || 'no role',
-              p.status === 'active' ? null : ' · ',
+              (p.roles || []).length ? (p.roles).join(', ') : el('em', 'no role set'),
+              p.status === 'active' ? null : ' ',
               p.status === 'active' ? null : badge(p.status, p.status === 'disabled' ? 'bad' : 'warn'),
             ].filter(Boolean)),
           ]),
@@ -226,17 +230,41 @@ page(
       ];
     }
 
+    /**
+     * WHAT KIND OF WORK, NAMED — NOT FIVE COLOURS IN 120 PIXELS.
+     *
+     * This was a five-segment stacked bar with no key anywhere on the page:
+     * needs-you amber, opportunities blue, complaints red, abuse red, praise
+     * green. Two of the five shared a fill with another, so even a reader
+     * who had somehow learnt the code could not tell abuse from complaints,
+     * and at this width the smallest lane was a nine-pixel sliver.
+     *
+     * Five hues that stay apart under colour blindness do exist — they were
+     * searched for, and the best semantic set lands at ΔE 8.8 — but only by
+     * dragging complaints to brown and praise to olive. That is a code to
+     * memorise, drawn in the wrong colours, to answer a question the column
+     * never asked.
+     *
+     * The column asks one thing: is this person's queue harder than the
+     * numbers to its left make it look? So the cell answers it. The biggest
+     * lane is NAMED, its share is drawn against everything else, and the
+     * full split stays in the hover. One fill and a grey remainder is a
+     * comparison anyone can make at a glance and down a column, and the word
+     * carries the identity — the colour is the third, redundant signal.
+     */
     function laneBar(person, lanes) {
-      const total = lanes.reduce((sum, lane) => sum + (person.byLane[lane.key] ?? 0), 0);
+      const counts = lanes.map((lane) => ({ lane, n: person.byLane[lane.key] ?? 0 }));
+      const total = counts.reduce((sum, c) => sum + c.n, 0);
       if (!total) return el('span.hint', 'nothing yet');
-      return el('span', { style: 'display:flex;align-items:center;gap:8px;min-width:120px' }, [
-        el('span.lanebar', { title: lanes.map((l) => `${l.name} ${person.byLane[l.key] ?? 0}`).join(' · ') },
-          lanes.map((lane) => {
-            const n = person.byLane[lane.key] ?? 0;
-            return n
-              ? el(`span.${LANE_TONE[lane.key] || 'flat'}`, { style: `width:${(n / total) * 100}%` })
-              : null;
-          }).filter(Boolean)),
+
+      const top = counts.reduce((a, b) => (b.n > a.n ? b : a));
+      const share = top.n / total;
+      return el('div.lanecell', [
+        el('span.lanebar', { title: counts.filter((c) => c.n).map((c) => `${c.lane.name} ${c.n}`).join(' · ') }, [
+          el(`span.${laneTone(top.lane)}`, { style: `width:${share * 100}%` }),
+          el('span.lanerest', { style: `width:${(1 - share) * 100}%` }),
+        ]),
+        el('div.lanecell-say', [el('strong', top.lane.name), ` ${top.n} of ${total}`]),
       ]);
     }
 

@@ -66,10 +66,13 @@ page(
             el('h2', [a.handle, a.isPublished ? badge('published', 'good') : badge('not published', 'warn')]),
             el('p.hint', [a.biography, ' · ', label(a.platform)]),
           ]),
-          el('div.personhead-reach', [
-            el('strong', compact(a.followerCount)),
-            el('span', 'followers'),
-          ]),
+          /*
+           * NO FOLLOWER COUNT HERE. It sat in this header AND in the first
+           * tile immediately below it — the same figure, the same size,
+           * eighty pixels apart, which reads for a moment as two different
+           * measurements that happen to agree. The header says who the
+           * account is; the tiles say how big it is.
+           */
         ]),
 
         el('div.grid.cols-3', [
@@ -94,7 +97,7 @@ page(
          *
          * So plot the question instead of the figure. Nobody opens this card
          * to learn they have 487k followers — that number is in a tile a
-         * finger's width above, twice. They open it to ask whether they are
+         * finger's width above. They open it to ask whether they are
          * growing and when they were not. GAIN SINCE THE READINGS STARTED is
          * that question, it starts at zero honestly, and the dip in the
          * second week is finally a dip.
@@ -154,7 +157,7 @@ function postRow(post) {
           ? el('a.btn-link', { href: `/app/moment.html?m=${post.momentRefId}` }, 'It caused a moment →')
           : null,
       ].filter(Boolean)),
-      el('div', { style: 'margin-top:10px;max-width:420px' },
+      el('div.postrow-mood',
         meter(MOODS.map((m) => ({ ...m, count: post.mood[m.key] ?? 0 })))),
     ]),
     el('div.postrow-n', [

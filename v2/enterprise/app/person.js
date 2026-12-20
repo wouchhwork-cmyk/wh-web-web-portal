@@ -14,6 +14,7 @@
  * the whole difference between a tool people trust and one they do not.
  */
 import { page, param } from '/shared/page.js';
+import { setTitle } from '/shared/shell.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, loading, badge, time, stamp, compact, count, avatar, note, label,
@@ -44,7 +45,7 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
   }
 
   await loading(host, () => data.people.profile({ refId, handle }), (person) => {
-    document.title = `${person.handle} · People`;
+    setTitle(person.handle);
     const standing = STANDING[person.standing] || STANDING.neutral;
 
     mount(host, [
@@ -146,13 +147,18 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
       /* The same total, broken into where it came from — four threads and
        * four tags are a different relationship from eight of either. */
       el('div.breakdown', [
-        ['threads', person.interactions.threads, '/app/inbox.html'],
-        ['mentions', person.interactions.mentions, '/app/mentions.html'],
-        ['story tags', person.interactions.stories, '/app/story-mentions.html'],
-        ['comments on our posts', person.interactions.comments, '/app/posts.html'],
-      ].map(([word, n, href]) => el(`span.breakdown-cell${n ? '' : '.none'}`, [
-        el('strong', String(n)), ' ', (n ? el('a', { href }, word) : el('span', word)),
-      ]))),
+        ['thread', 'threads', person.interactions.threads, '/app/inbox.html'],
+        ['mention', 'mentions', person.interactions.mentions, '/app/mentions.html'],
+        ['story tag', 'story tags', person.interactions.stories, '/app/story-mentions.html'],
+        ['comment on our posts', 'comments on our posts', person.interactions.comments, '/app/posts.html'],
+      ].map(([one, many, n, href]) => {
+        /* "1 story tags" is the kind of sentence that makes a reader stop
+         * and check whether the number is right. */
+        const word = n === 1 ? one : many;
+        return el(`span.breakdown-cell${n ? '' : '.none'}`, [
+          el('strong', String(n)), ' ', (n ? el('a', { href }, word) : el('span', word)),
+        ]);
+      })),
 
       card('What they keep coming about', 'The model’s own words, across everything they have said.',
         person.topics.length

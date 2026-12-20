@@ -110,9 +110,15 @@ page(
             'Both lines on one axis, starting at zero. The gap is the thing this product exists to close.',
             el('div', [
               lineChart([
-                { label: 'Arrived', values: t.series.received, tone: 'flat', fill: true },
-                { label: 'Answered', values: t.series.answered, tone: 'accent', fill: true },
-              ], { days: t.dates, unit: 'messages' }),
+                { label: 'Arrived', values: t.series.received, tone: 'flat' },
+                { label: 'Answered', values: t.series.answered, tone: 'accent' },
+              ], {
+                days: t.dates,
+                unit: 'messages',
+                /* The band, not the lines, is what the subtitle promises — so
+                 * it is shaded and it says what it is. */
+                gap: { tone: 'flat', label: (arrived, answered) => `${count(arrived - answered)} unanswered that day` },
+              }),
               el('p.hint', { style: 'margin:14px 0 0' }, [
                 'You answered ', el('strong', pct(replyRate)), ' of what arrived, against ',
                 el('strong', pct(d.sla.benchmark.replyRate)), ' industry-wide. ',
@@ -145,11 +151,25 @@ page(
             'The same two lines as a ratio, against what the industry manages. This is the one that moves.',
             el('div', [
               lineChart([
-                { label: 'You', values: replyRateSeries(t.series), tone: 'accent', fill: true, summary: 'last' },
+                { label: 'You', values: replyRateSeries(t.series), tone: 'accent', summary: 'last' },
                 /* A reference line, not a series of readings — so `last`, or
                  * the legend adds seven identical sevens into "49". */
                 { label: 'Industry', values: t.series.received.map(() => benchmarkPoints), tone: 'flat', summary: 'last' },
-              ], { days: t.dates, unit: 'per cent answered' }),
+              ], {
+                days: t.dates,
+                unit: 'per cent answered',
+                /* Shaded rather than flooded: the old fill was the upper
+                 * series washed down to zero, which painted over the very
+                 * reference line it was being measured against. */
+                gap: {
+                  tone: 'accent',
+                  label: (you, industry) => {
+                    const points = Math.round(you - industry);
+                    if (points === 0) return 'level with industry';
+                    return `${Math.abs(points)} ${Math.abs(points) === 1 ? 'point' : 'points'} ${points > 0 ? 'ahead' : 'behind'}`;
+                  },
+                },
+              }),
               /*
                * NAME WHAT THE LEGEND IS SHOWING, because it is not the number
                * one card above it. The card above divides the week's answers

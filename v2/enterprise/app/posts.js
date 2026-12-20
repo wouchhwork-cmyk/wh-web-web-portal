@@ -99,8 +99,8 @@ page(
           card('Everything said under our posts',
             'What kind of comments came in, and how much of it is still open.',
             el('div', [
-              tallyStrip(result.stats, MOOD_TALLIES),
-              tallyStrip(result.stats, WORK_TALLIES),
+              tallyStrip(result.stats, MOOD_TALLIES, 'What kind'),
+              tallyStrip(result.stats, WORK_TALLIES, 'Where it stands'),
             ].filter(Boolean))),
 
           card('Everything we published', 'Newest first. Open one to read what was said under it.',
@@ -205,8 +205,8 @@ page(
              */
             detailHead(`${count(stats.total)} ${stats.total === 1 ? 'comment' : 'comments'} since you connected`, close),
             el('div.postcontrols', [
-              tallyStrip(stats, MOOD_TALLIES),
-              tallyStrip(stats, WORK_TALLIES),
+              tallyStrip(stats, MOOD_TALLIES, 'What kind'),
+              tallyStrip(stats, WORK_TALLIES, 'Where it stands'),
               /* The comment list is neither mentions nor stories, so the
                * facets that only apply to those are left out and the rest —
                * what it is, mood, who has it, state, waiting — apply here

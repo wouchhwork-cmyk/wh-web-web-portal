@@ -108,7 +108,7 @@ page(
       const node = el('div.pipecard', [
         el('div.pipecard-who', [
           avatar(row.handle, row.displayName),
-          el('span', row.handle),
+          el('span.pipecard-handle', { title: row.handle }, row.handle),
           row.isVerified ? badge('verified', 'info') : null,
         ].filter(Boolean)),
 

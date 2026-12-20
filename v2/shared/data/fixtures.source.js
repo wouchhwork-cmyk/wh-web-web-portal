@@ -1829,6 +1829,10 @@ export const source = {
       const response = state.responses.find((r) => r.momentRefId === refId) ?? null;
       return clone({
         ...moment,
+        /* The week the curve is plotted against. `signals.moment` sent it and
+         * this one did not, so the moment page drew seven bars with no dates
+         * under them and a hover that said "Day 4". */
+        days: F.WEEK,
         response,
         sample: moment.sample
           .map((id) => state.eyeConversations.find((c) => c.refId === id))

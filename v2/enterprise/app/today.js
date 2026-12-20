@@ -185,7 +185,7 @@ page(
               ])
             : el('span', 'None of them is waiting on an answer.'),
           h.people.unknownReach
-            ? el('span.hint', ` Instagram will not size ${h.people.unknownReach === 1
+            ? el('span.hint', `Instagram will not size ${h.people.unknownReach === 1
                 ? 'one of them' : `${h.people.unknownReach} of them`}, so both figures are a floor.`)
             : null,
         ].filter(Boolean)),

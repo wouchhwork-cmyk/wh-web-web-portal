@@ -588,3 +588,96 @@ Narrow on purpose — it is that bug class, not a scope analyser.
 The first version of the check excluded `shared/ui.js` and `shared/gallery.js`
 from the scan, which excused the exact file the bug was in. Verified by
 reintroducing the bug and watching it fail.
+
+## 25. The design pass — what was wrong, and what it was measured against
+
+A sweep over every screen in both portals, taken one at a time with a
+screenshot open. The rule throughout: **a mark earns its ink.** The findings
+grouped into five kinds.
+
+### Colour that was carrying no meaning
+
+- The strongest number on Today, Dashboard and Workload was accented by
+  **DOM position** — `.heroes .hero:first-child .hero-n`. Emphasis now comes
+  from the tile's tone, so the amber number is the one that needs somebody.
+- Signals drew a no-majority mood row in the **accent blue**, a fourth hue on
+  a chart whose own key lists three, and the colour this product uses for
+  "you can press this" and nothing else. Neutral grey is in the key; blue was
+  not. The missing `.chart-col.flat` fill that this exposed had been drawing
+  **seven invisible columns** under the Oat milk peak label.
+- The mood fills were the status green and red. Measured in OKLab with the
+  three common kinds of colour blindness simulated, happy/neutral came out at
+  ΔE **3.5** under deuteranopia and **12.1** at normal vision — below the 15
+  floor that no legend can buy off. The replacements were searched for rather
+  than picked: `--mood-happy #3d9466`, `--mood-neutral #5d5d5d`,
+  `--mood-unhappy #e24135`, which measure 16.5 / 28.2 / 23.9 normal and 10.8 /
+  8.0 / 8.0 at worst under CVD.
+- Workload's "What kind" was a five-segment bar with **no key anywhere on the
+  page**, and two of its five lanes shared a fill, so abuse and complaints
+  were the same colour. Five hues that stay apart under CVD do exist — the
+  best semantic set lands at ΔE 8.8 — but only by dragging complaints to brown
+  and praise to olive. The cell now **names** the biggest lane and draws its
+  share against the rest. One fill and a grey remainder, and the word carries
+  the identity.
+- The tally strips under Our posts wore four hues across two twelve-pixel
+  lines on every tile. Mood keeps its two; everything else is a census and
+  wears the text ink.
+
+### Charts that drew the wrong quantity
+
+- Both Dashboard lines were **filled to zero**. On a chart whose subtitle says
+  "the gap is the thing this product exists to close", that drew a grey slab
+  from Arrived down to the floor and left the gap as the only thing with no
+  ink on it; on the second chart the upper fill sat **on top of** the Industry
+  line it was being measured against. The band between the two lines is now
+  what gets shaded, and it is labelled where it sits — "364 unanswered that
+  day", "2 points ahead" — computed at the point the label stands on.
+- A single series may still be filled. One area is a magnitude; two
+  translucent areas over each other are a mess.
+- Seven days across a full-width card came out **160px wide and 90px tall** —
+  bars wider than they were high. Capped, and the zero line every subtitle
+  claims is now drawn.
+- Signals printed the same three dates **seven times**, once per row, each
+  wrapping onto two lines at sparkline width. The card header states the week
+  once; the days survive in the hover.
+- The moment page's chart was handed no dates at all — `signals.moment` sent
+  them and `moments.get` did not — so it drew seven bars whose hover said
+  "Day 4".
+
+### Layout that left holes
+
+- `.heroes` was a fixed four-column grid, so Workload's three tiles stopped
+  three quarters of the way across beside a full-width card: the page read as
+  though something had failed to load.
+- The inbox was **content-height**, so a one-message thread drew a small box
+  in the top right of an empty window. It is now a fixed frame with two
+  scrolling columns and the composer pinned, which is what every messaging app
+  people already use does — and a short thread sits at the bottom against the
+  composer, with long ones opened at the newest message.
+- Gallery card heads ran name, followers, likes and age into one sentence that
+  wrapped to three lines for some people and two for others, so every square
+  tile started at a different height. Two lines, always: who and when on top,
+  how big and how they sound underneath.
+- Prose ran the full width of a 1,140px card — about 150 characters a line.
+  `--measure: 74ch` now caps page subtitles, card copy, notes and `p.hint`.
+
+### Words that were wrong
+
+- `stamp()` printed `17/12/2026, 02:34:18` — the ambiguous day-first format
+  `dayLabel` exists to avoid, with seconds nothing here is decided by. It is
+  the hover on every relative time and the printed value across the audit log
+  and the staff console.
+- The moment page printed that machine timestamp as its headline date.
+- "1 story tags", "1 likes".
+- Workload's Who cell ended "no role ·" when the badge beside it wrapped.
+- The person page's heading said **"A person"** over a card reading
+  `@aisha.noor`, and every one of them was called "A person" in the browser
+  history. `setTitle()` renames the page once the thing it is about arrives.
+
+### Things said twice
+
+- "487.2k followers" sat in the account header and in the first tile below it,
+  the same figure at the same size eighty pixels apart.
+- The notice bar sat **above** the page head, so three live notices pushed
+  "Today" four hundred pixels down, under furniture. Named first, then told
+  what needs doing.

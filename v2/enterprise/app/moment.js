@@ -17,6 +17,7 @@
  * to recognise a mood and not enough to be mistaken for the whole of it.
  */
 import { page, param } from '/shared/page.js';
+import { setTitle } from '/shared/shell.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, count, compact, columns, meter, loading, badge, stamp, time,
@@ -55,7 +56,7 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
 
   async function draw() {
   await loading(host, () => data.moments.get(refId), (moment) => {
-    document.title = `${moment.title} · Signals`;
+    setTitle(moment.title);
     const lift = moment.baseline > 0 ? Math.round((moment.count / moment.baseline) * 10) / 10 : null;
     const driverReach = moment.drivers.reduce((sum, d) => sum + d.followerCount, 0);
 
@@ -66,7 +67,11 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
         el('div.momenthead-top', [
           badge(moment.status === 'rising' ? 'Still rising' : moment.status === 'cooling' ? 'Cooling off' : 'Settled',
             moment.status === 'rising' ? (moment.tone === 'good' ? 'good' : 'bad') : null),
-          el('span.hint', `Started ${stamp(moment.startedAt)}`),
+          /* "Started 4d ago", with the exact moment on hover — the way
+           * every other time in this product is written. It printed a full
+           * machine timestamp down to the second, which nobody reads and
+           * nothing on this page needs. */
+          el('span.hint', ['Started ', time(moment.startedAt)]),
         ]),
         el('h2', moment.title),
         el('p', moment.line),
@@ -117,7 +122,10 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
       moment.related
         ? card('The post it hangs off', null, el('div.relpost', [
             el('p.relpost-caption', `“${moment.related.caption}”`),
-            el('p.hint', `${count(moment.related.likeCount)} likes · ${count(moment.related.commentCount)} comments · published ${stamp(moment.related.publishedAt)}`),
+            el('p.hint', [
+              `${count(moment.related.likeCount)} likes · ${count(moment.related.commentCount)} comments · published `,
+              time(moment.related.publishedAt),
+            ]),
           ]))
         : null,
 

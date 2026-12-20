@@ -22,7 +22,7 @@ import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, count, delta, columns, stacked, loading, button, badge,
-  form, field, input, toast, note, confirmDialog,
+  form, field, input, toast, note, confirmDialog, dayLabel,
 } from '/shared/ui.js';
 
 const MOODS = [
@@ -46,7 +46,9 @@ page(
         mount(host, [
           card(
             'Rising and falling',
-            'Against the seven days before. Ordered by distance from normal, not by size.',
+            `Against the seven days before, ordered by distance from normal rather than by size. `
+            + `Every row runs ${dayLabel(signals.days[0])} to ${dayLabel(signals.days.at(-1))}, left to right, `
+            + `coloured by the mood that dominates it and grey where none does.`,
             el('ul.signals', signals.topics.map((topic) => signalRow(topic, signals.days))),
           ),
 
@@ -99,7 +101,19 @@ page(
       const total = topic.mood ? Math.max(sum(topic.mood), 1) : 1;
       const unhappy = topic.mood ? topic.mood.unhappy / total : 0;
       const happy = topic.mood ? topic.mood.happy / total : 0;
-      const tone = unhappy > 0.5 ? 'bad' : happy > 0.5 ? 'good' : 'accent';
+      /*
+       * THE BAR TAKES THE COLOUR OF THE MOOD THAT DOMINATES IT, and where
+       * none does it is neutral — not accent.
+       *
+       * It used to fall back to the accent blue, which put a FOURTH hue on
+       * a chart whose legend sits two inches below it listing three. Blue
+       * means "you can press this" everywhere else in the product and means
+       * nothing at all in a mood legend, so a row like Oat milk — 19 happy,
+       * 20 neutral, 3 unhappy — was drawn in a colour the key could not
+       * explain. Neutral grey is in the key, and is what a mix with no
+       * majority actually is.
+       */
+      const tone = unhappy > 0.5 ? 'bad' : happy > 0.5 ? 'good' : 'flat';
 
       return el('li.signal', [
         el('div.signal-main', [
@@ -115,7 +129,8 @@ page(
                 el('span.moodchip', [el(`span.meter-dot.${m.tone}`), `${m.label} ${topic.mood[m.key]}`])))
             : null,
         ].filter(Boolean)),
-        el('div.signal-chart', columns(topic.spark, { days, tone, unit: 'mentions' })),
+        /* No per-row axis: the card header states the week once. */
+        el('div.signal-chart', columns(topic.spark, { days, tone, unit: 'mentions', axis: false })),
         el('div.signal-go', [
           topic.momentRefId
             ? el('a.btn-link', { href: `/app/moment.html?m=${topic.momentRefId}` }, 'Why →')

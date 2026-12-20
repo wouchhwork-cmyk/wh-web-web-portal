@@ -337,6 +337,23 @@ function noticeBar(portal) {
  * Relative paths would have to climb out of that root to reach `shared/`, which
  * the server correctly refuses.
  */
+/**
+ * Renames a page once the thing it is about has arrived.
+ *
+ * A detail screen cannot know its own name before the fetch returns, and the
+ * frame is drawn first so nothing jumps. The placeholder was then never
+ * replaced, so the person page carried the heading "A person" above a card
+ * reading @aisha.noor, and every one of them was called "A person" in the
+ * browser's history and in a bookmark. The heading is the one place a page
+ * says what it is; leaving it generic throws that away.
+ */
+export function setTitle(text) {
+  const h1 = document.querySelector('.page-head h1');
+  if (h1) h1.textContent = text;
+  const tail = document.title.split(' \u00b7 ').slice(1).join(' \u00b7 ');
+  document.title = tail ? `${text} \u00b7 ${tail}` : text;
+}
+
 export function renderShell({ portal, me, title, subtitle, actions, notices = false }) {
   document.documentElement.dataset.portal = portal;
   document.title = `${title} · ${portal === 'staff' ? 'Platform' : me?.enterprise?.name || 'Portal'}`;
@@ -433,13 +450,23 @@ export function renderShell({ portal, me, title, subtitle, actions, notices = fa
       : me?.actorKind === 'staff'
         ? el('div.reach', `You are in ${me?.enterprise?.name || 'a business'}'s portal as platform staff.`)
         : null,
-    notices ? noticeBar(portal) : null,
+    /*
+     * THE HEADING COMES FIRST, THEN THE NOTICES.
+     *
+     * The bar used to sit above the page head, and on the landing screen
+     * three live notices are three full-width panels: "Today" and the line
+     * that says what Today is were pushed four hundred pixels down, under
+     * furniture. A person arriving could not see where they had arrived.
+     * Named first, then told what needs doing — which is also the order the
+     * notices themselves are written in.
+     */
     el('div.page-head', [
       el('h1', title),
       el('div.spacer'),
       ...[].concat(actions || []),
     ]),
     subtitle ? el('p.page-sub', subtitle) : null,
+    notices ? noticeBar(portal) : null,
     host,
   ]);
 

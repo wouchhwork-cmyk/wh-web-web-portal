@@ -87,10 +87,24 @@ export function when(value) {
   return at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+/**
+ * The exact moment, written so anybody can read it.
+ *
+ * `toLocaleString()` with no options printed "17/12/2026, 02:34:18" — the
+ * same ambiguous day-first-or-month-first format `dayLabel` above exists to
+ * avoid, with seconds nothing in this product is decided by. It is the
+ * hover on every relative time AND the printed value in the audit log and
+ * across the staff console, so it was the one format a reader could not
+ * check against their own clock.
+ */
 export function stamp(value) {
   if (!value) return '—';
   const at = new Date(value);
-  return Number.isNaN(at.getTime()) ? String(value) : at.toLocaleString();
+  if (Number.isNaN(at.getTime())) return String(value);
+  return at.toLocaleString('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
 }
 
 export function time(value) {
@@ -441,7 +455,7 @@ export function delta(count, previous, { goodWhen = 'up' } = {}) {
  * The y-axis starts at zero. It is the only honest floor for a count, and
  * the trick of starting it elsewhere is how a 6% rise is drawn as a cliff.
  */
-export function columns(values, { days = [], tone = 'accent', unit = '' } = {}) {
+export function columns(values, { days = [], tone = 'accent', unit = '', axis = true } = {}) {
   const peak = Math.max(...values, 1);
   const peakAt = values.indexOf(peak);
 
@@ -457,7 +471,16 @@ export function columns(values, { days = [], tone = 'accent', unit = '' } = {}) 
         column,
       ].filter(Boolean));
     })),
-    days.length
+    /*
+     * A STACK OF SPARKLINES SHARES ONE AXIS, PRINTED ONCE.
+     *
+     * Seven rows covering the same seven days printed the same three dates
+     * seven times — twenty-one labels for three facts — and at sparkline
+     * width each of them wrapped onto two lines, so a third of every row was
+     * spent restating the week. Where the caller says the range in words,
+     * the per-row axis is turned off and the days survive in the hover.
+     */
+    axis && days.length
       ? el('div.chart-axis', days.map((day, i) =>
           /*
            * FIRST, MIDDLE AND LAST — A FIXED AXIS, NOT THE PEAK.
@@ -608,7 +631,7 @@ export function windowChip(w) {
  * point is the SIZE of the gap, and a cropped axis flatters it. Drawn as SVG
  * rather than divs because a line is a line.
  */
-export function lineChart(series, { days = [], unit = '' } = {}) {
+export function lineChart(series, { days = [], unit = '', gap = null } = {}) {
   const W = 840;
   const H = 200;
   const PAD = { top: 12, right: 12, bottom: 26, left: 44 };
@@ -643,9 +666,58 @@ export function lineChart(series, { days = [], unit = '' } = {}) {
     root.lastChild.textContent = compact(Math.round(top * (1 - frac)));
   }
 
+  /*
+   * THE GAP IS THE SUBJECT, SO THE GAP IS WHAT GETS FILLED.
+   *
+   * Both series used to be filled down to zero. On a chart whose own
+   * subtitle says "the gap is the thing this product exists to close", that
+   * drew a solid grey slab from the Arrived line to the floor — the eye read
+   * the mass of what arrived, which is the number already printed in a tile
+   * above, and the distance to the Answered line was left as the one thing
+   * on the chart with no ink on it. On the second chart the filled series
+   * was the upper one, so its wash sat ON TOP of the Industry line it was
+   * being compared against and hid it.
+   *
+   * Filling between the two lines puts the ink where the meaning is, and it
+   * leaves both lines legible because nothing is painted over them.
+   */
+  if (gap && series.length >= 2) {
+    const [a, b] = series;
+    const span = Math.min(a.values.length, b.values.length);
+    const out = a.values.slice(0, span).map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+    const back = b.values.slice(0, span).map((v, i) => [x(i), y(v)]).reverse()
+      .map(([px, py]) => `L${px.toFixed(1)},${py.toFixed(1)}`);
+    root.appendChild(svg('path', { d: `${out.join(' ')} ${back.join(' ')} Z`, class: `lc-gap ${gap.tone || 'flat'}` }));
+
+    /*
+     * Named inside the band, not left to be inferred — and the label is
+     * computed AT THE POINT IT SITS ON. Printing the last day's figure in
+     * the middle of the chart would be a number pointing at the wrong place
+     * on a band whose width changes across the week.
+     */
+    if (gap.label) {
+      const at = Math.floor((span - 1) / 2);
+      const ya = y(a.values[at]);
+      const yb = y(b.values[at]);
+      /* Inside the band when there is room, above it when there is not. A
+       * narrow band puts the label across the very line it is measuring
+       * from, which is where a reference line goes to die. */
+      const room = Math.abs(ya - yb) >= 22;
+      const at_y = room ? (ya + yb) / 2 + 4 : Math.max(Math.min(ya, yb) - 8, PAD.top + 10);
+      const node = svg('text', { x: x(at), y: at_y, class: 'lc-gaplab', 'text-anchor': 'middle' });
+      node.textContent = typeof gap.label === 'function'
+        ? gap.label(a.values[at], b.values[at], at)
+        : gap.label;
+      root.appendChild(node);
+    }
+  }
+
   for (const s of series) {
     const d = s.values.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-    if (s.fill) {
+    /* An area under ONE series is honest — it is the magnitude of the thing
+     * being drawn. Two translucent areas over each other are not, which is
+     * why `fill` is ignored the moment there is more than one line. */
+    if (s.fill && series.length === 1) {
       root.appendChild(svg('path', {
         d: `${d} L${x(s.values.length - 1).toFixed(1)},${(PAD.top + plotH).toFixed(1)} L${x(0).toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`,
         class: `lc-area ${s.tone}`,
