@@ -290,11 +290,148 @@ export function threadMessage(message, { story = null } = {}) {
 
 
 /* ══════════════════════════════════════════════════════════════════════════
+   THE COMMENT SECTION — the post's own, drawn the way the app draws it.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * WHAT WAS SAID UNDER THE POST, including the other people who tagged us.
+ *
+ * WHY IT IS HERE. A mention on its own is a sentence with no room around it.
+ * The same tag under a post full of agreement and under a post where nine
+ * other people are saying their order arrived broken are two different jobs,
+ * and only one of them can be answered with a thank-you. Instagram gives us
+ * up to fifty of these per mention and we were keeping them and showing none.
+ *
+ * WHY IT LOOKS LIKE INSTAGRAM. Deliberately, closely: avatar, bold handle,
+ * the text running on in the same line, the time-and-likes row under it. This
+ * is the one surface in the product that is a copy of something the customer
+ * already knows by heart, and every departure from that shape would be a
+ * thing to learn for no gain. The reading, the state and the ownership are
+ * ours and sit around it — the comment itself is drawn as the app draws it.
+ *
+ * WHAT INSTAGRAM WILL NOT GIVE US, and how that is handled rather than
+ * apologised for (platform-limitations §1.4):
+ *
+ *   - AUTHORSHIP, for every comment except the ones that tagged us. The
+ *     username field comes back absent, not empty. So anonymous rows get a
+ *     neutral avatar and are plainly unattributed, said ONCE at the top of
+ *     the list instead of on every row. The rows that DID tag us are mentions
+ *     in their own right, so they carry their handle, their reading, their
+ *     owner and their ending — which is the contrast the section is for.
+ *
+ *   - A REPLY, to anything that did not tag us. Only the tagged ones get the
+ *     action, because only they can have one.
+ */
+export function igComments(room, { meRefId = null, onOpen = null, here = null } = {}) {
+  if (!room || room.ours || !room.comments?.length) return null;
+
+  const anonymous = room.comments.filter((c) => c.anonymous).length;
+
+  const row = (comment) => {
+    const mine = !comment.anonymous;
+    const marked = comment.here || comment.refId === here;
+    const initials = mine
+      ? (comment.handle || '?').replace('@', '').slice(0, 2).toUpperCase()
+      : '';
+
+    /*
+     * THE TEXT RUNS ON FROM THE NAME, in one paragraph, the way the app sets
+     * it. Two lines — a name above its own sentence — is the shape of a chat
+     * message and this is not one; a comment section read at speed is scanned
+     * down the left edge, and the handle sitting inline is what makes that
+     * work.
+     */
+    const body = el('p.igc-text', [
+      mine
+        ? el('strong.igc-who', comment.handle)
+        : el('span.igc-anon', 'Instagram hides this name'),
+      ' ',
+      comment.withheld
+        ? el('span.hint', `Held back \u2014 ${comment.withheld}.`)
+        : comment.text,
+    ]);
+
+    const meta = [
+      time(comment.at),
+      comment.likeCount ? el('span', `${compact(comment.likeCount)} ${comment.likeCount === 1 ? 'like' : 'likes'}`) : null,
+    ].filter(Boolean);
+
+    /*
+     * THE STATE, ONLY WHERE THERE IS ONE. An anonymous comment has no owner
+     * and no ending, and drawing an empty state row against it would imply
+     * there is work there that nobody has picked up.
+     */
+    if (mine) {
+      meta.push(comment.replied
+        ? el('span.igc-done', 'Replied')
+        : el('span.igc-todo', 'No reply yet'));
+      if (comment.assignedTo) meta.push(el('span', `${comment.assignedTo.name} has it`));
+      else if (!CLOSED.includes(comment.handled)) meta.push(el('span.igc-todo', 'Nobody has it'));
+      if (CLOSED.includes(comment.handled) && comment.handledBy) {
+        meta.push(el('span', `closed by ${comment.handledBy}`));
+      }
+    }
+
+    const metaRow = el('div.igc-meta', meta.flatMap((part, i) => (i ? [' \u00b7 ', part] : [part])));
+
+    if (mine && !marked && onOpen) {
+      const go = el('button.igc-open', { type: 'button' }, 'Open');
+      go.onclick = () => onOpen(comment.refId);
+      metaRow.append(' \u00b7 ', go);
+    }
+
+    return el(`li.igc-row${mine ? '.tagged' : ''}${marked ? '.here' : ''}`, [
+      el(`span.igc-ava${mine ? '' : '.anon'}`,
+        mine ? { style: `background:${wash(comment.handle || comment.refId)}` } : {},
+        initials),
+      el('div.igc-main', [
+        marked ? el('span.igc-flag', 'the one you opened') : null,
+        body,
+        metaRow,
+        mine && comment.reading ? el('p.igc-read', [el('span.hint', 'Read as: '), comment.reading]) : null,
+      ].filter(Boolean)),
+    ].filter(Boolean));
+  };
+
+  /*
+   * BOTH NUMBERS, because they are rarely the same and the gap is the caveat.
+   * "9 of 18" is honest about a post we have all of; "9 of 221" is the fact
+   * somebody needs before reading the mood of a comment section off nine
+   * comments.
+   */
+  const counted = room.total && room.total !== room.shown
+    ? `${room.shown} of ${compact(room.total)}`
+    : `${room.shown}`;
+
+  return el('div.igc', [
+    el('div.igc-head', [
+      el('strong', 'Comments'),
+      el('span.hint', counted),
+    ]),
+    /*
+     * SAID ONCE, AT THE TOP. Instagram withholds the author of every comment
+     * on somebody else's post except the ones that named us. That is a
+     * property of this whole list, so it is a line above the list — not a
+     * shrug repeated against each of fifty rows.
+     */
+    anonymous
+      ? el('p.igc-note', room.tagged
+          ? `Instagram only tells us who wrote the ${room.tagged === 1 ? 'comment' : 'comments'} that tagged you. The rest of this section is unattributed.`
+          : 'Instagram does not tell us who wrote these.')
+      : null,
+    el('ul.igc-list', room.comments.map(row)),
+    room.truncated
+      ? el('p.igc-note', `Instagram gives us the most recent ${compact(room.kept)}. There are ${compact(room.total)} in total.`)
+      : null,
+  ].filter(Boolean));
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
    WHAT IS STILL MINE TO DO — the handling layer the grids share.
    ══════════════════════════════════════════════════════════════════════════ */
 
 /**
- * THE CHIP ROW.
+ * THE FILTER BAR.
  *
  * A grid of ninety cards sorted by time answers one question — what came in —
  * and no version of the question anybody actually has: what is still mine,
@@ -302,16 +439,31 @@ export function threadMessage(message, { story = null } = {}) {
  * chips, not a search box, because each is a decision somebody makes several
  * times a day and typing it out every time is the tax.
  *
+ * WHY IT IS TIERED. The honest version of this bar had twenty chips in six
+ * equal facets stacked above a list of nine rows: more controls than content,
+ * every facet shouting at the same volume, and the eye getting one long
+ * undifferentiated run of pills with no way in. Nothing was wrong with any
+ * single chip. The fault was that DECISIONS and DESCRIPTION were drawn
+ * identically — who has it and how long it has waited sat at the same weight
+ * as which kind of post the tag landed on.
+ *
+ * So the groups the data layer marks `primary` stay on screen with their
+ * counts, and the rest live behind one disclosure that says how many are on.
+ * That number is the whole safety of the thing: a filter is never silently
+ * applied inside something closed.
+ *
  * COUNTS ARE ON THE CHIP, OVER THE WHOLE LIST. A chip reading "Nobody has it
  * · 4" is how somebody decides whether to press it; a chip with no number is
  * a door you have to open to find out whether the room is empty. The counts
  * describe the unfiltered list for exactly that reason — see the data layer.
  *
- * MULTI-SELECT, AND IT SAYS SO. Pressed chips are AND-ed, so the row narrows
- * as it fills. "Clear" appears only once something is on, because a control
- * that undoes nothing is noise.
+ * MULTI-SELECT, AND IT SAYS SO. Chips in one facet are OR-ed and chips across
+ * facets are AND-ed, which is the right model and is not self-evident from a
+ * row of pills, so the bar writes the current selection out in words.
  */
-export function filterBar(options, groups, active, counts, onChange, { only = null } = {}) {
+export function filterBar(options, groups, active, counts, onChange, {
+  only = null, total = null, noun = 'items', open = false, onToggle = null,
+} = {}) {
   const on = new Set(active);
   const shown = options.filter((o) => !o.only || o.only === only);
 
@@ -319,79 +471,109 @@ export function filterBar(options, groups, active, counts, onChange, { only = nu
     .map((g) => ({ ...g, items: shown.filter((o) => o.group === g.key) }))
     .filter((g) => g.items.length);
 
-  const row = el('div.facets', facets.map((facet) => el('div.facet', [
+  const primary = facets.filter((f) => f.primary);
+  const rest = facets.filter((f) => !f.primary);
+  const hiddenOn = rest.reduce((n, f) => n + f.items.filter((o) => on.has(o.key)).length, 0);
+
+  const chip = (option) => {
+    const n = counts?.[option.key];
+    /*
+     * A chip that would show nothing is disabled, not hidden. Hiding makes
+     * the row jump about between loads and leaves somebody hunting for a
+     * filter that was there a minute ago; leaving it live sends them into
+     * an empty list to find out what the chip could have told them. One
+     * already pressed stays live, or there is no way back off it.
+     */
+    const empty = n === 0 && !on.has(option.key);
+    /* Tone rides the COUNT and only when there is something to be alarmed
+     * about. A chip reading nought is not bad news whatever it is called. */
+    const tone = option.tone && n ? `.n-${option.tone}` : '';
+    const node = el(`button.filterchip${on.has(option.key) ? '.on' : ''}${empty ? '.empty' : ''}${option.apart ? '.apart' : ''}`, {
+      type: 'button',
+      disabled: empty ? 'disabled' : null,
+      'aria-pressed': on.has(option.key) ? 'true' : 'false',
+    }, [
+      el('span', option.label),
+      Number.isFinite(n) ? el(`span.filtern${tone}`, String(n)) : null,
+    ].filter(Boolean));
+    node.onclick = () => {
+      if (on.has(option.key)) on.delete(option.key); else on.add(option.key);
+      onChange([...on]);
+    };
+    return node;
+  };
+
+  const facetBlock = (facet) => el('div.facet', { role: 'group', 'aria-label': facet.label }, [
     el('span.facet-name', facet.label),
-    el('div.facet-chips', facet.items.map((option) => {
-      const n = counts?.[option.key];
-      /*
-       * A chip that would show nothing is disabled, not hidden. Hiding makes
-       * the row jump about between loads and leaves somebody hunting for a
-       * filter that was there a minute ago; leaving it live sends them into
-       * an empty list to find out what the chip could have told them. One
-       * already pressed stays live, or there is no way back off it.
-       */
-      const empty = n === 0 && !on.has(option.key);
-      const node = el(`button.filterchip${on.has(option.key) ? '.on' : ''}${empty ? '.empty' : ''}`, {
-        type: 'button',
-        disabled: empty ? 'disabled' : null,
-        'aria-pressed': on.has(option.key) ? 'true' : 'false',
-      }, [
-        el('span', option.label),
-        Number.isFinite(n) ? el('span.filtern', String(n)) : null,
-      ].filter(Boolean));
-      node.onclick = () => {
-        if (on.has(option.key)) on.delete(option.key); else on.add(option.key);
-        onChange([...on]);
-      };
-      return node;
-    })),
-  ])));
+    el('div.facet-chips', facet.items.map(chip)),
+  ]);
 
   /*
    * THE SENTENCE THE CHIPS ADD UP TO, written out.
    *
-   * Faceted filters are the right model and they are not self-evident: two
-   * chips in one facet widen the list and two across facets narrow it, and
-   * nothing about a row of pills says so. Rather than explain the rule in a
-   * help note nobody reads, the bar says what the current selection means in
-   * words — "Complaints or Praise, that nobody has" — so the behaviour is
-   * learned from watching it, once, by anybody who presses a second chip.
+   * Rather than explain OR-within and AND-across in a help note nobody reads,
+   * the bar says what the current selection means in words — "complaints or
+   * praise, and nobody has it" — so the behaviour is learned from watching it,
+   * once, by anybody who presses a second chip.
    */
-  if (on.size) {
-    const phrase = facets
-      .map((f) => f.items.filter((o) => on.has(o.key)).map((o) => o.label.toLowerCase()))
-      .filter((names) => names.length)
-      .map((names) => names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' or ' + names.slice(-1))
-      .join(', and ');
-    const clear = el('button.filterclear', { type: 'button', text: 'Clear' });
-    clear.onclick = () => onChange([]);
-    row.append(el('div.facet-says', [
-      el('span.hint', `Showing: ${phrase}`),
-      clear,
-    ]));
-  }
-  return row;
-}
+  const phrase = () => facets
+    .map((f) => f.items.filter((o) => on.has(o.key)).map((o) => o.label.toLowerCase()))
+    .filter((names) => names.length)
+    .map((names) => (names.length === 1
+      ? names[0]
+      : `${names.slice(0, -1).join(', ')} or ${names.slice(-1)}`))
+    .join(', and ');
 
-/**
- * THE NUMBERS, IN ONE LINE INSTEAD OF FOUR TILES.
- *
- * Both of these screens opened on a row of hero tiles — big numerals, a
- * label, a sentence of explanation each — which pushed the actual work below
- * the fold on a laptop. Worse, the two pages used the slot for different
- * kinds of thing: the story page put work there (open, nobody has it) and
- * the mentions page put taxonomy there (on ours, on theirs), so two sibling
- * screens answered different questions in the same position.
- *
- * One strip, the same four numbers, both pages. It is a summary, not a
- * control — pressing a number would duplicate the chip directly below it.
- */
-export function summaryStrip(parts) {
-  const kept = parts.filter((p) => p && p.value !== null && p.value !== undefined);
-  return el('div.summary', kept.map((part) => el(`div.summary-cell${part.tone ? '.' + part.tone : ''}`, [
-    el('strong', String(part.value)),
-    el('span', part.label),
-  ])));
+  const clear = el('button.filterclear', { type: 'button', text: 'Clear all' });
+  clear.onclick = () => onChange([]);
+
+  const toggle = rest.length
+    ? el('button.facets-toggle', {
+        type: 'button', 'aria-expanded': open ? 'true' : 'false',
+      }, [
+        el('span', open ? 'Fewer filters' : 'More filters'),
+        /* WHAT IS ON INSIDE SOMETHING CLOSED. Without this the drawer is a
+         * place a filter can hide, and a list quietly shorter than it should
+         * be with no visible cause is the worst bug this bar could have. */
+        hiddenOn ? el('span.filtern.n-accent', String(hiddenOn)) : null,
+        el('span.facets-caret', open ? '\u2303' : '\u2304'),
+      ].filter(Boolean))
+    : null;
+  if (toggle) toggle.onclick = () => onToggle?.(!open);
+
+  /*
+   * ONE HEADER ROW, not three stacked bands. The bar read as a boxed stack —
+   * a tinted header, a chip row, and a full-width disclosure strip along the
+   * bottom — which is a lot of furniture around nine chips. The disclosure
+   * belongs beside the thing it reveals a continuation of, at the right of
+   * the row the eye is already on.
+   */
+  const head = el('div.facets-head', [
+    /* The one number that is not a chip. The page used to carry a second
+     * strip of four big numerals above this bar, three of which were these
+     * chips again in a different typeface — two surfaces, one derivation,
+     * and a guaranteed disagreement the first time one of them was changed. */
+    total === null ? null : el('span.facets-total', [
+      el('strong', String(total)), ' ', noun,
+    ]),
+    el('span.facets-fill', [
+      on.size ? el('span.facets-says', `Showing ${phrase()}`) : null,
+      on.size ? clear : null,
+      toggle,
+    ].filter(Boolean)),
+  ].filter(Boolean));
+
+  const body = el('div.facets-rows', primary.map(facetBlock));
+
+  const drawer = rest.length
+    ? el('div.facets-more', rest.map(facetBlock))
+    : null;
+
+  return el('div.facets', [
+    head.childNodes.length ? head : null,
+    body,
+    open ? drawer : null,
+  ].filter(Boolean));
 }
 
 /**
@@ -463,6 +645,7 @@ export function menuButton(items) {
  */
 const TRAIL_WORDS = {
   arrived: 'Arrived',
+  noted: 'Note',
   assigned: 'Given to',
   unassigned: 'Taken off everybody',
   replied: 'Replied',
@@ -470,7 +653,7 @@ const TRAIL_WORDS = {
   reopened: 'Reopened',
 };
 
-const TRAIL_TONE = { closed: 'good', reopened: 'warn', replied: 'accent' };
+const TRAIL_TONE = { closed: 'good', reopened: 'warn', replied: 'accent', noted: 'note' };
 
 export function historyTrail(items) {
   if (!items?.length) return note('info', 'Nothing has happened to this one yet.');
@@ -490,7 +673,19 @@ export function historyTrail(items) {
           el('span.hint', `· ${time(entry.at)}`),
         ].filter(Boolean)),
         entry.reason ? el('p.trail-said', entry.reason) : null,
-        entry.body ? el('p.trail-said', `“${entry.body}”`) : null,
+        /*
+         * TWO KINDS OF TEXT, NEVER DRAWN THE SAME.
+         *
+         * `body` was published on Instagram under the business's name;
+         * `note` was written for colleagues and has never left this account.
+         * Printing them in one style would make the trail a record you have
+         * to decode before you can trust it — so the reply is quoted the way
+         * a quotation is, and the note is marked internal, every time.
+         */
+        entry.body ? el('p.trail-said', `\u201c${entry.body}\u201d`) : null,
+        entry.note ? el('p.trail-note', [
+          el('span.trail-only', 'Internal'), entry.note,
+        ]) : null,
       ].filter(Boolean)),
     ]);
   }));
@@ -543,12 +738,45 @@ export function handledChips(item, meRefId = null) {
 }
 
 /** The reopen note, shown in full where there is room for it. */
+/**
+ * THE LAST NOTE SOMEBODY LEFT, on the card itself.
+ *
+ * A note filed only into the history is a note nobody reads: it would take a
+ * menu, a dialog and a scroll to find out that the person before you already
+ * checked the order and it shipped on time. The whole point of writing one is
+ * that the next person sees it WITHOUT going looking, so the most recent one
+ * sits on the card, under the reading, with its author.
+ *
+ * ONE, NOT ALL OF THEM. A card is not a discussion thread; the rest stay in
+ * the history where the full account belongs, and the strip says how many
+ * more there are so nobody assumes this is the only one.
+ */
+export function noteStrip(item) {
+  const notes = (item.history || []).filter((entry) => entry.note);
+  if (!notes.length) return null;
+  const last = notes[notes.length - 1];
+  const older = notes.length - 1;
+  return el('div.lastnote', [
+    el('div.lastnote-head', [
+      el('span.notelabel', 'Internal note'),
+      last.by ? el('span.hint', last.by) : null,
+      el('span.hint', time(last.at)),
+      older ? el('span.hint', `+${older} more`) : null,
+    ].filter(Boolean)),
+    el('p.lastnote-said', last.note),
+  ]);
+}
+
 export function reopenNote(item) {
   if (item.handled !== 'reopened' || !item.reopenReason) return null;
   return el('p.reopened', [
     el('strong', 'Reopened'),
     item.reopenedBy ? el('span.hint', ` by ${item.reopenedBy}`) : null,
-    item.reopenedAt ? el('span.hint', ` · ${time(item.reopenedAt)}`) : null,
+    /* INTERLEAVED, NOT INTERPOLATED. `time()` returns an element carrying the
+     * exact timestamp as a tooltip; dropping it into a template literal
+     * printed "[object HTMLSpanElement]" on every reopened card. Same trap as
+     * the one authorHead fell into — a node is not a string. */
+    item.reopenedAt ? el('span.hint', [' \u00b7 ', time(item.reopenedAt)]) : null,
     el('span', ` — ${item.reopenReason}`),
     item.handledBy ? el('span.hint', ` Closed before that by ${item.handledBy}.`) : null,
   ].filter(Boolean));
@@ -639,6 +867,48 @@ export function peoplePicker(people, currentRefId) {
 /** A menu entry, in the shape menuButton wants. */
 const menuAction = (label, onclick, tone = null) => ({ label, onclick, tone });
 
+/**
+ * THE INTERNAL NOTE BOX.
+ *
+ * Attached to the actions rather than offered as a separate chore, because a
+ * note somebody has to remember to go and write is a note that does not get
+ * written. The moment you know why is the moment you are doing the thing.
+ *
+ * OPTIONAL EVERYWHERE EXCEPT REOPEN. Forcing a sentence out of somebody
+ * closing their fortieth piece of spam would produce forty sentences saying
+ * "spam" and teach everybody to ignore the field. Reopening is the exception:
+ * it is rare, it contradicts a colleague's decision, and the reason is the
+ * entire value of the record.
+ *
+ * IT SAYS WHO SEES IT, ON THE BOX. The same screen has a composer that
+ * publishes to Instagram under the business's name. Two text areas with
+ * different destinations and no visible difference between them is how
+ * somebody eventually types an internal note into the public one.
+ */
+export function noteBox({ placeholder = 'Why? Anyone on the account can read this.', value = '' } = {}) {
+  const field = el('textarea.notebox', {
+    rows: '2', maxlength: '280', placeholder,
+  });
+  field.value = value;
+  const left = el('span.hint');
+  const paint = () => {
+    const over = 280 - field.value.length;
+    left.textContent = over < 60 ? `${over} left` : '';
+  };
+  field.oninput = paint;
+  paint();
+  const node = el('label.notewrap', [
+    el('span.notewrap-head', [
+      el('span.notelabel', 'Internal note'),
+      el('span.hint', 'colleagues only \u2014 never sent to Instagram'),
+      left,
+    ]),
+    field,
+  ]);
+  Object.defineProperty(node, 'value', { get: () => field.value });
+  return node;
+}
+
 export function handleActions(item, { people, canAssign, canHandle = true, after, links = [] }) {
   const actions = [];
 
@@ -664,6 +934,34 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
 
   for (const link of links) if (link) actions.push(link);
 
+  /*
+   * A NOTE WITHOUT AN ACTION. For the person who looked into something and
+   * found what the next person needs — she has already been refunded, this
+   * account does this every month — but who is not the one who will act on
+   * it. Without this they either take an action they do not mean to take in
+   * order to leave the note, or the finding is lost. Gated with the other
+   * writes: it changes what the whole account sees.
+   */
+  if (canHandle) {
+    actions.push(menuAction('Add a note\u2026', async () => {
+      const why = noteBox({ placeholder: 'What should the next person know?' });
+      const ok = await confirmDialog({
+        title: 'Leave a note on this',
+        body: ['It goes on the history, under your name.', why],
+        confirmText: 'Save the note',
+        tone: '',
+      });
+      if (!ok) return;
+      try {
+        await data.interactions.note(item.refId, { body: why.value });
+        toast('Noted.');
+        await after();
+      } catch (error) {
+        toast(error.message, 'bad');
+      }
+    }));
+  }
+
   if (canAssign) {
     actions.push(menuAction(item.assignedTo ? 'Hand to…' : 'Assign…', async () => {
       if (!people.some((p) => p.status === 'active')) {
@@ -671,18 +969,20 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
         return;
       }
       const picker = peoplePicker(people, item.assignedTo?.refId || '');
+      const why = noteBox({ placeholder: 'Anything they should know before they pick it up?' });
       const ok = await confirmDialog({
         title: item.assignedTo ? `Hand over from ${item.assignedTo.name}` : 'Give this to somebody',
         body: [
           'Whoever holds it sees it under their own name on Workload.',
           picker,
+          why,
         ],
         confirmText: 'Hand it over',
         tone: '',
       });
       if (!ok) return;
       try {
-        const row = await data.interactions.assign(item.refId, picker.value);
+        const row = await data.interactions.assign(item.refId, picker.value, { note: why.value });
         toast(row.assignedTo ? `Handed to ${row.assignedTo.name}.` : 'Nobody has it now.');
         await after();
       } catch (error) {
@@ -701,10 +1001,7 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
 
   if (CLOSED.includes(item.handled)) {
     actions.push(menuAction('Reopen…', async () => {
-      const why = el('textarea.reopenwhy', {
-        rows: '3', maxlength: '280',
-        placeholder: 'What did closing it not settle?',
-      });
+      const why = noteBox({ placeholder: 'What did closing it not settle?' });
       const ok = await confirmDialog({
         title: 'Open this again',
         body: [
@@ -761,6 +1058,7 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
        * answered is routine and needs no ceremony; closing something nobody
        * replied to is a decision, and the dialog says which one this is.
        */
+      const why = noteBox({ placeholder: 'Why this ending? Useful if anybody reopens it.' });
       const ok = await confirmDialog({
         title: 'How did this end?',
         body: [
@@ -768,6 +1066,7 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
             ? 'It was answered. Say what closing it records.'
             : 'No reply has gone out on this one. Say what closing it records.',
           picks,
+          why,
         ],
         confirmText: 'Close it',
         tone: (item.replied ?? item.answered) ? '' : 'danger',
@@ -775,7 +1074,7 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
       if (!ok) return;
       if (!outcome) { toast('Say how it ended.', 'warn'); return; }
       try {
-        await data.interactions.close(item.refId, outcome);
+        await data.interactions.close(item.refId, outcome, { note: why.value });
         toast('Closed.');
         await after();
       } catch (error) {
@@ -927,15 +1226,46 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
    */
   let targetRow = null;
   let commentRow = null;
+
+  /*
+   * A PLACEMENT DIAGRAM, THREE DIVS WIDE.
+   *
+   * The two options differ in where the reply physically lands, and that is
+   * the one thing a sentence is bad at. Four bars — ours highlighted, at the
+   * top level or indented under somebody else's — says it before the words
+   * are read, and keeps saying it to anybody who never reads them.
+   */
+  const diagram = (where) => el(`div.targetdia.is-${where}`, [
+    el('span.bar'),
+    el(`span.bar.ours${where === 'nested' ? '.in' : ''}`),
+    el('span.bar'),
+  ]);
+
   const redrawTargets = () => {
     if (!targetRow) return;
-    mount(targetRow, targets.map((option) => {
-      const node = el(`button.targetpick${target === option.key ? '.on' : ''}`, {
-        type: 'button', 'aria-pressed': target === option.key ? 'true' : 'false',
-      }, [el('strong', option.label), el('span.hint', option.line)]);
-      node.onclick = () => { target = option.key; redrawTargets(); redrawComments(); };
-      return node;
-    }));
+    mount(targetRow, [
+      el('p.targets-ask', 'Who should see this?'),
+      el('div.targets-row', { role: 'radiogroup', 'aria-label': 'Who should see this' },
+        targets.map((option) => {
+          const picked = target === option.key;
+          /*
+           * A RADIO, NOT A BUTTON. Two bold labels side by side in a composer
+           * read as two SEND actions — press one and it goes. They are a
+           * choice made before writing, so they carry the dot that says so
+           * and the selected one stays visibly selected while you type.
+           */
+          const node = el(`button.targetpick${picked ? '.on' : ''}`, {
+            type: 'button', role: 'radio', 'aria-checked': picked ? 'true' : 'false',
+          }, [
+            el('span.targetdot'),
+            diagram(option.where || 'top'),
+            el('strong', option.audience || option.label),
+            el('span.hint', option.line),
+          ]);
+          node.onclick = () => { target = option.key; redrawTargets(); redrawComments(); };
+          return node;
+        })),
+    ]);
   };
 
   let taggedComments = [];
@@ -944,14 +1274,28 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
     const needed = target === 'mention_comment_reply' && taggedComments.length;
     mount(commentRow, needed
       ? [
-          el('p.hint', { style: 'margin:0 0 6px' }, 'Which comment?'),
-          ...taggedComments.map((comment) => {
-            const node = el(`button.targetpick${commentRefId === comment.refId ? '.on' : ''}`, {
-              type: 'button', 'aria-pressed': commentRefId === comment.refId ? 'true' : 'false',
-            }, [el('strong', comment.handle), el('span.hint', comment.body)]);
-            node.onclick = () => { commentRefId = comment.refId; redrawComments(); };
-            return node;
-          }),
+          el('p.targets-ask', taggedComments.length === 1 ? 'Under this comment' : 'Under which comment?'),
+          el('div.targets-row', { role: 'radiogroup', 'aria-label': 'Which comment' },
+            taggedComments.map((comment) => {
+              const picked = commentRefId === comment.refId;
+              const node = el(`button.targetpick.is-comment${picked ? '.on' : ''}`, {
+                type: 'button', role: 'radio', 'aria-checked': picked ? 'true' : 'false',
+              }, [
+                el('span.targetdot'),
+                el('strong', comment.handle),
+                el('span.hint', comment.body || 'No text.'),
+                /* Whether somebody already answered this one, on the control
+                 * that chooses it — a second reply under the same comment is
+                 * the mistake this picker is best placed to prevent. */
+                comment.replied
+                  ? el('span.targetstate.done', 'Already replied')
+                  : el('span.targetstate', comment.assignedTo
+                      ? `${comment.assignedTo.name} has it`
+                      : 'No reply yet'),
+              ]);
+              node.onclick = () => { commentRefId = comment.refId; redrawComments(); };
+              return node;
+            })),
         ]
       : []);
   };
@@ -964,7 +1308,7 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
   const send = button('Send', async () => {
     send.disabled = true;
     try {
-      await onSend({ body: input.value, target, commentRefId });
+      await onSend({ body: input.value, target, commentRefId, note: note?.value ?? null });
       input.value = '';
       paint();
     } finally {
@@ -972,12 +1316,36 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
     }
   });
 
+  /*
+   * THE NOTE SITS UNDER THE REPLY AND IS DRAWN AS ITS OPPOSITE.
+   *
+   * One of these two boxes publishes under the business's name to everybody
+   * reading the post. The other is read by four colleagues and nobody else.
+   * That is the largest difference between two adjacent controls anywhere in
+   * this product, so they share no styling: the note is tinted, labelled
+   * "internal note", and says where it does not go.
+   *
+   * Collapsed until asked for, because most replies need no explanation and
+   * a second always-open textarea under the first is an invitation to type
+   * in the wrong one.
+   */
+  let note = null;
+  const noteSlot = el('div');
+  const addNote = el('button.notetoggle', { type: 'button' }, '\uFF0B Add an internal note');
+  addNote.onclick = () => {
+    note = noteBox({ placeholder: 'Why this reply? Colleagues only.' });
+    mount(noteSlot, [note]);
+    addNote.remove();
+    note.querySelector('textarea').focus();
+  };
+
   const node = el('div.composer', [
     targetRow,
     commentRow,
     chipRow,
     field,
-    el('div.composer-foot', [counter, send]),
+    noteSlot,
+    el('div.composer-foot', [addNote, counter, send]),
   ].filter(Boolean));
 
   /** Lets the caller hand in the comments this mention was tagged under. */

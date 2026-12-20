@@ -32,7 +32,7 @@ import {
 } from '/shared/ui.js';
 import {
   mediaTile, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
-  filterBar, handledChips, reopenNote, handleActions, tallyStrip, MOOD_TALLIES, WORK_TALLIES,
+  filterBar, handledChips, reopenNote, noteStrip, handleActions, tallyStrip, MOOD_TALLIES, WORK_TALLIES,
   composer,
 } from '/shared/gallery.js';
 
@@ -162,7 +162,7 @@ page(
        * would quietly answer a question they did not ask, and most often
        * answer it with an empty list.
        */
-      const view = { filters: [], sort: 'newest' };
+      const view = { filters: [], sort: 'newest', moreFilters: false };
       openDetail({
         load: () => data.interactions.post(refId, { filters: view.filters, sort: view.sort }),
         render: ({ post, comments, stats, hiddenByFilter }, close, reload) => [
@@ -214,7 +214,12 @@ page(
               filterBar(filterSet.items, filterSet.groups, view.filters, stats, (next) => {
                 view.filters = next;
                 void reload();
-              }, { only: 'comment' }),
+              }, {
+                only: 'comment',
+                total: stats.total, noun: stats.total === 1 ? 'comment' : 'comments',
+                open: view.moreFilters,
+                onToggle: (next) => { view.moreFilters = next; void reload(); },
+              }),
               el('div.periods', SORTS.map(({ key, label }) => {
                 const node = el(`button${view.sort === key ? '.on' : ''}`, {
                   type: 'button', text: label,
@@ -269,9 +274,9 @@ page(
           handles: reply.handles,
           targets: reply.targets,
           placeholder: `Reply to ${comment.handle}…`,
-          onSend: async ({ body, target, commentRefId }) => {
+          onSend: async ({ body, target, commentRefId, note }) => {
             try {
-              await data.interactions.reply(comment.refId, { body, target, commentRefId });
+              await data.interactions.reply(comment.refId, { body, target, commentRefId, note });
               toast('Published under their comment.');
               await reload();
               await draw();
@@ -305,6 +310,7 @@ page(
           ? el('p.comment-body', el('span.hint', `Held back — ${comment.withheld}.`))
           : el('p.comment-body', comment.body),
         readingBlock(comment, { compactLine: true }),
+        noteStrip(comment),
         el('div.gtile-state', handledChips(comment, me.employeeRefId)),
         reopenNote(comment),
         /*

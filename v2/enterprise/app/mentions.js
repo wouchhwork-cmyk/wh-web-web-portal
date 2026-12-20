@@ -43,7 +43,7 @@ import {
 } from '/shared/ui.js';
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, threadMessage, readingBlock,
-  filterBar, handledChips, reopenNote, handleActions, composer, summaryStrip, menuButton,
+  filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, igComments, menuButton,
 } from '/shared/gallery.js';
 
 page(
@@ -58,7 +58,7 @@ page(
      * is now two chips in the Where facet, beside the on-ours/on-theirs
      * split that decides far more and could not be filtered on at all.
      */
-    const view = { filters: [] };
+    const view = { filters: [], moreFilters: false };
     const [people, filterSet] = await Promise.all([
       data.team.employees({}), data.interactions.filters(),
     ]);
@@ -77,7 +77,15 @@ page(
       mount(filters, filterBar(filterSet.items, filterSet.groups, view.filters, counts, (next) => {
         view.filters = next;
         void draw();
-      }, { only: 'mention' }));
+      }, {
+        only: 'mention',
+        /* The one number that is not a chip. It used to head a second strip
+         * of four numerals whose other three WERE chips, in a different
+         * typeface, twenty pixels away. */
+        total: counts.total, noun: counts.total === 1 ? 'mention' : 'mentions',
+        open: view.moreFilters,
+        onToggle: (next) => { view.moreFilters = next; drawFilters(counts); },
+      }));
     }
 
     async function draw() {
@@ -85,21 +93,16 @@ page(
         drawFilters(result.counts);
         mount(body, [
           /*
-           * THE SAME FOUR NUMBERS AS THE STORY PAGE, in the same slot, in one
-           * line. They are work — what is open, what nobody owns, what has
-           * been waiting half a day — not a taxonomy of where the tag landed.
-           * Where it landed is a chip now, which is a tool rather than a
-           * label. All four describe the whole list and not what the chips
-           * left on screen: a headline that agrees with the filter tells you
-           * nothing.
+           * THE SUMMARY STRIP IS GONE, and this is the whole reason.
+           *
+           * It carried four numbers — total, still open, nobody has it,
+           * waiting 12h+ — stacked directly under a chip row that already
+           * carried three of them. The same derivation, drawn twice, in two
+           * typefaces, one clickable and one not, twenty pixels apart. Two
+           * numbers that must agree should be one number; the only one of
+           * the four that is not a chip is the total, and it now heads the
+           * bar itself.
            */
-          summaryStrip([
-            { value: result.counts.total, label: 'mentions' },
-            { value: result.counts.open, label: 'still open' },
-            { value: result.counts.unassigned, label: 'nobody has it', tone: 'warn' },
-            { value: result.counts.waiting12, label: 'waiting 12h+', tone: result.counts.waiting12 ? 'bad' : null },
-          ]),
-
           card(
             'Everywhere you were named',
             'Newest first.',
@@ -121,9 +124,9 @@ page(
         placeholder: reply.targets.length > 1
           ? 'Write it, then choose where it goes…'
           : 'Write a reply…',
-        onSend: async ({ body, target, commentRefId }) => {
+        onSend: async ({ body, target, commentRefId, note }) => {
           try {
-            await data.interactions.reply(mention.refId, { body, target, commentRefId });
+            await data.interactions.reply(mention.refId, { body, target, commentRefId, note });
             toast('Sent.');
             await reload();
             await draw();
@@ -132,7 +135,7 @@ page(
           }
         },
       });
-      node.setTaggedComments(mention.taggedComments || []);
+      node.setTaggedComments(reply.taggedComments || []);
       return node;
     }
 
@@ -166,6 +169,8 @@ page(
         /* Under their words, never above them: the caption is what was said,
          * this is what we made of it, and that order is the claim. */
         readingBlock(item, { compactLine: true }),
+        /* What a colleague said about it, without having to open anything. */
+        noteStrip(item),
         el('div.gtile-state', handledChips(item, me.employeeRefId)),
         /*
          * ONE BUTTON AND ONE MENU. Four buttons in a wrapping row broke at a
@@ -211,7 +216,7 @@ page(
           ]);
           return { ...detail, reply };
         },
-        render: ({ mention, messages, reply }, close, reload) => [
+        render: ({ mention, messages, reply, room }, close, reload) => [
           el('div.postleft', [
             mediaTile(mention),
             el('div.postmeta', [
@@ -220,6 +225,7 @@ page(
                 ? el('p', el('span.hint', `Held back — ${mention.withheld}.`))
                 : el('p', mention.caption ? `“${mention.caption}”` : el('span.hint', 'No caption.')),
               readingBlock(mention),
+              noteStrip(mention),
               el('div.gtile-state', handledChips(mention, me.employeeRefId)),
               reopenNote(mention),
               cardFoot([
@@ -233,6 +239,23 @@ page(
                     'See it on Instagram →')
                 : el('p.hint', 'No link to it.'),
             ].filter(Boolean)),
+            /*
+             * THE ROOM THE MENTION IS IN. Under the post, as the app has it,
+             * and only where it is somebody else's post: where the post is
+             * ours we hold the real comment section — named, replyable,
+             * moderatable — and sending somebody there beats showing them a
+             * stripped copy of our own data.
+             */
+            room?.ours
+              ? el('div.igc', [
+                  el('div.igc-head', [el('strong', 'Comments')]),
+                  el('p.igc-note', 'This is our own post, so its comments are held in full.'),
+                  room.postRefId
+                    ? el('a.btn-link', { href: `/app/posts.html?p=${room.postRefId}` },
+                        'Open the post →')
+                    : null,
+                ].filter(Boolean))
+              : igComments(room, { onOpen: (ref) => { close(); open(ref); } }),
           ]),
 
           el('div.postright', [
@@ -263,11 +286,10 @@ page(
              * after it" once, which is the whole fact.
              */
             messages.length
-              ? el('div', { style: 'overflow:auto' }, messages.map((m) => threadMessage(m)))
-              : (mention.conversationRefId
-                ? el('div', { style: 'padding:16px' },
-                    el('a.btn-link', { href: `/app/inbox.html?c=${mention.conversationRefId}` },
-                      'Open the thread →'))
+              ? el('div.postright-body', messages.map((m) => threadMessage(m)))
+              : el('div.postright-body', { style: 'padding:16px' }, mention.conversationRefId
+                ? el('a.btn-link', { href: `/app/inbox.html?c=${mention.conversationRefId}` },
+                    'Open the thread →')
                 : null),
             /*
              * WHAT CAN BE SENT BACK DEPENDS ON WHERE THE TAG WAS, and the

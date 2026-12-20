@@ -352,43 +352,75 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .reading-none { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .postmeta .reading { margin-left: 0; margin-right: 0; }
 
-/* The faceted filter bar. Each facet is a labelled group whose chips are
-   alternatives; across facets they narrow. The bar writes out the sentence
-   the selection adds up to, because nothing about a row of pills says which
-   of those two things a second press will do — see gallery.js. */
-.facets { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 18px;
-  padding: 12px 14px; margin: 0 0 var(--gap); background: var(--surface);
-  border: 1px solid var(--line); border-radius: var(--radius); }
-.facet { display: flex; flex-direction: column; gap: 6px; }
-.facet-name { font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--ink-faint); }
+/* The faceted filter bar, tiered. Each facet is a labelled group whose chips
+   are alternatives; across facets they narrow. Decisions stay on screen,
+   description goes behind a disclosure that counts what is on inside it, and
+   the bar writes out the sentence the selection adds up to — see gallery.js. */
+.facets { margin: 0 0 var(--gap); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+
+/* The header carries the one number that is not a chip, plus the sentence the
+   selection adds up to. The page used to stack a second strip of four big
+   numerals above this bar, three of which were chips below it in a different
+   typeface — one derivation drawn twice. */
+.facets-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
+  padding: 9px 14px; border-bottom: 1px solid var(--line); }
+.facets-total { font-size: 13px; color: var(--ink-soft); }
+.facets-total strong { font-size: 16px; color: var(--ink);
+  font-variant-numeric: tabular-nums; }
+.facets-fill { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px;
+  margin-left: auto; }
+.facets-says { font-size: 12px; color: var(--ink-soft); }
+.facets-rows { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px;
+  padding: 12px 14px; }
+
+/* Facet label and its chips sit on ONE baseline. Stacked, each facet became a
+   two-row column and six of them wrapped into a ragged block whose groups broke
+   mid-run; inline, the 22px between facets against 6px between chips is what
+   carries the grouping. */
+.facet { display: flex; align-items: center; gap: 8px; }
+.facet-name { font-size: 11px; color: var(--ink-faint); white-space: nowrap; }
 .facet-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.facet-says { flex-basis: 100%; display: flex; align-items: center; gap: 10px;
-  padding-top: 10px; margin-top: 4px; border-top: 1px solid var(--line); }
-.filterchip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
-  font-size: 12px; line-height: 1; border: 1px solid var(--line); border-radius: 999px;
+
+/* Description rather than decision: behind one disclosure, with a count of
+   what is on inside it so a filter can never hide in something closed. */
+.facets-more { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px;
+  padding: 2px 14px 14px; }
+.facets-toggle { display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 9px; font-size: 12px; font-family: inherit; color: var(--ink-soft);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  cursor: pointer; }
+.facets-toggle:hover { color: var(--ink); border-color: var(--ink-faint); }
+.facets-caret { font-size: 10px; line-height: 1; }
+
+.filterchip { display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 6px 5px 10px; font-size: 12px; line-height: 1;
+  border: 1px solid var(--line); border-radius: 999px;
   background: var(--surface); color: var(--ink-soft); cursor: pointer; }
 .filterchip:hover { border-color: var(--ink-faint); color: var(--ink); }
 .filterchip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.filtern { font-variant-numeric: tabular-nums; opacity: .75; }
-.filterchip.on .filtern { opacity: .9; }
+/* Not a point on the scale: the absence of a reading, set off from the three
+   that are an ordered scale. */
+.filterchip.apart { margin-left: 8px; border-style: dashed; }
+
+/* The count is a badge, not a word. "Praise 5" read as one string; separated,
+   the row can be scanned as numbers without reading a single label. */
+.filtern { min-width: 17px; padding: 3px 5px; border-radius: 999px;
+  background: var(--bg); color: var(--ink-faint); font-size: 11px; text-align: center;
+  font-variant-numeric: tabular-nums; }
+.filterchip.on .filtern { background: rgba(255, 255, 255, .25); color: #fff; }
+/* Tone rides the count and only where it is not zero — there is no bad news
+   in a chip reading nought. */
+.filtern.n-warn { background: var(--warn-soft); color: var(--warn); }
+.filtern.n-bad { background: var(--bad-soft); color: var(--bad); }
+.filtern.n-accent { background: var(--accent-soft); color: var(--accent); }
+.filterchip.on .filtern.n-warn, .filterchip.on .filtern.n-bad {
+  background: rgba(255, 255, 255, .25); color: #fff; }
 .filterchip.empty { opacity: .45; cursor: default; }
 .filterchip.empty:hover { border-color: var(--line); color: var(--ink-soft); }
-.filterclear { padding: 4px 10px; font-size: 12px; line-height: 1; border: 0;
-  background: none; color: var(--accent); cursor: pointer; text-decoration: underline; }
-
-/* The four numbers, in one line rather than four tiles that push the work
-   below the fold. */
-.summary { display: flex; flex-wrap: wrap; gap: 0; margin: 0 0 var(--gap);
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-  overflow: hidden; }
-.summary-cell { flex: 1 1 140px; display: flex; align-items: baseline; gap: 8px;
-  padding: 12px 16px; border-right: 1px solid var(--line); }
-.summary-cell:last-child { border-right: 0; }
-.summary-cell strong { font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
-.summary-cell span { font-size: 12px; color: var(--ink-faint); }
-.summary-cell.warn strong { color: var(--warn); }
-.summary-cell.bad strong { color: var(--bad); }
+.filterclear { padding: 4px 8px; font-size: 12px; line-height: 1; border: 0;
+  background: none; color: var(--accent); cursor: pointer; text-decoration: underline;
+  font-family: inherit; }
 
 /* One primary button and one menu. */
 .menu { position: relative; display: inline-block; }
@@ -501,15 +533,54 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .tagwash { background: var(--accent-soft); color: var(--accent); border-radius: 4px; }
 .composer-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px;
   margin-top: 8px; }
-.targets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+/* WHERE THE REPLY LANDS, chosen before it is written. Two bold labels side by
+   side in a composer read as two SEND buttons; these are a choice, so they
+   carry a radio dot, a placement diagram, and the AUDIENCE as the headline —
+   the mechanism is nearly identical between them and the audience is the whole
+   decision. See gallery.js. */
+.targets { margin-bottom: 10px; }
 .targets:empty { display: none; }
-.targetpick { display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
-  flex: 1 1 200px; padding: 8px 10px; text-align: left; border: 1px solid var(--line);
-  border-radius: 6px; background: var(--surface); cursor: pointer; }
+.targets-ask { margin: 0 0 6px; font-size: 11px; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--ink-faint); }
+.targets-row { display: flex; flex-wrap: wrap; gap: 8px; }
+/* `color` IS NOT OPTIONAL HERE. The base `button` rule paints every button
+   white-on-accent; this one repaints the background and, before this line,
+   did not repaint the text — so the sentence explaining each target rendered
+   white on white and had never once been visible on screen. It was present in
+   the DOM the whole time, which is exactly why reading the markup did not
+   catch it. */
+.targetpick { position: relative; display: flex; flex-direction: column; gap: 3px;
+  align-items: flex-start; flex: 1 1 210px; padding: 10px 12px 10px 32px;
+  text-align: left; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--ink-soft); cursor: pointer;
+  font-family: inherit; font-weight: 400; }
+.targetpick:hover { border-color: var(--ink-faint); }
 .targetpick strong { font-size: 13px; color: var(--ink); }
-.targetpick .hint { font-size: 11px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2;
+.targetpick .hint { font-size: 11px; line-height: 1.4; color: var(--ink-faint); }
+.targetpick.is-comment .hint { display: -webkit-box; -webkit-line-clamp: 2;
   -webkit-box-orient: vertical; overflow: hidden; }
-.targetpick.on { border-color: var(--accent); background: var(--accent-soft); }
+.targetpick.on { border-color: var(--accent); background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent); }
+
+.targetdot { position: absolute; left: 11px; top: 12px; width: 12px; height: 12px;
+  border: 1px solid var(--ink-faint); border-radius: 50%; background: var(--surface); }
+.targetpick.on .targetdot { border-color: var(--accent); border-width: 4px; }
+
+/* Four bars: ours highlighted, at the top level or indented under somebody
+   else's. Says where the reply sits before the words are read. */
+.targetdia { display: flex; flex-direction: column; gap: 3px; width: 54px;
+  margin-bottom: 5px; }
+.targetdia .bar { height: 4px; border-radius: 2px; background: var(--line); }
+.targetdia .bar.ours { background: var(--ink-soft); }
+.targetdia .bar.ours.in { margin-left: 16px; width: 38px; }
+.targetpick.on .targetdia .bar { background: #c7d4f5; }
+.targetpick.on .targetdia .bar.ours { background: var(--accent); }
+
+/* Whether somebody already answered this one, on the control that picks it —
+   a second reply under the same comment is the mistake this is placed to stop. */
+.targetstate { font-size: 10px; letter-spacing: .03em; text-transform: uppercase;
+  color: var(--warn); }
+.targetstate.done { color: var(--good); }
 
 /* A DM thread inside an opened view. The story card mirrors how the platform
    shows a story mention in a conversation — see gallery.js. */
@@ -525,13 +596,31 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* --- one post, opened --------------------------------------------------- */
 .postback { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, #0b1220 55%, transparent); display: grid; place-items: center; padding: 18px; }
-.postwrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); width: min(1000px, 100%); max-height: 86vh; background: var(--surface); border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
+/* `grid-template-rows: minmax(0, 1fr)` IS LOAD-BEARING, not tidying.
+   The wrapper was capped at 86vh while its single grid row was still sized to
+   content — so with a tall left column the row ran to 1398px, the wrapper
+   clipped at 877, and everything below that line was simply gone. The
+   composer sat at 1086px: present in the DOM, correct in every test that
+   queried it, and invisible on screen. A `min` of 0 lets the row shrink below
+   its content so the columns' own `overflow` can do the scrolling. */
+.postwrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr); width: min(1000px, 100%); max-height: 86vh;
+  background: var(--surface); border-radius: var(--radius); overflow: hidden;
+  border: 1px solid var(--line); }
 .postleft { padding: 0; border-right: 1px solid var(--line); overflow: auto; }
-.postleft .gtile-media { aspect-ratio: 4 / 3; }
+/* CAPPED, because the comment section now lives under it. At 4/3 in a column
+   this wide the image alone was 390px, which put every comment below the fold
+   on a laptop and made the section look empty until somebody thought to
+   scroll. The picture is context here, not the subject. */
+.postleft .gtile-media { aspect-ratio: 4 / 3; max-height: 26vh; }
 .postleft.tall .gtile-media { aspect-ratio: 9 / 16; max-height: 56vh; }
 .postmeta { padding: 14px 16px; }
 .postmeta p { margin: 0 0 10px; font-size: 14px; }
+/* The composer sits at the BOTTOM, the way every message window does. It was
+   packed to the top under a one-message thread, leaving a third of the panel
+   empty beneath the Send button and the whole column looking unfinished. */
 .postright { display: flex; flex-direction: column; min-height: 0; }
+.postright-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .postright-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
 .postright-head .x { margin-left: auto; background: none; border: 0; color: var(--ink-faint); cursor: pointer; font-size: 14px; padding: 2px 6px; }
 .comments { list-style: none; margin: 0; padding: 4px 0; overflow: auto; }
@@ -1648,3 +1737,103 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   font-size: 12px;
   color: var(--ink-faint);
 }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   THE COMMENT SECTION — the post's own, drawn the way the app draws it.
+
+   A close copy on purpose: avatar, bold handle, the text running on in the
+   same line, time and likes beneath. This is the one surface here that
+   reproduces something the customer knows by heart, and every departure from
+   that shape would be a thing to learn for no gain. What is ours — the
+   reading, the owner, the ending — sits around the comment, not inside it.
+
+   Rows we were tagged in are mentions in their own right and are the only
+   ones Instagram names, so they are the only ones with a handle, a state and
+   an action; the rest are unattributed, said once above the list.
+   ───────────────────────────────────────────────────────────────────────── */
+.igc { border-top: 1px solid var(--line); margin-top: 12px; }
+/* STICKY, because the section is reached by scrolling past the post and its
+   reading. Without this the heading and the "9 of 221" scroll away, and five
+   comments down there is nothing on screen saying what is being read or how
+   much of the thread it is. */
+.igc-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: baseline;
+  justify-content: space-between; gap: 10px; padding: 10px 0 8px;
+  background: var(--surface); border-bottom: 1px solid var(--bg); }
+.igc-head strong { font-size: 13px; }
+.igc-note { margin: 0 0 10px; font-size: 11px; line-height: 1.5; color: var(--ink-faint); }
+.igc-list { list-style: none; margin: 0; padding: 0; }
+
+.igc-row { display: flex; gap: 10px; padding: 8px 10px 8px 0; }
+.igc-row + .igc-row { border-top: 1px solid var(--bg); }
+/* The ones that tagged us: lifted out of the stream without being removed
+   from it, because their place in the order is part of what is being shown. */
+.igc-row.tagged { background: var(--surface); border-left: 2px solid var(--accent);
+  padding-left: 10px; border-radius: 0 6px 6px 0; }
+.igc-row.here { background: var(--accent-soft); }
+
+.igc-ava { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 600; color: #30323a; }
+/* No name means no identity to colour: a neutral disc rather than a wash that
+   would imply we know who this is. */
+.igc-ava.anon { background: var(--bg); border: 1px dashed var(--line); }
+
+.igc-main { min-width: 0; flex: 1 1 auto; }
+.igc-flag { display: inline-block; margin-bottom: 3px; font-size: 10px;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+.igc-text { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.igc-who { font-weight: 600; margin-right: 2px; }
+.igc-anon { color: var(--ink-faint); font-style: italic; margin-right: 2px; }
+.igc-meta { margin-top: 3px; font-size: 11px; color: var(--ink-faint); }
+.igc-done { color: var(--good); }
+.igc-todo { color: var(--warn); }
+.igc-open { padding: 0; border: 0; background: none; font: inherit; font-size: 11px;
+  color: var(--accent); cursor: pointer; text-decoration: underline; }
+.igc-read { margin: 4px 0 0; font-size: 11px; line-height: 1.45; color: var(--ink-soft); }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   THE INTERNAL NOTE — why somebody did what they did, for colleagues.
+
+   Deliberately unlike the reply composer it sits under. One of those two
+   boxes publishes to Instagram under the business's name and the other is
+   read by four people on this account; that is the largest difference
+   between any two adjacent controls here, so they share no styling and the
+   note says on its face where it does not go.
+   ───────────────────────────────────────────────────────────────────────── */
+.notewrap { display: block; margin: 8px 0 0; padding: 8px 10px;
+  background: var(--warn-soft); border: 1px solid #f0dfbe; border-radius: 6px; }
+.notewrap-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 5px; }
+.notelabel { font-size: 11px; font-weight: 600; letter-spacing: .03em;
+  text-transform: uppercase; color: var(--warn); }
+.notewrap-head .hint { font-size: 11px; }
+.notewrap-head .hint:last-child { margin-left: auto; }
+.notebox { display: block; width: 100%; box-sizing: border-box; padding: 7px 9px;
+  font: inherit; font-size: 13px; line-height: 1.45; color: var(--ink);
+  background: var(--surface); border: 1px solid #ead9b6; border-radius: 5px;
+  resize: vertical; }
+.notebox:focus { outline: 2px solid var(--warn); outline-offset: -2px; }
+.notebox::placeholder { color: var(--ink-faint); }
+/* Collapsed until asked for: a second always-open textarea under the first is
+   an invitation to type the internal note into the public one. */
+.notetoggle { margin-right: auto; padding: 4px 9px; font-size: 12px;
+  font-family: inherit; font-weight: 400; color: var(--warn);
+  background: var(--surface); border: 1px dashed #e3cfa4; border-radius: 999px;
+  cursor: pointer; }
+.notetoggle:hover { background: var(--warn-soft); }
+
+/* In the trail: never drawn like the quoted reply above it. */
+.trail-dot.note { background: var(--warn); }
+.trail-note { margin: 4px 0 0; padding: 6px 9px; font-size: 12px; line-height: 1.5;
+  color: var(--ink); background: var(--warn-soft); border-radius: 5px; }
+.trail-only { display: inline-block; margin-right: 6px; font-size: 10px;
+  font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--warn); }
+
+/* The most recent internal note, on the card — a note only in the history is
+   a note nobody reads. */
+.lastnote { margin: 8px 0 0; padding: 7px 9px; background: var(--warn-soft);
+  border-left: 2px solid var(--warn); border-radius: 0 5px 5px 0; }
+.lastnote-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px;
+  margin-bottom: 3px; }
+.lastnote-head .hint { font-size: 11px; }
+.lastnote-said { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink); }

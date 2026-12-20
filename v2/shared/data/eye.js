@@ -2458,26 +2458,74 @@ export const STORY_MENTIONS = [
  * Mentions that are not stories: a tag in somebody's own post, or in a
  * comment under one. These do not expire, and roughly half are not addressed
  * to us at all — being talked about is not being talked to.
+ *
+ * `mediaRefId` IS THE POST, AND IT IS WHAT MAKES A MENTION MAKE SENSE.
+ *
+ * Mentions were stored flat, with nothing saying which post each one sat on,
+ * so two tags under the same post were two unrelated rows in a grid. That is
+ * wrong about the thing being modelled: a post where four people have tagged
+ * us is ONE situation, and the risk it carries is two agents opening two of
+ * those rows and both replying, neither knowing about the other.
+ *
+ * With the post on the row, opening any mention can show the rest of its
+ * comment section — who else tagged us under it, which of those were answered
+ * and by whom, and who is holding the ones that were not.
+ *
+ * A comment that tags us IS A MENTION, so it is one of these rows and carries
+ * its own assignee, its own ending and its own answered flag. It used to be a
+ * `taggedComments` entry hanging off the caption mention — a reply target with
+ * no state of its own, which meant the question "has anybody dealt with this
+ * one?" had no place to be answered. The reply targets are now derived from
+ * these rows, so there is one model and not two.
  */
 export const MENTIONS = [
   {
-    refId: 'mnt-0001', kind: 'post', conversationRefId: 'cnv-0121', customerRefId: 'cus-0109',
+    refId: 'mnt-0001', kind: 'post', mediaRefId: 'med-ben-01',
+    conversationRefId: 'cnv-0121', customerRefId: 'cus-0109',
     handle: '@benj_makes', displayName: 'Ben J', followerCount: 2_400,
     at: ago(260), likeCount: 312, commentCount: 18, ours: false,
     caption: 'genuinely the only compostable liner i have used that composts',
     permalink: null, mood: 'happy', replied: false,
     category: 'praise', reading: 'Praised the compostable liner by name and called it the only one that worked.',
     assignedTo: { refId: 'emp-0003-cccc', name: 'Jo Mara' }, handled: 'done', handledBy: 'Jo Mara', handledAt: ago(240),
-    /* Comments under THEIR post that tagged us. The reply endpoint takes a
-     * comment id or the media id, so these are the second target. */
-    taggedComments: [
-      { refId: 'tcm-0001', handle: '@kettle.and.co', at: ago(250), body: 'which one is it? @brewandbloom do you ship these on their own?' },
-      { refId: 'tcm-0002', handle: '@dani.l', at: ago(180), body: '@brewandbloom this is the one you sent me right' },
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
+  },
+  /*
+   * TWO MORE TAGS UNDER BEN'S POST, each its own piece of work.
+   *
+   * This is the case the sibling list exists for. One is answered and has a
+   * name against it; the other is sitting open with nobody on it. Opening the
+   * caption mention and seeing only the caption mention would hide a live,
+   * unanswered question three inches below it in the same comment section.
+   */
+  {
+    refId: 'mnt-0010', kind: 'comment', mediaRefId: 'med-ben-01',
+    conversationRefId: null, customerRefId: null,
+    handle: '@kettle.and.co', displayName: 'Kettle & Co', followerCount: 8_900,
+    at: ago(250), likeCount: 1, commentCount: 0, ours: false,
+    caption: 'which one is it? @brewandbloom do you ship these on their own?',
+    permalink: null, mood: 'neutral', replied: false,
+    category: 'enquiry', reading: 'Asked which liner it is and whether you sell them separately.',
+    assignedTo: null, handled: 'open', handledBy: null, handledAt: null,
+    notes: [
+      { by: 'Jo Mara', at: ago(230), body: 'We do not sell the liners separately yet \u2014 checked with ops. Worth saying so rather than leaving it.' },
     ],
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0002', kind: 'comment', conversationRefId: 'cnv-0124', customerRefId: 'cus-0117',
+    refId: 'mnt-0011', kind: 'comment', mediaRefId: 'med-ben-01',
+    conversationRefId: null, customerRefId: null,
+    handle: '@dani.l', displayName: 'Dani L.', followerCount: 11_400,
+    at: ago(180), likeCount: 0, commentCount: 0, ours: false,
+    caption: '@brewandbloom this is the one you sent me right',
+    permalink: null, mood: 'neutral', replied: true,
+    category: 'enquiry', reading: 'Asking you to confirm this is the item you sent them.',
+    assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' }, handled: 'done', handledBy: 'Sam Okafor', handledAt: ago(170),
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
+  },
+  {
+    refId: 'mnt-0002', kind: 'comment', mediaRefId: 'med-tour-01',
+    conversationRefId: 'cnv-0124', customerRefId: 'cus-0117',
     handle: '@tour_dates_uk', displayName: 'Tour Dates UK', followerCount: null,
     at: ago(700), likeCount: 4, commentCount: 0, ours: false,
     caption: 'brew & bloom are playing the Fleece on the 14th',
@@ -2487,7 +2535,7 @@ export const MENTIONS = [
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0008', kind: 'comment', conversationRefId: 'cnv-0003', customerRefId: 'cus-0003',
+    refId: 'mnt-0008', kind: 'comment', mediaRefId: 'med-dani-01', conversationRefId: 'cnv-0003', customerRefId: 'cus-0003',
     handle: '@dani.l', displayName: 'Dani L.', followerCount: 11_400,
     at: ago(92), likeCount: 6, commentCount: 0, ours: false,
     caption: '@brewandbloom has the best flat white in town',
@@ -2497,18 +2545,17 @@ export const MENTIONS = [
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0003', kind: 'post', conversationRefId: null, customerRefId: null,
+    refId: 'mnt-0003', kind: 'post', mediaRefId: 'med-arch-01', conversationRefId: null, customerRefId: null,
     handle: '@thecoffeearchive', displayName: 'The Coffee Archive', followerCount: 2_100_000,
     at: days(2), likeCount: 9_840, commentCount: 221, ours: false,
     caption: 'six roasters we are watching this spring',
     permalink: null, mood: 'happy', replied: false,
     category: 'praise', reading: 'Listed you among six roasters worth watching. Favourable, and in front of 2.1M.',
     assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'open', handledBy: null, handledAt: null,
-    taggedComments: [],
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0004', kind: 'comment', conversationRefId: 'cnv-0115', customerRefId: 'cus-0103',
+    refId: 'mnt-0004', kind: 'comment', mediaRefId: 'pst-0001', conversationRefId: 'cnv-0115', customerRefId: 'cus-0103',
     handle: '@slowbrewdaily', displayName: 'Slow Brew Daily', followerCount: 184_000,
     at: ago(210), likeCount: 41, commentCount: 3, ours: true,
     caption: 'what time do you open on the 26th?',
@@ -2518,14 +2565,13 @@ export const MENTIONS = [
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0007', kind: 'post', conversationRefId: 'cnv-0120', customerRefId: 'cus-0108',
+    refId: 'mnt-0007', kind: 'post', mediaRefId: 'med-aisha-01', conversationRefId: 'cnv-0120', customerRefId: 'cus-0108',
     handle: '@aisha.noor', displayName: 'Aisha Noor', followerCount: 3_100,
     at: ago(130), likeCount: 96, commentCount: 4, ours: false,
     caption: 'third bag this month. the Bristol roast is unreal',
     permalink: null, mood: 'happy', replied: false,
     category: 'praise', reading: 'Praised the Bristol roast and said it is their third bag this month.',
     assignedTo: null, handled: 'open', handledBy: null, handledAt: null,
-    taggedComments: [],
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
@@ -2536,34 +2582,45 @@ export const MENTIONS = [
      * value of the card: somebody has to know a refund is being demanded in
      * public before they can decide whether to answer it in public.
      */
-    refId: 'mnt-0009', kind: 'post', conversationRefId: null, customerRefId: null,
+    refId: 'mnt-0009', kind: 'post', mediaRefId: 'med-priya-01', conversationRefId: null, customerRefId: null,
     handle: '@priyacooks', displayName: 'Priya R', followerCount: 46_000,
     at: ago(300), likeCount: 870, commentCount: 112, ours: false,
     caption: 'second box from @brewandbloom arrived smashed. two weeks, no refund, no reply.',
     permalink: null, mood: 'unhappy', replied: false,
     category: 'complaint', reading: 'Says a second order arrived broken and a refund is two weeks overdue. Asking for the refund in public.',
     assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' }, handled: 'reopened', handledBy: 'Sam Okafor', handledAt: ago(260),
-    taggedComments: [
-      { refId: 'tcm-0003', handle: '@m.castellano', at: ago(280), body: 'same here @brewandbloom, mine turned up in bits too' },
-    ],
     reopenedAt: ago(90), reopenedBy: 'Alex Mehta', reopenReason: 'Refund still not issued; she has posted again.',
+    notes: [
+      { by: 'Sam Okafor', at: ago(255), body: 'Refund was approved on the 11th but the payment failed \u2014 finance are re-running it Friday. Do not promise a date before then.' },
+      { by: 'Alex Mehta', at: ago(88), body: 'Second person under the same post now saying the same thing. If a third turns up this is a batch problem, not a one-off.' },
+    ],
     /* ANSWERED ONCE, AND IT CAME BACK. The reopen reason is the useful
      * part of the record \u2014 "done" that did not stay done is the shape a
      * team learns from. */
   },
   {
-    refId: 'mnt-0005', kind: 'post', conversationRefId: null, customerRefId: null,
+    refId: 'mnt-0012', kind: 'comment', mediaRefId: 'med-priya-01',
+    conversationRefId: null, customerRefId: null,
+    handle: '@m.castellano', displayName: 'M. Castellano', followerCount: 740,
+    at: ago(280), likeCount: 9, commentCount: 0, ours: false,
+    caption: 'same here @brewandbloom, mine turned up in bits too',
+    permalink: null, mood: 'unhappy', replied: false,
+    category: 'complaint', reading: 'A second customer saying their order arrived broken, under the same post.',
+    assignedTo: null, handled: 'open', handledBy: null, handledAt: null,
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
+  },
+  {
+    refId: 'mnt-0005', kind: 'post', mediaRefId: 'med-bfs-01', conversationRefId: null, customerRefId: null,
     handle: '@bristolfoodscene', displayName: 'Bristol Food Scene', followerCount: null,
     at: days(3), likeCount: 1_420, commentCount: 64, ours: false,
     caption: 'where to get a decent flat white before 8am',
     permalink: null, mood: 'happy', replied: false,
     category: 'praise', reading: 'A city round-up that put you first for early coffee. Favourable, not addressed to you.',
     assignedTo: null, handled: 'done', handledBy: 'Alex Mehta', handledAt: days(2),
-    taggedComments: [],
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0006', kind: 'comment', conversationRefId: null, customerRefId: null,
+    refId: 'mnt-0006', kind: 'comment', mediaRefId: 'pst-0002', conversationRefId: null, customerRefId: null,
     handle: '@greenwash_watch_', displayName: null, followerCount: null,
     at: days(2), likeCount: 0, commentCount: 0, ours: true,
     caption: null, withheld: 'abusive language',
@@ -2575,6 +2632,128 @@ export const MENTIONS = [
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
 ];
+
+/**
+ * THE ROOM AROUND A MENTION — the comment section of somebody else's post.
+ *
+ * Instagram does hand us this, and it is the one piece of context that
+ * decides how a reply should be written: the same tag under a post full of
+ * agreement and under a post full of people saying the same thing went wrong
+ * for them are two different jobs. The backend keeps up to
+ * `MENTION_POST_COMMENTS_KEPT` (50) of them per mention, which is also all
+ * the platform returns in one page.
+ *
+ * THREE THINGS THE PLATFORM DOES TO THIS LIST, all of which the screen has to
+ * survive, and all documented in the API repo's platform-limitations §1.4:
+ *
+ * 1. NO AUTHOR. `username`, `from` and `user` all come back 200 with the
+ *    field simply absent. The one exception is precise and useful: the
+ *    comment that tagged us DOES carry its username. The mention is the
+ *    grant, and it does not extend to the people around it. So these rows are
+ *    anonymous on purpose, not half-loaded, and the screen must not leave a
+ *    gap where a name would go.
+ *
+ * 2. TEXT IS OPTIONAL. Some comments return no `text` at all and no field
+ *    combination recovers it — a comment that was a GIF or a sticker arrives
+ *    as a timestamp and a like count and nothing else. Rendering it would be
+ *    an empty bubble, so the data layer drops it and counts it instead.
+ *
+ * 3. UNANSWERABLE. A comment on somebody else's post can only be replied to
+ *    if it tagged us. Everything else here is readable and nothing more,
+ *    which is why no row carries an action.
+ *
+ * Only mentions on OTHER people's posts get a room. Where the post is ours we
+ * hold the real comment section — named, replyable, moderatable — and the
+ * screen sends you there rather than showing a worse copy of it.
+ *
+ * The fixtures ship fewer rows than fifty so this file stays readable; `total`
+ * is what Instagram reports for the post, and the screen says both numbers.
+ */
+export const MENTION_POST_COMMENTS = {
+  /* Tagged in the caption of a well-liked post. The two comments that tagged
+   * us sit in here in their place in the thread, named, because they are the
+   * ones we are allowed to know the author of. */
+  'mnt-0001': {
+    total: 18,
+    comments: [
+      { refId: 'rcm-0101', at: ago(41), likeCount: 3, text: 'ok but where do you get them' },
+      { refId: 'rcm-0102', at: ago(80), likeCount: 0, text: 'been looking for one that does not go slimy in a week' },
+      { refId: 'rcm-0103', at: ago(95), likeCount: 7, text: 'the caddy smell is the real test honestly' },
+      /* No text, and no field combination recovers it. Dropped, not drawn. */
+      { refId: 'rcm-0104', at: ago(110), likeCount: 2, text: null },
+      { refId: 'rcm-0105', at: ago(119), likeCount: 0, text: 'how long did it take to break down?' },
+      { refId: 'rcm-0106', at: ago(140), likeCount: 11, text: 'mine composted in about nine weeks in a council bin' },
+    ],
+  },
+
+  /* THE CASE THE ROOM EXISTS FOR. A refund complaint we were tagged into,
+   * under a post where several other people are saying the same thing. The
+   * mention on its own reads as one unhappy customer; the room says it is a
+   * thread about us, and that changes what a reply has to do. */
+  'mnt-0009': {
+    total: 112,
+    comments: [
+      { refId: 'rcm-0901', at: ago(58), likeCount: 4, text: 'same, two weeks and nothing back' },
+      { refId: 'rcm-0902', at: ago(90), likeCount: 1, text: 'did you try the website form? took them a while but i got mine' },
+      { refId: 'rcm-0903', at: ago(96), likeCount: 22, text: 'the packaging is genuinely not up to it for glass' },
+      { refId: 'rcm-0904', at: ago(101), likeCount: 0, text: null },
+      { refId: 'rcm-0905', at: ago(112), likeCount: 6, text: 'mine was fine fwiw, maybe a bad batch' },
+      { refId: 'rcm-0906', at: ago(126), likeCount: 3, text: 'second time this has happened to me too' },
+      { refId: 'rcm-0907', at: ago(133), likeCount: 0, text: 'how long did they take to answer you' },
+      { refId: 'rcm-0908', at: ago(151), likeCount: 14, text: 'they sorted mine out in the end but it took chasing' },
+    ],
+  },
+
+  /* A roundup post with a very long comment section. Fifty of two hundred and
+   * twenty-one is the honest headline, and the screen says so rather than
+   * implying it has the lot. */
+  'mnt-0003': {
+    total: 221,
+    comments: [
+      { refId: 'rcm-0301', at: ago(150), likeCount: 2, text: 'saving this whole list' },
+      { refId: 'rcm-0302', at: ago(162), likeCount: 0, text: 'no south west roasters on here at all?' },
+      { refId: 'rcm-0303', at: ago(171), likeCount: 18, text: 'number four is doing the best filter in the country right now' },
+      { refId: 'rcm-0304', at: ago(180), likeCount: 1, text: 'any of these do decaf properly' },
+      { refId: 'rcm-0305', at: ago(190), likeCount: 5, text: 'tried three of these on your recommendation and all three were good' },
+      { refId: 'rcm-0306', at: ago(204), likeCount: 0, text: null },
+    ],
+  },
+
+  'mnt-0005': {
+    total: 64,
+    comments: [
+      { refId: 'rcm-0501', at: ago(300), likeCount: 8, text: 'the one on park street opens at seven' },
+      { refId: 'rcm-0502', at: ago(312), likeCount: 0, text: 'adding this to my list thank you' },
+      { refId: 'rcm-0503', at: ago(330), likeCount: 3, text: 'is anywhere actually open before 8 on a sunday though' },
+      { refId: 'rcm-0504', at: ago(349), likeCount: 12, text: 'best flat white in the city and it is not close' },
+      { refId: 'rcm-0505', at: ago(366), likeCount: 1, text: 'does anyone know if they do oat' },
+    ],
+  },
+
+  /* Four comments, four kept. Nothing is truncated, and the screen must not
+   * imply otherwise just because the other rooms are. */
+  'mnt-0007': {
+    total: 4,
+    comments: [
+      { refId: 'rcm-0701', at: ago(210), likeCount: 1, text: 'the bristol roast is the one' },
+      { refId: 'rcm-0702', at: ago(230), likeCount: 0, text: 'third bag this month is dedication' },
+      { refId: 'rcm-0703', at: ago(258), likeCount: 4, text: 'how do you take it?' },
+      { refId: 'rcm-0704', at: ago(266), likeCount: 0, text: 'they do a subscription now i think' },
+    ],
+  },
+
+  /* A COMMENT mention, not a caption one: we were tagged in a comment, and the
+   * room is the post that comment sits under. Same edge, same anonymity. */
+  'mnt-0002': {
+    total: 31,
+    comments: [
+      { refId: 'rcm-0201', at: ago(420), likeCount: 0, text: 'are these dates confirmed or still provisional' },
+      { refId: 'rcm-0202', at: ago(441), likeCount: 6, text: 'the manchester one sold out in about four minutes' },
+      { refId: 'rcm-0203', at: ago(460), likeCount: 0, text: 'any chance of a second night' },
+      { refId: 'rcm-0204', at: ago(488), likeCount: 2, text: 'please come back to glasgow' },
+    ],
+  },
+};
 
 /**
  * Comments under our own posts, newest first.

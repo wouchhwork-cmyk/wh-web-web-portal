@@ -406,33 +406,115 @@ export const INTERACTION_FILTERS = [
   { key: 'enquiry', label: 'Questions', group: 'read' },
   { key: 'praise', label: 'Praise', group: 'read' },
   { key: 'abuse', label: 'Abuse', group: 'read' },
+  /*
+   * THE ROWS THE AI DID NOT CATEGORISE, which had no chip at all.
+   *
+   * Four chips for five values: anything the reading came back as `other`, or
+   * with no category on it, was unreachable through this facet. On the story
+   * fixture that is half the list. The facet silently described the confident
+   * cases and left the uncertain ones with no door, which is backwards —
+   * where a machine abstained is where a person is most needed.
+   */
+  { key: 'uncategorised', label: 'Not categorised', group: 'read' },
 
+  /*
+   * MOOD IS A SCALE AND IT IS NOW COMPLETE.
+   *
+   * It shipped as two chips, Unhappy and Happy, over four stored values. Three
+   * of nine mentions — the neutral one and the two the AI could not read — sat
+   * outside every chip in the facet, so "no mood filter matches this" was a
+   * state three rows could be in and nobody could ask for.
+   *
+   * Written in order, worst to best, because it IS an order and a row of pills
+   * that scrambles it makes the reader reconstruct one. `unclear` is last and
+   * is not a fifth point on the scale: it is the absence of a reading, and it
+   * is the most useful chip of the five, because a tag nobody could read the
+   * tone of is a tag somebody should read themselves.
+   */
   { key: 'unhappy', label: 'Unhappy', group: 'mood' },
+  { key: 'neutral', label: 'Neutral', group: 'mood' },
   { key: 'happy', label: 'Happy', group: 'mood' },
+  { key: 'unclear', label: 'Tone unclear', group: 'mood', apart: true },
 
   { key: 'mine', label: 'Mine', group: 'who' },
   { key: 'unassigned', label: 'Nobody has it', group: 'who' },
 
+  /*
+   * WHERE IT GOT TO. "Closed" here means somebody answered and finished it;
+   * the other two endings are their own chips because they are their own
+   * claims — see the three endings below.
+   */
   { key: 'open', label: 'Still open', group: 'state' },
   { key: 'reopened', label: 'Reopened', group: 'state' },
-  { key: 'closed', label: 'Closed', group: 'state' },
+  { key: 'closed', label: 'Answered and closed', group: 'state' },
   { key: 'no_action', label: 'Nothing needed', group: 'state' },
   { key: 'not_valid', label: 'Not valid', group: 'state' },
-  { key: 'unanswered', label: 'No reply sent', group: 'state' },
 
-  { key: 'waiting6', label: 'Waiting 6h+', group: 'age' },
-  { key: 'waiting12', label: 'Waiting 12h+', group: 'age' },
+  /*
+   * ANSWERED IS NOT A STATE, which is why it is no longer filed under one.
+   *
+   * It sat in `state` beside open/closed and broke the facet's promise: the
+   * chips in one facet are meant to be alternatives, and "No reply sent" is
+   * not an alternative to "Still open" — a card can be both, and most are.
+   * On the mentions fixture the chip read 9 of 9, so pressing it selected the
+   * entire list while sitting in a row of chips that each cut it down.
+   *
+   * On its own axis it is a real question with two real answers, and the one
+   * worth asking is the one it could not express before: what did we actually
+   * reply to? `replied` is observed — a reply left through this product — so
+   * a card closed without an answer counts as unanswered, which is exactly
+   * the case worth finding.
+   */
+  { key: 'unanswered', label: 'No reply sent', group: 'reply' },
+  { key: 'answered', label: 'We replied', group: 'reply' },
+
+  { key: 'waiting6', label: '6h+', group: 'age' },
+  { key: 'waiting12', label: '12h+', group: 'age' },
 ];
 
-/** What each facet is called above its chips. */
+/**
+ * What each facet is called, and whether it is a decision or a description.
+ *
+ * TWENTY CHIPS FOR NINE ROWS was the state of this bar: six facets, every one
+ * of them open, stacked above a list shorter than the controls filtering it.
+ * Nothing was wrong with any single chip and the whole was unreadable, because
+ * every facet claimed the same prominence and the eye got one undifferentiated
+ * run of pills.
+ *
+ * `primary` splits them by what somebody is actually doing. Who has it, how
+ * long it has waited and what it is are DECISIONS — pressed many times a day,
+ * so they stay on screen with their counts showing. Where the tag landed, the
+ * mood, how it ended and whether we replied are DESCRIPTION — reached for when
+ * investigating one thing, so they live behind a disclosure that says how many
+ * are on, which is what stops a filter hiding inside a closed drawer.
+ */
 export const FILTER_GROUPS = [
+  { key: 'who', label: 'Who has it', primary: true },
+  { key: 'age', label: 'Waiting', primary: true },
+  { key: 'read', label: 'What it is', primary: true },
   { key: 'where', label: 'Where' },
-  { key: 'read', label: 'What it is' },
   { key: 'mood', label: 'Mood' },
-  { key: 'who', label: 'Who has it' },
-  { key: 'state', label: 'State' },
-  { key: 'age', label: 'Waiting' },
+  { key: 'state', label: 'How it ended' },
+  { key: 'reply', label: 'Replied' },
 ];
+
+/*
+ * THE CHIPS WHOSE COUNT IS BAD NEWS WHEN IT IS NOT ZERO.
+ *
+ * Tone goes on the COUNT only, never the whole chip: six red pills in a row
+ * is a wall that says nothing, whereas six grey chips with two red numbers
+ * answers "is anything wrong?" before a single label has been read. The
+ * colour sits on top of a label that already says it, so it never carries the
+ * meaning on its own — and at zero it is dropped entirely, because there is
+ * no bad news in a chip reading nought.
+ */
+for (const [key, tone] of Object.entries({
+  unassigned: 'warn', waiting6: 'warn', waiting12: 'bad',
+  complaint: 'bad', abuse: 'bad', unhappy: 'warn', reopened: 'warn',
+})) {
+  const filter = INTERACTION_FILTERS.find((f) => f.key === key);
+  if (filter) filter.tone = tone;
+}
 
 const FILTER_KEYS = new Set(INTERACTION_FILTERS.map((f) => f.key));
 
@@ -499,8 +581,18 @@ function matchesFilter(row, key, meRefId) {
     case 'expired': return row.expired === true;
     case 'complaint': case 'enquiry': case 'praise': case 'abuse':
       return row.category === key;
-    case 'unhappy': case 'happy':
+    /* Everything the reading did not put in one of the four named boxes —
+     * `other`, and rows that carry no category at all. One chip, because the
+     * distinction between "the AI said other" and "the AI said nothing" is
+     * ours and not a difference anybody filtering is looking for. */
+    case 'uncategorised':
+      return !['complaint', 'enquiry', 'praise', 'abuse'].includes(row.category);
+    case 'unhappy': case 'neutral': case 'happy':
       return row.mood === key;
+    /* The absence of a reading, which includes a row that was never given
+     * one — not only the rows explicitly marked unclear. */
+    case 'unclear':
+      return !['unhappy', 'neutral', 'happy'].includes(row.mood);
     /*
      * "MINE" AND "NOBODY HAS IT" BOTH MEAN OPEN WORK. They sit in one facet
      * and answer one question — what is still waiting on a person — so if one
@@ -521,6 +613,7 @@ function matchesFilter(row, key, meRefId) {
      * matches this — which is exactly the case worth finding.
      */
     case 'unanswered': return !(row.replied ?? row.answered);
+    case 'answered': return Boolean(row.replied ?? row.answered);
     case 'waiting6': return isOpenInteraction(row) && waitedHours(row) >= 6;
     case 'waiting12': return isOpenInteraction(row) && waitedHours(row) >= 12;
     default: return false;
@@ -614,6 +707,12 @@ function seedHistory(row) {
       reason: row.reopenReason ?? null,
     });
   }
+  /* Notes a colleague left before today. Sorted in with everything else by
+   * the history endpoint, so a note lands where it was written rather than
+   * at the end of the list. */
+  for (const seeded of row.notes || []) {
+    trail.push({ at: seeded.at, what: 'noted', by: seeded.by, note: seeded.body });
+  }
   return trail;
 }
 
@@ -629,12 +728,44 @@ function seedHistory(row) {
  * closed.
  */
 const AUDIT_WORDS = {
+  noted: 'Left a note on a mention',
   assigned: 'Handed over a mention',
   unassigned: 'Took a mention off somebody',
   replied: 'Replied to a mention',
   closed: 'Closed a mention',
   reopened: 'Reopened a mention',
 };
+
+/**
+ * AN INTERNAL NOTE — why somebody did what they did, for the next person.
+ *
+ * The audit trail records WHAT happened: handed to Sam, closed as not valid,
+ * replied. It has never been able to record WHY, and why is the part that
+ * does not survive in anybody's head until Monday. "Closed as not valid" with
+ * no note is a decision the next person can only either trust blindly or redo
+ * from scratch.
+ *
+ * ONE VALIDATOR, because a note can be attached to four different actions and
+ * four copies of "trim it, cap it, reject the empty one" would eventually
+ * disagree about the cap. 280 matches the reopen reason, which was the first
+ * note this product took and is the precedent the rest should match.
+ *
+ * NEVER SENT ANYWHERE. These are visible to colleagues on the account and to
+ * nobody else — not to Instagram, not to the customer. The screens that draw
+ * them say so, because a box next to a reply composer that quietly published
+ * would be the worst mistake this feature could make.
+ */
+function cleanNote(text, { required = false, what = 'note' } = {}) {
+  const value = String(text ?? '').trim();
+  if (!value) {
+    if (!required) return null;
+    throw new FixtureError('VALIDATION_FAILED', `Say why before you ${what}.`, 422);
+  }
+  if (value.length > 280) {
+    throw new FixtureError('VALIDATION_FAILED', 'Keep the note under 280 characters.', 422);
+  }
+  return value;
+}
 
 function remember(row, entry) {
   (row.history ||= []).push({
@@ -648,7 +779,7 @@ function remember(row, entry) {
     /* A reply goes out under the business's name, not the person's. The
      * others are internal bookkeeping and nobody outside sees them. */
     asBrand: entry.what === 'replied',
-    detail: entry.to || entry.outcome || entry.reason || null,
+    detail: entry.to || entry.outcome || entry.reason || entry.note || null,
   });
 }
 
@@ -724,30 +855,184 @@ const COMMENT_SORTS = {
 function replyTargets(row) {
   const ref = String(row.refId);
   if (ref.startsWith('stm-')) {
-    return [{ key: 'dm', label: 'Reply in the DM', line: 'Goes to them as a direct message, in the thread the story arrived in.' }];
+    return [{
+      key: 'dm', where: 'dm',
+      label: 'Reply in the DM',
+      audience: 'Only them',
+      line: 'Goes to them as a direct message, in the thread the story arrived in.',
+    }];
   }
   if (ref.startsWith('cmt-')) {
-    return [{ key: 'comment_reply', label: 'Reply to the comment', line: 'Published under their comment on our own post.' }];
+    return [{
+      key: 'comment_reply', where: 'nested',
+      label: 'Reply to the comment',
+      audience: 'Published under their comment on our own post.',
+      line: 'Published under their comment on our own post.',
+    }];
   }
   if (ref.startsWith('mnt-')) {
     if (row.kind === 'comment') {
-      return [{ key: 'mention_comment_reply', label: 'Reply to the comment', line: 'Published under their comment, on their post.' }];
+      return [{
+        key: 'mention_comment_reply', where: 'nested',
+        label: 'Reply to the comment',
+        audience: 'Published under their comment, on their post.',
+        line: 'Published under their comment, on their post.',
+      }];
     }
+    /*
+     * TWO TARGETS, AND THE DIFFERENCE IS WHO READS IT.
+     *
+     * These were written as two actions — "Comment on their post" and "Reply
+     * to a comment that tagged you" — which names the mechanism and buries
+     * the stake. The mechanism is nearly identical; the AUDIENCE is not, and
+     * it is the whole decision. A top-level comment is addressed to the
+     * post's entire readership, which on a 2.1M-follower round-up is a public
+     * statement. A reply reaches one person in a thread most readers never
+     * open. Choosing wrong is not a formatting mistake.
+     *
+     * So the audience leads and the mechanism explains it, rather than the
+     * other way round.
+     */
     const targets = [{
-      key: 'mention_media_comment',
-      label: 'Comment on their post',
-      line: 'A top-level comment, seen by everybody reading the post.',
+      key: 'mention_media_comment', where: 'top',
+      label: 'Everybody reading the post',
+      audience: 'Everybody reading the post',
+      line: 'A new comment of our own, at the top level, in public under their post.',
     }];
-    if ((row.taggedComments || []).length) {
+    const tagged = taggedCommentsFor(row);
+    if (tagged.length) {
+      const who = tagged.length === 1 ? tagged[0].handle : `${tagged.length} people who tagged you`;
       targets.push({
-        key: 'mention_comment_reply',
-        label: 'Reply to a comment that tagged you',
-        line: 'Goes under that one comment, seen mainly by the person who wrote it.',
+        key: 'mention_comment_reply', where: 'nested',
+        label: tagged.length === 1 ? `Mainly ${who}` : `One of the ${who}`,
+        audience: tagged.length === 1 ? `Mainly ${who}` : `One of the ${who}`,
+        line: 'Sits under their comment, in a thread most readers will not open.',
       });
     }
     return targets;
   }
   return [];
+}
+
+/**
+ * THE COMMENT SECTION OF SOMEBODY ELSE'S POST, as much of it as we are given.
+ *
+ * Returns null where there is nothing honest to show, and the two reasons are
+ * different enough that the screen says which:
+ *
+ *   - the post is OURS, so the real comment section is held in full, with
+ *     names and replies and moderation, on the Our posts screen. Showing a
+ *     stripped anonymous copy of something we have properly would be the
+ *     worse version of our own data.
+ *   - nothing was kept for this mention.
+ *
+ * `shown` and `total` are both reported because they are rarely equal and the
+ * difference is the whole caveat. `withoutText` counts the comments the
+ * platform returned with no text at all — they are dropped rather than drawn
+ * as empty bubbles, and counted rather than silently lost, since "fifty kept,
+ * forty-eight readable" is a fact about the room.
+ */
+function mentionRoom(mention) {
+  if (mention.ours) {
+    return { ours: true, postRefId: mention.mediaRefId ?? null, comments: [] };
+  }
+  const held = F.MENTION_POST_COMMENTS[mention.refId];
+  if (!held) return null;
+
+  /*
+   * ONE COMMENT SECTION, NOT A ROOM AND A SIBLING LIST BESIDE IT.
+   *
+   * The anonymous comments and the mentions are the same post's comments —
+   * splitting them into two blocks would make somebody reconstruct the order
+   * themselves to answer the only question the section is here to settle:
+   * what was the mood of the thread around the thing we were tagged in. So
+   * every mention on this post is spliced in where its timestamp puts it, and
+   * carries what the anonymous ones cannot — a name, a state, an owner and a
+   * reply.
+   */
+  const anonymous = held.comments
+    /* Text is optional on this edge and no field combination recovers it.
+     * Dropped rather than drawn as an empty bubble, and counted. */
+    .filter((c) => typeof c.text === 'string' && c.text.trim())
+    .map((c) => ({ ...c, anonymous: true, mine: false }));
+
+  const ours = state.mentions
+    /*
+     * COMMENTS ONLY. A caption mention is the POST, not a comment under it —
+     * splicing it into its own comment section would put the thing you are
+     * looking at inside the list of reactions to it. It sits above, where
+     * Instagram puts it and where this screen already draws it.
+     */
+    .filter((m) => m.mediaRefId === mention.mediaRefId && m.kind === 'comment')
+    .map((m) => ({
+      refId: m.refId,
+      text: m.withheld ? null : m.caption,
+      withheld: m.withheld ?? null,
+      at: m.at,
+      likeCount: m.likeCount,
+      handle: m.handle,
+      displayName: m.displayName,
+      anonymous: false,
+      /* The one that was opened. It is in the stream like everything else,
+       * marked rather than lifted out of it — its place in the order is part
+       * of what the section is showing. */
+      here: m.refId === mention.refId,
+      kind: m.kind,
+      mood: m.mood,
+      category: m.category,
+      replied: Boolean(m.replied),
+      handled: m.handled,
+      handledBy: m.handledBy,
+      assignedTo: m.assignedTo ?? null,
+    }));
+
+  /*
+   * OLDEST FIRST, against the house rule, because this is the one list on the
+   * product that is a conversation rather than a queue. Every other grid here
+   * is newest-first because the newest item is the one needing work; a comment
+   * section read newest-first is people answering questions before they are
+   * asked. It is also the order the app itself uses, and this list is meant to
+   * be recognised rather than learned.
+   */
+  const comments = [...anonymous, ...ours]
+    .sort((a, b) => new Date(a.at) - new Date(b.at));
+
+  return {
+    ours: false,
+    comments,
+    /* Both numbers, because they are rarely equal and the gap is the whole
+     * caveat. `kept` counts what the platform handed over for this mention;
+     * `total` is what it says the post has. */
+    shown: comments.length,
+    withoutText: held.comments.length - anonymous.length,
+    kept: held.comments.length + ours.length,
+    total: held.total,
+    tagged: ours.length,
+    /* True when Instagram holds more than we were given — not when we merely
+     * dropped a textless one, which is a different loss and already counted. */
+    truncated: held.total > held.comments.length + ours.length,
+  };
+}
+
+/**
+ * The comments that tagged us under the same post, as reply targets.
+ *
+ * Derived rather than stored: these are mention rows in their own right, and
+ * a second hand-written copy of them on the parent was how the two could fall
+ * out of step. A caption mention can be answered by replying under any of
+ * them, so all of them are offered — except itself, which is not a comment.
+ */
+function taggedCommentsFor(row) {
+  if (!row.mediaRefId) return [];
+  return state.mentions
+    .filter((m) => m.mediaRefId === row.mediaRefId && m.refId !== row.refId && m.kind === 'comment')
+    .sort((a, b) => new Date(a.at) - new Date(b.at))
+    .map((m) => ({
+      refId: m.refId, handle: m.handle, at: m.at,
+      body: m.withheld ? null : m.caption,
+      replied: Boolean(m.replied),
+      assignedTo: m.assignedTo ?? null,
+    }));
 }
 
 /**
@@ -765,7 +1050,7 @@ function replyHandles(row) {
     out.push({ handle, why });
   };
   add(row.handle, row.refId.startsWith('cmt-') ? 'wrote this comment' : 'mentioned you');
-  for (const comment of row.taggedComments || []) add(comment.handle, 'tagged you under it');
+  for (const comment of taggedCommentsFor(row)) add(comment.handle, 'tagged you under it');
   if (row.conversationRefId) {
     const conversation = findConversation(row.conversationRefId);
     add(conversation?.customer?.handle, 'in this thread');
@@ -1715,11 +2000,19 @@ export const source = {
      * irrelevant — the thread outlives it — but the reply window does not,
      * and this refuses exactly where the platform would.
      */
-    async reply(refId, { body, target = null, commentRefId = null } = {}) {
+    async reply(refId, { body, target = null, commentRefId = null, note = null } = {}) {
       await wait();
       const { row } = findInteraction(refId);
       if (!row) throw notFound('INTERACTION');
 
+      /*
+       * TWO PIECES OF TEXT WITH VERY DIFFERENT DESTINATIONS. `body` is
+       * published on Instagram under the business's name. `note` goes to
+       * colleagues and nowhere else. They are validated apart and never
+       * concatenated, and the composer that collects them keeps them visibly
+       * apart for the same reason.
+       */
+      const why = cleanNote(note);
       const text = String(body ?? '').trim();
       if (!text) throw new FixtureError('VALIDATION_FAILED', 'Write something first.', 422);
       if (text.length > 2200) {
@@ -1782,11 +2075,31 @@ export const source = {
       };
       /* The words are kept with the entry. "Alex replied" is a fact; what
        * Alex actually said is the thing anybody reading this back wants. */
-      remember(row, { what: 'replied', target: chosen, body: text });
+      remember(row, { what: 'replied', target: chosen, body: text, note: why });
       return clone({ row, target: chosen });
     },
 
     /** Everything that has happened to one item, oldest first. */
+    /**
+     * A NOTE WITH NO ACTION ATTACHED.
+     *
+     * Most notes ride along with the thing they explain, which is where they
+     * belong. This is for the other case: somebody who has looked into a
+     * mention and found something the next person needs — she has already
+     * been refunded, this account does this every month, legal are aware —
+     * but who is not the person who will act on it. Without this they either
+     * take an action they do not want to take in order to leave the note, or
+     * the finding is lost.
+     */
+    async note(refId, { body } = {}) {
+      await wait();
+      const { row } = findInteraction(refId);
+      if (!row) throw notFound('INTERACTION');
+      const text = cleanNote(body, { required: true, what: 'leave a note' });
+      remember(row, { what: 'noted', note: text });
+      return clone(row);
+    },
+
     async history(refId) {
       await wait();
       const { row } = findInteraction(refId);
@@ -1799,7 +2112,16 @@ export const source = {
       await wait();
       const { row } = findInteraction(refId);
       if (!row) throw notFound('INTERACTION');
-      return clone({ targets: replyTargets(row), handles: replyHandles(row) });
+      /* The comments it could go under travel WITH the targets, because they
+       * are the second half of the same choice. The screen used to read them
+       * off the mention row and hand them to the composer separately, which
+       * worked only as long as two places agreed about what a tagged comment
+       * was. */
+      return clone({
+        targets: replyTargets(row),
+        handles: replyHandles(row),
+        taggedComments: taggedCommentsFor(row),
+      });
     },
 
     /**
@@ -1824,13 +2146,16 @@ export const source = {
      * state would be building the fault the other screen reports. A null
      * employee un-assigns, which is a different act and allowed.
      */
-    async assign(refId, employeeRefId) {
+    async assign(refId, employeeRefId, { note = null } = {}) {
       await wait();
       const { row } = findInteraction(refId);
       if (!row) throw notFound('INTERACTION');
+      /* Validated BEFORE anything is written, so a note over the cap cannot
+       * leave the row handed over with the reason thrown away. */
+      const why = cleanNote(note);
       if (employeeRefId === null) {
         row.assignedTo = null;
-        remember(row, { what: 'unassigned' });
+        remember(row, { what: 'unassigned', note: why });
         return clone(row);
       }
       const employee = state.employees.find((e) => e.refId === employeeRefId);
@@ -1843,7 +2168,7 @@ export const source = {
         );
       }
       row.assignedTo = { refId: employee.refId, name: employee.name };
-      remember(row, { what: 'assigned', to: employee.name });
+      remember(row, { what: 'assigned', to: employee.name, note: why });
       return clone(row);
     },
 
@@ -1853,10 +2178,11 @@ export const source = {
      * is the observed half and this call must never touch it, or the one
      * filter that finds things closed without an answer stops working.
      */
-    async close(refId, outcome = 'done') {
+    async close(refId, outcome = 'done', { note = null } = {}) {
       await wait();
       const { row } = findInteraction(refId);
       if (!row) throw notFound('INTERACTION');
+      const why = cleanNote(note);
       if (!CLOSED_STATES.includes(outcome)) {
         throw new FixtureError('VALIDATION_FAILED', 'That is not a way to close something.', 422);
       }
@@ -1866,7 +2192,7 @@ export const source = {
       row.handled = outcome;
       row.handledBy = F.ME.enterprise.person.name;
       row.handledAt = new Date().toISOString();
-      remember(row, { what: 'closed', outcome });
+      remember(row, { what: 'closed', outcome, note: why });
       return clone(row);
     },
 
@@ -1891,13 +2217,10 @@ export const source = {
       /* The ending it had is kept, so "reopened from not valid" and
        * "reopened from dealt with" stay different stories. */
       row.closedAs = row.handled;
-      const text = String(reason ?? '').trim();
-      if (!text) {
-        throw new FixtureError('VALIDATION_FAILED', 'Say why it is being reopened.', 422);
-      }
-      if (text.length > 280) {
-        throw new FixtureError('VALIDATION_FAILED', 'Keep the reason under 280 characters.', 422);
-      }
+      /* The first note this product ever took, and now one of four that go
+       * through the same validator — see cleanNote. Required here because a
+       * reopen with no reason is the one that most needs one. */
+      const text = cleanNote(reason, { required: true, what: 'reopen it' });
       row.handled = 'reopened';
       row.reopenedAt = new Date().toISOString();
       row.reopenedBy = F.ME.enterprise.person.name;
@@ -1973,6 +2296,7 @@ export const source = {
         mention,
         conversation: conversation ?? null,
         messages: mention.conversationRefId ? (state.messages[mention.conversationRefId] || []) : [],
+        room: mentionRoom(mention),
       });
     },
 

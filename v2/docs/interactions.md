@@ -211,3 +211,144 @@ words Alex sent are what anybody reading it back actually wants.
 - **Chrome `--screenshot` hangs on this machine** but still writes the file;
   `--dump-dom` is reliable. Drive the screens with a probe, and run shots in
   the background.
+
+---
+
+## 10. A mention has a post, and the post has a comment section
+
+A mention used to be a flat row with nothing on it saying which post it sat
+on. That is wrong about the thing being modelled: a post where four people
+have tagged us is **one situation**, and the risk it carries is two agents
+opening two of those rows and both replying, neither aware of the other.
+
+Every mention now carries `mediaRefId`, and **a comment that tags us is a
+mention in its own right** — its own assignee, its own ending, its own
+`replied` flag. It used to be a `taggedComments` entry hanging off the caption
+mention: a reply target with no state, so "has anybody dealt with this one?"
+had nowhere to be answered. Reply targets are derived from the sibling rows
+now, so there is one model rather than two that could drift.
+
+### What Instagram gives us, and what it withholds
+
+The backend keeps up to `MENTION_POST_COMMENTS_KEPT` (50) comments per
+mention — also all the platform returns in one page. Three constraints, all
+in the API repo's `docs/platform-limitations.md` §1.4:
+
+| | |
+|---|---|
+| **No author** | `username`, `from` and `user` all return 200 with the field *absent*. The single exception: the comment that **tagged us** does carry its username. The mention is the grant and it does not extend to the people around it. |
+| **Text is optional** | Some comments come back with no `text` at all and no field combination recovers it — a GIF or sticker arrives as a timestamp and a like count. Dropped rather than drawn as an empty bubble, and counted. |
+| **Unanswerable** | A comment on somebody else's post can only be replied to if it tagged us. Nothing else in the list carries an action, because nothing else can. |
+
+So the section is drawn as Instagram draws it — avatar, bold handle, text
+running on in the same line, time and likes beneath — with the anonymous rows
+plainly unattributed and the fact **said once above the list**, never as a
+shrug repeated against fifty rows. The rows that tagged us are lifted with an
+accent edge but stay in time order, because their place in the thread is part
+of what the section is showing.
+
+**Only for posts that are theirs.** Where the post is ours we hold the real
+comment section — named, replyable, moderatable — and the screen links there
+rather than showing a worse copy of our own data.
+
+## 11. The reply picker names the audience, not the mechanism
+
+Two targets on a caption mention were labelled "Comment on their post" and
+"Reply to a comment that tagged you". Both name the *mechanism*, which is
+nearly identical between them, and bury the stake: a top-level comment is
+addressed to the post's entire readership — on a 2.1M-follower round-up that
+is a public statement — while a reply reaches one person in a thread most
+readers never open. Choosing wrong is not a formatting mistake.
+
+The audience leads now, the mechanism explains it, a four-bar diagram shows
+where the reply physically lands, and they are **radios rather than buttons**:
+two bold labels side by side in a composer read as two *send* actions. The
+comment picker shows whether each one was **already replied to**, which is the
+control best placed to stop a second reply under the same comment.
+
+> `.targetpick` never set `color`, and the base `button` rule paints every
+> button white-on-accent — so every one of those explanatory sentences
+> rendered **white on white** and had never once been visible. It was in the
+> DOM the whole time, which is exactly why reading the markup never caught it.
+
+## 12. Internal notes — why, not just what
+
+The trail recorded *what* happened: handed to Sam, closed as not valid,
+replied. It could not record *why*, and why is the part that does not survive
+in anybody's head until Monday. "Closed as not valid" with no note is a
+decision the next person can only trust blindly or redo.
+
+- **Attached to the action**, not offered as a separate chore — a note somebody
+  has to remember to go and write does not get written. Assign, close and
+  reply each take one; there is also a standalone *Add a note…* for somebody
+  who looked into a thing but is not the one who will act on it.
+- **Optional everywhere except reopen.** Forcing a sentence out of somebody
+  closing their fortieth piece of spam produces forty notes saying "spam" and
+  teaches everybody to ignore the field. Reopening is rare, contradicts a
+  colleague's decision, and the reason is the whole value of the record.
+- **One validator** (`cleanNote`) for all four: trim, 280, refuse the empty
+  one where it is required. Validated **before** anything is written, so a
+  note over the cap cannot leave the row handed over with the reason binned.
+- **Never drawn like a reply.** One box publishes to Instagram under the
+  business's name; the other is read by colleagues and nobody else. That is
+  the largest difference between two adjacent controls here, so they share no
+  styling, the note is tinted and labelled, and it says on its face where it
+  does not go. The trail quotes a reply and marks a note *Internal*.
+- **The most recent one is on the card**, with its author and a count of the
+  older ones. A note filed only into the history is a note nobody reads.
+
+## 13. The filter bar is tiered, and the facets are complete
+
+Twenty chips in six equal facets stood above a list of nine rows — more
+controls than content, every facet at the same volume, one undifferentiated
+run of pills. Nothing was wrong with any single chip; the fault was that
+**decisions and description were drawn identically**.
+
+Groups marked `primary` (who has it, waiting, what it is) stay on screen with
+their counts. The rest live behind one disclosure **that says how many are on
+inside it** — without that number the drawer is a place a filter can hide, and
+a list quietly shorter than it should be with no visible cause is the worst
+bug this bar could have.
+
+Two facets did not cover their own data:
+
+- **Mood** offered `unhappy` and `happy` over four stored values, so the
+  neutral rows and the ones the AI could not read — a third of the list — sat
+  outside every chip in the facet. It is now the full scale, written worst to
+  best because it *is* an order, with `unclear` set apart at the end: not a
+  fifth point on the scale but the absence of a reading, and the most useful
+  chip of the five, because a tag nobody could read the tone of is one a
+  person should read.
+- **What it is** offered four categories over five values; anything the model
+  returned as `other`, or with no category at all, was unreachable. One
+  `Not categorised` chip closes it. **Where a machine abstained is where a
+  person is most needed, and that was the one state with no door.**
+
+`answered` also moved out of `state` into its own `reply` facet with a
+`We replied` sibling. It was never an alternative to "still open" — a row can
+be both and most are — and on the mentions fixture it read 9 of 9, selecting
+the entire list from inside a row of chips that each cut it down.
+
+The four-numeral summary strip above the bar is **gone**: three of its four
+numbers were the chips twenty pixels below it in a bigger typeface. One
+derivation, two surfaces, and a guaranteed disagreement the first time either
+was changed. The total — the only one that was never a chip — now heads the
+bar.
+
+## 14. More things that caught us
+
+- **`.postwrap` clipped its own contents.** The wrapper capped at `86vh`
+  while its single grid row was still sized to content, so a tall left column
+  ran the row to 1398px, the wrapper clipped at 877, and everything below that
+  line was gone. The composer sat at 1086px: present in the DOM, correct in
+  every test that queried it, invisible on screen. `grid-template-rows:
+  minmax(0, 1fr)` lets the row shrink below its content so the columns' own
+  `overflow` does the scrolling. **A probe that asks "is the composer there?"
+  cannot answer "can anyone see it?"** — that one needed geometry.
+- **`[object HTMLSpanElement]`, again**, this time in the reopen note.
+  `time()` returns an element and it was dropped into a template literal.
+  Same trap `authorHead` fell into; interleave nodes, never interpolate them.
+- **Two of my probe assertions were wrong, not the product** — they expected
+  the caption mention inside its own comment section. A caption mention *is*
+  the post; splicing it in would put the thing you are looking at inside the
+  list of reactions to it.

@@ -1,0 +1,113 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>probe:RUN</title></head><body><pre id=out></pre>
+<script type="module">
+const out = document.getElementById('out');
+const say = (ok, msg, extra='') => { out.textContent += (ok?'ok   ':'FAIL ')+msg+(extra?'  '+extra:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1; };
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-4000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+
+f.contentWindow.location.href='/app/mentions.html';
+await new Promise(r=>{f.onload=r});
+for(let i=0;i<80;i++){await sleep(150); if(f.contentDocument.querySelector('.gtile')) break;}
+const D=()=>f.contentDocument;
+
+// ── the bar ──────────────────────────────────────────────────────────────
+const bar = D().querySelector('.facets');
+say(!!bar, 'filter bar rendered');
+say(!!bar.querySelector('.facets-total'), 'bar carries the total', bar.querySelector('.facets-total')?.textContent);
+say(!D().querySelector('.summary'), 'no duplicate summary strip');
+const primaryChips = bar.querySelectorAll('.facets-rows .filterchip').length;
+const toggle = bar.querySelector('.facets-toggle');
+say(primaryChips>0 && primaryChips<=10, 'primary tier is small', primaryChips+' chips');
+say(!!toggle, 'drawer toggle present', toggle?.textContent);
+say(!bar.querySelector('.facets-more'), 'drawer closed by default');
+toggle.click(); await sleep(60);
+const more = D().querySelector('.facets-more');
+say(!!more, 'drawer opens', more? more.querySelectorAll('.filterchip').length+' chips inside':'');
+// a chip inside the drawer, then close it: the count must surface on the toggle
+const moodChip=[...D().querySelectorAll('.facets-more .filterchip')].find(c=>/Tone unclear/.test(c.textContent));
+say(!!moodChip, 'the "tone unclear" chip exists at all');
+moodChip.click(); await sleep(400);
+const t2=D().querySelector('.facets-toggle');
+say(/1/.test(t2.querySelector('.filtern')?.textContent||''), 'toggle counts what is on inside it');
+say(!!D().querySelector('.facets-says'), 'bar writes the selection out', D().querySelector('.facets-says')?.textContent);
+const shown=D().querySelectorAll('.gtile').length;
+say(shown===2, 'and the grid actually narrowed', shown+' rows');
+D().querySelector('.filterclear').click(); await sleep(400);
+say(D().querySelectorAll('.gtile').length===12, 'clear restores all', D().querySelectorAll('.gtile').length+'');
+
+// ── open one, look at the comment section ────────────────────────────────
+const card=[...D().querySelectorAll('.gtile')].find(c=>/benj_makes/.test(c.textContent));
+card.querySelector('button').click();
+for(let i=0;i<80;i++){await sleep(150); if(D().querySelector('.igc')) break;}
+const igc=D().querySelector('.igc');
+say(!!igc, 'comment section rendered inside the opened mention');
+const rows=igc.querySelectorAll('.igc-row');
+say(rows.length===7, 'every readable comment drawn', rows.length+'');
+say(igc.querySelectorAll('.igc-row.tagged').length===2, 'the two that tagged us are marked', igc.querySelectorAll('.igc-row.tagged').length+'');
+say(igc.querySelectorAll('.igc-anon').length===5, 'the rest are unattributed', igc.querySelectorAll('.igc-anon').length+'');
+say(![...igc.querySelectorAll('.igc-row')].some(r=>/compostable liner i have used/.test(r.textContent)), 'the post\u2019s own caption is not inside its comment section');
+say(/unattributed|does not tell us/.test(igc.querySelector('.igc-note')?.textContent||''), 'anonymity said once, above the list');
+const tagged=[...igc.querySelectorAll('.igc-row.tagged')];
+say(tagged.some(r=>/Replied/.test(r.textContent)), 'an answered one says so');
+say(tagged.some(r=>/Sam Okafor has it|closed by Sam/.test(r.textContent)), 'and says who did it');
+say(tagged.some(r=>/No reply yet/.test(r.textContent) && /Nobody has it/.test(r.textContent)), 'an unanswered one says that too');
+say(tagged.every(r=>r.querySelector('.igc-open')), 'each is openable in its own right');
+say(/of 18/.test(igc.querySelector('.igc-head').textContent), 'header says both numbers', igc.querySelector('.igc-head').textContent);
+
+// ── the reply picker ─────────────────────────────────────────────────────
+const picks=D().querySelectorAll('.targetpick');
+say(picks.length===2, 'two reply targets offered', picks.length+'');
+say(/Everybody reading the post/.test(picks[0].textContent), 'audience leads, not the mechanism', picks[0].querySelector('strong')?.textContent);
+say(picks[0].getAttribute('role')==='radio', 'they are radios, not two send buttons');
+say(!!picks[0].querySelector('.targetdia'), 'each carries a placement diagram');
+picks[1].click(); await sleep(120);
+const second=D().querySelectorAll('.targets')[1];
+const commentPicks=second.querySelectorAll('.targetpick');
+say(commentPicks.length===2, 'choosing the nested target asks which comment', commentPicks.length+'');
+say(/Already replied/.test(second.textContent), 'and flags the one already answered');
+
+// ── internal notes ───────────────────────────────────────────────────────
+D().querySelector('.modal-x, .postright-head button, [aria-label=Close]')?.click();
+await sleep(300);
+const priya=[...D().querySelectorAll('.gtile')].find(c=>/priyacooks/.test(c.textContent));
+say(!!priya.querySelector('.lastnote'), 'the latest note shows on the card itself');
+say(/Internal note/.test(priya.querySelector('.lastnote')?.textContent||''), 'and is labelled internal');
+say(/\+1 more/.test(priya.querySelector('.lastnote')?.textContent||''), 'and says there are older ones', priya.querySelector('.lastnote-head')?.textContent);
+say(/batch problem/.test(priya.querySelector('.lastnote-said')?.textContent||''), 'showing the most recent, not the first');
+const kettle=[...D().querySelectorAll('.gtile')].find(c=>/kettle.and.co/.test(c.textContent));
+say(!!kettle.querySelector('.lastnote'), 'a note shows on an unassigned card too');
+const plain=[...D().querySelectorAll('.gtile')].find(c=>/aisha.noor/.test(c.textContent));
+say(!plain.querySelector('.lastnote'), 'and no empty note block where there is none');
+// the menu offers it, and the box says where it does not go
+kettle.querySelectorAll('.cardacts button, .menu-open').forEach(()=>{});
+kettle.querySelector('.menu-open').click(); await sleep(120);
+const items=[...D().querySelectorAll('.menu-item')].map(n=>n.textContent);
+say(items.some(t=>/Add a note/.test(t)), 'the menu offers a note with no action attached', items.join(' | '));
+[...D().querySelectorAll('.menu-item')].find(n=>/Add a note/.test(n.textContent)).click();
+for(let i=0;i<40;i++){await sleep(100); if(D().querySelector('.notewrap')) break;}
+const box=D().querySelector('.notewrap');
+say(!!box, 'the note box opens');
+say(/never sent to Instagram/.test(box?.textContent||''), 'and says on its face where it does not go');
+say(D().querySelector('.notebox')?.getAttribute('maxlength')==='280', 'capped at 280 like every other note');
+
+
+// ── the right column on a mention with no thread at all ──────────────────
+D().querySelector('.postright-head .x')?.click(); await sleep(300);
+const pr=[...D().querySelectorAll('.gtile')].find(c=>/priyacooks/.test(c.textContent));
+pr.querySelector('button').click();
+for(let i=0;i<80;i++){await sleep(150); if(D().querySelector('.igc')) break;}
+say(!!D().querySelector('.composer'), 'a mention with no thread still offers the composer');
+say(!!D().querySelector('.composer .targetpick'), 'and its target picker');
+say(!/object HTML/.test(D().querySelector('.postleft')?.textContent||''), 'no node printed as [object …] anywhere in the panel');
+say(!!D().querySelector('.lastnote'), 'the note shows in the opened panel too');
+
+document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
+out.textContent += '\nDONE — '+(window.__f||0)+' failure(s)\n';
+</script></body></html>

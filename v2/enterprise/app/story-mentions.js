@@ -35,13 +35,13 @@ import {
 } from '/shared/ui.js';
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, threadMessage, readingBlock,
-  filterBar, handledChips, reopenNote, handleActions, composer, summaryStrip, menuButton,
+  filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, menuButton,
 } from '/shared/gallery.js';
 
 page(
   { portal: 'enterprise', title: 'Story mentions', subtitle: 'Who put you on their story.' },
   async ({ host, me }) => {
-    const view = { includeExpired: true, filters: [] };
+    const view = { includeExpired: true, filters: [], moreFilters: false };
     const [people, filterSet] = await Promise.all([
       data.team.employees({}), data.interactions.filters(),
     ]);
@@ -60,7 +60,12 @@ page(
       mount(filters, filterBar(filterSet.items, filterSet.groups, view.filters, counts, (next) => {
         view.filters = next;
         void draw();
-      }, { only: 'story' }));
+      }, {
+        only: 'story',
+        total: counts.total, noun: counts.total === 1 ? 'story mention' : 'story mentions',
+        open: view.moreFilters,
+        onToggle: (next) => { view.moreFilters = next; drawFilters(counts); },
+      }));
     }
 
     async function draw() {
@@ -71,19 +76,12 @@ page(
           drawFilters(result.counts);
           mount(body, [
             /*
-             * EVERY NUMBER HERE COMES FROM `counts`, which describes the whole
-             * window rather than the rows the chips left on screen. Counting
-             * the visible rows instead would make each tile fall to match
-             * whatever was just filtered — a headline that agrees with the
-             * filter is a headline that tells you nothing.
+             * THE FOUR-NUMERAL STRIP THAT STOOD HERE IS GONE. Three of its
+             * four numbers were the chips immediately below it, drawn again
+             * in a bigger typeface — one derivation, two surfaces, and the
+             * work pushed below the fold to make room for the repetition.
+             * The total now heads the bar; the rest were always chips.
              */
-            summaryStrip([
-              { value: result.counts.total, label: 'story mentions' },
-              { value: result.counts.open, label: 'still open' },
-              { value: result.counts.unassigned, label: 'nobody has it', tone: 'warn' },
-              { value: result.counts.waiting12, label: 'waiting 12h+', tone: result.counts.waiting12 ? 'bad' : null },
-            ]),
-
             card(
               /*
                * NOT "THE LAST DAY". It said that, and then listed stories
@@ -120,6 +118,7 @@ page(
         }),
         item.caption ? el('p.gtile-cap', `“${item.caption}”`) : null,
         readingBlock(item, { compactLine: true }),
+        noteStrip(item),
         el('div.gtile-state', handledChips(item, me.employeeRefId)),
         /*
          * EXPIRED IS NOT A FAILURE STATE AND IS NOT TONED LIKE ONE. "Gone
@@ -178,6 +177,7 @@ page(
               authorHead(story),
               el('p', story.caption ? `“${story.caption}”` : el('span.hint', 'No text on the story.')),
               readingBlock(story),
+              noteStrip(story),
               el('div.gtile-state', handledChips(story, me.employeeRefId)),
               reopenNote(story),
               cardFoot([
@@ -236,9 +236,9 @@ page(
                   handles: reply.handles,
                   targets: reply.targets,
                   placeholder: 'Reply in the DM…',
-                  onSend: async ({ body, target, commentRefId }) => {
+                  onSend: async ({ body, target, commentRefId, note }) => {
                     try {
-                      await data.interactions.reply(story.refId, { body, target, commentRefId });
+                      await data.interactions.reply(story.refId, { body, target, commentRefId, note });
                       toast('Sent.');
                       await reload();
                       await draw();
