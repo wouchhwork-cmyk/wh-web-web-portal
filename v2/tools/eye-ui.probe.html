@@ -1,0 +1,81 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const vis=(n)=>{const r=n.getBoundingClientRect(); return r.width>1&&r.height>1;};
+
+await go('/app/mentions.html','.gtile');
+say(!!D().querySelector('.gtile'),'mentions grid renders');
+
+// open the complaint with siblings
+const cards=[...D().querySelectorAll('.gtile')];
+const target=cards.find(c=>/priyacooks/.test(c.textContent));
+target.querySelector('button').click();
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postwrap .standing')) break;}
+
+const st=D().querySelector('.standing');
+say(!!st,'the detail shows one standing block');
+say(!!st && vis(st),'and it is actually visible');
+say(!!D().querySelector('.standing-cap'),'it is labelled, so you know what you are reading');
+say(!!D().querySelector('.standing-now strong'),'it says the state in one line',
+  D().querySelector('.standing-now')?.textContent.trim().replace(/\s+/g,' '));
+say(!!D().querySelector('.standing .trail-row'),'and how it got there, as attributed steps',
+  String(D().querySelectorAll('.standing .trail-row').length)+' rows');
+say(!D().querySelector('.postleft .lastnote'),'the old loose note strip is gone from the detail');
+say(!D().querySelector('.postleft .reopened'),'and so is the loose reopen paragraph');
+
+const cr=D().querySelector('.crumb-up');
+say(!!cr,'a way up to the post is offered', cr?cr.textContent.trim().replace(/\s+/g,' '):'');
+say(!!cr && vis(cr),'and it is visible');
+
+// the composer no longer carries a second textarea
+say(D().querySelectorAll('.postright textarea').length===1,'the composer holds exactly one text box',
+  String(D().querySelectorAll('.postright textarea').length));
+say(!D().querySelector('.notetoggle'),'the "add an internal note" toggle is gone');
+
+// send opens the note step
+const ta=D().querySelector('.composer-input'); ta.value='We are refunding this today, sorry.';
+ta.dispatchEvent(new f.contentWindow.Event('input'));
+[...D().querySelectorAll('.composer-foot button')].find(b=>/Send/.test(b.textContent)).click();
+for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('dialog.modal .sendpreview')) break;}
+say(!!D().querySelector('dialog.modal .sendpreview'),'Send opens a last look with the words in it');
+say(!!D().querySelector('dialog.modal .sendto'),'which names where it lands',
+  D().querySelector('dialog.modal .sendto')?.textContent.trim().replace(/\s+/g,' ').slice(0,70));
+say(!!D().querySelector('dialog.modal .notewrap'),'and asks for the note there, in the flow of sending');
+const nl=D().querySelector('dialog.modal .notelabel');
+say(!!nl && /this reply/i.test(nl.textContent),'the note is labelled as belonging to THIS reply', nl?nl.textContent:'');
+const pv=D().querySelector('dialog.modal .sendpreview p');
+say(!!pv && vis(pv) && getComputedStyle(pv).color!=='rgb(255, 255, 255)','the preview text is not white on white',
+  pv?getComputedStyle(pv).color:'');
+D().querySelector('dialog.modal button.quiet').click();  // Back
+await sleep(300);
+say(!D().querySelector('dialog.modal'),'Back closes it without sending');
+
+// up to the post
+D().querySelector('.crumb-up').click();
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postmentions')) break;}
+say(!!D().querySelector('.postmentions'),'the post view opens');
+say(D().querySelectorAll('.pmrow').length===2,'listing every tag on it',
+  String(D().querySelectorAll('.pmrow').length));
+say(!!D().querySelector('.postleft .igc'),'with the comment section beside them');
+const pm=D().querySelector('.pmrow');
+say(vis(pm),'the tag rows are visible');
+pm.click();
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postwrap .standing')) break;}
+say(!!D().querySelector('.postwrap .standing'),'and clicking one goes back down into it');
+
+out.textContent += (window.__f ? 'RESULT: FAIL ('+window.__f+')' : 'RESULT: PASS') + '\n';
+}catch(e){out.textContent+='THREW '+(e&&e.message||e)+'\n'}
+</script>

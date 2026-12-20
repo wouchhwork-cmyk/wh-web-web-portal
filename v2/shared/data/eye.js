@@ -882,16 +882,25 @@ export const EYE_CONVERSATIONS = [
     assignedTo: SAM, messages: 6, lastAt: ago(1400),
   }),
 
-  thread('cnv-0120', {
-    lane: 'praise', category: 'appreciation', mood: 'happy', trajectory: 'closing', turn: 'resolving',
-    kind: 'mention',
-    subject: 'third bag this month. the Bristol roast is unreal',
-    topicSubject: 'Bristol roast',
-    handle: '@aisha.noor', displayName: 'Aisha Noor', customerRefId: 'cus-0108',
-    followerCount: 3_100, followsUs: true, standing: 'champion',
-    assignedTo: null, messages: 1, lastAt: ago(130),
-    mentionContext: { kind: 'post', note: 'Tagged you in a post of their own.' },
-  }),
+  /*
+   * cnv-0120 AND cnv-0124 USED TO SIT HERE, and deleting them is the point.
+   *
+   * Both were post mentions written out as conversations: Aisha's caption
+   * and the gig listing, each with one "message" whose body was the caption
+   * text, as though somebody had sent it to us. Nobody sent us anything. A
+   * tag in a post reaches us as a mention notification and is readable only
+   * under the post it was written on — it is not in the page's DM inbox,
+   * and no field combination puts it there.
+   *
+   * They were already filtered out of the inbox list, which hid the fault
+   * rather than fixing it: the rows still existed, so one tag counted twice
+   * on the person's profile (once as a mention, once as a thread) and the
+   * mention detail opened a DM thread that does not exist.
+   *
+   * The story mentions below keep their threads, and that is the same rule
+   * rather than an exception: a story mention IS delivered as a message,
+   * with the story owner as the sender, so it really is in the inbox.
+   */
   thread('cnv-0121', {
     lane: 'praise', category: 'appreciation', mood: 'happy', kind: 'comment_thread',
     subject: 'genuinely the only compostable liner i have used that composts',
@@ -917,18 +926,6 @@ export const EYE_CONVERSATIONS = [
     handle: '@real_truth_2026', customerRefId: 'cus-0112',
     followerCount: 12, standing: 'hostile', canModerate: true,
     assignedTo: null, messages: 4, lastAt: days(2),
-  }),
-  thread('cnv-0124', {
-    /* A MENTION THAT IS NOT ABOUT US. The reading has to be allowed to say
-     * "this arrived and means nothing", or every surface downstream learns
-     * to treat volume as signal. */
-    lane: 'all', category: 'other', mood: 'unclear', kind: 'mention',
-    subject: 'wrong tag \u2014 meant a different brew & bloom',
-    topicSubject: 'Not about this account',
-    handle: '@tour_dates_uk', displayName: 'Tour Dates UK', customerRefId: 'cus-0117',
-    followerCount: 31_000, standing: 'neutral',
-    assignedTo: null, messages: 1, lastAt: ago(700),
-    mentionContext: { kind: 'comment', note: 'Tagged under somebody else\u2019s post. Nothing here is addressed to you.' },
   }),
 
   thread('cnv-0125', {
@@ -1281,9 +1278,6 @@ export const EYE_MESSAGES = {
     { refId: 'msg-119a', direction: 'outbound', body: 'Wrong grind on your last one — that was ours. The right bag is on its way and the wrong one is yours to keep or pass on.', sentAt: ago(1460), authorName: 'Sam Okafor', deliveryStatus: 'sent', attachments: [] },
     { refId: 'msg-119b', direction: 'inbound', body: 'Arrived this morning, perfect. Sorted, thank you — no need to do anything else.', sentAt: ago(1400), authorName: 'Sofia Ferreira', deliveryStatus: null, attachments: [] },
   ],
-  'cnv-0120': [
-    { refId: 'msg-120a', direction: 'inbound', body: 'third bag this month. the Bristol roast is unreal and I have converted two colleagues', sentAt: ago(130), authorName: 'Aisha Noor', deliveryStatus: null, attachments: [] },
-  ],
   'cnv-0121': [
     { refId: 'msg-121a', direction: 'inbound', body: 'genuinely the only compostable liner i have used that composts. no plastic ghost left in the caddy.', sentAt: ago(260), authorName: 'Ben J', deliveryStatus: null, attachments: [] },
   ],
@@ -1297,9 +1291,6 @@ export const EYE_MESSAGES = {
    */
   'cnv-0123': [
     { refId: 'msg-123a', direction: 'inbound', body: null, withheld: 'coordinated abuse', sentAt: days(2), authorName: null, deliveryStatus: null, attachments: [] },
-  ],
-  'cnv-0124': [
-    { refId: 'msg-124a', direction: 'inbound', body: 'brew & bloom are playing the Fleece on the 14th, tickets going fast', sentAt: ago(700), authorName: 'Tour Dates UK', deliveryStatus: null, attachments: [] },
   ],
   /*
    * Withheld like the other two. Nothing about this arriving privately makes
@@ -2500,8 +2491,7 @@ export const STORY_MENTIONS = [
  */
 export const MENTIONS = [
   {
-    refId: 'mnt-0001', kind: 'post', mediaRefId: 'med-ben-01',
-    conversationRefId: 'cnv-0121', customerRefId: 'cus-0109',
+    refId: 'mnt-0001', kind: 'post', mediaRefId: 'med-ben-01', mediaOwnerHandle: '@benj_makes', mediaOwnerName: 'Ben J', customerRefId: 'cus-0109',
     handle: '@benj_makes', displayName: 'Ben J', followerCount: 2_400,
     at: ago(260), likeCount: 312, commentCount: 18, ours: false,
     caption: 'genuinely the only compostable liner i have used that composts',
@@ -2519,7 +2509,7 @@ export const MENTIONS = [
    * unanswered question three inches below it in the same comment section.
    */
   {
-    refId: 'mnt-0010', kind: 'comment', mediaRefId: 'med-ben-01',
+    refId: 'mnt-0010', kind: 'comment', mediaRefId: 'med-ben-01', mediaOwnerHandle: '@benj_makes', mediaOwnerName: 'Ben J',
     conversationRefId: null, customerRefId: null,
     handle: '@kettle.and.co', displayName: 'Kettle & Co', followerCount: 8_900,
     at: ago(250), likeCount: 1, commentCount: 0, ours: false,
@@ -2533,7 +2523,7 @@ export const MENTIONS = [
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0011', kind: 'comment', mediaRefId: 'med-ben-01',
+    refId: 'mnt-0011', kind: 'comment', mediaRefId: 'med-ben-01', mediaOwnerHandle: '@benj_makes', mediaOwnerName: 'Ben J',
     conversationRefId: null, customerRefId: null,
     handle: '@dani.l', displayName: 'Dani L.', followerCount: 11_400,
     at: ago(180), likeCount: 0, commentCount: 0, ours: false,
@@ -2544,8 +2534,7 @@ export const MENTIONS = [
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0002', kind: 'comment', mediaRefId: 'med-tour-01',
-    conversationRefId: 'cnv-0124', customerRefId: 'cus-0117',
+    refId: 'mnt-0002', kind: 'comment', mediaRefId: 'med-tour-01', mediaOwnerHandle: '@tour_dates_uk', mediaOwnerName: 'Tour Dates UK', customerRefId: 'cus-0117',
     handle: '@tour_dates_uk', displayName: 'Tour Dates UK', followerCount: null,
     at: ago(700), likeCount: 4, commentCount: 0, ours: false,
     caption: 'brew & bloom are playing the Fleece on the 14th',
@@ -2555,7 +2544,7 @@ export const MENTIONS = [
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0008', kind: 'comment', mediaRefId: 'med-dani-01', conversationRefId: 'cnv-0003', customerRefId: 'cus-0003',
+    refId: 'mnt-0008', kind: 'comment', mediaRefId: 'med-dani-01', mediaOwnerHandle: '@dani.l', mediaOwnerName: 'Dani L', customerRefId: 'cus-0003',
     handle: '@dani.l', displayName: 'Dani L.', followerCount: 11_400,
     at: ago(92), likeCount: 6, commentCount: 0, ours: false,
     caption: '@brewandbloom has the best flat white in town',
@@ -2565,7 +2554,7 @@ export const MENTIONS = [
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0003', kind: 'post', mediaRefId: 'med-arch-01', conversationRefId: null, customerRefId: null,
+    refId: 'mnt-0003', kind: 'post', mediaRefId: 'med-arch-01', mediaOwnerHandle: '@thecoffeearchive', mediaOwnerName: 'The Coffee Archive', conversationRefId: null, customerRefId: null,
     handle: '@thecoffeearchive', displayName: 'The Coffee Archive', followerCount: 2_100_000,
     at: days(2), likeCount: 9_840, commentCount: 221, ours: false,
     caption: 'six roasters we are watching this spring',
@@ -2575,7 +2564,7 @@ export const MENTIONS = [
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0004', kind: 'comment', mediaRefId: 'pst-0001', conversationRefId: 'cnv-0115', customerRefId: 'cus-0103',
+    refId: 'mnt-0004', kind: 'comment', mediaRefId: 'pst-0001', mediaOwnerHandle: null, mediaOwnerName: null, customerRefId: 'cus-0103',
     handle: '@slowbrewdaily', displayName: 'Slow Brew Daily', followerCount: 184_000,
     at: ago(210), likeCount: 41, commentCount: 3, ours: true,
     caption: 'what time do you open on the 26th?',
@@ -2585,7 +2574,7 @@ export const MENTIONS = [
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0007', kind: 'post', mediaRefId: 'med-aisha-01', conversationRefId: 'cnv-0120', customerRefId: 'cus-0108',
+    refId: 'mnt-0007', kind: 'post', mediaRefId: 'med-aisha-01', mediaOwnerHandle: '@aisha.noor', mediaOwnerName: 'Aisha Noor', customerRefId: 'cus-0108',
     handle: '@aisha.noor', displayName: 'Aisha Noor', followerCount: 3_100,
     at: ago(130), likeCount: 96, commentCount: 4, ours: false,
     caption: 'third bag this month. the Bristol roast is unreal',
@@ -2602,7 +2591,7 @@ export const MENTIONS = [
      * value of the card: somebody has to know a refund is being demanded in
      * public before they can decide whether to answer it in public.
      */
-    refId: 'mnt-0009', kind: 'post', mediaRefId: 'med-priya-01', conversationRefId: null, customerRefId: null,
+    refId: 'mnt-0009', kind: 'post', mediaRefId: 'med-priya-01', mediaOwnerHandle: '@priyacooks', mediaOwnerName: 'Priya', conversationRefId: null, customerRefId: null,
     handle: '@priyacooks', displayName: 'Priya R', followerCount: 46_000,
     at: ago(300), likeCount: 870, commentCount: 112, ours: false,
     caption: 'second box from @brewandbloom arrived smashed. two weeks, no refund, no reply.',
@@ -2619,7 +2608,7 @@ export const MENTIONS = [
      * team learns from. */
   },
   {
-    refId: 'mnt-0012', kind: 'comment', mediaRefId: 'med-priya-01',
+    refId: 'mnt-0012', kind: 'comment', mediaRefId: 'med-priya-01', mediaOwnerHandle: '@priyacooks', mediaOwnerName: 'Priya',
     conversationRefId: null, customerRefId: null,
     handle: '@m.castellano', displayName: 'M. Castellano', followerCount: 740,
     at: ago(280), likeCount: 9, commentCount: 0, ours: false,
@@ -2629,8 +2618,40 @@ export const MENTIONS = [
     assignedTo: null, handled: 'open', handledBy: null, handledAt: null,
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
+  /*
+   * THE CASE THAT NEEDS TWO PROFILES, AND THEY ARE NOT THE SAME SHAPE.
+   *
+   * Aisha tagged us in a comment under a city listings account's round-up.
+   * Two people are now on our screen and our relationship to them could not
+   * be more different:
+   *
+   *   @aisha.noor has messaged us, tagged us and been replied to. She is a
+   *   customer, Instagram hands us her profile because she has been in our
+   *   DMs, and everything on her page is ours to know.
+   *
+   *   @the.bristol.list has never said a word to us. We know the account
+   *   exists only because the Graph API names the OWNER of the media a
+   *   mention sits on — `media{username}` — and that is the entire extent
+   *   of it: no follower count, no verification, no relationship, because
+   *   business_discovery is refused until App Review.
+   *
+   * Both get a page. Only one of them is a customer, and the page has to say
+   * which without inventing the difference away.
+   */
   {
-    refId: 'mnt-0005', kind: 'post', mediaRefId: 'med-bfs-01', conversationRefId: null, customerRefId: null,
+    refId: 'mnt-0013', kind: 'comment', mediaRefId: 'med-list-01',
+    mediaOwnerHandle: '@the.bristol.list', mediaOwnerName: null,
+    conversationRefId: null, customerRefId: 'cus-0108',
+    handle: '@aisha.noor', displayName: 'Aisha Noor', followerCount: 3_100,
+    at: ago(95), likeCount: 31, commentCount: 0, ours: false,
+    caption: '@brewandbloom should be on this list, the Bristol roast is the best in the city',
+    permalink: null, mood: 'happy', replied: false,
+    category: 'praise', reading: 'A regular arguing for you in somebody else\u2019s round-up.',
+    assignedTo: null, handled: 'open', handledBy: null, handledAt: null,
+    reopenedAt: null, reopenedBy: null, reopenReason: null,
+  },
+  {
+    refId: 'mnt-0005', kind: 'post', mediaRefId: 'med-bfs-01', mediaOwnerHandle: '@bristolfoodscene', mediaOwnerName: 'Bristol Food Scene', conversationRefId: null, customerRefId: null,
     handle: '@bristolfoodscene', displayName: 'Bristol Food Scene', followerCount: null,
     at: days(3), likeCount: 1_420, commentCount: 64, ours: false,
     caption: 'where to get a decent flat white before 8am',
@@ -2640,7 +2661,7 @@ export const MENTIONS = [
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0006', kind: 'comment', mediaRefId: 'pst-0002', conversationRefId: null, customerRefId: null,
+    refId: 'mnt-0006', kind: 'comment', mediaRefId: 'pst-0002', mediaOwnerHandle: null, mediaOwnerName: null, conversationRefId: null, customerRefId: null,
     handle: '@greenwash_watch_', displayName: null, followerCount: null,
     at: days(2), likeCount: 0, commentCount: 0, ours: true,
     caption: null, withheld: 'abusive language',
@@ -2799,7 +2820,7 @@ export const POST_COMMENTS = {
     { refId: 'cmt-2003', handle: '@thebeanjournal', at: days(2), likeCount: 44, body: 'appreciate that you published the whole thing rather than a summary', mood: 'happy', answered: true, answeredBy: 'Alex Mehta', category: 'praise', reading: 'Credited us for publishing the report in full rather than a summary.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'done', handledBy: 'Alex Mehta', handledAt: days(2) },
   ],
   'pst-0003': [
-    { refId: 'cmt-3001', conversationRefId: 'cnv-0120', handle: '@aisha.noor', at: ago(130), likeCount: 19, body: 'third bag this month. the Bristol roast is unreal', mood: 'happy', answered: false, category: 'praise', reading: 'A regular saying so \u2014 third bag this month.', assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' }, handled: 'no_action', handledBy: 'Sam Okafor', handledAt: ago(120) },
+    { refId: 'cmt-3001', handle: '@aisha.noor', at: ago(130), likeCount: 19, body: 'third bag this month. the Bristol roast is unreal', mood: 'happy', answered: false, category: 'praise', reading: 'A regular saying so \u2014 third bag this month.', assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' }, handled: 'no_action', handledBy: 'Sam Okafor', handledAt: ago(120) },
     { refId: 'cmt-3002', conversationRefId: 'cnv-0115', handle: '@slowbrewdaily', at: ago(210), likeCount: 7, body: 'what time do you open on the 26th?', mood: 'neutral', answered: false, category: 'enquiry', reading: 'Asked the opening time on the 26th. Still unanswered.', assignedTo: { refId: 'emp-0002-bbbb', name: 'Sam Okafor' }, handled: 'open', handledBy: null, handledAt: null },
     { refId: 'cmt-3003', handle: '@cliftonlarder', at: ago(2100), likeCount: 3, body: 'any chance of stocking you in Clifton?', mood: 'neutral', answered: false, category: 'enquiry', reading: 'A shop asking to stock you in Clifton. A wholesale enquiry in a comment.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'open', handledBy: null, handledAt: null },
     { refId: 'cmt-3004', conversationRefId: 'cnv-0002', handle: '@j.reddick', at: ago(37), likeCount: 9, body: 'this place saved my morning \u2615', mood: 'happy', answered: false, category: 'praise', reading: 'Warm, unprompted, and asks for nothing.', assignedTo: null, handled: 'open', handledBy: null, handledAt: null },

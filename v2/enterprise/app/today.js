@@ -155,6 +155,42 @@ page(
         ]),
 
         /*
+         * WHO, NOT HOW MUCH — and it belongs under the tiles rather than in
+         * them, because it reframes all four rather than adding a fifth.
+         *
+         * Every number above counts items: threads, offers, repeats. This
+         * one counts PEOPLE, and the two are routinely far apart — one
+         * person with four open items is four threads and one
+         * disappointment. It is the useful half of a customer directory this
+         * product deliberately does not offer: knowing there are ten of
+         * them, and how far they reach, is the part that changes what you do
+         * this morning. A browsable list of everybody who has ever spoken to
+         * you is not.
+         *
+         * THE REACH IS A FLOOR and says so. Instagram tells us nothing about
+         * somebody who has never messaged us, follower count included, so
+         * every unknown counts as nought in that sum. A figure that quietly
+         * treats unknown as zero gets trusted and is then wrong.
+         */
+        el('p.peopleline', [
+          el('strong', `${count(h.people.count)} ${h.people.count === 1 ? 'person' : 'people'}`),
+          ' have come to you, reaching ',
+          el('strong', `${compact(h.people.reach)}+`),
+          ' followers between them. ',
+          h.people.waitingCount
+            ? el('span.peopleline-wait', [
+                el('strong', String(h.people.waitingCount)),
+                h.people.waitingCount === 1 ? ' is waiting on an answer' : ' of them are waiting on an answer',
+                `, reaching ${compact(h.people.waitingReach)}+ between them.`,
+              ])
+            : el('span', 'None of them is waiting on an answer.'),
+          h.people.unknownReach
+            ? el('span.hint', ` Instagram will not size ${h.people.unknownReach === 1
+                ? 'one of them' : `${h.people.unknownReach} of them`}, so both figures are a floor.`)
+            : null,
+        ].filter(Boolean)),
+
+        /*
          * The loss, stated plainly rather than hidden — and stated as a
          * SERVICE loss, not a technical one.
          *

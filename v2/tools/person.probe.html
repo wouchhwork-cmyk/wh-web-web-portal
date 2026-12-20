@@ -29,13 +29,24 @@ say(!!D().querySelector('.grid-gallery .gtile-foot'),'and its metrics');
 say(!!D().querySelector('.threadlist'),'and the threads they opened with us');
 say(!!D().querySelector('.spread'),'what they send, and how it sounds');
 
-// ── somebody we only know from a tag ─────────────────────────────────────
-await go('/app/person.html?h=%40bristolfoodscene','.personhead');
-say(/not a customer/i.test(D().querySelector('.personhead').textContent),'a non-customer is flagged as one',D().querySelector('.personhead .badge')?.textContent||'no badge');
+// ── the owner of a post somebody ELSE tagged us under ────────────────────
+// Not a customer: they have never addressed this business at all. We know
+// the handle only because Instagram names the owner of a post.
+await go('/app/person.html?h=%40the.bristol.list','.personhead');
+say(/not a customer/i.test(D().querySelector('.personhead').textContent),'a post owner who never spoke to us is flagged as no customer',D().querySelector('.personhead .badge')?.textContent||'no badge');
 say(!D().querySelector('.personhead-reach'),'and shows NO follower count rather than nought');
-say(/never messaged us/.test(D().body.textContent),'and says why we know nothing about them');
-say(!!D().querySelector('.grid-gallery .gtile'),'but still shows what we have seen them do');
-say(/never messaged us/.test(D().querySelector('.threadlist, .card')?.parentElement?.textContent||D().body.textContent),'empty threads says it about them, not about us');
+say(/never contacted you/.test(D().body.textContent),'and says why we know nothing about them');
+say(!!D().querySelector('.grid-gallery .gtile'),'but still shows what happened on their ground');
+say(/Tagged by/.test(D().body.textContent),'naming who did the tagging, not them');
+say(/never messaged us/.test(D().body.textContent),'empty threads says it about them, not about us');
+
+// ── a customer we still cannot size ──────────────────────────────────────
+// They have tagged us, so they are a customer. They have never DMd, so
+// Instagram hands over nothing. Two different questions, answered apart.
+await go('/app/person.html?h=%40bristolfoodscene','.personhead');
+say(!/not a customer/i.test(D().querySelector('.personhead').textContent),'somebody who has tagged us IS a customer');
+say(!D().querySelector('.personhead-reach'),'and still has no follower count, because they never messaged us');
+say(/never by message/.test(D().body.textContent),'which the page says in those terms');
 
 // ── the handle on a mention card is a door ───────────────────────────────
 await go('/app/mentions.html','.gtile');

@@ -77,7 +77,20 @@ export const ENTERPRISE_NAV = [
   { href: 'app/today.html', text: 'Today', need: null, feature: null, group: 'Work' },
   { href: 'app/signals.html', text: 'Signals', need: 'conversations.view', feature: null, group: 'Work' },
   { href: 'app/partnerships.html', text: 'Partnerships', need: 'conversations.view', feature: 'partnerships', group: 'Work' },
-  { href: 'app/people.html', text: 'People', need: 'customers.view', feature: null, group: 'Work' },
+  /*
+   * NO "PEOPLE" TAB, and the capability is not the reason to have one.
+   *
+   * We can build a browsable directory of everybody who has ever spoken to
+   * the business — the data is all here — and this product does not offer
+   * one. A list of people you can sort by follower count is a different
+   * product with a different relationship to the people in it, and nothing
+   * on it answers a question somebody actually has at nine in the morning.
+   *
+   * The PERSON page stays and is reached the way the question is actually
+   * asked: from a handle on something they did. The one genuinely useful
+   * number the list carried — how many people are behind all this, and how
+   * many of them are waiting — is on Today, where it changes what you do.
+   */
 
   { href: 'app/story-mentions.html', text: 'Story mentions', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
   { href: 'app/mentions.html', text: 'Mentions', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },

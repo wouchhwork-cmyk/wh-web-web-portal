@@ -40,7 +40,11 @@ say(!!D().querySelector('.facets-says'), 'bar writes the selection out', D().que
 const shown=D().querySelectorAll('.gtile').length;
 say(shown===2, 'and the grid actually narrowed', shown+' rows');
 D().querySelector('.filterclear').click(); await sleep(400);
-say(D().querySelectorAll('.gtile').length===12, 'clear restores all', D().querySelectorAll('.gtile').length+'');
+/* Against the data, not against a number typed here: a hard-coded 12 made
+   adding one fixture row look like a filter bug. */
+const all=(await (await import('/shared/data/index.js')).data.interactions.mentions({})).items.length;
+say(D().querySelectorAll('.gtile').length===all, 'clear restores all',
+  D().querySelectorAll('.gtile').length+' of '+all);
 
 // ── open one, look at the comment section ────────────────────────────────
 const card=[...D().querySelectorAll('.gtile')].find(c=>/benj_makes/.test(c.textContent));

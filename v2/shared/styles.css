@@ -1813,13 +1813,80 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   resize: vertical; }
 .notebox:focus { outline: 2px solid var(--warn); outline-offset: -2px; }
 .notebox::placeholder { color: var(--ink-faint); }
-/* Collapsed until asked for: a second always-open textarea under the first is
-   an invitation to type the internal note into the public one. */
-.notetoggle { margin-right: auto; padding: 4px 9px; font-size: 12px;
-  font-family: inherit; font-weight: 400; color: var(--warn);
-  background: var(--surface); border: 1px dashed #e3cfa4; border-radius: 999px;
-  cursor: pointer; }
-.notetoggle:hover { background: var(--warn-soft); }
+/* ─── The send dialog ───────────────────────────────────────────────────────
+   Send opens one step: where it lands, what it says, and the note that will
+   be kept with it. The destination repeats the picker's own words and its
+   own diagram rather than paraphrasing them — a last look that renames the
+   thing it is confirming is not a last look. */
+.sendto { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 12px;
+  padding: 10px 12px; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 7px; }
+.sendto .targetdia { flex: 0 0 auto; margin-top: 2px; }
+.sendto-said { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sendto-said strong { font-size: 13px; }
+.sendto-said .hint { font-size: 12px; line-height: 1.45; }
+.sendpreview { margin: 0 0 4px; padding: 10px 12px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 7px; }
+.sendpreview-cap { display: block; margin-bottom: 4px; font-size: 10px;
+  font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--ink-faint); }
+.sendpreview p { margin: 0; font-size: 13px; line-height: 1.55;
+  white-space: pre-wrap; overflow-wrap: anywhere; }
+.composer-foot > .hint:first-child { margin-right: auto; font-size: 12px; }
+
+/* ─── Where this stands ─────────────────────────────────────────────────────
+   One block with a name, in place of three unlabelled fragments stacked
+   flush. The caption is what makes it readable: it tells you what kind of
+   thing you are about to read before you read it. */
+.standing { margin: 10px 0 0; padding: 10px 12px; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 7px; }
+.standing-cap { margin: 0 0 8px; font-size: 10px; font-weight: 600;
+  letter-spacing: .05em; text-transform: uppercase; color: var(--ink-faint); }
+.standing-now { display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding-bottom: 9px; margin-bottom: 9px; border-bottom: 1px solid var(--line);
+  font-size: 13.5px; }
+.standing-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint);
+  flex: 0 0 auto; }
+.standing-now.warn .standing-dot { background: var(--warn); }
+.standing-now.good .standing-dot { background: var(--good); }
+.standing-now.warn strong { color: var(--warn); }
+.standing-now.good strong { color: var(--good); }
+.standing-who { color: var(--ink-soft); font-size: 13px; }
+.standing-who.none { color: var(--warn); }
+.standing-tag { margin-left: auto; padding: 2px 8px; font-size: 11px; font-weight: 600;
+  color: var(--ink-faint); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 999px; }
+.standing-tag.good { color: var(--good); background: var(--good-soft); border-color: transparent; }
+/* Tighter than the dialog's trail — this is three rows, not a record. */
+.trail-tight { margin: 0; }
+.trail-tight .trail-row { padding-bottom: 10px; }
+.trail-tight .trail-row:last-child { padding-bottom: 0; }
+.standing-more { margin-top: 8px; padding: 0; font: inherit; font-size: 12px;
+  color: var(--accent); background: none; border: 0; cursor: pointer; }
+.standing-more:hover { text-decoration: underline; }
+
+/* ─── Up a level: the post every tag on it shares ──────────────────────────
+   Reads as a place with a reason to go there, not as a fourth button. */
+.crumb { display: flex; align-items: center; gap: 8px; width: 100%;
+  margin: 0 0 10px; padding: 7px 11px; font: inherit; font-size: 12.5px;
+  text-align: left; color: var(--ink-soft); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 999px; }
+.crumb-up { cursor: pointer; }
+.crumb-up:hover { background: var(--accent-soft); border-color: var(--accent); }
+.crumb-arrow { color: var(--accent); font-weight: 700; }
+.crumb-where { color: var(--ink); font-weight: 600; }
+.crumb-state { margin-left: auto; font-size: 11.5px; color: var(--ink-faint); }
+.crumb-state.warn { color: var(--warn); font-weight: 600; }
+
+/* ─── Every tag on one post ───────────────────────────────────────────────── */
+.postmentions { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; }
+.pmrow { display: block; width: 100%; padding: 10px 12px; font: inherit;
+  text-align: left; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+.pmrow:hover { border-color: var(--accent); background: var(--accent-soft); }
+.pmrow-who { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 13px; }
+.pmrow-said { margin: 0 0 6px; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+.posthead-who { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: 14px; }
 
 /* In the trail: never drawn like the quoted reply above it. */
 .trail-dot.note { background: var(--warn); }
@@ -1880,6 +1947,20 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 
 /* Where the interactions came from: four threads and four tags are a
    different relationship from eight of either. */
+/* ─── People, counted as people ─────────────────────────────────────────────
+   Under the tiles rather than in them: it reframes all four rather than
+   adding a fifth. Quiet weight — it is a sentence, not a number. */
+.peopleline { margin: -4px 0 16px; padding: 10px 14px; font-size: 13.5px;
+  line-height: 1.6; color: var(--ink-soft); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); }
+.peopleline strong { color: var(--ink); font-weight: 600; }
+.peopleline-wait strong { color: var(--warn); }
+.peopleline .hint { font-size: 12px; }
+
+/* Whose post this was, on a tile about somebody else's doing. */
+.gtile-by { margin: 0 0 6px; font-size: 12px; color: var(--ink-faint); }
+.gtile-by .wholink { font-weight: 600; }
+
 .breakdown { display: flex; flex-wrap: wrap; gap: 6px 20px;
   margin: 0 0 var(--gap); padding: 10px 14px; background: var(--surface);
   border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px;

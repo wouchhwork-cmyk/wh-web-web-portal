@@ -364,6 +364,28 @@ export function openDetail({ load, render }) {
   return close;
 }
 
+/**
+ * THE WAY UP, from one tag to the post every tag on it shares.
+ *
+ * Reads as a place, not as an action: "@priyacooks's post · 2 tags, both
+ * open". A button saying "See the post" would be the fourth button in this
+ * column and would say nothing about whether pressing it is worth it. The
+ * counts are the reason to press it, so the counts are the label.
+ */
+export function crumb(onPost, onclick) {
+  const where = onPost.ours ? 'your own post'
+    : onPost.ownerHandle ? `${onPost.ownerHandle}\u2019s post` : 'this post';
+  const node = el('button.crumb.crumb-up', { type: 'button' }, [
+    el('span.crumb-arrow', '\u2191'),
+    el('span.crumb-where', `All ${onPost.tags} tags on ${where}`),
+    onPost.open
+      ? el('span.crumb-state.warn', `${onPost.open} still open`)
+      : el('span.crumb-state', 'all handled'),
+  ]);
+  node.onclick = onclick;
+  return node;
+}
+
 /** The right-hand column's header, with the close control. */
 export function detailHead(text, close) {
   return el('div.postright-head', [
@@ -772,11 +794,24 @@ const TRAIL_TONE = { closed: 'good', reopened: 'warn', replied: 'accent', noted:
 
 export function historyTrail(items) {
   if (!items?.length) return note('info', 'Nothing has happened to this one yet.');
-  return el('ol.trail', items.map((entry) => {
-    const outcome = entry.outcome
-      ? ({ done: 'dealt with', no_action: 'nothing needed', not_valid: 'not valid' })[entry.outcome]
-      : null;
-    return el('li.trail-row', [
+  return el('ol.trail', items.map(trailRow));
+}
+
+/*
+ * ONE ROW, DRAWN ONE WAY, wherever it appears.
+ *
+ * The detail used to summarise the same history three times over in three
+ * different shapes — a note strip, a row of chips, a reopen paragraph —
+ * none of which looked like the history dialog they all came from. Somebody
+ * reading the card had to work out for themselves that the paragraph and
+ * the strip were two entries in one sequence. They are, so they are now
+ * built by this, and the summary is the last few of exactly the same rows.
+ */
+function trailRow(entry) {
+  const outcome = entry.outcome
+    ? ({ done: 'dealt with', no_action: 'nothing needed', not_valid: 'not valid' })[entry.outcome]
+    : null;
+  return el('li.trail-row', [
       el(`span.trail-dot${TRAIL_TONE[entry.what] ? '.' + TRAIL_TONE[entry.what] : ''}`),
       el('div.trail-body', [
         el('div.trail-head', [
@@ -785,7 +820,16 @@ export function historyTrail(items) {
           outcome ? el('span.hint', `· ${outcome}`) : null,
           /* Who did it, except for "arrived", which nobody here did. */
           entry.by ? el('span.hint', `· ${entry.by}`) : null,
-          el('span.hint', `· ${time(entry.at)}`),
+          /*
+           * INTERLEAVED, NOT INTERPOLATED, and this is the third time.
+           * `time()` returns an element carrying the exact timestamp as a
+           * tooltip; dropping it into a template literal prints
+           * "[object HTMLSpanElement]". It survived here because the trail
+           * only ever appeared inside a dialog nobody screenshotted — and
+           * then the standing block put it on the main screen, where it was
+           * on every row of every open mention. A node is not a string.
+           */
+          el('span.hint', ['\u00b7 ', time(entry.at)]),
         ].filter(Boolean)),
         entry.reason ? el('p.trail-said', entry.reason) : null,
         /*
@@ -802,8 +846,95 @@ export function historyTrail(items) {
           el('span.trail-only', 'Internal'), entry.note,
         ]) : null,
       ].filter(Boolean)),
-    ]);
-  }));
+  ]);
+}
+
+/**
+ * WHERE THIS STANDS — one block, in place of three that said it separately.
+ *
+ * The detail used to stack a note strip, a row of status chips and a reopen
+ * paragraph flush against each other, each with its own layout and none of
+ * them labelled. Everything was on screen and nothing could be read: three
+ * fragments of one story, in three voices, in the order the code happened
+ * to append them. "All dumped together" was the exact complaint and it was
+ * right.
+ *
+ * SO IT IS ONE THING WITH A NAME. A caption that says what you are looking
+ * at. Then the state in one line — what it is, and whose it is. Then HOW IT
+ * GOT THERE: the last few entries of the history, newest first, each with
+ * who did it and what they said, drawn by the same function that draws the
+ * full history, so moving between the summary and the whole account never
+ * means re-learning the shape.
+ *
+ * THREE, NOT ALL. Enough to carry the context — the reopen, the note, the
+ * close before it — without becoming the history dialog in miniature. The
+ * count on the button says what is behind it, so nobody has to guess
+ * whether they have seen everything.
+ */
+/**
+ * The whole account of what happened, in a dialog.
+ *
+ * ONE PLACE, two ways in: the overflow menu on a card and the button under
+ * the standing block in the detail. It was written out twice and the copies
+ * had already started to differ in title.
+ */
+export async function showHistory(refId) {
+  const trail = await data.interactions.history(refId);
+  await confirmDialog({
+    title: 'What happened to this',
+    body: [historyTrail(trail.items)],
+    confirmText: 'Close',
+    cancelText: '',
+    tone: '',
+  });
+}
+
+export function standingPanel(item, { meRefId = null, onHistory = null } = {}) {
+  const history = [...(item.history || [])].reverse();
+  const recent = history.slice(0, 3);
+  const closed = CLOSED.includes(item.handled);
+
+  const state = item.handled === 'reopened' ? { word: 'Reopened', tone: 'warn' }
+    : closed ? {
+        word: { done: 'Dealt with', no_action: 'Nothing needed', not_valid: 'Not valid' }[item.handled],
+        tone: item.handled === 'done' ? 'good' : 'flat',
+      }
+    : { word: 'Open', tone: 'warn' };
+
+  const isMine = meRefId && item.assignedTo?.refId === meRefId;
+
+  return el('section.standing', [
+    el('h4.standing-cap', 'Where this stands'),
+    el(`div.standing-now.${state.tone}`, [
+      el('span.standing-dot'),
+      el('strong', state.word),
+      /* WHOSE IT IS, only while that means something. On a closed item the
+       * owner is history and printing it reads as work still outstanding. */
+      closed && item.assignedTo?.name === item.handledBy
+        ? el('span.standing-who', `by ${item.handledBy}`)
+        : item.assignedTo
+        ? el('span.standing-who', isMine ? 'yours' : `${item.assignedTo.name} has it`)
+        : el('span.standing-who.none', closed ? '' : 'nobody has it'),
+      /* Answered is a separate fact from closed and both can be absent.
+       * Closed-but-never-answered is real and common. */
+      (item.replied ?? item.answered)
+        ? el('span.standing-tag.good', 'answered')
+        : el('span.standing-tag', 'no reply sent'),
+    ].filter(Boolean)),
+
+    recent.length
+      ? el('ol.trail.trail-tight', recent.map(trailRow))
+      : el('p.hint', { style: 'margin:0' }, 'Nothing has happened to this one yet.'),
+
+    onHistory && history.length > recent.length
+      ? (() => {
+          const more = el('button.standing-more', { type: 'button' },
+            `See all ${history.length} steps \u2192`);
+          more.onclick = onHistory;
+          return more;
+        })()
+      : null,
+  ].filter(Boolean));
 }
 
 /**
@@ -1000,9 +1131,15 @@ const menuAction = (label, onclick, tone = null) => ({ label, onclick, tone });
  * different destinations and no visible difference between them is how
  * somebody eventually types an internal note into the public one.
  */
-export function noteBox({ placeholder = 'Why? Anyone on the account can read this.', value = '' } = {}) {
+export function noteBox({
+  placeholder = 'Why? Anyone on the account can read this.',
+  value = '',
+  label = 'Internal note',
+  hint = 'colleagues only \u2014 never sent to Instagram',
+  rows = '2',
+} = {}) {
   const field = el('textarea.notebox', {
-    rows: '2', maxlength: '280', placeholder,
+    rows, maxlength: '280', placeholder,
   });
   field.value = value;
   const left = el('span.hint');
@@ -1014,14 +1151,83 @@ export function noteBox({ placeholder = 'Why? Anyone on the account can read thi
   paint();
   const node = el('label.notewrap', [
     el('span.notewrap-head', [
-      el('span.notelabel', 'Internal note'),
-      el('span.hint', 'colleagues only \u2014 never sent to Instagram'),
+      el('span.notelabel', label),
+      el('span.hint', hint),
       left,
     ]),
     field,
   ]);
   Object.defineProperty(node, 'value', { get: () => field.value });
   return node;
+}
+
+/**
+ * THE LAST LOOK BEFORE IT GOES OUT — and where the note is written.
+ *
+ * The note used to hang off a "＋ Add an internal note" toggle beside Send.
+ * That put it in the wrong place twice over.
+ *
+ *   It read as a SEPARATE FEATURE. Something you could go and use, like a
+ *   sticky note drawer, rather than the explanation of the reply you are
+ *   about to send. So it was used when somebody remembered it existed,
+ *   which is never, and the trail filled with replies nobody could account
+ *   for.
+ *
+ *   And it was NOT LINKED TO ANYTHING in the writer's head. The same box
+ *   sitting there before you have decided to send could as easily be a note
+ *   about the customer, about the account, about tomorrow. A note written
+ *   after pressing Send can only be about this reply, and the data layer
+ *   has always stored it that way — attached to the `replied` entry, never
+ *   as a free-standing note.
+ *
+ * So Send opens this. It is one step, it is skippable in one keystroke, and
+ * it is the only moment in the flow where the question "why this reply?" is
+ * actually answerable.
+ *
+ * IT IS ALSO THE LAST LOOK AT THE DESTINATION. The picker above chose who
+ * reads this — everybody under the post, or one person in a thread — and
+ * that choice was made before the reply was written. Repeating it here, in
+ * the same words and with the same diagram, costs one line and catches the
+ * reply written for one audience and aimed at the other.
+ *
+ * The note is NEVER REQUIRED. A reply that needs no explanation is the
+ * common case and must stay one Enter away.
+ */
+export function sendDialog({ body, option, comment, diagram }) {
+  const why = noteBox({
+    label: 'Note on this reply',
+    hint: 'colleagues only \u2014 never sent to Instagram',
+    placeholder: 'Why this reply? Kept with it, so whoever reads this back knows.',
+  });
+
+  const where = el('div.sendto', [
+    diagram ? diagram(option?.where || 'top') : null,
+    el('div.sendto-said', [
+      el('strong', option?.audience || option?.label || 'This reply'),
+      el('span.hint', option?.line || ''),
+      comment
+        ? el('span.hint', `Under ${comment.handle}\u2019s comment.`)
+        : null,
+    ].filter(Boolean)),
+  ].filter(Boolean));
+
+  return confirmDialog({
+    title: 'Send this reply',
+    body: [
+      where,
+      /* THE WORDS, ONE LAST TIME. Not a courtesy: the composer is three
+       * rows tall and a long reply has been scrolling past its own top for
+       * a while by the time anybody presses Send. */
+      el('div.sendpreview', [
+        el('span.sendpreview-cap', 'What goes out'),
+        el('p', body),
+      ]),
+      why,
+    ],
+    confirmText: 'Send',
+    cancelText: 'Back',
+    tone: '',
+  }).then((ok) => ({ ok, note: ok ? why.value : null }));
 }
 
 export function handleActions(item, { people, canAssign, canHandle = true, after, links = [], vocab = null }) {
@@ -1033,19 +1239,7 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
    * the person most likely to need it is the one who was not there when it
    * was made.
    */
-  actions.push({
-    label: 'History',
-    onclick: async () => {
-      const trail = await data.interactions.history(item.refId);
-      await confirmDialog({
-        title: 'What happened to this',
-        body: [historyTrail(trail.items)],
-        confirmText: 'Close',
-        cancelText: '',
-        tone: '',
-      });
-    },
-  });
+  actions.push({ label: 'History', onclick: () => showHistory(item.refId) });
 
   for (const link of links) if (link) actions.push(link);
 
@@ -1432,10 +1626,30 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
     commentRow = el('div.targets');
   }
 
+  /*
+   * SEND IS A TWO-STEP ACTION, and the second step is the note.
+   *
+   * Nothing is validated here beyond "there are words" — the data layer
+   * refuses an empty reply, a missing target and an unpicked comment with
+   * its own messages, and duplicating those rules in the composer is how
+   * two sets of them drift apart. What this does catch is the empty press,
+   * because opening a confirmation over a blank reply is a worse answer
+   * than saying so.
+   */
   const send = button('Send', async () => {
+    if (!input.value.trim()) { toast('Write something first.', 'bad'); input.focus(); return; }
+    const option = targets.find((t) => t.key === target) || targets[0] || null;
+    const comment = taggedComments.find((c) => c.refId === commentRefId) || null;
+    const { ok, note } = await sendDialog({
+      body: input.value.trim(),
+      option,
+      comment: target === 'mention_comment_reply' ? comment : null,
+      diagram,
+    });
+    if (!ok) return;
     send.disabled = true;
     try {
-      await onSend({ body: input.value, target, commentRefId, note: note?.value ?? null });
+      await onSend({ body: input.value, target, commentRefId, note });
       input.value = '';
       paint();
     } finally {
@@ -1444,35 +1658,25 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
   });
 
   /*
-   * THE NOTE SITS UNDER THE REPLY AND IS DRAWN AS ITS OPPOSITE.
+   * NO SECOND TEXTAREA IN THE COMPOSER.
    *
-   * One of these two boxes publishes under the business's name to everybody
-   * reading the post. The other is read by four colleagues and nobody else.
-   * That is the largest difference between two adjacent controls anywhere in
-   * this product, so they share no styling: the note is tinted, labelled
-   * "internal note", and says where it does not go.
-   *
-   * Collapsed until asked for, because most replies need no explanation and
-   * a second always-open textarea under the first is an invitation to type
-   * in the wrong one.
+   * One of these boxes publishes under the business's name to everybody
+   * reading the post; a note is read by four colleagues and nobody else.
+   * Two text areas stacked an inch apart, differing only in tint, is how
+   * somebody eventually types an internal note into the public one. The
+   * note now lives behind Send, in a dialog of its own, where the public
+   * box is not on screen to be typed into by mistake.
    */
-  let note = null;
-  const noteSlot = el('div');
-  const addNote = el('button.notetoggle', { type: 'button' }, '\uFF0B Add an internal note');
-  addNote.onclick = () => {
-    note = noteBox({ placeholder: 'Why this reply? Colleagues only.' });
-    mount(noteSlot, [note]);
-    addNote.remove();
-    note.querySelector('textarea').focus();
-  };
-
   const node = el('div.composer', [
     targetRow,
     commentRow,
     chipRow,
     field,
-    noteSlot,
-    el('div.composer-foot', [addNote, counter, send]),
+    el('div.composer-foot', [
+      el('span.hint', 'Send asks for a note before it goes.'),
+      counter,
+      send,
+    ]),
   ].filter(Boolean));
 
   /** Lets the caller hand in the comments this mention was tagged under. */

@@ -221,6 +221,23 @@ function headline() {
   return {
     waiting,
     /*
+     * PEOPLE, NOT ITEMS — the one count on this screen that is about who is
+     * on the other side rather than how much is in a queue.
+     *
+     * This used to be the headline of a People directory, and the directory
+     * is gone: this product does not offer a browsable list of everybody who
+     * has ever spoken to the business. The stat was the good part of that
+     * page and it survives on its own, because "ten PEOPLE are waiting,
+     * reaching 2.4M between them" is a different fact from "ten threads are
+     * waiting" and the two are routinely far apart — one person with four
+     * open items is four threads and one disappointment.
+     *
+     * NAMED POPULATION, as everywhere else on this screen: three tiles here
+     * say "waiting" about three different populations, and each has to say
+     * which or the screen cannot be read at all.
+     */
+    people: peopleSummary(),
+    /*
      * Still returned, and still used — but on the thread, as an operational
      * note about where a reply can be sent from. It is not a headline.
      */
@@ -236,6 +253,30 @@ function headline() {
     longestWaitHours: F.VOLUME.longestWaitHours,
     rising: F.SIGNALS.filter((signal) => signal.count > signal.previous * 1.5).length,
     handled: F.VOLUME.handled,
+  };
+}
+
+/**
+ * How many people are on the other side of all this, and how far they reach.
+ *
+ * REACH IS NULLABLE AND NULL IS NOT NOUGHT. Most of these people have never
+ * messaged us, so Instagram tells us nothing about them — including their
+ * follower count. Summing `?? 0` is the only arithmetic available, so the
+ * figure is a FLOOR and the screen has to say so rather than print it as a
+ * total. Treating unknown as zero silently is how a 2.4M number becomes
+ * trusted and then becomes wrong.
+ */
+function peopleSummary() {
+  const rows = state.audience ?? F.AUDIENCE;
+  const reach = (list) => list.reduce((sum, p) => sum + (p.followerCount ?? 0), 0);
+  const waiting = rows.filter((p) => (p.unanswered ?? 0) > 0);
+  return {
+    count: rows.length,
+    reach: reach(rows),
+    waitingCount: waiting.length,
+    waitingReach: reach(waiting),
+    /* How many of them we cannot size, so the sentence can admit it. */
+    unknownReach: rows.filter((p) => p.followerCount === null || p.followerCount === undefined).length,
   };
 }
 
@@ -970,7 +1011,7 @@ function replyTargets(row) {
  * as empty bubbles, and counted rather than silently lost, since "fifty kept,
  * forty-eight readable" is a fact about the room.
  */
-function mentionRoom(mention) {
+function mentionRoom(mention, { here = mention.refId } = {}) {
   if (mention.ours) {
     return { ours: true, postRefId: mention.mediaRefId ?? null, comments: [] };
   }
@@ -1013,8 +1054,9 @@ function mentionRoom(mention) {
       anonymous: false,
       /* The one that was opened. It is in the stream like everything else,
        * marked rather than lifted out of it — its place in the order is part
-       * of what the section is showing. */
-      here: m.refId === mention.refId,
+       * of what the section is showing. Null at post level, where none of
+       * them is "the one you came in through". */
+      here: here !== null && m.refId === here,
       kind: m.kind,
       mood: m.mood,
       category: m.category,
@@ -1049,6 +1091,33 @@ function mentionRoom(mention) {
     /* True when Instagram holds more than we were given — not when we merely
      * dropped a textless one, which is a different loss and already counted. */
     truncated: held.total > held.comments.length + ours.length,
+  };
+}
+
+/**
+ * WHERE THIS MENTION SITS, so the detail can go up a level.
+ *
+ * Somebody opens one complaint and reads a comment section full of people
+ * saying the same thing. The next question is never about that comment — it
+ * is "how many of these are there and who has them", and from inside one
+ * mention there was no way to ask it. This is the handful of facts the crumb
+ * needs; the post view itself is `mentionPost`.
+ *
+ * ONLY WHEN THERE IS SOMETHING TO GO UP TO. A post where we were tagged once
+ * has no second level: offering one would promise a screen that says exactly
+ * what the one behind it already said.
+ */
+function postContext(mention) {
+  if (!mention.mediaRefId) return null;
+  const rows = state.mentions.filter((m) => m.mediaRefId === mention.mediaRefId);
+  if (rows.length < 2) return null;
+  return {
+    mediaRefId: mention.mediaRefId,
+    ours: Boolean(mention.ours),
+    ownerHandle: mention.ours ? null : mention.mediaOwnerHandle ?? null,
+    tags: rows.length,
+    open: rows.filter((m) => isOpenInteraction(m)).length,
+    unanswered: rows.filter((m) => !m.replied).length,
   };
 }
 
@@ -2394,25 +2463,77 @@ export const source = {
     },
 
     /**
-     * One mention, opened.
+     * One mention, opened — AND NEVER A DM THREAD.
      *
-     * The thread is optional and its absence is ordinary: a tag in somebody
-     * else's caption reached us as a notification and never became a
-     * conversation, so there is nothing to show but the mention itself. That
-     * is not a failed lookup and the screen must not render it as one.
+     * This used to return `conversation` and `messages`, and the screen drew
+     * them down the right-hand column. It was wrong on the platform and the
+     * fixtures were built to match the mistake, which is the worst way to be
+     * wrong: two layers agreeing with each other about something neither
+     * checked.
+     *
+     * A TAG IN A POST IS NOT A MESSAGE. It arrives as a mention notification
+     * and is readable only where it was written — under that post. It is not
+     * in the page's DM inbox, it has no thread, and there is no field we can
+     * ask for that would give it one. Drawing it as a thread invented both a
+     * sender and a conversation.
+     *
+     * A STORY MENTION IS THE OPPOSITE and keeps its thread; `storyMention`
+     * still returns one. The story owner really did send a message, we
+     * really can answer in that thread, and the inbox really does list it.
+     * One of these two things is a DM and the product has to stop treating
+     * them as variants of each other.
      */
     async mention(refId) {
       await wait();
       const mention = state.mentions.find((m) => m.refId === refId);
       if (!mention) throw notFound('MENTION');
-      const conversation = mention.conversationRefId
-        ? state.eyeConversations.find((c) => c.refId === mention.conversationRefId)
-        : null;
+      return clone({ mention, room: mentionRoom(mention), onPost: postContext(mention) });
+    },
+
+    /**
+     * EVERYTHING THAT HAPPENED TO US ON ONE POST, as one place.
+     *
+     * A mention is one comment. A post is where four of them are arguing, and
+     * the question somebody actually has — is this a bad batch or one unlucky
+     * customer — cannot be answered from inside any single one of them. The
+     * detail view can go up to this and back down to any of them.
+     *
+     * KEYED ON THE MEDIA, not on a mention, because the post outlives any one
+     * tag on it and because a second tag arriving must land in the same place
+     * rather than opening a second copy of it.
+     */
+    async mentionPost(mediaRefId) {
+      await wait();
+      const rows = state.mentions.filter((m) => m.mediaRefId === mediaRefId);
+      if (!rows.length) throw notFound('MENTION_POST');
+
+      /*
+       * The caption mention is the post itself where we have one. Where we do
+       * not — somebody tagged us in a comment and nobody tagged us in the
+       * caption — the post is still real and we hold what the comment edge
+       * told us about it, so the oldest row stands in for its media.
+       */
+      const ordered = [...rows].sort((a, b) => new Date(a.at) - new Date(b.at));
+      const caption = ordered.find((m) => m.kind === 'post') ?? null;
+      const subject = caption ?? ordered[0];
+
       return clone({
-        mention,
-        conversation: conversation ?? null,
-        messages: mention.conversationRefId ? (state.messages[mention.conversationRefId] || []) : [],
-        room: mentionRoom(mention),
+        mediaRefId,
+        ours: Boolean(subject.ours),
+        owner: {
+          handle: subject.ours ? null : subject.mediaOwnerHandle ?? null,
+          name: subject.ours ? null : subject.mediaOwnerName ?? null,
+        },
+        /* The post as a card, only when a tag in the caption gave us one. */
+        caption,
+        subject,
+        mentions: ordered,
+        room: mentionRoom(subject, { here: null }),
+        counts: {
+          tags: rows.length,
+          open: rows.filter((m) => isOpenInteraction(m)).length,
+          unanswered: rows.filter((m) => !m.replied).length,
+        },
       });
     },
 
@@ -2709,9 +2830,48 @@ export const source = {
       await wait();
       const people = state.audience ?? F.AUDIENCE;
       const wanted = handle ? String(handle).trim().toLowerCase() : null;
-      const person = refId
+      let person = refId
         ? people.find((row) => row.refId === refId)
         : people.find((row) => String(row.handle).toLowerCase() === wanted);
+
+      /*
+       * A HANDLE WE HAVE NEVER HEARD FROM STILL GETS A PAGE.
+       *
+       * Somebody tags us in a comment under a listings account's round-up.
+       * Two accounts are now on our screen: the person who named us, and the
+       * account whose post they named us on. The second has never said a
+       * word to us and never will — but their handle is on our screen, it is
+       * a link like every other handle, and a link that 404s because we have
+       * no row for them is us showing our own storage model to somebody who
+       * only wanted to know who that is.
+       *
+       * The Graph API gives us the media owner's username and nothing else
+       * (`media{username}`; business_discovery is refused until App Review),
+       * so the page is built from exactly that plus what we have watched
+       * happen on their posts.
+       *
+       * NOT A HANDLE ORACLE. This only answers for a handle that genuinely
+       * appears in our own data — as somebody who named us, commented, or
+       * owns a post we were tagged on. Any other string is still a 404,
+       * because inventing a page for a handle we have never seen would be
+       * inventing the person.
+       */
+      if (!person && wanted) {
+        const owner = state.mentions.find(
+          (m) => String(m.mediaOwnerHandle || '').toLowerCase() === wanted,
+        );
+        if (owner) {
+          person = {
+            refId: null,
+            handle: owner.mediaOwnerHandle,
+            displayName: owner.mediaOwnerName ?? null,
+            platform: 'instagram',
+            followerCount: null, isVerified: null, followsUs: null,
+            standing: 'neutral', conversationCount: 0, unanswered: 0,
+            mood: null, topics: [], firstSeenAt: null, lastSeenAt: null,
+          };
+        }
+      }
       if (!person) throw notFound('PERSON');
 
       const mine = (row) => row.handle === person.handle;
@@ -2719,7 +2879,27 @@ export const source = {
       const stories = state.storyMentions.filter(mine);
       const comments = Object.entries(state.postComments)
         .flatMap(([postRefId, rows]) => rows.filter(mine).map((row) => ({ ...row, postRefId })));
-      const conversations = state.eyeConversations.filter((c) => c.customer.refId === person.refId);
+      const conversations = person.refId
+        ? state.eyeConversations.filter((c) => c.customer.refId === person.refId)
+        : [];
+
+      /*
+       * THEIR POSTS WE WERE NAMED ON, BY SOMEBODY ELSE.
+       *
+       * The other half of a person. Everything above is what THEY did to us;
+       * this is what happened to us on THEIR ground — the round-up whose
+       * comments our customers are arguing in, the review post that keeps
+       * producing complaints. For a media owner who has never spoken to us
+       * it is the entire page, and it is still worth having: it answers "who
+       * is this account and why do they keep appearing".
+       *
+       * Their own tags are excluded, because those are already counted above
+       * as something they did. A caption mention would otherwise appear
+       * twice on one page under two headings.
+       */
+      const taggedIn = state.mentions.filter(
+        (row) => row.mediaOwnerHandle === person.handle && row.handle !== person.handle,
+      );
 
       const everything = [...mentions, ...stories, ...comments];
       const tally = (field) => everything.reduce((acc, row) => {
@@ -2763,11 +2943,32 @@ export const source = {
 
       return clone({
         ...person,
-        /* A customer is somebody we have a thread with. Being tagged by
-         * somebody does not make them one, and the page must not imply a
-         * relationship we do not have. */
-        isCustomer: conversations.length > 0 || person.conversationCount > 0,
-        /* Whether the platform will tell us anything about them at all. */
+        /*
+         * A CUSTOMER IS SOMEBODY WHO HAS COME TO US, by any route they have:
+         * a message, a tag, a comment under one of our posts, a story. All
+         * four are them choosing to address this business, and treating a DM
+         * as the only one that counts was wrong — most of the people this
+         * product exists for never open a DM.
+         *
+         * WHAT IS NOT A CUSTOMER is the account whose post somebody ELSE
+         * tagged us under. They have not spoken to us, may not know we
+         * exist, and the only reason their handle is on our screen is that
+         * Instagram names the owner of the media. Calling them a customer
+         * would be the product asserting a relationship nobody has — and the
+         * page would then go looking for a history that cannot exist and
+         * render the emptiness as neglect.
+         */
+        isCustomer: everything.length > 0 || conversations.length > 0
+          || person.conversationCount > 0,
+        /*
+         * Whether the platform will tell us anything about them at all, and
+         * it turns on ONE thing: a DM. `getInstagramUserProfile` is keyed on
+         * the scoped id the conversations edge hands over, so somebody who
+         * has only ever tagged us is a handle and nothing more — no follower
+         * count, no verification, no follow relationship. Being a customer
+         * and being knowable are different questions and the page answers
+         * them separately.
+         */
         platformProfile: person.conversationCount > 0 ? 'full' : 'observed-only',
         conversations,
         interactions: {
@@ -2791,6 +2992,10 @@ export const source = {
         /* Newest first: on a person page the question is "what now", not
          * "how did this start". */
         touches: [...everything].sort((a, b) => new Date(b.at) - new Date(a.at)),
+        /* Their ground, not their doing — kept apart from `touches` for the
+         * same reason the headline and the breakdown are derived once: two
+         * lists that mean different things must not be summed by accident. */
+        taggedIn: [...taggedIn].sort((a, b) => new Date(b.at) - new Date(a.at)),
       });
     },
 

@@ -42,8 +42,9 @@ import {
   el, mount, card, count, compact, loading, badge, note, button, toast,
 } from '/shared/ui.js';
 import {
-  mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, threadMessage, readingBlock,
-  filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, igComments, menuButton,
+  mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
+  filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, igComments, menuButton, crumb,
+  standingPanel, showHistory,
   correctReadingDialog,
 } from '/shared/gallery.js';
 
@@ -187,9 +188,12 @@ page(
           menuButton(handleActions(item, {
             people: people.items, canAssign, canHandle, after: draw, vocab: filterSet,
             links: [
-              item.conversationRefId
-                ? { label: 'Open the thread', href: `/app/inbox.html?c=${item.conversationRefId}` }
-                : null,
+              /* NOT "Open the thread". A tag in a post has no thread — it is
+               * readable under that post and nowhere else, and it is not in
+               * the DM inbox. What a person actually wants from here is the
+               * rest of this handle's history with us, which is a page that
+               * exists and is honest about how little it may hold. */
+              { label: `Everything from ${item.handle}`, href: `/app/person.html?h=${encodeURIComponent(item.handle)}` },
               item.permalink
                 ? { label: 'See it on Instagram', href: item.permalink, external: true }
                 : null,
@@ -200,13 +204,102 @@ page(
     }
 
     /**
+     * ONE POST, AND EVERY TAG ON IT — the level above a single mention.
+     *
+     * The question this screen exists for is the one nobody could ask from
+     * inside a mention: is this a bad batch or one unlucky customer. Four
+     * complaints under one post is a product problem; the same four spread
+     * over four months is four conversations. You cannot tell them apart
+     * from inside any one of them.
+     *
+     * LEFT IS THE ROOM, RIGHT IS THE WORK. The comment section is the post
+     * as the public sees it, in order, unowned. The column beside it is
+     * every tag we hold on that post with its state, its owner and its
+     * reading — the same cards as the grid, because somebody arriving here
+     * from one should recognise the other.
+     */
+    function openPost(mediaRefId) {
+      openDetail({
+        load: () => data.interactions.mentionPost(mediaRefId),
+        render: ({ owner, ours, caption, subject, mentions, room, counts }, close) => [
+          el('div.postleft', [
+            el('p.crumb', [
+              el('span.crumb-where', ours
+                ? 'A post of yours'
+                : `${owner.handle || 'Somebody'}\u2019s post`),
+              el('span.hint', `${count(counts.tags)} ${counts.tags === 1 ? 'tag' : 'tags'} on it`),
+            ]),
+            mediaTile(caption || subject),
+            el('div.postmeta', [
+              /* The OWNER heads this screen, not whoever tagged us — their
+               * post is what we are looking at. The tags each name their own
+               * author in the column beside it. */
+              ours
+                ? el('p', el('strong', 'Your own post.'))
+                : el('p.posthead-who', [
+                    el('a.wholink', {
+                      href: `/app/person.html?h=${encodeURIComponent(owner.handle || '')}`,
+                    }, owner.handle || 'Unknown account'),
+                    owner.name ? el('span.hint', owner.name) : null,
+                  ].filter(Boolean)),
+              (caption || subject).caption && caption
+                ? el('p', `\u201c${caption.caption}\u201d`)
+                : el('p.hint', 'We were tagged in the comments, so we do not hold this post\u2019s caption.'),
+              cardFoot([
+                when((caption || subject).at),
+                (caption || subject).likeCount
+                  ? el('span', `${compact((caption || subject).likeCount)} likes`) : null,
+                (caption || subject).commentCount
+                  ? el('span', `${compact((caption || subject).commentCount)} comments`) : null,
+              ].filter(Boolean)),
+            ].filter(Boolean)),
+            room?.ours
+              ? el('div.igc', [
+                  el('div.igc-head', [el('strong', 'Comments')]),
+                  el('p.igc-note', 'This is our own post, so its comments are held in full.'),
+                  room.postRefId
+                    ? el('a.btn-link', { href: `/app/posts.html?p=${room.postRefId}` }, 'Open the post \u2192')
+                    : null,
+                ].filter(Boolean))
+              : igComments(room, { onOpen: (ref) => { close(); open(ref); } }),
+          ]),
+
+          el('div.postright', [
+            detailHead(`${count(counts.tags)} ${counts.tags === 1 ? 'tag' : 'tags'} here`, close),
+            el('div.postright-body', [
+              counts.open
+                ? note('warn', `${counts.open} of ${counts.tags} still open`
+                    + (counts.unanswered ? `, ${counts.unanswered} never answered.` : '.'))
+                : note('good', 'Every tag on this post has been handled.'),
+              el('div.postmentions', mentions.map((row) => postMentionRow(row, close))),
+            ]),
+          ]),
+        ],
+      });
+    }
+
+    /* One tag on the post view: who, what we made of it, where it got to. */
+    function postMentionRow(row, close) {
+      const node = el('button.pmrow', { type: 'button' }, [
+        el('div.pmrow-who', [
+          el('strong', row.handle),
+          badge(row.kind === 'post' ? 'in the caption' : 'in a comment', null),
+        ]),
+        row.withheld
+          ? el('p.pmrow-said', el('span.hint', `Held back \u2014 ${row.withheld}.`))
+          : el('p.pmrow-said', `\u201c${row.caption}\u201d`),
+        el('div.gtile-state', handledChips(row, me.employeeRefId)),
+      ]);
+      node.onclick = () => { close(); open(row.refId); };
+      return node;
+    }
+
+    /**
      * One mention, opened — the same shell Our posts uses.
      *
-     * The right-hand column is whatever conversation this became, and very
-     * often it became nothing: a tag in somebody else's caption reaches us as
-     * a notification and never turns into a thread. That is ordinary and is
-     * said in words, because an empty column reads as a screen that failed
-     * to load.
+     * The right-hand column is the reply. What this mention IS, and the room
+     * it was said in, are on the left; the level above — every other tag on
+     * the same post — is one click up through the crumb.
      */
     function open(refId) {
       openDetail({
@@ -217,8 +310,23 @@ page(
           ]);
           return { ...detail, reply };
         },
-        render: ({ mention, messages, reply, room }, close, reload) => [
+        render: ({ mention, reply, room, onPost }, close, reload) => [
           el('div.postleft', [
+            /*
+             * THE WAY BACK UP, and it only exists where there is something
+             * above to go to.
+             *
+             * Somebody opens one complaint, reads a comment section with
+             * three more of the same underneath it, and the next question is
+             * never about the comment they opened — it is "how many of these
+             * are there, and who has them". From inside one mention that was
+             * unanswerable: you could step sideways to a sibling but never up
+             * to the post they are all on. The post view answers it, and this
+             * is how you reach it without closing anything.
+             */
+            onPost
+              ? crumb(onPost, () => { close(); openPost(onPost.mediaRefId); })
+              : null,
             mediaTile(mention),
             el('div.postmeta', [
               authorHead(mention),
@@ -227,9 +335,18 @@ page(
                 : el('p', mention.caption ? `“${mention.caption}”` : el('span.hint', 'No caption.')),
               readingBlock(mention, { onCorrect: canHandle
                 ? () => correctReadingDialog(mention, filterSet, async () => { await reload(); await draw(); }) : null }),
-              noteStrip(mention),
-              el('div.gtile-state', handledChips(mention, me.employeeRefId)),
-              reopenNote(mention),
+              /*
+               * ONE BLOCK, NOT THREE. A note strip, a row of chips and a
+               * reopen paragraph used to stack here flush against each
+               * other — everything on screen, nothing readable, three
+               * fragments of one story in three voices. They are one story,
+               * so they are one block, and its last rows are drawn by the
+               * same function as the full history behind the button.
+               */
+              standingPanel(mention, {
+                meRefId: me.employeeRefId,
+                onHistory: () => showHistory(mention.refId),
+              }),
               cardFoot([
                 when(mention.at),
                 mention.ours ? badge('on our post', 'accent') : badge('on theirs', null),
@@ -261,38 +378,31 @@ page(
           ]),
 
           el('div.postright', [
-            detailHead(messages.length
-              ? `${count(messages.length)} ${messages.length === 1 ? 'message' : 'messages'}`
-              : 'Nothing was said after it', close),
+            detailHead('Your reply', close),
             /*
-             * NOTHING IS SAID ABOUT THERE BEING NOTHING.
+             * THIS COLUMN NO LONGER DRAWS A DM THREAD, because a mention
+             * does not have one.
              *
-             * This column used to open on "This arrived as a notification and
-             * never became a conversation. Nothing here is addressed to you,
-             * and most mentions are not." Two faults in one note.
+             * It used to: the fixture gave each mention a conversation whose
+             * single "message" was the post's own caption, and this column
+             * rendered it as though somebody had sent it to us. Nobody sent
+             * anything. A tag in a post reaches us as a mention notification
+             * and is readable under that post and nowhere else — strictly
+             * not in the inbox. Every message bubble here was invented, and
+             * invented in the one direction that matters: it made a public
+             * statement look like a private one.
              *
-             * The second sentence is flatly WRONG on the cards that matter.
-             * One of these is somebody demanding a refund in public, and the
-             * reading three inches away says so — the note contradicted our
-             * own reading of the same mention, and did it in the confident
-             * voice of a fact. A claim the screen itself disproves is worse
-             * than no claim.
-             *
-             * And "most mentions are not" is a statistic about mentions in
-             * general, told to somebody looking at one. It changes nothing
-             * they are about to do.
-             *
-             * The note existed to stop an empty column looking broken. The
-             * column is not empty any more — the composer is in it — so the
-             * job is gone, and the header already says "Nothing was said
-             * after it" once, which is the whole fact.
+             * The whole column is the reply now, which is what somebody
+             * opened it to write. Where that reply lands is the composer's
+             * first question; the post and everything said under it are in
+             * the left column, where they actually are.
              */
-            messages.length
-              ? el('div.postright-body', messages.map((m) => threadMessage(m)))
-              : el('div.postright-body', { style: 'padding:16px' }, mention.conversationRefId
-                ? el('a.btn-link', { href: `/app/inbox.html?c=${mention.conversationRefId}` },
-                    'Open the thread →')
-                : null),
+            /*
+             * AND NOTHING STANDS IN FOR IT. Not a note saying there is no
+             * thread — an absence nobody asked about, explaining our own
+             * model to somebody who came here to write two sentences back.
+             * The column is the reply.
+             */
             /*
              * WHAT CAN BE SENT BACK DEPENDS ON WHERE THE TAG WAS, and the
              * composer asks the data layer rather than deciding here. A

@@ -38,7 +38,8 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
   const refId = param('p');
   const handle = param('h');
   if (!refId && !handle) {
-    mount(host, note('warn', 'No person was asked for. Pick one from People.'));
+    mount(host, note('warn', 'No person was asked for. Open one from any handle '
+      + 'on a mention, a comment or a thread.'));
     return;
   }
 
@@ -47,8 +48,13 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
     const standing = STANDING[person.standing] || STANDING.neutral;
 
     mount(host, [
-      el('p.backlink', el('a', { href: '/app/people.html' }, '← People')),
-
+      /*
+       * NO "← PEOPLE" LINK, because there is no People list to go back to.
+       * This product does not offer a browsable directory of everybody who
+       * has ever spoken to the business; a person is reached from something
+       * they did. The browser's own back button goes where they came from,
+       * which is the mention, comment or thread that raised the question.
+       */
       el('div.personhead', [
         avatar(person.handle, person.displayName),
         el('div.personhead-main', [
@@ -89,12 +95,26 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
        * relationship that does not exist — and then to write a reply in a
        * voice that assumes it too.
        */
-      person.isCustomer
-        ? null
-        : note('info', 'We know this account only from tags. They have never '
-            + 'messaged us, so Instagram tells us nothing about them beyond '
-            + 'the handle — no picture, no follower count, no idea whether '
-            + 'they follow you. Everything below is what we have seen them do.'),
+      !person.isCustomer
+        ? note('info', 'This account has never contacted you. Their handle is here '
+            + 'because somebody else tagged you under a post of theirs, and Instagram '
+            + 'names the owner of a post — that is the whole of what we know about '
+            + 'them. Below is what has happened to you on their ground.')
+        /*
+         * THE SECOND SHAPE, AND IT IS NOT THE SAME ONE. Somebody can be a
+         * customer — they have tagged you, commented, sent a story — and
+         * still be a handle and nothing more, because the platform only
+         * hands over a profile for people who have MESSAGED you. Being
+         * known to us and being knowable by Instagram are different
+         * questions, and a page that answered only the first one read as
+         * though we had lost their details.
+         */
+        : person.platformProfile === 'observed-only'
+        ? note('info', 'They have come to you in public — tags, comments, stories — but '
+            + 'never by message, and Instagram only hands over a profile for people who '
+            + 'have messaged you. So there is no picture, no follower count and no way '
+            + 'to tell whether they follow you. Everything below they did themselves.')
+        : null,
 
       /* The standing, said in a sentence rather than left as a chip. The word
        * on its own invites the wrong reading — "critic" sounds like somebody
@@ -178,6 +198,29 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
           ? el('div.grid-gallery', person.touches.map(touchTile))
           : el('p.hint', { style: 'margin:0' }, 'Nothing from them on any post or story yet.')),
 
+      /*
+       * THEIR GROUND, NOT THEIR DOING — and never summed into the total
+       * above it.
+       *
+       * This is the half of a person the product kept losing: the listings
+       * account whose round-up your customers argue in, the reviewer whose
+       * post produced four complaints. They did nothing to you; four other
+       * people did, on a post of theirs. For an account that has never
+       * spoken to you this is the entire page, and it is the only thing
+       * that answers "who is this and why do they keep turning up".
+       *
+       * Each tile names WHO tagged you, because on somebody else's post
+       * that is the fact that decides what you do next — and that person is
+       * one click away, where this page's own question gets asked of them.
+       */
+      person.taggedIn.length
+        ? card('Posts of theirs you were tagged in',
+            person.taggedIn.length === 1
+              ? 'One, by somebody else.'
+              : `${person.taggedIn.length}, by other people.`,
+            el('div.grid-gallery', person.taggedIn.map(taggedTile)))
+        : null,
+
       card('Every thread', null,
         person.conversations.length
           ? el('ul.threadlist', person.conversations.map(threadRow))
@@ -232,6 +275,23 @@ function touchTile(item) {
       item.commentCount ? el('span', `${compact(item.commentCount)} comments`) : null,
     ].filter(Boolean)),
   ].filter(Boolean));
+}
+
+/*
+ * A POST OF THEIRS THAT SOMEBODY ELSE TAGGED US UNDER.
+ *
+ * Same tile, one line different and that line is the whole point: the
+ * handle it names is the TAGGER, not the owner of the page you are on. Drop
+ * it and the tile reads as something this account did, which is the exact
+ * confusion this section exists to prevent.
+ */
+function taggedTile(item) {
+  const tile = touchTile(item);
+  tile.prepend(el('p.gtile-by', [
+    'Tagged by ',
+    el('a.wholink', { href: `/app/person.html?h=${encodeURIComponent(item.handle)}` }, item.handle),
+  ]));
+  return tile;
 }
 
 function tile(value, unit, tone) {

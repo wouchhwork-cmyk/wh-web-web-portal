@@ -20,7 +20,7 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, count, compact, loading, badge, button, note, time,
+  el, mount, card, count, compact, loading, badge, button, note, time, stamp,
   money, avatar, toast, confirmDialog, select, hours,
 } from '/shared/ui.js';
 
@@ -135,7 +135,10 @@ page(
           el('span', `${compact(row.followerCount)} followers`),
           /* Age in the pipeline, not age of the message — the thing that
            * kills a deal is how long since they asked and heard nothing. */
-          el('span', { title: `First asked ${time(row.firstAskedAt)}` },
+          /* `stamp`, not `time`: a tooltip is a string and `time` returns a
+           * node, so this read "First asked [object HTMLSpanElement]" to
+           * anybody who hovered it. Same trap, four places now. */
+          el('span', { title: `First asked ${stamp(row.firstAskedAt)}` },
             `waiting ${hours(waiting)}`),
           row.owner ? el('span', `→ ${row.owner.name}`) : badge('nobody on it', 'warn'),
         ]),

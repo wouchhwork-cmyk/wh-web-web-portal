@@ -428,3 +428,110 @@ eight of either — then what they keep coming about (the model's words pooled
 across **everything**, not only threads), what they send and how it sounds,
 and a grid of every post, story and comment of theirs with its reading, its
 state and its metrics.
+
+## 17. A tag in a post is not a message, and never reaches the inbox
+
+Two things arrive from Instagram and they are not variants of each other.
+
+A **story mention** is delivered as a message in a DM thread, with the story
+owner as the sender. It is in the page's real inbox, and the Story mentions
+screen is a second view of the same thing.
+
+A **tag in a post or a comment** is a mention notification. It is readable
+where it was written — under that post — and nowhere else. There is no thread,
+no sender, and no field combination that produces one.
+
+The fixtures used to disagree with this and the screen was built to match:
+each mention carried a `conversationRefId` whose single "message" was the
+post's own caption, and the detail drew it down the right-hand column as
+though somebody had sent it to us. Nobody sent anything. Two of those
+conversations existed only to hold a caption (`cnv-0120`, `cnv-0124`); they
+were already filtered out of the inbox list, which hid the fault instead of
+fixing it — the rows still existed, so one tag counted twice on a person's
+profile, once as a mention and once as a thread.
+
+Now: `mention()` returns no conversation and no messages, the mention detail's
+right column is the reply, and the only link out of a mention goes to the
+person, not to a thread that does not exist.
+
+## 18. Up from one tag to the post every tag shares
+
+Somebody opens one complaint and reads a comment section with three more of
+the same underneath. The next question is never about the comment they opened
+— it is *how many of these are there, and who has them* — and from inside one
+mention it could not be asked. You could step sideways to a sibling; you could
+not go up.
+
+`mentionPost(mediaRefId)` is that level: the post, its owner, every tag we hold
+on it with its state, and the whole comment section unmarked. The crumb into it
+appears only where there is a second tag, because a post with one tag has no
+level above it that says anything new.
+
+## 19. Where this stands: one block, not three
+
+The detail used to stack a note strip, a row of status chips and a reopen
+paragraph flush against each other. Everything was on screen and nothing could
+be read — three fragments of one story, in three voices, in the order the code
+appended them.
+
+It is one block now, with a caption that says what you are about to read, the
+state in one line (what it is, whose it is, whether a reply ever went), and
+then *how it got there*: the last three history entries, each with who did it
+and what they said, drawn by the same function that draws the full history
+behind the button. Moving from the summary to the whole account never means
+re-learning the shape.
+
+## 20. The note is part of sending, not a feature beside it
+
+`＋ Add an internal note` sat next to Send as a toggle. That put it in the
+wrong place twice: it read as a separate facility, used only when somebody
+remembered it existed, and it was not attached to anything in the writer's head
+— the same box before you have decided to send could be about the customer, the
+account, tomorrow.
+
+Send now opens one step: where this lands (the picker's own words and diagram,
+repeated), what goes out (the reply, because a long one has been scrolling past
+its own top for a while), and the note, labelled as belonging to **this reply**.
+Never required. The data layer has always stored it attached to the `replied`
+entry; the UI now collects it the same way.
+
+## 21. Two questions about a person, answered apart
+
+**Are they a customer?** Have they come to this business at all — a message, a
+tag, a comment under one of our posts, a story. All four count. Treating a DM
+as the only one that counts was wrong: most of the people this product exists
+for never open a DM.
+
+**Can we know anything about them?** Only if they have *messaged* us.
+`getInstagramUserProfile` is keyed on the scoped id the conversations edge
+hands over, so somebody who has only ever tagged us is a handle and nothing
+more — no follower count, no verification, no follow relationship.
+
+The two come apart constantly, and the page answers them separately:
+
+| | customer | knowable |
+|---|---|---|
+| messaged us | yes | yes |
+| only ever tagged us | yes | **no** |
+| owns a post somebody else tagged us under | **no** | no |
+
+That third row is the case the product kept losing. If `@aisha.noor` tags us in
+a comment under `@the.bristol.list`'s round-up, Aisha is a customer and the
+listings account is not — it has never said a word to us, and its handle is on
+our screen only because the Graph API names the owner of a media
+(`media{username}`). It still gets a page: a handle, and every post of theirs we
+were tagged on, each naming who did the tagging.
+
+## 22. No People list
+
+We can build a browsable directory of everybody who has ever spoken to the
+business. We do not. A list people can sort by follower count is a different
+product with a different relationship to the people in it, and nothing on it
+answers a question somebody actually has at nine in the morning.
+
+The person page stays, reached the way the question is actually asked: from a
+handle on something they did. The one genuinely useful number the list carried
+is on Today — how many people are behind all this, and how many are waiting —
+where it changes what you do. Its reach figure is a **floor** and says so:
+Instagram will not size anybody who has never messaged us, so every unknown
+counts as nought in that sum.

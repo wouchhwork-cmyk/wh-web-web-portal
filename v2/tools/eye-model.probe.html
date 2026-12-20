@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+window.onerror=(e)=>{out.textContent+='THREW '+e+'\n'};
+try {
+const { data } = await import('/shared/data/index.js');
+
+const d = await data.interactions.mention('mnt-0012');
+say(!('messages' in d), 'mention() returns no DM messages');
+say(!('conversation' in d), 'mention() returns no DM thread');
+say(!!d.onPost, 'the mention carries a way up to its post', d.onPost ? d.onPost.tags+' tags' : '');
+
+const inbox = await data.inbox.list({ lane: 'all' });
+const strays = inbox.items.filter((c) => c.conversationKind === 'mention' && c.mentionContext?.kind !== 'story');
+say(strays.length === 0, 'the inbox holds no post mentions', strays.map(c=>c.refId).join(','));
+const stories = inbox.items.filter((c) => c.mentionContext?.kind === 'story');
+say(stories.length > 0, 'story mentions are still there — they really are DMs', stories.length+' of them');
+
+const p = await data.interactions.mentionPost('med-priya-01');
+say(p.counts.tags === 2, 'post view gathers every tag on the media', String(p.counts.tags));
+say(p.owner.handle === '@priyacooks', 'post view names the owner', p.owner.handle);
+say(!p.room.comments.some(c => c.here), 'post view marks none of them as "the one you opened"');
+
+const aisha = await data.people.profile({ handle: '@aisha.noor' });
+const list  = await data.people.profile({ handle: '@the.bristol.list' });
+say(aisha.isCustomer, 'the person who tagged us IS a customer');
+say(!list.isCustomer, 'the owner of the post they tagged us under is NOT');
+say(list.taggedIn.length === 1, 'the stranger still gets a page with what happened on their ground', String(list.taggedIn.length));
+say(list.followerCount === null, 'and no invented follower count');
+say(aisha.taggedIn.every(r => r.handle !== aisha.handle), 'taggedIn never double-counts their own tags');
+
+const bfs = await data.people.profile({ handle: '@bristolfoodscene' });
+say(bfs.isCustomer && bfs.platformProfile === 'observed-only',
+  'a customer who has never DMd is a customer we cannot size');
+
+const b = await data.brief.today();
+const ppl = b.headline.people;
+say(ppl.count === 18 && ppl.waitingCount === 10, 'the people stat survived the list it came from',
+  ppl.count+' people / '+ppl.waitingCount+' waiting');
+
+await data.interactions.reply('mnt-0012', { body: 'x', target: 'mention_comment_reply', note: null })
+  .then(()=>say(false,'replied with no comment picked'))
+  .catch((e)=>say(e.code==='VALIDATION_FAILED','still refuses a comment reply with no comment picked',e.code));
+
+const tgt = await data.interactions.replyTargets('mnt-0009');
+const pick = tgt.taggedComments[0];
+await data.interactions.reply('mnt-0009', { body: 'Refunding today, sorry about this.',
+  target: 'mention_comment_reply', commentRefId: pick.refId, note: 'Third on this post. Flagged to ops.' });
+const h = await data.interactions.history('mnt-0009');
+const last = h.items[h.items.length - 1];
+say(last.what === 'replied' && last.note === 'Third on this post. Flagged to ops.' && !!last.body,
+  'the note rides on the reply entry, beside the words that went out', last.what+'/'+(last.note?'noted':'no note'));
+say(h.items.filter(e=>e.what==='noted' && e.note==='Third on this post. Flagged to ops.').length===0,
+  'and no free-standing note was created beside it');
+
+out.textContent += (window.__f ? 'RESULT: FAIL ('+window.__f+')' : 'RESULT: PASS') + '\n';
+} catch (e) { out.textContent += 'THREW '+(e&&e.message||e)+'\n'; }
+</script>
