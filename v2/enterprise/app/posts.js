@@ -207,10 +207,14 @@ page(
             el('div.postcontrols', [
               tallyStrip(stats, MOOD_TALLIES),
               tallyStrip(stats, WORK_TALLIES),
-              filterBar(filterSet.items, view.filters, stats, (next) => {
+              /* The comment list is neither mentions nor stories, so the
+               * facets that only apply to those are left out and the rest —
+               * what it is, mood, who has it, state, waiting — apply here
+               * unchanged. */
+              filterBar(filterSet.items, filterSet.groups, view.filters, stats, (next) => {
                 view.filters = next;
                 void reload();
-              }),
+              }, { only: 'comment' }),
               el('div.periods', SORTS.map(({ key, label }) => {
                 const node = el(`button${view.sort === key ? '.on' : ''}`, {
                   type: 'button', text: label,

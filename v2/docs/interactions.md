@@ -114,9 +114,33 @@ not, and the composer is replaced by the reason when it has closed.
 
 ## 6. Chips, and the one-derivation rule
 
-Filter chips are AND-ed, so the row narrows as it fills. Counts describe the
-**whole** list, not the filtered one — a chip is how somebody decides whether
-to press it.
+**OR inside a facet, AND across facets.** The rule that makes chips usable.
+
+Every chip used to be AND-ed with every other, which meant the first thing
+anybody tries — "complaints *and* praise" — returned nothing, because no card
+is both. Multi-select that punishes multi-selecting teaches people to use one
+chip at a time, and then the whole row is a dropdown in a costume.
+
+Within a facet the chips are alternatives, so a second press widens. Across
+facets they narrow. `(Complaints OR Praise) AND mine AND waiting 12h+` is the
+question somebody actually has, and it is the only combination rule where both
+gestures do what they look like.
+
+Nothing about a row of pills announces that rule, so the bar **writes out the
+sentence the selection adds up to** — "Showing: complaints or praise, and
+nobody has it". The behaviour is learned by watching it once.
+
+Facets: **Where** (page-specific: on ours / on theirs / in a caption / in a
+comment for mentions; still up / gone from Instagram for stories), **What it
+is**, **Mood**, **Who has it**, **State**, **Waiting**. `only: 'mention' |
+'story' | 'comment'` keeps each page to the facets that mean anything on it.
+
+This replaced a segmented control that sat above the chips on Mentions —
+two shapes, two logics, two things to learn for one job, and the headline
+numbers obeyed one and ignored the other.
+
+Counts describe the **whole** list, not the filtered one — a chip is how
+somebody decides whether to press it.
 
 **Every count is produced by running that chip's own filter**
 (`interactionCounts`). Not a parallel hand-written tally. This was not
@@ -131,7 +155,43 @@ what the chip could have told them.
 
 ---
 
-## 7. Things that caught us
+## 7. The card, and what is on it
+
+Seven stacked blocks became five. One primary button and one menu.
+
+- **The head carries who, how big, and when**, the way the app writes it.
+  Those were spread between the head and a footer three blocks down, so the
+  card read as two unrelated halves.
+- **One label for where it happened.** The media corner said "their post"/"a
+  comment" while a footer badge said "on theirs"/"on our post" — the same fact
+  in two vocabularies, eight centimetres apart.
+- **The story's clock lives on the media corner**: time left, or "gone from
+  Instagram". Expired is not a failure state and is not toned like one.
+- **Actions**: `[Open and reply]` plus `⋯`. Four buttons in a wrapping row
+  broke at a different word on every card, so the same control sat in four
+  places across one grid. What somebody does forty times a day is on the card;
+  rare, destructive and navigational live in the menu.
+- **Four numbers in one strip**, identical on both pages. They were four hero
+  tiles that pushed the work below the fold — and the two pages used the slot
+  for different kinds of thing, work on one and taxonomy on the other.
+
+## 8. The trail
+
+`interactions.history(refId)` returns what happened to one item, oldest first:
+arrived → assigned → replied → closed → reopened. Offered from every card's
+menu, **to everybody including a read-only role** — seeing how a decision was
+reached is not a write, and the person most likely to need it is the one who
+was not there when it was made.
+
+Seeded from the row at startup (`seedHistory`) so state and trail cannot
+contradict each other on first load, then appended by every write. There is no
+second source of truth about an item's past: the list *is* the past and the
+fields on the row are a cache of its last entry.
+
+**What was said is part of the record.** "Alex replied" is bookkeeping; the
+words Alex sent are what anybody reading it back actually wants.
+
+## 9. Things that caught us
 
 - **`endsWith` on a path.** `"app/story-mentions.html".endsWith("mentions.html")`
   is true, so two nav items lit up as current. Compare whole paths.
@@ -140,6 +200,14 @@ what the chip could have told them.
   narrowing the copy nobody read. Narrowed centrally in `requireSignIn` now.
 - **`label()` capitalises**, so badges read "Answered". Probe assertions on
   badge text must be case-insensitive.
+- **A story's 24 hours is not the DM window's 24 hours.** They coincide, and
+  a comment in the data layer claimed they were the same number. Binding them
+  would mean that if Meta moved the DM window to 48h, every story page would
+  quietly start claiming stories last two days. `CONFIG.story.lifetimeHours`
+  is its own value and deliberately not `replyWindow.dmHours`.
+- **"The last day"** was the story page's heading over rows 27 and 32 hours
+  old — the kept-after-expiry ones, which are the point of the screen and the
+  one thing the title denied.
 - **Chrome `--screenshot` hangs on this machine** but still writes the file;
   `--dump-dom` is reliable. Drive the screens with a probe, and run shots in
   the background.

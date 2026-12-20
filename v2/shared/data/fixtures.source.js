@@ -361,6 +361,7 @@ const state = {
   storyMentions: clone(F.STORY_MENTIONS),
   mentions: clone(F.MENTIONS),
   postComments: clone(F.POST_COMMENTS),
+  /* Seeded below, once state exists — see seedHistory. */
   settings: clone(F.BUSINESS_SETTINGS),
 };
 
@@ -382,22 +383,55 @@ const state = {
  * list believing it is narrower than it is.
  */
 export const INTERACTION_FILTERS = [
-  { key: 'unassigned', label: 'Nobody has it', group: 'who' },
+  /* WHERE IT HAPPENED. The sharpest split on the mentions screen and until
+   * now the only one you could not filter by: whether it sits on our own post
+   * decides whether it can be moderated at all and which reply endpoint
+   * applies. It was a badge on a card, which is a label, not a tool. */
+  { key: 'on_ours', label: 'On our posts', group: 'where', only: 'mention' },
+  { key: 'on_theirs', label: 'On theirs', group: 'where', only: 'mention' },
+
+  /* The mention kind, folded in from what used to be a separate segmented
+   * control above the chips. Two filtering mechanisms on one screen, in two
+   * shapes with two different logics, is two things to learn for one job. */
+  { key: 'in_caption', label: 'In a caption', group: 'where', only: 'mention' },
+  { key: 'in_comment', label: 'In a comment', group: 'where', only: 'mention' },
+
+  /* THE STORY'S OWN CLOCK. The page led with "2 gone from Instagram" and gave
+   * no way to see them — the one thing this screen uniquely offers was
+   * countable and unreachable. */
+  { key: 'live', label: 'Still up', group: 'where', only: 'story' },
+  { key: 'expired', label: 'Gone from Instagram', group: 'where', only: 'story' },
+
+  { key: 'complaint', label: 'Complaints', group: 'read' },
+  { key: 'enquiry', label: 'Questions', group: 'read' },
+  { key: 'praise', label: 'Praise', group: 'read' },
+  { key: 'abuse', label: 'Abuse', group: 'read' },
+
+  { key: 'unhappy', label: 'Unhappy', group: 'mood' },
+  { key: 'happy', label: 'Happy', group: 'mood' },
+
   { key: 'mine', label: 'Mine', group: 'who' },
+  { key: 'unassigned', label: 'Nobody has it', group: 'who' },
+
   { key: 'open', label: 'Still open', group: 'state' },
   { key: 'reopened', label: 'Reopened', group: 'state' },
   { key: 'closed', label: 'Closed', group: 'state' },
   { key: 'no_action', label: 'Nothing needed', group: 'state' },
   { key: 'not_valid', label: 'Not valid', group: 'state' },
   { key: 'unanswered', label: 'No reply sent', group: 'state' },
+
   { key: 'waiting6', label: 'Waiting 6h+', group: 'age' },
   { key: 'waiting12', label: 'Waiting 12h+', group: 'age' },
-  { key: 'complaint', label: 'Complaints', group: 'read' },
-  { key: 'enquiry', label: 'Questions', group: 'read' },
-  { key: 'praise', label: 'Praise', group: 'read' },
-  { key: 'abuse', label: 'Abuse', group: 'read' },
-  { key: 'unhappy', label: 'Unhappy', group: 'read' },
-  { key: 'happy', label: 'Happy', group: 'read' },
+];
+
+/** What each facet is called above its chips. */
+export const FILTER_GROUPS = [
+  { key: 'where', label: 'Where' },
+  { key: 'read', label: 'What it is' },
+  { key: 'mood', label: 'Mood' },
+  { key: 'who', label: 'Who has it' },
+  { key: 'state', label: 'State' },
+  { key: 'age', label: 'Waiting' },
 ];
 
 const FILTER_KEYS = new Set(INTERACTION_FILTERS.map((f) => f.key));
@@ -437,58 +471,77 @@ function waitedHours(row) {
   return (Date.now() - new Date(row.at).getTime()) / 3_600_000;
 }
 
+/**
+ * OR INSIDE A FACET, AND ACROSS FACETS. The rule that makes chips usable.
+ *
+ * Every chip used to be AND-ed with every other, which meant the first thing
+ * anybody tries — "show me complaints AND praise" — returned nothing, because
+ * no single card is both. Multi-select that punishes multi-selecting teaches
+ * people to use one chip at a time, and then the whole row is a dropdown
+ * wearing a costume.
+ *
+ * Within a facet the chips are alternatives, so pressing two widens:
+ * complaints OR praise. Across facets they narrow: (complaints OR praise) AND
+ * mine AND waiting 12h+. That is the question somebody actually has, and it
+ * is the only combination rule where both gestures do what they look like.
+ */
+function matchesFacet(row, keys, meRefId) {
+  return keys.some((key) => matchesFilter(row, key, meRefId));
+}
+
+function matchesFilter(row, key, meRefId) {
+  switch (key) {
+    case 'on_ours': return row.ours === true;
+    case 'on_theirs': return row.ours === false;
+    case 'in_caption': return row.kind === 'post';
+    case 'in_comment': return row.kind === 'comment';
+    case 'live': return !row.expired;
+    case 'expired': return row.expired === true;
+    case 'complaint': case 'enquiry': case 'praise': case 'abuse':
+      return row.category === key;
+    case 'unhappy': case 'happy':
+      return row.mood === key;
+    /*
+     * "MINE" AND "NOBODY HAS IT" BOTH MEAN OPEN WORK. They sit in one facet
+     * and answer one question — what is still waiting on a person — so if one
+     * counted finished work and the other did not, two chips side by side
+     * would measure different things under labels promising they do not.
+     */
+    case 'mine': return row.assignedTo?.refId === meRefId && isOpenInteraction(row);
+    case 'unassigned': return !row.assignedTo && isOpenInteraction(row);
+    case 'open': return isOpenInteraction(row);
+    case 'reopened': return row.handled === 'reopened';
+    case 'closed': return isClosedInteraction(row);
+    case 'no_action': return row.handled === 'no_action';
+    case 'not_valid': return row.handled === 'not_valid';
+    /*
+     * OBSERVED, NOT STATED. `replied` is true only because a reply actually
+     * left through this product; closing is somebody saying they are
+     * finished. Different claims, so a card closed without an answer still
+     * matches this — which is exactly the case worth finding.
+     */
+    case 'unanswered': return !(row.replied ?? row.answered);
+    case 'waiting6': return isOpenInteraction(row) && waitedHours(row) >= 6;
+    case 'waiting12': return isOpenInteraction(row) && waitedHours(row) >= 12;
+    default: return false;
+  }
+}
+
 function applyInteractionFilters(rows, filters, meRefId) {
   const wanted = Array.isArray(filters) ? filters.filter(Boolean) : [];
   const unknown = wanted.filter((key) => !FILTER_KEYS.has(key));
   if (unknown.length) {
     throw new FixtureError('VALIDATION_FAILED', `Not a filter: ${unknown.join(', ')}.`, 422);
   }
-  const has = (key) => wanted.includes(key);
-  return rows.filter((row) => {
-    /*
-     * "NOBODY HAS IT" MEANS NOBODY HAS IT *AND IT IS STILL OPEN*.
-     *
-     * A closed thing with no owner is not work waiting on anyone — it is
-     * finished. Counting it here would put the one number on these screens
-     * that is supposed to mean "this will become a complaint" permanently
-     * above the truth, and the number would get worse the more work the
-     * team actually cleared.
-     */
-    if (has('unassigned') && (row.assignedTo || !isOpenInteraction(row))) return false;
-    /*
-     * "MINE" MEANS MY OPEN WORK, the same way "nobody has it" means open and
-     * unowned. Both are the same question — what is still waiting on a
-     * person — and if one counted finished work and the other did not, the
-     * two chips sitting side by side would be measuring different things
-     * under labels that promise they do not.
-     *
-     * What somebody closed is still reachable: press Closed, and every card
-     * names who closed it.
-     */
-    if (has('mine') && (row.assignedTo?.refId !== meRefId || !isOpenInteraction(row))) return false;
-    if (has('open') && !isOpenInteraction(row)) return false;
-    if (has('reopened') && row.handled !== 'reopened') return false;
-    if (has('closed') && !isClosedInteraction(row)) return false;
-    if (has('no_action') && row.handled !== 'no_action') return false;
-    if (has('not_valid') && row.handled !== 'not_valid') return false;
-    /*
-     * OBSERVED, NOT STATED. `replied` is true only because a reply actually
-     * left through this product; `handled: 'done'` is somebody saying they
-     * are finished. They are different claims and this filter asks the first
-     * one, so a card closed without an answer still matches it — which is
-     * exactly the case worth finding.
-     */
-    if (has('unanswered') && (row.replied ?? row.answered)) return false;
-    if (has('waiting6') && !(isOpenInteraction(row) && waitedHours(row) >= 6)) return false;
-    if (has('waiting12') && !(isOpenInteraction(row) && waitedHours(row) >= 12)) return false;
-    for (const category of ['complaint', 'enquiry', 'praise', 'abuse']) {
-      if (has(category) && row.category !== category) return false;
-    }
-    if (has('unhappy') && row.mood !== 'unhappy') return false;
-    if (has('happy') && row.mood !== 'happy') return false;
-    return true;
-  });
+  const byGroup = new Map();
+  for (const key of wanted) {
+    const group = INTERACTION_FILTERS.find((f) => f.key === key).group;
+    byGroup.set(group, [...(byGroup.get(group) || []), key]);
+  }
+  return rows.filter((row) => [...byGroup.values()]
+    .every((keys) => matchesFacet(row, keys, meRefId)));
 }
+
 
 /**
  * THE NUMBER ON A CHIP IS THE NUMBER OF ROWS THAT CHIP WILL SHOW.
@@ -517,6 +570,88 @@ function interactionCounts(rows, meRefId) {
  * needed" mean exactly the same thing on all three, and three copies of that
  * logic is three chances for them to drift apart.
  */
+/**
+ * THE TRAIL — what happened to this one, in order.
+ *
+ * The cards could say an item was closed and by whom, and nothing else. That
+ * answers "what is it now" and never "how did it get here", which is the
+ * question somebody asks when they disagree with the state: who closed this,
+ * what was it before, did anybody actually reply, and when did it come back.
+ *
+ * SEEDED FROM THE ROW ITSELF so the trail and the state cannot contradict
+ * each other on first load, then appended to by every write. There is no
+ * second source of truth about an item's past: this list IS the past, and
+ * the fields on the row are a cache of its last entry.
+ */
+function seedHistory(row) {
+  const trail = [{ at: row.at, what: 'arrived', by: null }];
+  if (row.assignedTo) {
+    trail.push({ at: row.at, what: 'assigned', by: null, to: row.assignedTo.name });
+  }
+  if (row.replied ?? row.answered) {
+    trail.push({
+      at: row.handledAt ?? row.at,
+      what: 'replied',
+      by: row.answeredBy ?? row.handledBy ?? null,
+    });
+  }
+  if (CLOSED_STATES.includes(row.handled) || row.handled === 'reopened') {
+    trail.push({
+      at: row.handledAt ?? row.at,
+      what: 'closed',
+      by: row.handledBy ?? null,
+      /* A reopened row kept its old ending in `closedAs` once it had one; on
+       * a seeded row the ending it had is not recorded anywhere else, so it
+       * is left unsaid rather than guessed at. */
+      outcome: CLOSED_STATES.includes(row.handled) ? row.handled : (row.closedAs ?? null),
+    });
+  }
+  if (row.handled === 'reopened') {
+    trail.push({
+      at: row.reopenedAt ?? row.at,
+      what: 'reopened',
+      by: row.reopenedBy ?? null,
+      reason: row.reopenReason ?? null,
+    });
+  }
+  return trail;
+}
+
+/**
+ * ONE CALL WRITES BOTH RECORDS, because there are two and they answer
+ * different questions.
+ *
+ * The trail on the row answers "how did this one get here" and is read by
+ * somebody looking at that card. The account's Activity log answers "what has
+ * anybody been doing" and is read by an owner who is not looking at any card
+ * in particular. Writing only the first left the Activity log claiming to be
+ * the account's record while silently missing every mention and story anybody
+ * closed.
+ */
+const AUDIT_WORDS = {
+  assigned: 'Handed over a mention',
+  unassigned: 'Took a mention off somebody',
+  replied: 'Replied to a mention',
+  closed: 'Closed a mention',
+  reopened: 'Reopened a mention',
+};
+
+function remember(row, entry) {
+  (row.history ||= []).push({
+    at: new Date().toISOString(),
+    by: F.ME.enterprise.person.name,
+    ...entry,
+  });
+  const what = AUDIT_WORDS[entry.what];
+  if (!what) return;
+  recordAudit(what, row.handle || row.refId, {
+    /* A reply goes out under the business's name, not the person's. The
+     * others are internal bookkeeping and nobody outside sees them. */
+    asBrand: entry.what === 'replied',
+    detail: entry.to || entry.outcome || entry.reason || null,
+  });
+}
+
 function findInteraction(refId) {
   const ref = String(refId);
   if (ref.startsWith('stm-')) {
@@ -637,6 +772,21 @@ function replyHandles(row) {
   }
   return out;
 }
+
+
+/*
+ * EVERY ITEM GETS ITS TRAIL AT STARTUP, derived from the state the fixture
+ * declares. Doing it here rather than writing the arrays out by hand in
+ * eye.js means a fixture row and its history can never be edited out of step
+ * with each other — there is one place that decides what "closed by Jo Mara
+ * at 04:00" implies about the past.
+ */
+for (const row of [...state.storyMentions, ...state.mentions,
+  ...Object.values(state.postComments).flat()]) {
+  row.history = seedHistory(row);
+}
+/* Placed below CLOSED_STATES and seedHistory rather than beside `state`:
+ * both are `const`, so seeding up there ran inside their dead zone. */
 
 export const source = {
   kind: 'fixtures',
@@ -1512,10 +1662,15 @@ export const source = {
         counts: interactionCounts(inWindow, F.ME.enterprise.employeeRefId),
         liveCount: state.storyMentions.filter((m) => !m.expired).length,
         expiredCount: state.storyMentions.filter((m) => m.expired).length,
-        /* Hours a story survives on the platform. Config, not a literal in a
-         * sentence, because it is the same number the inbox window note and
-         * the service clock both read. */
-        windowHours: 24,
+        /*
+         * Hours a story survives on Instagram. The comment here used to claim
+         * this was config and "the same number the inbox window note and the
+         * service clock both read" — it was a literal, and the claim was the
+         * worse half: tying a story's lifetime to our DM window would be
+         * exactly the coupling the two-clocks rule exists to prevent. It is
+         * its own config value now, and deliberately not that one.
+         */
+        windowHours: CONFIG.story.lifetimeHours,
       });
     },
 
@@ -1625,7 +1780,18 @@ export const source = {
         commentRefId: commentRefId || null,
         body: text,
       };
+      /* The words are kept with the entry. "Alex replied" is a fact; what
+       * Alex actually said is the thing anybody reading this back wants. */
+      remember(row, { what: 'replied', target: chosen, body: text });
       return clone({ row, target: chosen });
+    },
+
+    /** Everything that has happened to one item, oldest first. */
+    async history(refId) {
+      await wait();
+      const { row } = findInteraction(refId);
+      if (!row) throw notFound('INTERACTION');
+      return clone({ items: [...(row.history || [])].sort((a, b) => new Date(a.at) - new Date(b.at)) });
     },
 
     /** Where a reply to this thing is allowed to go, and what to call it. */
@@ -1647,7 +1813,7 @@ export const source = {
      */
     async filters() {
       await wait();
-      return clone({ items: INTERACTION_FILTERS, outcomes: OUTCOME_LABEL });
+      return clone({ items: INTERACTION_FILTERS, groups: FILTER_GROUPS, outcomes: OUTCOME_LABEL });
     },
 
     /**
@@ -1664,6 +1830,7 @@ export const source = {
       if (!row) throw notFound('INTERACTION');
       if (employeeRefId === null) {
         row.assignedTo = null;
+        remember(row, { what: 'unassigned' });
         return clone(row);
       }
       const employee = state.employees.find((e) => e.refId === employeeRefId);
@@ -1676,6 +1843,7 @@ export const source = {
         );
       }
       row.assignedTo = { refId: employee.refId, name: employee.name };
+      remember(row, { what: 'assigned', to: employee.name });
       return clone(row);
     },
 
@@ -1698,6 +1866,7 @@ export const source = {
       row.handled = outcome;
       row.handledBy = F.ME.enterprise.person.name;
       row.handledAt = new Date().toISOString();
+      remember(row, { what: 'closed', outcome });
       return clone(row);
     },
 
@@ -1733,6 +1902,7 @@ export const source = {
       row.reopenedAt = new Date().toISOString();
       row.reopenedBy = F.ME.enterprise.person.name;
       row.reopenReason = text;
+      remember(row, { what: 'reopened', reason: text, outcome: row.closedAs ?? null });
       return clone(row);
     },
 

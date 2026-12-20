@@ -43,19 +43,22 @@ import {
 } from '/shared/ui.js';
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, threadMessage, readingBlock,
-  filterBar, handledChips, reopenNote, handleActions, composer,
+  filterBar, handledChips, reopenNote, handleActions, composer, summaryStrip, menuButton,
 } from '/shared/gallery.js';
-
-const KINDS = [
-  { key: null, label: 'Everything' },
-  { key: 'post', label: 'In their posts' },
-  { key: 'comment', label: 'In comments' },
-];
 
 page(
   { portal: 'enterprise', title: 'Mentions', subtitle: 'Where you were named, and by whom.' },
   async ({ host, me }) => {
-    const view = { kind: null, filters: [] };
+    /*
+     * ONE FILTER MODEL, NOT TWO. This screen carried a segmented control
+     * ("Everything / In their posts / In comments") above a row of chips:
+     * two shapes, two logics, two things to learn for one job — and the
+     * numbers obeyed one and ignored the other, so picking "In comments"
+     * recounted the chips and left the headline figures untouched. The kind
+     * is now two chips in the Where facet, beside the on-ours/on-theirs
+     * split that decides far more and could not be filtered on at all.
+     */
+    const view = { filters: [] };
     const [people, filterSet] = await Promise.all([
       data.team.employees({}), data.interactions.filters(),
     ]);
@@ -65,39 +68,36 @@ page(
      * everybody else on the account sees. */
     const canReply = me.permissions.includes('conversations.reply');
     const canHandle = canReply || canAssign;
-    const controls = el('div.row.listcontrols');
     const filters = el('div');
     const body = el('div');
-    mount(host, [controls, filters, body]);
-    drawControls();
+    mount(host, [filters, body]);
     await draw();
 
-    function drawControls() {
-      mount(controls, el('div.periods', KINDS.map(({ key, label }) => {
-        const node = el(`button${view.kind === key ? '.on' : ''}`, {
-          type: 'button', text: label, 'aria-pressed': view.kind === key ? 'true' : 'false',
-        });
-        node.onclick = () => { view.kind = key; drawControls(); void draw(); };
-        return node;
-      })));
-    }
-
     function drawFilters(counts) {
-      mount(filters, filterBar(filterSet.items, view.filters, counts, (next) => {
+      mount(filters, filterBar(filterSet.items, filterSet.groups, view.filters, counts, (next) => {
         view.filters = next;
         void draw();
-      }));
+      }, { only: 'mention' }));
     }
 
     async function draw() {
-      await loading(body, () => data.interactions.mentions({ kind: view.kind, filters: view.filters }), (result) => {
+      await loading(body, () => data.interactions.mentions({ filters: view.filters }), (result) => {
         drawFilters(result.counts);
         mount(body, [
-          el('div.heroes', [
-            hero(count(result.onOurs), 'under our own posts',
-              'Said where we are the host. Silence here is a choice somebody made.'),
-            hero(count(result.onTheirs), 'out on their posts',
-              'Being talked about, not talked to. Most of these want nothing from you.'),
+          /*
+           * THE SAME FOUR NUMBERS AS THE STORY PAGE, in the same slot, in one
+           * line. They are work — what is open, what nobody owns, what has
+           * been waiting half a day — not a taxonomy of where the tag landed.
+           * Where it landed is a chip now, which is a tool rather than a
+           * label. All four describe the whole list and not what the chips
+           * left on screen: a headline that agrees with the filter tells you
+           * nothing.
+           */
+          summaryStrip([
+            { value: result.counts.total, label: 'mentions' },
+            { value: result.counts.open, label: 'still open' },
+            { value: result.counts.unassigned, label: 'nobody has it', tone: 'warn' },
+            { value: result.counts.waiting12, label: 'waiting 12h+', tone: result.counts.waiting12 ? 'bad' : null },
           ]),
 
           card(
@@ -138,9 +138,21 @@ page(
 
     function tile(item) {
       return el('div.gtile', [
-        authorHead(item),
+        /*
+         * The time and the reach live in the head with the handle, the way
+         * the app puts them, instead of in a footer three blocks down. The
+         * card reads top to bottom as one thing said by one person.
+         */
+        authorHead(item, { at: item.at, likeCount: item.likeCount }),
+        /*
+         * ONE LABEL FOR WHERE IT HAPPENED, not two. The corner used to say
+         * "their post"/"a comment" while a badge in the footer said "on
+         * theirs"/"on our post" — the same fact, in two vocabularies, eight
+         * centimetres apart. The corner carries it; the footer no longer
+         * repeats it.
+         */
         mediaTile(item, {
-          label: item.kind === 'post' ? 'their post' : 'a comment',
+          label: `${item.kind === 'post' ? 'in a caption' : 'in a comment'} · ${item.ours ? 'our post' : 'theirs'}`,
           onclick: () => open(item.refId),
         }),
         /*
@@ -155,20 +167,28 @@ page(
          * this is what we made of it, and that order is the claim. */
         readingBlock(item, { compactLine: true }),
         el('div.gtile-state', handledChips(item, me.employeeRefId)),
-        cardFoot([
-          when(item.at),
-          item.ours ? badge('on our post', 'accent') : badge('on theirs', null),
-          item.likeCount ? el('span', `${count(item.likeCount)} likes`) : null,
-          item.conversationRefId
-            ? el('a.btn-link', { href: `/app/inbox.html?c=${item.conversationRefId}` }, 'Open the thread →')
-            : null,
-          item.permalink
-            ? el('a.btn-link', { href: item.permalink, target: '_blank', rel: 'noreferrer' }, 'See it on Instagram →')
-            : null,
-        ]),
+        /*
+         * ONE BUTTON AND ONE MENU. Four buttons in a wrapping row broke at a
+         * different word on every card, so the same control sat in four
+         * places across one grid. What somebody does forty times a day is on
+         * the card; everything rare, destructive or navigational is behind
+         * the menu, where it cannot be hit by accident either.
+         */
         cardActions([
-          button('Open', () => open(item.refId), 'quiet'),
-          ...handleActions(item, { people: people.items, canAssign, canHandle, after: draw }),
+          /* Quiet, not primary. Nine filled buttons down a grid is nine
+           * things shouting equally, and opening a card commits to nothing. */
+          button(canReply ? 'Open and reply' : 'Open', () => open(item.refId), 'quiet'),
+          menuButton(handleActions(item, {
+            people: people.items, canAssign, canHandle, after: draw,
+            links: [
+              item.conversationRefId
+                ? { label: 'Open the thread', href: `/app/inbox.html?c=${item.conversationRefId}` }
+                : null,
+              item.permalink
+                ? { label: 'See it on Instagram', href: item.permalink, external: true }
+                : null,
+            ],
+          })),
         ]),
       ].filter(Boolean));
     }
@@ -272,12 +292,5 @@ page(
       });
     }
 
-    function hero(value, unit, why) {
-      return el('div.hero.flat', [
-        el('span.hero-n', value),
-        el('span.hero-k', unit),
-        el('span.hero-why', why),
-      ]);
-    }
   },
 );

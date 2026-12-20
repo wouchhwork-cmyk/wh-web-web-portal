@@ -262,12 +262,20 @@ export function confirmDialog({ title, body, confirmText = 'Confirm', cancelText
   return new Promise((resolve) => {
     const lines = [].concat(body || []);
     const confirmButton = el(`button${tone ? '.' + tone : ''}`, { type: 'button', text: confirmText });
-    const cancelButton = el('button.quiet', { type: 'button', text: cancelText });
+    /*
+     * NO CANCEL BUTTON WHEN THERE IS NOTHING TO CANCEL. Passing an empty
+     * cancelText used to render a blank one — a button with no label, which
+     * is unreachable by anybody reading it out and a mystery to everybody
+     * else. A dialog that only reports something needs one way out, not two.
+     */
+    const cancelButton = cancelText
+      ? el('button.quiet', { type: 'button', text: cancelText })
+      : null;
 
     const dialog = el('dialog.modal', [
       el('h2', title),
       ...lines.map((line) => (line instanceof Node ? line : el('p', line))),
-      el('div.row.modal-actions', [confirmButton, cancelButton]),
+      el('div.row.modal-actions', [confirmButton, cancelButton].filter(Boolean)),
     ]);
 
     /*
@@ -289,7 +297,7 @@ export function confirmDialog({ title, body, confirmText = 'Confirm', cancelText
     };
 
     confirmButton.onclick = () => finish(true);
-    cancelButton.onclick = () => finish(false);
+    if (cancelButton) cancelButton.onclick = () => finish(false);
     /* Clicking the backdrop lands on the dialog element itself, never on its
      * children — so this is a backdrop click and not a stray one inside. */
     dialog.onclick = (event) => { if (event.target === dialog) finish(false); };
@@ -301,8 +309,8 @@ export function confirmDialog({ title, body, confirmText = 'Confirm', cancelText
     document.body.append(dialog);
     dialog.showModal();
     /* The safe button, not the dangerous one, holds the focus a stray Enter
-     * would land on. */
-    cancelButton.focus();
+     * would land on. With no cancel there is nothing dangerous to land on. */
+    (cancelButton || confirmButton).focus();
   });
 }
 

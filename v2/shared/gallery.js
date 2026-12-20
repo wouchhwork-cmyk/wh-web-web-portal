@@ -97,18 +97,32 @@ export function mediaTile(item, { label: caption = null, onclick = null } = {}) 
  * mislaid it. The honest rendering of "we were never given this" is a card
  * that does not have the line.
  */
-export function authorHead(item) {
+export function authorHead(item, { at = null, likeCount = null } = {}) {
   const initials = (item.handle || '?').replace('@', '').slice(0, 2).toUpperCase();
+  /*
+   * ONE META LINE, the way the app writes it: who, then how big, then when.
+   * These used to be spread between the head and a footer three blocks down,
+   * which made the card read as two unrelated halves.
+   *
+   * BUILT AS NODES, NOT JOINED AS STRINGS. `time()` returns an element — it
+   * carries the exact timestamp as a tooltip over the rounded "2h ago" — so
+   * putting it through `.join(' · ')` printed "[object HTMLSpanElement]" on
+   * every card in the grid. Interleaved instead, which keeps the tooltip.
+   */
+  const parts = [
+    item.displayName && item.displayName !== item.handle ? item.displayName : null,
+    item.followerCount ? `${compact(item.followerCount)} followers` : null,
+    likeCount ? `${compact(likeCount)} likes` : null,
+    at ? time(at) : null,
+  ].filter(Boolean);
+
+  const meta = parts.flatMap((part, i) => (i ? [' · ', part] : [part]));
+
   return el('div.gtile-head', [
     el('span.gtile-av', { style: `background:${wash(item.handle || item.refId)}` }, initials),
     el('span.gtile-who', [
       el('strong', item.handle || 'somebody'),
-      item.displayName && item.displayName !== item.handle
-        ? el('span.hint', item.displayName)
-        : null,
-      item.followerCount
-        ? el('span.hint', `${compact(item.followerCount)} followers`)
-        : null,
+      parts.length ? el('span.hint', meta) : null,
     ].filter(Boolean)),
     item.mood && MOOD_TONE[item.mood] ? badge(item.mood, MOOD_TONE[item.mood]) : null,
   ].filter(Boolean));
@@ -265,7 +279,7 @@ export function threadMessage(message, { story = null } = {}) {
     story
       ? el('div.msg-story', [
           el('span.msg-story-label', 'mentioned you in a story'),
-          mediaTile(story, { label: story.expired ? 'our copy' : null }),
+          mediaTile(story, { label: story.expired ? 'gone from Instagram' : null }),
         ])
       : null,
     message.withheld
@@ -297,27 +311,24 @@ export function threadMessage(message, { story = null } = {}) {
  * as it fills. "Clear" appears only once something is on, because a control
  * that undoes nothing is noise.
  */
-export function filterBar(options, active, counts, onChange) {
+export function filterBar(options, groups, active, counts, onChange, { only = null } = {}) {
   const on = new Set(active);
-  const groups = [];
-  for (const option of options) {
-    const last = groups[groups.length - 1];
-    if (last && last.key === option.group) last.items.push(option);
-    else groups.push({ key: option.group, items: [option] });
-  }
+  const shown = options.filter((o) => !o.only || o.only === only);
 
-  const row = el('div.filterbar', groups.map((group, index) => el('div.filtergroup', [
-    index ? el('span.filtersep') : null,
-    ...group.items.map((option) => {
+  const facets = groups
+    .map((g) => ({ ...g, items: shown.filter((o) => o.group === g.key) }))
+    .filter((g) => g.items.length);
+
+  const row = el('div.facets', facets.map((facet) => el('div.facet', [
+    el('span.facet-name', facet.label),
+    el('div.facet-chips', facet.items.map((option) => {
       const n = counts?.[option.key];
       /*
-       * A CHIP THAT WOULD SHOW NOTHING IS DISABLED, NOT HIDDEN. Hiding it
-       * makes the row jump about between loads and leaves somebody hunting
-       * for a filter that was there a minute ago; leaving it live sends them
-       * into an empty list to find out what they could have read off the
-       * chip. Shown, greyed, with its nought still on it, answers the
-       * question without the trip. One already pressed stays live, or there
-       * would be no way back off it.
+       * A chip that would show nothing is disabled, not hidden. Hiding makes
+       * the row jump about between loads and leaves somebody hunting for a
+       * filter that was there a minute ago; leaving it live sends them into
+       * an empty list to find out what the chip could have told them. One
+       * already pressed stays live, or there is no way back off it.
        */
       const empty = n === 0 && !on.has(option.key);
       const node = el(`button.filterchip${on.has(option.key) ? '.on' : ''}${empty ? '.empty' : ''}`, {
@@ -333,15 +344,156 @@ export function filterBar(options, active, counts, onChange) {
         onChange([...on]);
       };
       return node;
-    }),
-  ].filter(Boolean))));
+    })),
+  ])));
 
+  /*
+   * THE SENTENCE THE CHIPS ADD UP TO, written out.
+   *
+   * Faceted filters are the right model and they are not self-evident: two
+   * chips in one facet widen the list and two across facets narrow it, and
+   * nothing about a row of pills says so. Rather than explain the rule in a
+   * help note nobody reads, the bar says what the current selection means in
+   * words — "Complaints or Praise, that nobody has" — so the behaviour is
+   * learned from watching it, once, by anybody who presses a second chip.
+   */
   if (on.size) {
-    const clear = el('button.filterclear', { type: 'button', text: `Clear ${on.size}` });
+    const phrase = facets
+      .map((f) => f.items.filter((o) => on.has(o.key)).map((o) => o.label.toLowerCase()))
+      .filter((names) => names.length)
+      .map((names) => names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' or ' + names.slice(-1))
+      .join(', and ');
+    const clear = el('button.filterclear', { type: 'button', text: 'Clear' });
     clear.onclick = () => onChange([]);
-    row.append(clear);
+    row.append(el('div.facet-says', [
+      el('span.hint', `Showing: ${phrase}`),
+      clear,
+    ]));
   }
   return row;
+}
+
+/**
+ * THE NUMBERS, IN ONE LINE INSTEAD OF FOUR TILES.
+ *
+ * Both of these screens opened on a row of hero tiles — big numerals, a
+ * label, a sentence of explanation each — which pushed the actual work below
+ * the fold on a laptop. Worse, the two pages used the slot for different
+ * kinds of thing: the story page put work there (open, nobody has it) and
+ * the mentions page put taxonomy there (on ours, on theirs), so two sibling
+ * screens answered different questions in the same position.
+ *
+ * One strip, the same four numbers, both pages. It is a summary, not a
+ * control — pressing a number would duplicate the chip directly below it.
+ */
+export function summaryStrip(parts) {
+  const kept = parts.filter((p) => p && p.value !== null && p.value !== undefined);
+  return el('div.summary', kept.map((part) => el(`div.summary-cell${part.tone ? '.' + part.tone : ''}`, [
+    el('strong', String(part.value)),
+    el('span', part.label),
+  ])));
+}
+
+/**
+ * THE OVERFLOW MENU.
+ *
+ * The card grew to four buttons in a wrapping row — Open, Assign…, Close,
+ * Reopen… — which wrapped at a different place on every card depending on
+ * how long the names were, so the same control sat in four positions across
+ * one grid and the eye had to find it again each time.
+ *
+ * One primary button and one menu. Everything rare, destructive or
+ * navigational goes in the menu; what somebody does forty times a day stays
+ * on the card.
+ */
+export function menuButton(items) {
+  const kept = items.filter(Boolean);
+  if (!kept.length) return null;
+
+  const list = el('div.menu-list', { role: 'menu' });
+  const node = el('div.menu', [
+    el('button.menu-open', { type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', text: '\u22EF', title: 'More' }),
+    list,
+  ]);
+  const toggle = node.firstChild;
+
+  const close = () => {
+    node.classList.remove('open');
+    toggle.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('click', away, true);
+    document.removeEventListener('keydown', esc, true);
+  };
+  const away = (event) => { if (!node.contains(event.target)) close(); };
+  const esc = (event) => { if (event.key === 'Escape') { close(); toggle.focus(); } };
+
+  mount(list, kept.map((item) => {
+    if (item.href) {
+      return el('a.menu-item', { href: item.href, target: item.external ? '_blank' : null,
+        rel: item.external ? 'noreferrer' : null, role: 'menuitem' }, item.label);
+    }
+    const row = el(`button.menu-item${item.tone ? '.' + item.tone : ''}`, { type: 'button', role: 'menuitem', text: item.label });
+    row.onclick = () => { close(); void item.onclick(); };
+    return row;
+  }));
+
+  toggle.onclick = (event) => {
+    event.stopPropagation();
+    const opening = !node.classList.contains('open');
+    if (!opening) return close();
+    node.classList.add('open');
+    toggle.setAttribute('aria-expanded', 'true');
+    document.addEventListener('click', away, true);
+    document.addEventListener('keydown', esc, true);
+  };
+  return node;
+}
+
+/**
+ * THE TRAIL. What happened to this one, oldest first.
+ *
+ * A card can say "closed by Jo Mara" and that answers what it is now. It
+ * never answers how it got here — who had it before, whether anybody
+ * actually replied, what it was closed as the first time, and what brought it
+ * back. That is the question somebody asks at precisely the moment they
+ * disagree with the state, which is the moment the product has to be able to
+ * show its working.
+ *
+ * WHAT WAS SAID IS PART OF THE RECORD. "Alex replied" is bookkeeping; the
+ * words Alex sent are the thing anybody reading this back actually wants.
+ */
+const TRAIL_WORDS = {
+  arrived: 'Arrived',
+  assigned: 'Given to',
+  unassigned: 'Taken off everybody',
+  replied: 'Replied',
+  closed: 'Closed',
+  reopened: 'Reopened',
+};
+
+const TRAIL_TONE = { closed: 'good', reopened: 'warn', replied: 'accent' };
+
+export function historyTrail(items) {
+  if (!items?.length) return note('info', 'Nothing has happened to this one yet.');
+  return el('ol.trail', items.map((entry) => {
+    const outcome = entry.outcome
+      ? ({ done: 'dealt with', no_action: 'nothing needed', not_valid: 'not valid' })[entry.outcome]
+      : null;
+    return el('li.trail-row', [
+      el(`span.trail-dot${TRAIL_TONE[entry.what] ? '.' + TRAIL_TONE[entry.what] : ''}`),
+      el('div.trail-body', [
+        el('div.trail-head', [
+          el('strong', TRAIL_WORDS[entry.what] || entry.what),
+          entry.to ? el('span', entry.to) : null,
+          outcome ? el('span.hint', `· ${outcome}`) : null,
+          /* Who did it, except for "arrived", which nobody here did. */
+          entry.by ? el('span.hint', `· ${entry.by}`) : null,
+          el('span.hint', `· ${time(entry.at)}`),
+        ].filter(Boolean)),
+        entry.reason ? el('p.trail-said', entry.reason) : null,
+        entry.body ? el('p.trail-said', `“${entry.body}”`) : null,
+      ].filter(Boolean)),
+    ]);
+  }));
 }
 
 /**
@@ -484,11 +636,36 @@ export function peoplePicker(people, currentRefId) {
   return node;
 }
 
-export function handleActions(item, { people, canAssign, canHandle = true, after }) {
+/** A menu entry, in the shape menuButton wants. */
+const menuAction = (label, onclick, tone = null) => ({ label, onclick, tone });
+
+export function handleActions(item, { people, canAssign, canHandle = true, after, links = [] }) {
   const actions = [];
 
+  /*
+   * HISTORY IS ALWAYS OFFERED, to everybody, including a reader who may not
+   * change anything. Seeing how a decision was reached is not a write, and
+   * the person most likely to need it is the one who was not there when it
+   * was made.
+   */
+  actions.push({
+    label: 'History',
+    onclick: async () => {
+      const trail = await data.interactions.history(item.refId);
+      await confirmDialog({
+        title: 'What happened to this',
+        body: [historyTrail(trail.items)],
+        confirmText: 'Close',
+        cancelText: '',
+        tone: '',
+      });
+    },
+  });
+
+  for (const link of links) if (link) actions.push(link);
+
   if (canAssign) {
-    actions.push(button(item.assignedTo ? 'Hand to…' : 'Assign…', async () => {
+    actions.push(menuAction(item.assignedTo ? 'Hand to…' : 'Assign…', async () => {
       if (!people.some((p) => p.status === 'active')) {
         toast('Nobody on this account can be handed work right now.', 'warn');
         return;
@@ -511,7 +688,7 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
       } catch (error) {
         toast(error.message, 'bad');
       }
-    }, 'quiet'));
+    }));
   }
 
   /*
@@ -523,7 +700,7 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
   if (!canHandle) return actions;
 
   if (CLOSED.includes(item.handled)) {
-    actions.push(button('Reopen…', async () => {
+    actions.push(menuAction('Reopen…', async () => {
       const why = el('textarea.reopenwhy', {
         rows: '3', maxlength: '280',
         placeholder: 'What did closing it not settle?',
@@ -545,9 +722,9 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
       } catch (error) {
         toast(error.message, 'bad');
       }
-    }, 'quiet'));
+    }));
   } else {
-    actions.push(button('Close', async () => {
+    actions.push(menuAction('Close', async () => {
       /*
        * HOW IT ENDED IS ASKED, NOT ASSUMED.
        *
@@ -604,7 +781,7 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
       } catch (error) {
         toast(error.message, 'bad');
       }
-    }, 'quiet'));
+    }));
   }
 
   return actions;

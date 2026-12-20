@@ -57,6 +57,21 @@ export const CONFIG = {
   replyWindow: { dmHours: 24, humanAgentHours: 168, privateReplyDays: 7, closingSoonHours: 6 },
 
   /*
+   * HOW LONG A STORY LIVES, which is a third clock and must stay one.
+   *
+   * It is 24 hours, the same number as `replyWindow.dmHours`, and the two
+   * have nothing to do with each other. The reply window is a limit on this
+   * product; a story's lifetime is Instagram deleting a thing for everybody,
+   * the account that posted it included — which makes it the customer's fact
+   * and fair to lead a screen with.
+   *
+   * DO NOT BIND THIS TO `replyWindow`. They coincide today. If Meta moved the
+   * DM window to 48 hours, every story page would quietly start claiming
+   * stories last two days.
+   */
+  story: { lifetimeHours: 24 },
+
+  /*
    * WHAT THE CUSTOMER EXPECTS, which is the clock the product actually runs
    * on. Independent of any platform: somebody who messaged two days ago has
    * waited two days whatever the API allows.

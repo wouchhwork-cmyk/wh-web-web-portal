@@ -329,7 +329,14 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .gtile-badge { position: absolute; right: 8px; top: 8px; background: var(--surface); color: var(--ink-soft); border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 600; }
 .gtile-cap { margin: 0; padding: 10px 12px 0; font-size: 13px; color: var(--ink-soft); }
-.gtile-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; margin-top: auto; font-size: 12px; color: var(--ink-faint); }
+/* WHICHEVER BLOCK IS LAST TAKES THE SLACK, and only one of them does. The
+   `margin-top: auto` lived on the footer, so once the mention card dropped
+   its footer for an action row nothing pushed the buttons down and every
+   card carried a band of empty space beneath them. Two autos in one flex
+   column is the other failure — the slack splits and opens a gap between
+   the two blocks. */
+.gtile-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; font-size: 12px; color: var(--ink-faint); }
+.gtile-foot:last-child { margin-top: auto; }
 
 /* What the model made of a card. Set apart from the customer's own words by
    a rule and a quieter ink, so the two are never read as one voice — the
@@ -345,23 +352,76 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .reading-none { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .postmeta .reading { margin-left: 0; margin-right: 0; }
 
-/* The chip row above a grid. Wraps rather than scrolls: a chip off the right
-   edge is a filter nobody knows exists. */
-.filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-  margin: 0 0 var(--gap); }
-.filtergroup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.filtersep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+/* The faceted filter bar. Each facet is a labelled group whose chips are
+   alternatives; across facets they narrow. The bar writes out the sentence
+   the selection adds up to, because nothing about a row of pills says which
+   of those two things a second press will do — see gallery.js. */
+.facets { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 18px;
+  padding: 12px 14px; margin: 0 0 var(--gap); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); }
+.facet { display: flex; flex-direction: column; gap: 6px; }
+.facet-name { font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink-faint); }
+.facet-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.facet-says { flex-basis: 100%; display: flex; align-items: center; gap: 10px;
+  padding-top: 10px; margin-top: 4px; border-top: 1px solid var(--line); }
 .filterchip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
   font-size: 12px; line-height: 1; border: 1px solid var(--line); border-radius: 999px;
   background: var(--surface); color: var(--ink-soft); cursor: pointer; }
 .filterchip:hover { border-color: var(--ink-faint); color: var(--ink); }
 .filterchip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .filtern { font-variant-numeric: tabular-nums; opacity: .75; }
+.filterchip.on .filtern { opacity: .9; }
 .filterchip.empty { opacity: .45; cursor: default; }
 .filterchip.empty:hover { border-color: var(--line); color: var(--ink-soft); }
-.filterchip.on .filtern { opacity: .9; }
-.filterclear { margin-left: 4px; padding: 5px 10px; font-size: 12px; line-height: 1;
-  border: 0; background: none; color: var(--accent); cursor: pointer; text-decoration: underline; }
+.filterclear { padding: 4px 10px; font-size: 12px; line-height: 1; border: 0;
+  background: none; color: var(--accent); cursor: pointer; text-decoration: underline; }
+
+/* The four numbers, in one line rather than four tiles that push the work
+   below the fold. */
+.summary { display: flex; flex-wrap: wrap; gap: 0; margin: 0 0 var(--gap);
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  overflow: hidden; }
+.summary-cell { flex: 1 1 140px; display: flex; align-items: baseline; gap: 8px;
+  padding: 12px 16px; border-right: 1px solid var(--line); }
+.summary-cell:last-child { border-right: 0; }
+.summary-cell strong { font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
+.summary-cell span { font-size: 12px; color: var(--ink-faint); }
+.summary-cell.warn strong { color: var(--warn); }
+.summary-cell.bad strong { color: var(--bad); }
+
+/* One primary button and one menu. */
+.menu { position: relative; display: inline-block; }
+.menu-open { padding: 6px 10px; font-size: 14px; line-height: 1; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+.menu-open:hover { border-color: var(--ink-faint); color: var(--ink); }
+.menu-list { display: none; position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 30;
+  min-width: 190px; padding: 4px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+.menu.open .menu-list { display: block; }
+.menu-item { display: block; width: 100%; padding: 7px 10px; font: inherit; font-size: 13px;
+  text-align: left; text-decoration: none; color: var(--ink); background: none; border: 0;
+  border-radius: 5px; cursor: pointer; }
+.menu-item:hover { background: var(--bg); }
+.menu-item.danger { color: var(--bad); }
+
+/* The trail. One column of what happened, oldest first. */
+.trail { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; }
+.trail-row { display: flex; gap: 10px; padding: 0 0 14px; position: relative; }
+.trail-row::before { content: ''; position: absolute; left: 4px; top: 14px; bottom: 0;
+  width: 1px; background: var(--line); }
+.trail-row:last-child { padding-bottom: 0; }
+.trail-row:last-child::before { display: none; }
+.trail-dot { flex: none; width: 9px; height: 9px; margin-top: 5px; border-radius: 50%;
+  background: var(--ink-faint); }
+.trail-dot.good { background: var(--good); }
+.trail-dot.warn { background: var(--warn); }
+.trail-dot.accent { background: var(--accent); }
+.trail-body { min-width: 0; }
+.trail-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 13px; }
+.trail-head .hint { font-size: 11px; }
+.trail-said { margin: 4px 0 0; padding: 6px 9px; font-size: 12px; line-height: 1.5;
+  color: var(--ink-soft); background: var(--bg); border-radius: 6px; }
 
 /* Counts under a post, or over all of them. */
 .tallies { display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 12px 0; font-size: 12px;
@@ -378,7 +438,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Two `margin-top:auto` boxes in one flex column split the slack between
    them and leave a gap. The footer keeps the auto; the action row sits
    directly under it. */
-.gtile-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px 12px;
+.gtile-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  margin-top: auto; padding: 10px 12px 12px;
   border-top: 1px solid var(--line); }
 .gtile-foot:has(+ .gtile-acts) { padding-bottom: 8px; }
 .gtile-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
@@ -409,7 +470,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* The controls over an opened post's comments. */
 .postcontrols { padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .postcontrols .tallies { padding-left: 0; padding-right: 0; }
-.postcontrols .filterbar { margin: 10px 0 8px; }
+.postcontrols .facets { margin: 10px 0 8px; padding: 10px 12px; }
 .reopenwhy { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
   font: inherit; font-size: 13px; resize: vertical; }
 .comments li.mine { background: var(--accent-soft); }

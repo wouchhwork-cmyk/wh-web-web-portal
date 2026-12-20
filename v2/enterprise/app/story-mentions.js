@@ -31,11 +31,11 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, count, loading, badge, note, hours, button, toast,
+  el, mount, card, loading, badge, note, hours, button, toast,
 } from '/shared/ui.js';
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, threadMessage, readingBlock,
-  filterBar, handledChips, reopenNote, handleActions, composer,
+  filterBar, handledChips, reopenNote, handleActions, composer, summaryStrip, menuButton,
 } from '/shared/gallery.js';
 
 page(
@@ -57,10 +57,10 @@ page(
     await draw();
 
     function drawFilters(counts) {
-      mount(filters, filterBar(filterSet.items, view.filters, counts, (next) => {
+      mount(filters, filterBar(filterSet.items, filterSet.groups, view.filters, counts, (next) => {
         view.filters = next;
         void draw();
-      }));
+      }, { only: 'story' }));
     }
 
     async function draw() {
@@ -77,20 +77,25 @@ page(
              * whatever was just filtered — a headline that agrees with the
              * filter is a headline that tells you nothing.
              */
-            el('div.heroes', [
-              hero(count(result.liveCount), 'up right now',
-                `A story lives ${hours(result.windowHours)}. These are the ones still on somebody's profile.`),
-              hero(count(result.counts.open), 'still open',
-                'Nobody has finished with these, whether or not the story itself has gone.'),
-              hero(count(result.counts.unassigned), 'nobody has it',
-                'Open, and not on anybody in particular. This is the number that turns into a complaint.'),
-              hero(count(result.expiredCount), 'gone from Instagram',
-                'Expired there, and still here. Nobody else can see these any more — you can.'),
+            summaryStrip([
+              { value: result.counts.total, label: 'story mentions' },
+              { value: result.counts.open, label: 'still open' },
+              { value: result.counts.unassigned, label: 'nobody has it', tone: 'warn' },
+              { value: result.counts.waiting12, label: 'waiting 12h+', tone: result.counts.waiting12 ? 'bad' : null },
             ]),
 
             card(
-              'The last day',
-              'Newest first. Everything here was posted by somebody else, about you.',
+              /*
+               * NOT "THE LAST DAY". It said that, and then listed stories
+               * twenty-seven and thirty-two hours old — the expired ones we
+               * keep after Instagram has dropped them, which is the whole
+               * point of the screen and the one thing the title denied. A
+               * heading that is wrong about the rows underneath it is worse
+               * than no heading.
+               */
+              'Everywhere you were tagged',
+              `A story lives ${hours(result.windowHours)} on Instagram. The ones past that are gone `
+              + 'for everybody else and still here — filter by Where to see only one or the other.',
               result.items.length
                 ? el('div.grid-gallery', result.items.map(tile))
                 : note('info', view.filters.length
@@ -105,28 +110,35 @@ page(
     function tile(item) {
       const left = item.expired ? null : msLeft(item.expiresAt);
       return el(`div.gtile${item.expired ? '.gone' : ''}`, [
-        authorHead(item),
+        authorHead(item, { at: item.at }),
+        /* The corner carries the story's own clock: how long is left, or that
+         * it has run out and this is the copy nobody else still has. */
         mediaTile(item, {
-          label: item.expired ? 'our copy' : left,
+          /* `msLeft` already ends in "left" — adding it again read "23h left left". */
+          label: item.expired ? 'gone from Instagram' : left,
           onclick: () => open(item.refId),
         }),
         item.caption ? el('p.gtile-cap', `“${item.caption}”`) : null,
         readingBlock(item, { compactLine: true }),
         el('div.gtile-state', handledChips(item, me.employeeRefId)),
-        cardFoot([
-          when(item.at),
-          /*
-           * EXPIRED IS NOT A FAILURE STATE AND IS NOT TONED LIKE ONE. "Gone
-           * from Instagram" is the product working: the account cannot see
-           * this any more and we can.
-           */
-          item.expired ? badge('gone from Instagram · we kept it', 'info') : null,
-          /* `handledChips` above already says this; it was printed twice. */
-          item.actuallyVideo ? el('span.hint', 'video') : null,
-        ]),
+        /*
+         * EXPIRED IS NOT A FAILURE STATE AND IS NOT TONED LIKE ONE. "Gone
+         * from Instagram" is the product working: the account cannot see this
+         * any more and we can. It sits on the media corner, where a live
+         * story carries its countdown, so the two read as one clock rather
+         * than as a badge appearing from nowhere halfway down the card.
+         */
+        item.actuallyVideo ? cardFoot([el('span.hint', 'video')]) : null,
         cardActions([
-          button('Open', () => open(item.refId), 'quiet'),
-          ...handleActions(item, { people: people.items, canAssign, canHandle, after: draw }),
+          /* Quiet, not primary. Nine filled buttons down a grid is nine
+           * things shouting equally, and opening a card commits to nothing. */
+          button(canReply ? 'Open and reply' : 'Open', () => open(item.refId), 'quiet'),
+          menuButton(handleActions(item, {
+            people: people.items, canAssign, canHandle, after: draw,
+            links: item.conversationRefId
+              ? [{ label: 'Open the thread', href: `/app/inbox.html?c=${item.conversationRefId}` }]
+              : [],
+          })),
         ]),
       ].filter(Boolean));
     }
@@ -159,7 +171,9 @@ page(
            * for a feed post and crops to 4:3, which is the wrong shape for
            * the one kind of media that is never that shape. */
           el('div.postleft.tall', [
-            mediaTile(story, { label: story.expired ? 'our copy' : msLeft(story.expiresAt) }),
+            /* The same words as the grid corner, so opening a card does not
+             * rename the state somebody just read. */
+            mediaTile(story, { label: story.expired ? 'gone from Instagram' : msLeft(story.expiresAt) }),
             el('div.postmeta', [
               authorHead(story),
               el('p', story.caption ? `“${story.caption}”` : el('span.hint', 'No text on the story.')),
@@ -244,12 +258,5 @@ page(
       return `${hours(minutes / 60)} left`;
     }
 
-    function hero(value, unit, why) {
-      return el('div.hero.flat', [
-        el('span.hero-n', value),
-        el('span.hero-k', unit),
-        el('span.hero-why', why),
-      ]);
-    }
   },
 );
