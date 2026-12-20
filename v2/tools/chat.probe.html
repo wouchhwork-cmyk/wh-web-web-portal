@@ -1,0 +1,73 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe:chat</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<120;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const vis=(n)=>{const r=n.getBoundingClientRect(); return r.width>1&&r.height>1;};
+const mid=(n)=>{const r=n.getBoundingClientRect(); return r.left+r.width/2;};
+
+// a two-sided thread
+await go('/app/inbox.html?lane=all&c=cnv-0102','.chat-line');
+say(!!D().querySelector('.chatpane'),'the thread pane is a chat screen');
+const ins=[...D().querySelectorAll('.chat-line.in')], outs=[...D().querySelectorAll('.chat-line.out')];
+say(ins.length>0 && outs.length>0,'with both sides present', ins.length+' theirs / '+outs.length+' ours');
+const pane=D().querySelector('.chatbody').getBoundingClientRect();
+say(ins.every(n=>mid(n.querySelector('.chat-bubble'))<pane.left+pane.width/2),'theirs sit on the left');
+say(outs.every(n=>mid(n.querySelector('.chat-bubble'))>pane.left+pane.width/2),'ours sit on the right');
+const inBg=getComputedStyle(ins[0].querySelector('.chat-bubble')).backgroundColor;
+const outBg=getComputedStyle(outs[0].querySelector('.chat-bubble')).backgroundColor;
+say(inBg!==outBg,'and the two sides are not the same colour', inBg+' vs '+outBg);
+
+// the avatar belongs to the message, not to the timestamp
+const face=D().querySelector('.chat-line.in .chat-face .avatar');
+say(!!face && vis(face),'the inbound avatar renders');
+const bub=D().querySelector('.chat-line.in .chat-bubble');
+const fr=face.getBoundingClientRect(), br=bub.getBoundingClientRect();
+say(Math.abs(fr.bottom-br.bottom)<10,'bottom-aligned with the bubble, not pushed down by the timestamp',
+  Math.round(Math.abs(fr.bottom-br.bottom))+'px apart');
+
+// day separators
+say(D().querySelectorAll('.chat-day').length>=2,'days are separated',
+  [...D().querySelectorAll('.chat-day')].map(n=>n.textContent).join(' / '));
+
+// one timestamp per turn, not per message
+say(D().querySelectorAll('.chat-meta').length<=D().querySelectorAll('.chat-line').length,
+  'at most one timestamp per turn');
+
+// the composer
+const box=D().querySelector('.chatbox textarea'), send=D().querySelector('.chatsend');
+say(!!box && !!send,'the composer is a pill with Send inside it');
+say(send.disabled,'Send is dead until something is typed');
+box.value='Chasing the courier now.'; box.dispatchEvent(new f.contentWindow.Event('input'));
+await sleep(100);
+say(!send.disabled,'and wakes up when it is');
+const before=D().querySelectorAll('.chat-line.out').length;
+box.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelectorAll('.chat-line.out').length>before) break;}
+say(D().querySelectorAll('.chat-line.out').length>before,'Enter sends');
+say(!!D().querySelector('.chat-line.out:last-of-type'),'and the reply lands on our side');
+
+// nothing about the thread is drawn inside the conversation
+say(!D().querySelector('.chatbody .note'),'warnings sit above the thread, never between two bubbles');
+
+// a story mention opens the same screen
+await go('/app/story-mentions.html','.gtile');
+D().querySelector('.gtile button').click();
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postwrap .chat-line')) break;}
+say(!!D().querySelector('.postwrap .chat-line'),'a story mention opens the same chat screen');
+say(!!D().querySelector('.chat-story'),'with the story inside the message it arrived in');
+
+out.textContent += (window.__f ? 'RESULT: FAIL ('+window.__f+')' : 'RESULT: PASS') + '\n';
+}catch(e){out.textContent+='THREW '+(e&&e.message||e)+'\n'}
+</script>

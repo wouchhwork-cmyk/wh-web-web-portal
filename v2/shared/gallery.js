@@ -25,7 +25,7 @@
  * real image, which is the point. A prototype that fakes customer photographs
  * is a prototype somebody screenshots into a deck.
  */
-import { el, mount, time, badge, compact, note, button, toast, confirmDialog } from './ui.js';
+import { el, mount, time, badge, compact, note, button, toast, confirmDialog, avatar } from './ui.js';
 import { data } from './data/index.js';
 
 const MOOD_TONE = { happy: 'good', unhappy: 'bad', neutral: null, unclear: null };
@@ -394,36 +394,141 @@ export function detailHead(text, close) {
   ]);
 }
 
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   THE DM THREAD — drawn the way every messaging app draws one.
+   ══════════════════════════════════════════════════════════════════════════ */
+
 /**
- * A message in a DM thread, rendered as the platform renders it.
+ * A DM thread as a chat screen, because that is what it is.
  *
- * THE STORY CARD IS NOT DECORATION. Instagram shows a story mention inside
- * the DM as a thumbnail with "mentioned you in your story" above it, and a
- * person reconciling this screen against their phone is looking for exactly
- * that shape. Printing it as a line of text saying "[story mention]" makes
- * them do the matching in their head, which is the thing these screens exist
- * to stop.
+ * WHY IT LOOKS LIKE INSTAGRAM. The same argument as the comment section, and
+ * it applies harder here: a direct message thread is the single most
+ * universally known interface in the product. Everybody who will ever open
+ * this screen has read thousands of them. Every departure from that shape —
+ * a stacked list of grey boxes each captioned with the sender's name and a
+ * timestamp — is a thing to learn in exchange for nothing, and worse, it
+ * breaks the one reading that comes for free: WHO SAID WHICH. In a chat you
+ * know by the side it is on, before you read a word. The old pane put both
+ * sides on the left with a name above each, so you had to read the name.
+ *
+ * WHAT THE SHAPE CARRIES, each copied because it does a job:
+ *
+ *   SIDES. Theirs left, ours right. The only thing that has to be instant.
+ *
+ *   GROUPS. Consecutive messages from one side are one block with one
+ *   timestamp under it, square-cornered where they meet. Four bubbles each
+ *   with its own name and time is four interruptions for one turn.
+ *
+ *   DAYS. A centred separator where the date changes. "Two days ago" is the
+ *   most important fact in an unanswered thread and a row of relative
+ *   timestamps hides it.
+ *
+ *   THE AVATAR, once per inbound group, as the app does.
+ *
+ * WHAT IS OURS AND STAYS: delivery status on our own messages, withheld
+ * bodies behind the consent click, and the story card — Instagram shows a
+ * story mention inside the DM as a thumbnail, so the person reconciling this
+ * screen against their phone is looking for exactly that.
  */
-export function threadMessage(message, { story = null } = {}) {
-  const outbound = message.direction === 'outbound';
-  return el(`div.msg${outbound ? '.out' : ''}`, [
-    el('div.msg-head', [
-      el('strong', message.authorName || (outbound ? 'Your team' : 'Them')),
-      time(message.sentAt),
-      message.deliveryStatus ? badge(message.deliveryStatus) : null,
-    ].filter(Boolean)),
-    story
-      ? el('div.msg-story', [
-          el('span.msg-story-label', 'mentioned you in a story'),
-          mediaTile(story, { label: story.expired ? 'gone from Instagram' : null }),
-        ])
-      : null,
-    message.withheld
-      ? el('p.msg-body', el('span.hint', `Held back \u2014 ${message.withheld}.`))
-      : (message.body ? el('p.msg-body', message.body) : null),
-  ].filter(Boolean));
+export function chatThread(messages, { who = null, storyFor = null, onWithheld = null } = {}) {
+  const rows = [];
+  let lastDay = null;
+  let lastSide = null;
+
+  (messages || []).forEach((m, i) => {
+    const outbound = m.direction === 'outbound';
+    const day = new Date(m.sentAt).toDateString();
+    if (day !== lastDay) {
+      rows.push(el('div.chat-day', el('span', dayWord(m.sentAt))));
+      lastDay = day;
+      lastSide = null;
+    }
+    /* A group ends when the side changes, and that is all — a gap in time
+     * inside one person's turn is still one turn. */
+    const starts = lastSide !== (outbound ? 'out' : 'in');
+    const next = (messages || [])[i + 1];
+    const ends = !next
+      || (next.direction === 'outbound') !== outbound
+      || new Date(next.sentAt).toDateString() !== day;
+    lastSide = outbound ? 'out' : 'in';
+
+    const story = storyFor ? storyFor(m) : null;
+    const body = m.withheld
+      ? withheldBubble(m, onWithheld)
+      : (m.body ? el('p.chat-text', m.body) : null);
+
+    rows.push(el(`div.chat-line${outbound ? '.out' : '.in'}${starts ? '.starts' : ''}${ends ? '.ends' : ''}`, [
+      /*
+       * THE AVATAR IS BOTTOM-ALIGNED WITH THE BUBBLE, not with the group.
+       * It lives in a row holding only the face and the bubbles, so the
+       * timestamp underneath cannot push it down — which it did, leaving the
+       * picture floating beside "55m ago" instead of beside the message.
+       * It sits in the gutter on every inbound line so the bubbles keep one
+       * left edge, and is drawn only on the first of a group, as the app does.
+       */
+      el('div.chat-row', [
+        outbound ? null : el('span.chat-face', starts && who
+          ? avatar(who.handle, who.displayName) : null),
+        el('div.chat-stack', [
+          story
+            ? el('div.chat-story', [
+                el('span.chat-story-label', 'mentioned you in a story'),
+                mediaTile(story, { label: story.expired ? 'gone from Instagram' : null }),
+              ])
+            : null,
+          body ? el('div.chat-bubble', body) : null,
+          ...(m.attachments || []).map((a) => el('div.chat-bubble.chat-attach',
+            a.describedAs?.summary ? `[${a.kind}] ${a.describedAs.summary}` : `[${a.kind}]`)),
+        ].filter(Boolean)),
+      ].filter(Boolean)),
+      /* ONE TIMESTAMP PER GROUP, under it, quiet — the app's own habit and
+       * the reason a long thread reads as a conversation rather than a log. */
+      ends
+        ? el('div.chat-meta', [
+            time(m.sentAt),
+            outbound && m.deliveryStatus ? el('span', `\u00b7 ${m.deliveryStatus}`) : null,
+            outbound && m.authorName ? el('span', `\u00b7 ${m.authorName}`) : null,
+          ].filter(Boolean))
+        : null,
+    ].filter(Boolean)));
+  });
+
+  if (!rows.length) {
+    return el('div.chat', el('p.chat-none', 'Nothing has been said in this thread yet.'));
+  }
+  return el('div.chat', rows);
 }
 
+/*
+ * HELD BACK UNTIL ASKED FOR, inside the bubble rather than in place of it.
+ *
+ * Somebody opened the abuse lane, which is consent to deal with it — not
+ * consent to read it on the way past. The click is the consent and the
+ * moderator keeps the decision, in either direction.
+ */
+function withheldBubble(m, onWithheld) {
+  const slot = el('div.chat-withheld');
+  const reveal = el('button.chat-reveal', { type: 'button' }, `Show it (${m.withheld})`);
+  reveal.onclick = () => {
+    mount(slot, el('p.chat-text', m.body ?? 'The platform no longer returns the text of this message.'));
+    if (onWithheld) onWithheld(m);
+  };
+  mount(slot, [el('span.hint', 'Held back until you ask for it.'), reveal]);
+  return slot;
+}
+
+/** "Today" / "Yesterday" / a date — the separator every chat screen has. */
+function dayWord(at) {
+  const then = new Date(at);
+  const today = new Date();
+  const days = Math.round((new Date(today.toDateString()) - new Date(then.toDateString())) / 86400000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return then.toLocaleDateString(undefined, { weekday: 'long' });
+  return then.toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+}
 
 /* ══════════════════════════════════════════════════════════════════════════
    THE COMMENT SECTION — the post's own, drawn the way the app draws it.

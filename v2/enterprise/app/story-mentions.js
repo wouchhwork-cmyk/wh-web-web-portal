@@ -34,8 +34,9 @@ import {
   el, mount, card, loading, badge, note, hours, button, toast,
 } from '/shared/ui.js';
 import {
-  mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, threadMessage, readingBlock,
+  mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, chatThread, readingBlock,
   filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, menuButton,
+  standingPanel, showHistory,
   correctReadingDialog,
 } from '/shared/gallery.js';
 
@@ -179,9 +180,12 @@ page(
               el('p', story.caption ? `“${story.caption}”` : el('span.hint', 'No text on the story.')),
               readingBlock(story, { onCorrect: canHandle
                 ? () => correctReadingDialog(story, filterSet, async () => { await reload(); await draw(); }) : null }),
-              noteStrip(story),
-              el('div.gtile-state', handledChips(story, me.employeeRefId)),
-              reopenNote(story),
+              /* One block, as on a mention: the state, whose it is, and how
+               * it got there — not three fragments stacked flush. */
+              standingPanel(story, {
+                meRefId: me.employeeRefId,
+                onHistory: () => showHistory(story.refId),
+              }),
               cardFoot([
                 when(story.at),
                 story.expired ? badge('gone from Instagram · we kept it', 'info') : null,
@@ -200,13 +204,21 @@ page(
           el('div.postright', [
             detailHead(story.replied ? 'The conversation' : 'The conversation · not answered', close),
             messages.length
-              ? el('div', { style: 'overflow:auto' },
-                  /* The story rides on the message it arrived in — the first
-                   * inbound one — rather than being drawn separately above
-                   * the thread, because that is where the platform puts it. */
-                  messages.map((m, i) => threadMessage(m, {
-                    story: i === messages.findIndex((x) => x.direction === 'inbound') ? story : null,
-                  })))
+              /*
+               * THE SAME CHAT SCREEN AS THE INBOX, because it is the same
+               * conversation. A story mention is delivered as a direct
+               * message with the story owner as the sender, so somebody who
+               * opens it here and then opens it in the inbox must find the
+               * thread drawn one way, not two.
+               *
+               * The story rides on the message it arrived in — the first
+               * inbound one — rather than being drawn separately above the
+               * thread, because that is where the platform puts it.
+               */
+              ? el('div.chatbody', chatThread(messages, {
+                  who: { handle: story.handle, displayName: story.displayName },
+                  storyFor: (m) => (m === messages.find((x) => x.direction === 'inbound') ? story : null),
+                }))
               : el('div', { style: 'padding:16px' },
                   note('info', 'We have the mention but not the thread it arrived in — nothing was '
                     + 'said either way after it.')),

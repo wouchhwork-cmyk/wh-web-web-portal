@@ -535,3 +535,56 @@ is on Today — how many people are behind all this, and how many are waiting �
 where it changes what you do. Its reach figure is a **floor** and says so:
 Instagram will not size anybody who has never messaged us, so every unknown
 counts as nought in that sum.
+
+## 23. The inbox is a chat screen
+
+A DM thread is the single most universally known interface in this product.
+Everybody who will ever open it has read thousands of them.
+
+It was a card holding a stacked list of grey boxes, each captioned with the
+sender's name and a timestamp, **both sides on the left**. Everything you
+needed was on it, and the one reading that should come for free — who said
+which — had to be read off a label.
+
+Now it is the shape everybody already has in their hands, and each borrowed
+part does a job:
+
+- **Sides.** Theirs left, ours right. The only thing that has to be instant.
+- **Groups.** Consecutive messages from one side are one block with one
+  timestamp under it, square-cornered where they meet. Four bubbles each with
+  its own name and time is four interruptions for one turn.
+- **Days.** A centred separator where the date changes. "Two days ago" is the
+  most important fact in an unanswered thread and a row of relative timestamps
+  hides it.
+- **The avatar**, once per inbound group, bottom-aligned with the bubble —
+  not with the group, which put it beside the timestamp instead of beside the
+  message.
+- **A composer that is a pill**, with Send inside it, growing with the text to
+  a cap. Enter sends, shift-Enter breaks the line; the other way round in a
+  chat window is a daily tax on whoever types fastest.
+
+Ours and kept: delivery status on our own messages, withheld bodies behind the
+consent click, and the story card — Instagram shows a story mention in the DM
+as a thumbnail, so somebody reconciling this screen against their phone is
+looking for exactly that.
+
+Warnings about the thread sit **above** the conversation, never inside it. A
+note rendered between two bubbles reads as something somebody said.
+
+Story mentions open the same screen, because it is the same conversation: a
+story mention is delivered as a direct message with the story owner as the
+sender. One renderer, `chatThread`, draws both — `threadMessage` is gone.
+
+## 24. A check that reads the code, not the import list
+
+`avatar is not defined` reached a screenshot. The module parsed, every named
+import resolved, and the page died the moment the function ran — which on a
+lazily-rendered pane is not at load time, so even opening the app can miss it.
+
+`tools/exports.mjs` now also looks the other way: a name the shared modules
+export, called as `name(`, in a file that neither imports nor declares it.
+Narrow on purpose — it is that bug class, not a scope analyser.
+
+The first version of the check excluded `shared/ui.js` and `shared/gallery.js`
+from the scan, which excused the exact file the bug was in. Verified by
+reintroducing the bug and watching it fail.

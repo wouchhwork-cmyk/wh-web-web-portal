@@ -1751,6 +1751,106 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
    ones Instagram names, so they are the only ones with a handle, a state and
    an action; the rest are unattributed, said once above the list.
    ───────────────────────────────────────────────────────────────────────── */
+/* ─── The DM thread, as a chat screen ──────────────────────────────────────
+   Theirs left, ours right. That one fact is the whole reason this shape
+   exists: in a chat you know who said which before you read a word, and the
+   stacked-grey-boxes version made you read the name above every message to
+   find out. Everything else here is the same borrowing as the comment
+   section — groups, day separators, one timestamp per turn — copied because
+   each of them does a job, not for the look. */
+.chat { display: flex; flex-direction: column; gap: 2px; padding: 4px 2px 10px; }
+.chat-none { margin: 0; padding: 20px 0; text-align: center; color: var(--ink-faint);
+  font-size: 13px; }
+
+/* The date, centred, on a hairline. "Two days ago" is the most important
+   thing in an unanswered thread and relative timestamps bury it. */
+.chat-day { display: flex; align-items: center; gap: 10px; margin: 14px 0 8px;
+  color: var(--ink-faint); font-size: 11px; font-weight: 600;
+  letter-spacing: .04em; text-transform: uppercase; }
+.chat-day::before, .chat-day::after { content: ''; flex: 1 1 auto;
+  height: 1px; background: var(--line); }
+
+.chat-line { display: flex; flex-direction: column; max-width: 100%; }
+.chat-line + .chat-line { margin-top: 2px; }
+/* Air between turns, not between every message. */
+.chat-line.starts { margin-top: 10px; }
+/* Face and bubbles share a row of their own, so the timestamp below cannot
+   push the avatar down beside it instead of beside the message. */
+.chat-row { display: flex; align-items: flex-end; gap: 8px; }
+.chat-line.out .chat-row { justify-content: flex-end; }
+.chat-face { flex: 0 0 26px; width: 26px; }
+.chat-face .avatar { width: 26px; height: 26px; font-size: 10px; }
+.chat-stack { display: flex; flex-direction: column; min-width: 0; max-width: 74%; }
+.chat-line.out .chat-stack { align-items: flex-end; }
+
+.chat-bubble { padding: 8px 13px; border-radius: 18px; font-size: 14px;
+  line-height: 1.45; overflow-wrap: anywhere; }
+.chat-line.in  .chat-bubble { background: var(--bg); color: var(--ink);
+  border: 1px solid var(--line); border-bottom-left-radius: 18px; }
+.chat-line.out .chat-bubble { background: var(--accent); color: #fff;
+  border: 1px solid var(--accent); }
+/* Square where bubbles of one turn meet, rounded where the turn ends — the
+   grouping every messaging app uses, and the reason four messages from one
+   person read as one person talking. */
+.chat-line.in:not(.starts)  .chat-bubble { border-top-left-radius: 6px; }
+.chat-line.in:not(.ends)    .chat-bubble { border-bottom-left-radius: 6px; }
+.chat-line.out:not(.starts) .chat-bubble { border-top-right-radius: 6px; }
+.chat-line.out:not(.ends)   .chat-bubble { border-bottom-right-radius: 6px; }
+.chat-text { margin: 0; white-space: pre-wrap; }
+.chat-attach { font-size: 12.5px; opacity: .9; }
+
+.chat-meta { display: flex; gap: 5px; margin: 3px 2px 0; font-size: 11px;
+  color: var(--ink-faint); }
+/* Lined up with the bubbles, clear of the avatar gutter. */
+.chat-line.in .chat-meta { margin-left: 36px; }
+.chat-line.out .chat-meta { justify-content: flex-end; }
+
+/* Withheld: the body is replaced by the consent, inside the bubble, so the
+   thread keeps its shape rather than growing a panel mid-conversation. */
+.chat-withheld { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.chat-withheld .hint { font-size: 12px; }
+.chat-line.out .chat-withheld .hint { color: rgba(255,255,255,.8); }
+.chat-reveal { padding: 3px 10px; font: inherit; font-size: 12px;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 999px; cursor: pointer; }
+.chat-reveal:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Instagram puts a story mention in the DM as a thumbnail with a caption
+   above it. Somebody reconciling this screen against their phone is looking
+   for exactly that. */
+.chat-story { margin-bottom: 4px; }
+.chat-story-label { display: block; margin-bottom: 4px; font-size: 11px;
+  color: var(--ink-faint); }
+.chat-story .gtile-media { width: 150px; border-radius: 12px; }
+
+/* ─── The thread pane around it ───────────────────────────────────────────── */
+.chatpane { display: flex; flex-direction: column; min-height: 0;
+  max-height: calc(100vh - 150px); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); }
+.chathead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.chathead-who { display: flex; flex-direction: column; min-width: 0; }
+.chathead-who strong { font-size: 14.5px; }
+.chathead-who .hint { font-size: 12px; }
+.chathead-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-left: auto; }
+.chatbody { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 16px; }
+.chatnotes { padding: 10px 16px 0; }
+.chatfoot { flex: 0 0 auto; padding: 10px 16px 12px; border-top: 1px solid var(--line); }
+/* The composer as a pill, the way every one of these looks. */
+.chatbox { display: flex; align-items: flex-end; gap: 8px; padding: 5px 5px 5px 14px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 22px; }
+.chatbox textarea { flex: 1 1 auto; min-height: 22px; max-height: 120px; padding: 6px 0;
+  font: inherit; font-size: 14px; line-height: 1.45; color: var(--ink);
+  background: none; border: 0; resize: none; }
+.chatbox textarea:focus { outline: none; }
+.chatbox:focus-within { border-color: var(--accent); }
+.chatsend { flex: 0 0 auto; padding: 7px 16px; font: inherit; font-size: 13px;
+  font-weight: 600; color: #fff; background: var(--accent); border: 0;
+  border-radius: 999px; cursor: pointer; }
+.chatsend:disabled { background: var(--line); color: var(--ink-faint); cursor: default; }
+.chatacts { display: flex; gap: 8px; margin-top: 8px; }
+
 .igc { border-top: 1px solid var(--line); margin-top: 12px; }
 /* STICKY, because the section is reached by scrolling past the post and its
    reading. Without this the heading and the "9 of 221" scroll away, and five

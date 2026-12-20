@@ -31,6 +31,7 @@ import {
   compact, count, avatar, confirmDialog,
   windowChip, hours,
 } from '/shared/ui.js';
+import { chatThread } from '/shared/gallery.js';
 
 const SORTS = [
   { value: 'reach', text: 'Furthest reach first' },
@@ -510,42 +511,65 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
         const flagged = customer.flagged;
 
         mount(threadHost, [
-          card(
-            customer.handle || customer.displayName || 'Unnamed customer',
-            `${label(c.conversationKind)} on ${label(c.platform)}`,
-            [
-              el('div.row', { style: 'flex-wrap:wrap;margin-bottom:12px' }, [
+          /*
+           * A CHAT SCREEN, because that is what a DM thread is.
+           *
+           * This was a card with a stacked list of grey boxes, each captioned
+           * with the sender's name and a timestamp, both sides on the left.
+           * Everything you need was on it and the one reading that should
+           * come for free — who said which — had to be read off a label.
+           * Every person who opens this has read thousands of chat threads;
+           * the shape is already in their hands.
+           *
+           * THE HEADER IS THE PERSON, not the record. Handle, who they are,
+           * and the handful of facts that change how you answer. Everything
+           * about the THREAD rather than the person — what it raised, what it
+           * was trying to do — stays below, out of the conversation.
+           */
+          el('div.chatpane', [
+            el('div.chathead', [
+              avatar(customer.handle, customer.displayName),
+              el('div.chathead-who', [
+                el('strong', customer.handle || customer.displayName || 'Unnamed customer'),
+                el('span.hint', `${label(c.conversationKind)} on ${label(c.platform)}`),
+              ]),
+              el('div.chathead-badges', [
                 badge(c.status),
                 customer.followerCount ? badge(`${compact(customer.followerCount)} followers`, 'info') : null,
                 customer.isVerified ? badge('verified', 'info') : null,
                 customer.followsUs ? badge('follows us', 'info') : null,
                 c.assignedTo ? badge(`assigned: ${c.assignedTo.name || 'someone'}`, 'info') : badge('unassigned', 'warn'),
-                customer.refId && String(customer.refId).startsWith('cus-01')
-                  ? el('a.btn-link', { href: `/app/person.html?p=${customer.refId}` }, 'Their history →')
+                customer.handle
+                  ? el('a.btn-link', { href: `/app/person.html?h=${encodeURIComponent(customer.handle)}` },
+                      'Their history →')
                   : null,
               ].filter(Boolean)),
+            ]),
 
-              flagged?.needsPerson
-                ? note('warn', `Put in front of a person: ${flagged.reason || 'no reason recorded'}`
-                    + (flagged.seenBefore ? ` — and "${flagged.seenBefore.subject}" came up before, worth reading first.` : ''))
-                : null,
+            /* Warnings sit ABOVE the conversation, never inside it. A note
+             * rendered between two bubbles reads as something somebody said. */
+            (flagged?.needsPerson || c.mentionContext?.post || c.mentionContext?.note)
+              ? el('div.chatnotes', [
+                  flagged?.needsPerson
+                    ? note('warn', `Put in front of a person: ${flagged.reason || 'no reason recorded'}`
+                        + (flagged.seenBefore ? ` — and "${flagged.seenBefore.subject}" came up before, worth reading first.` : ''))
+                    : null,
+                  c.mentionContext?.post
+                    /* No trailing explanation of why there is no permalink.
+                     * Whether the Graph API lets us resolve one is our problem,
+                     * not a fact about this customer's business, and there is
+                     * nothing they can do with it. */
+                    ? note('good', `Mentioned under ${c.mentionContext.post.authorName || 'someone'}'s post: "${c.mentionContext.post.caption || 'no caption'}"`
+                        + (c.mentionContext.post.permalink ? '' : ' — no link to it.'))
+                    : null,
+                  c.mentionContext?.note ? note('info', c.mentionContext.note) : null,
+                ].filter(Boolean))
+              : null,
 
+            el('div.chatbody', chatThread(thread.messages, { who: customer })),
 
-              c.mentionContext?.post
-                /* No trailing explanation of why there is no permalink. Whether
-                 * the Graph API lets us resolve one is our problem, not a fact
-                 * about this customer's business, and there is nothing they can
-                 * do with it. */
-                ? note('good', `Mentioned under ${c.mentionContext.post.authorName || 'someone'}'s post: "${c.mentionContext.post.caption || 'no caption'}"`
-                    + (c.mentionContext.post.permalink ? '' : ' — no link to it.'))
-                : null,
-              c.mentionContext?.note ? note('info', c.mentionContext.note) : null,
-
-              el('div', thread.messages.map(messageBubble)),
-
-              replyBox(c),
-            ].filter(Boolean),
-          ),
+            el('div.chatfoot', replyBox(c)),
+          ].filter(Boolean)),
 
           /*
            * ONLY WHEN THERE IS SOMETHING TO READ.
@@ -589,56 +613,57 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
         ].filter(Boolean));
       });
 
-      /**
-       * A message, or the offer of one.
+      /*
+       * THE COMPOSER, SHAPED LIKE ONE. A pill with the send button inside it,
+       * growing with the text up to a point and then scrolling — the control
+       * everybody already knows, rather than a textarea with a button under
+       * it that looks like a form.
        *
-       * ABUSE IS WITHHELD UNTIL ASKED FOR. Somebody opened the abuse lane, so
-       * they chose to deal with it; they did not choose to have it in front
-       * of their eyes while they scroll past it. One click reveals it, and
-       * the click is the consent. The moderator keeps the decision rather
-       * than the product making it for them in either direction.
+       * ENTER SENDS, shift-Enter breaks the line. The other way round in a
+       * chat window is a small daily tax paid by the person typing fastest.
+       *
+       * The state actions stay below it and stay quiet: resolving a thread is
+       * not a sibling of replying to one.
        */
-      function messageBubble(m) {
-        return el('div', { style: `margin:10px 0;padding:10px 12px;border-radius:8px;background:${m.direction === 'outbound' ? 'var(--accent-soft)' : 'var(--bg)'}` }, [
-          el('div', { style: 'font-size:12px;color:var(--ink-faint);display:flex;gap:8px' }, [
-            el('span', m.authorName || 'Unknown'),
-            time(m.sentAt),
-            m.deliveryStatus ? badge(m.deliveryStatus) : null,
-          ].filter(Boolean)),
-          m.withheld ? withheldBody(m) : el('div', m.body),
-          ...(m.attachments || []).map((a) =>
-            el('div', { style: 'font-size:12px;color:var(--ink-soft);margin-top:6px' },
-              a.describedAs?.summary ? `[${a.kind}] ${a.describedAs.summary}` : `[${a.kind}]`)),
-        ]);
-      }
-
-      function withheldBody(m) {
-        const slot = el('div.withheld');
-        const reveal = button(`Show it (${m.withheld})`, () => {
-          mount(slot, el('div', m.body ?? 'The platform no longer returns the text of this message.'));
-        }, 'quiet');
-        mount(slot, [el('span.hint', 'Held back until you ask for it. '), reveal]);
-        return slot;
-      }
-
       function replyBox(c) {
         if (!c.canReply) {
           return note('warn', `You cannot reply here — ${label(c.replyBlockedReason) || 'the platform will not accept it'}.`);
         }
-        const box = el('textarea', { rows: 3, placeholder: 'Write a reply…' });
+        const box = el('textarea', { rows: 1, placeholder: 'Message\u2026' });
+        const send = el('button.chatsend', { type: 'button', text: 'Send', disabled: true });
+
+        /* Grows with what is in it, to a cap. A fixed three-row box is a
+         * third of the thread gone before anybody types. */
+        const fit = () => {
+          box.style.height = 'auto';
+          box.style.height = Math.min(box.scrollHeight, 120) + 'px';
+          send.disabled = !box.value.trim();
+        };
+        box.oninput = fit;
+
+        const go = async () => {
+          const body = box.value.trim();
+          if (!body) return;
+          send.disabled = true;
+          try {
+            await data.inbox.reply(c.refId, { body });
+            box.value = '';
+            fit();
+            void drawThread(c.refId);
+            void drawList();
+          } catch (err) {
+            toast(err.message, 'bad');
+            send.disabled = false;
+          }
+        };
+        send.onclick = go;
+        box.onkeydown = (event) => {
+          if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void go(); }
+        };
+
         return el('div', [
-          box,
-          el('div.row', { style: 'margin-top:8px' }, [
-            button('Send', async () => {
-              try {
-                await data.inbox.reply(c.refId, { body: box.value.trim() });
-                toast('Sent.');
-                void drawThread(c.refId);
-                void drawList();
-              } catch (err) {
-                toast(err.message, 'bad');
-              }
-            }),
+          el('div.chatbox', [box, send]),
+          el('div.chatacts', [
             button(c.status === 'open' ? 'Mark resolved' : 'Reopen', async () => {
               await data.inbox.setStatus(c.refId, c.status === 'open' ? 'resolved' : 'open');
               void drawThread(c.refId);
