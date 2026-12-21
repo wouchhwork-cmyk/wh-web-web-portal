@@ -24,7 +24,7 @@ page({ portal: 'staff', title: 'Businesses', subtitle: 'Every tenant on the plat
         [
           { head: 'Name', cell: (e) => e.name },
           { head: 'Slug', cell: (e) => el('span.mono', e.slug) },
-          { head: 'Status', cell: (e) => badge(e.status) },
+          { head: 'Status', class: 'tight', cell: (e) => badge(e.status) },
           { head: 'People', class: 'num', cell: (e) => String(e.employeeCount) },
           { head: 'Channels', class: 'num', cell: (e) => String(e.channelCount) },
           { head: 'Joined', cell: (e) => time(e.createdAt) },
@@ -37,13 +37,17 @@ page({ portal: 'staff', title: 'Businesses', subtitle: 'Every tenant on the plat
 
   async function detail(refId) {
     await loading(host, async () => {
-      const [enterprise, catalogue, ai] = await Promise.all([
-        data.platform.enterprise(refId), data.platform.featureCatalogue(), data.platform.aiSettings(refId),
+      const [enterprise, catalogue, ai, providers] = await Promise.all([
+        data.platform.enterprise(refId), data.platform.featureCatalogue(),
+        data.platform.aiSettings(refId), data.platform.aiProviders(),
       ]);
-      return { enterprise, catalogue, ai };
-    }, ({ enterprise, catalogue, ai }) => {
+      return { enterprise, catalogue, ai, providers };
+    }, ({ enterprise, catalogue, ai, providers }) => {
       const held = new Set(enterprise.features);
       const chosen = ai.chosen;
+      /* The vendor's own spelling, not `label()` on the id — see the AI keys
+       * screen, which printed "Openai" the same way. */
+      const providerName = (id) => providers.find((p) => p.id === id)?.name || label(id);
 
       mount(host, [
         el('p', [el('a', { href: 'businesses.html', text: '← All businesses' })]),
@@ -93,14 +97,14 @@ page({ portal: 'staff', title: 'Businesses', subtitle: 'Every tenant on the plat
             : null,
           facts([
             ['Key', chosen ? `${chosen.credentialName}` : el('span', { text: 'Platform default', style: 'color:var(--ink-faint)' })],
-            ['Provider', chosen ? label(chosen.provider) : '—'],
+            ['Provider', chosen ? providerName(chosen.provider) : '—'],
             ['Model', chosen?.effectiveModel ? el('span.mono', chosen.effectiveModel) : 'The key default'],
             chosen ? ['Last changed', `${stamp(chosen.updatedAt)} by ${chosen.updatedBy}`] : null,
           ]),
           form([
             field('Key', select('credentialRefId',
               [{ value: '', text: 'Platform default' },
-               ...ai.options.map((o) => ({ value: o.refId, text: `${o.name} · ${o.provider} · …${o.hint}${o.status === 'active' ? '' : ' (disabled)'}` }))],
+               ...ai.options.map((o) => ({ value: o.refId, text: `${o.name} · ${providerName(o.provider)} · …${o.hint}${o.status === 'active' ? '' : ' (disabled)'}` }))],
               chosen?.credentialRefId || ''),
               'Staff see the key hint and its state; the business sees only a name and a provider.'),
             field('Model override', input('model', { value: chosen?.model || '' }), 'Blank uses the key default. A model name belongs to one provider — changing provider clears it.'),

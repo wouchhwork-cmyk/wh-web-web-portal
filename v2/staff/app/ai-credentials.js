@@ -15,7 +15,7 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, table, badge, time, loading, button, form, field, input, select, toast, note, confirmDialog,
+  el, mount, card, table, badge, label, time, loading, button, form, field, input, select, toast, note, confirmDialog,
 } from '/shared/ui.js';
 
 page({ portal: 'staff', title: 'AI keys', subtitle: 'The provider credentials businesses can be assigned.' }, async ({ host }) => {
@@ -23,21 +23,25 @@ page({ portal: 'staff', title: 'AI keys', subtitle: 'The provider credentials bu
 
   async function draw(panel) {
     await loading(host, async () => {
-      const [credentials, settings] = await Promise.all([
-        data.platform.credentials(), data.platform.aiSettings('ent-0001-aaaa'),
+      const [credentials, providers] = await Promise.all([
+        data.platform.credentials(), data.platform.aiProviders(),
       ]);
-      return { credentials, providers: settings.providers };
+      return { credentials, providers };
     }, ({ credentials, providers }) => {
+      /* The vendor's own spelling. `badge(c.provider)` title-cased the id and
+       * printed "Openai" on every OpenAI row — the name is in the data and
+       * was simply not being read. */
+      const providerName = (id) => providers.find((p) => p.id === id)?.name || label(id);
       mount(host, [
-        note('warn', 'A key is write-only. Once saved it can be rotated or disabled, never read back.'),
+        note('info', 'A key is write-only. Once saved it can be rotated or disabled, never read back.'),
         card('Keys', null, [
           table(
             [
               { head: 'Name', cell: (c) => c.name },
-              { head: 'Provider', cell: (c) => badge(c.provider, 'info') },
+              { head: 'Provider', cell: (c) => badge(providerName(c.provider), 'info') },
               { head: 'Default model', cell: (c) => (c.model ? el('span.mono', c.model) : el('span', { text: 'provider default', style: 'color:var(--ink-faint)' })) },
-              { head: 'Key', cell: (c) => el('span.mono', `…${c.hint}`) },
-              { head: 'State', cell: (c) => badge(c.status) },
+              { head: 'Key', class: 'tight', cell: (c) => el('span.mono', `…${c.hint}`) },
+              { head: 'State', class: 'tight', cell: (c) => badge(c.status) },
               /* Not decoration: it is the blast radius of disabling this row. */
               { head: 'Businesses', class: 'num', cell: (c) => String(c.inUseBy) },
               { head: 'Added', cell: (c) => time(c.createdAt) },
@@ -61,7 +65,7 @@ page({ portal: 'staff', title: 'AI keys', subtitle: 'The provider credentials bu
                     await data.platform.updateCredential(c.refId, { status: c.status === 'active' ? 'disabled' : 'active' });
                     toast('Updated.');
                     void draw();
-                  }, c.status === 'active' ? 'danger' : 'quiet'),
+                  }, c.status === 'active' ? 'quiet danger' : 'quiet'),
                 ]),
               },
             ],
@@ -86,7 +90,10 @@ page({ portal: 'staff', title: 'AI keys', subtitle: 'The provider credentials bu
 
         panel?.kind === 'rotate'
           ? card(`Rotate ${panel.credential.name}`,
-              `In place, keeping the same reference. The ${panel.credential.inUseBy} business(es) using it keep working.`,
+              'In place, keeping the same reference. '
+              + (panel.credential.inUseBy === 1
+                ? 'The one business using it keeps working.'
+                : `All ${panel.credential.inUseBy} businesses using it keep working.`),
               form([
                 field('New API key', input('secret', { type: 'password', required: true, autocomplete: 'off' })),
                 el('div.row', [el('button', { type: 'submit', text: 'Rotate' }), button('Cancel', () => draw(), 'quiet')]),

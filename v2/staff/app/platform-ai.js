@@ -12,18 +12,39 @@ import { el, mount, card, loading, note, stamp, label } from '/shared/ui.js';
 import { facts } from '/shared/shell.js';
 
 page({ portal: 'staff', title: 'Assistant defaults', subtitle: 'The platform-wide model and key.' }, async ({ host }) => {
-  await loading(host, () => data.platform.chatSettings(), (chat) => {
+  await loading(host, async () => {
+    const [chat, providers] = await Promise.all([
+      data.platform.chatSettings(), data.platform.aiProviders(),
+    ]);
+    return { chat, providers };
+  }, ({ chat, providers }) => {
+    /* The vendor's own spelling. This screen had no way to reach the provider
+     * list at all and title-cased the id instead, so the platform default was
+     * labelled "Openai" whenever it was one. */
+    const providerName = (id) => providers.find((p) => p.id === id)?.name || label(id);
+
     mount(host, [
       note('warn', 'Every business without its own key uses this, and every business whose key fails falls back to it. A change here is a change for all of them.'),
       card('Current', null, facts([
-        ['Provider', label(chat.provider)],
+        ['Provider', providerName(chat.provider)],
         ['Model', el('span.mono', chat.model)],
         ['Key', el('span.mono', `…${chat.keyHint}`)],
         ['Temperature', String(chat.temperature)],
         ['Max output tokens', String(chat.maxOutputTokens)],
         ['Last changed', stamp(chat.updatedAt)],
       ])),
-      card(null, null, note('warn', 'Editing is not wired in the prototype — this screen exists to prove the read, which is the half that matters for the fallback story.')),
+      /*
+       * NOT WRAPPED IN A CARD. It was `card(null, null, note(…))` — a bordered
+       * white box whose entire contents were a second bordered box, so the
+       * screen ended on a frame around a frame.
+       *
+       * And not amber either. The warning above it is a real one: changing
+       * this moves every business at once. This is a statement about how far
+       * the prototype goes, which is not a hazard and should not wear the
+       * same colour as one — two ambers on a six-row page taught the eye to
+       * discount both.
+       */
+      note('info', 'Editing is not wired in the prototype — this screen exists to prove the read, which is the half that matters for the fallback story.'),
     ]);
   });
 });

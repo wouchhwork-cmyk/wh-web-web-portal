@@ -62,11 +62,17 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
                    * the first is a promise on an invoice they can hold us
                    * to next year. */
                   el('strong', line.total === 0 ? 'Free' : money(line.total)),
-                  el('span', line.unit),
-                ]),
-                badge(...(line.active
+                  /* The rate, and only when there is one to state. A free
+                   * line carried the unit "free, always" under the word
+                   * "Free", beside a badge reading "Included, always" —
+                   * the same fact three times in one row, in three
+                   * wordings, across the three columns that were supposed
+                   * to be telling you three different things. */
+                  line.total === 0 ? null : el('span', line.unit),
+                ].filter(Boolean)),
+                el('div.prodstate', badge(...(line.active
                   ? (line.total === 0 ? ['Included, always', 'good'] : ['Active', 'good'])
-                  : ['Not switched on', 'warn'])),
+                  : ['Not switched on', 'warn']))),
               ])),
 
             /* Named separately so a zero-cost inclusion is never mistaken for
@@ -79,15 +85,15 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
                 ].filter(Boolean)),
                 el('div.prodprice', [
                   el('strong', extra.amount === 0 ? 'Included' : money(extra.amount)),
-                  el('span', extra.amount === 0 ? '' : 'per month'),
-                ]),
-                el('span'),
+                  extra.amount === 0 ? null : el('span', 'per month'),
+                ].filter(Boolean)),
+                el('div.prodstate'),
               ])),
 
             el('div.prodrow.total', [
               el('div.prodrow-main', [el('strong', `Total, ${summary.cycle}`)]),
               el('div.prodprice', [el('strong', money(summary.total)), el('span', 'excluding tax')]),
-              el('span'),
+              el('div.prodstate'),
             ]),
           ]),
         ),
@@ -108,13 +114,16 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
          * reads it if one looks wrong. That is a complete answer, so it is
          * the whole card.
          */
-        card('Invoices', null, el('div', [
-          el('p', { style: 'margin:0' }, [
-            'For a copy of any invoice, ask ',
-            el('a', { href: '/app/help.html' }, 'Help'),
-            ' \u2014 or if something on one looks wrong, send the invoice number the same way. '
-            + 'A person reads every one of those.',
-          ]),
+        /* The paragraph is passed straight to the card rather than wrapped in
+         * a div: `.card > p` is what carries the prose measure, and the
+         * wrapper put this one a level too deep to inherit it, so it ran the
+         * full width of the card while every other paragraph on the page was
+         * capped. */
+        card('Invoices', null, el('p', { style: 'margin:0' }, [
+          'For a copy of any invoice, ask ',
+          el('a', { href: '/app/help.html' }, 'Help'),
+          ' \u2014 or if something on one looks wrong, send the invoice number the same way. '
+          + 'A person reads every one of those.',
         ])),
       ]);
     });
@@ -184,9 +193,3 @@ function day(value) {
     day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
   });
 }
-
-function cycleLabel(cycle) {
-  return cycle === 'monthly' ? 'Monthly, on the day you started' : cycle;
-}
-
-const pad = (n) => String(n).padStart(2, '0');

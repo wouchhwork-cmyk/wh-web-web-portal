@@ -69,10 +69,29 @@ export function when(value) {
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return String(value);
   const minutes = Math.round((Date.now() - at.getTime()) / 60000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes}m ago`;
-  if (minutes < 60 * 24) return `${Math.round(minutes / 60)}h ago`;
-  if (minutes < 60 * 24 * 7) return `${Math.round(minutes / 1440)}d ago`;
+
+  /*
+   * THE FUTURE USED TO READ "just now".
+   *
+   * Every branch below tested a signed difference against an ascending
+   * ladder, so anything still to come produced a negative number, fell
+   * through `minutes < 1`, and printed "just now" — a rate-limit bucket that
+   * resets in twenty minutes, an invitation that expires in six days, a
+   * reply window with hours left on it, all rendered as though they had just
+   * happened. Silently, and most wrongly on the screens where the whole
+   * point of the timestamp is that it has NOT happened yet.
+   *
+   * The ladder is the same in both directions, so it is walked once on the
+   * magnitude and worded at the end.
+   */
+  const ahead = minutes < 0;
+  const size = Math.abs(minutes);
+  const say = (text) => (ahead ? `in ${text}` : `${text} ago`);
+
+  if (size < 1) return 'just now';
+  if (size < 60) return say(`${size}m`);
+  if (size < 60 * 24) return say(`${Math.round(size / 60)}h`);
+  if (size < 60 * 24 * 7) return say(`${Math.round(size / 1440)}d`);
   /*
    * NAMED MONTH, NEVER 04/12/2026.
    *
@@ -198,10 +217,15 @@ export function field(labelText, control, help) {
   const id = control.id || `f${Math.random().toString(36).slice(2, 8)}`;
   control.id = id;
   return el('div.field', [
-    el('label', { for: id, text: labelText }),
+    /* No label element at all when there is no label. `field('', …)` — which
+     * is how Help asks its one question, the card heading having asked it
+     * already — was rendering an empty block with a bottom margin, so the
+     * control sat under a gap with nothing above it. An empty <label for> is
+     * also a label a screen reader announces as nothing. */
+    labelText ? el('label', { for: id, text: labelText }) : null,
     control,
     help ? el('div.help', help) : null,
-  ]);
+  ].filter(Boolean));
 }
 
 export function input(name, attrs = {}) {

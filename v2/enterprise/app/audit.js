@@ -24,7 +24,7 @@
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
-import { el, mount, card, loading, badge, stamp, note, table, count } from '/shared/ui.js';
+import { el, mount, card, loading, badge, time, note, table, count } from '/shared/ui.js';
 
 page(
   { portal: 'enterprise', title: 'Activity log', subtitle: 'Who did what, and which of it the outside world saw.' },
@@ -61,9 +61,26 @@ page(
           mount(body, el('p.empty', 'Nothing recorded yet.'));
           return;
         }
+        /*
+         * RELATIVE, LIKE EVERY OTHER TABLE IN THE PRODUCT.
+         *
+         * This column printed a full `stamp` — "21 Dec 2026, 08:30" — on
+         * every row, so nine rows carried nine copies of "Dec", nine of
+         * "2026" and three of "21", and the two digits that actually told
+         * them apart arrived last, after twelve characters nobody was
+         * reading. That is the fault this product's own permissions screen
+         * describes: a value constant down a column stops being information
+         * and becomes texture, and it costs the part of the cell that varies
+         * as well as itself.
+         *
+         * `time()` is what the Staff list, the business list and the rest of
+         * the product already use, and it keeps the exact moment — year
+         * included, which an append-only log outlives its decade needing —
+         * on the element's title.
+         */
         const rows = table(
           [
-            { head: 'When', cell: (row) => stamp(row.at) },
+            { head: 'When', cell: (row) => time(row.at) },
             { head: 'Who', cell: (row) => el('strong', row.who) },
             {
               head: 'What',

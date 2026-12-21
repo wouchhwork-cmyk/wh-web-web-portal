@@ -681,3 +681,140 @@ grouped into five kinds.
 - The notice bar sat **above** the page head, so three live notices pushed
   "Today" four hundred pixels down, under furniture. Named first, then told
   what needs doing.
+
+## 26. The screens the design pass had not reached
+
+§25 swept seventeen screens. Eleven were never opened: Settings, Billing, the
+Activity log, Profile, Permissions and in-app Help on the business portal, and
+Businesses, AI keys, Assistant defaults, Rate limits and Staff on ours. This is
+what was in them.
+
+### The tone with no rule
+
+`note('info', …)` is the most-used of the four note tones — **twenty-one call
+sites across fourteen modules** — and `.note.info` did not exist in the
+stylesheet. Every one of them had been rendering as bare text with some
+padding: no fill, no border, no colour, indented to a box that was never
+drawn. It is on Today, the Dashboard, Signals, Workload, Mentions, Story
+mentions, Our posts, the Inbox, Partnerships, a person's page, Alerts, Your
+account, Permissions and the Activity log.
+
+It survived §25's sweep because unstyled prose looks exactly like prose. It
+was only obvious on the Activity log, where the note sits above the card
+rather than inside one and so had nothing to pass for.
+
+The fill is neutral rather than the accent: most of these are explanations and
+empty states, and twenty-one accent-blue blocks would be the product raising
+its voice to say "nothing watched yet". `--info-soft #e4e8f0` is stepped
+darker than the four tints it joins because a grey has no hue to be told apart
+by — 1.15 against the page and 1.23 against a card, where the existing four
+manage 1.03–1.07 and 1.10–1.15.
+
+### Dead gutters
+
+- `facts()` carried `width:40%` **inline** on its key column, which in a
+  1,140px card is **456 pixels** between "Name" and the name. It is used by
+  nearly every detail screen in both portals. The column now shrinks to its
+  longest key, so keys share a right edge and values share a left one.
+- `input, select, textarea { width: 100% }` drew Settings a time-zone select
+  **1,120px wide** to hold "Europe/London", and sized the choice of a fallback
+  owner identically. Width is a claim about how much a thing matters. Capped
+  by what the control holds: 420px for a line, the prose measure for a
+  textarea, 180px for a number or a date.
+- `.field .help` was the last prose in the product still running full width.
+- Numeric table columns took an equal share of the table, so "People: 4" was
+  as wide as the name of the business. `td.num` and a new `td.tight` shrink to
+  content and give the width back to the columns made of words.
+
+### Billing could not be scanned down its own price column
+
+The comment above `.prodprice` says the money is right-aligned and tabular
+"so a column of amounts can be compared by eye — the one thing a reader does
+on a billing page". The layout defeated it: the state badge sat after the
+price as an ordinary flex item, so its width — "Active" against "Included,
+always" — pushed each row's price left by a different amount. The amounts
+landed at **1325, 1264 and 1380 pixels**, and the total at 1380. A total that
+does not line up with the lines it totals looks like an arithmetic error.
+Fixed with a fixed-width column for the state.
+
+Two more on the same card. The `:not(.on)` rule that makes unsold products
+recede was also greying **the total**, because the total row carries no `.on`
+either — the one number somebody opened the page for was printed in the ink
+reserved for things they have not bought. And a free line said it three times
+in three columns: "Free", then "free, always", then a badge reading "Included,
+always".
+
+### Fifteen marks of ink distinguishing nothing
+
+The Permissions page shows only what you hold, and printed **"✓ YES" against
+all fifteen rows**. Its own neighbouring comment condemns exactly this, having
+removed "via Owner" from the same fifteen rows for the same reason. A second
+encoding of a constant is not redundancy.
+
+The seven groups were seven full-width cards stacked vertically — 1,250px of
+scrolling, each card a 1,140px box around a 300px sentence. One card, groups
+side by side.
+
+Their headings were our schema: Conversations, Employees, Connections,
+Customers and, worst, **Enterprise** — our word for the reader's own company,
+appearing nowhere else in their portal. They now carry the names of the
+screens in the nav, so a group is findable from the thing it governs.
+
+### Things that were simply wrong
+
+- **`when()` rendered every future timestamp as "just now."** Each branch
+  tested a signed difference against an ascending ladder, so anything still to
+  come went negative and fell through `minutes < 1`. A bucket resetting in
+  twenty minutes, an invitation expiring in six days, a reply window with
+  hours left on it — all "just now", silently, on the screens where the whole
+  point of the timestamp is that it has not happened yet.
+- **"Openai"**, on three staff screens. `AI_PROVIDERS` has carried the correct
+  spelling all along; the screens title-cased the id instead. The AI keys
+  screen could only reach that list by calling `aiSettings()` with a
+  **hardcoded tenant id**, and Assistant defaults could not reach it at all.
+  Now `data.platform.aiProviders()`, which belongs to no business.
+- `portalSupportEmail` and all three public addresses were capitalised —
+  `Support@wouchh.com` — printed as the link text a customer copies.
+- The staff Permissions page told a platform admin that fifteen more
+  permissions exist, that an owner could widen one of their roles, and to go
+  and look at the Team screen: a person who does not exist, a role they do not
+  hold, and a screen this console does not have. It contradicted the sentence
+  directly above it, which says staff roles decide this instead.
+- Rate limits printed **"1 bucket(s)"**, and listed the buckets in fixture
+  order — the one at 10% sat below the one at 82%, on the page whose own
+  opening comment says the number that matters is headroom and that finding
+  out late is the failure. Sorted worst-first.
+- `field('', …)` rendered an empty `<label>` with a bottom margin, so Help's
+  textarea sat under a gap with nothing above it.
+
+### Colour saying two things at once
+
+- The Activity log tinted "spoke as the brand" rows with the **accent** while
+  the badge in their own last cell was **amber** — the same fact in two
+  colours three inches apart, one of them the blue this product uses for "you
+  can press this". The tint now matches its badge, with a left rule so a run
+  of them reads as one group.
+- **Two filled red "Disable" buttons** were the most prominent thing on the AI
+  keys page: the eye reached the destructive action before the name of the key
+  it would destroy. A per-row destructive action is outlined now; the red fill
+  stays where it belongs, on the confirm.
+- "Signed in as: **platform staff**" wore amber on a console where everybody
+  is platform staff and a permanent purple banner already says so.
+- Two explanatory notes wore amber — a staff role's reach, a key being
+  write-only. Neither is a hazard. Assistant defaults ended on a card whose
+  entire contents were a second box, and that box was amber too, so a six-row
+  page carried two warnings and taught the eye to discount both.
+
+### A proportion drawn as a proportion
+
+Rate limits rendered headroom as `98 (10%)` in a pill — a part-to-whole fact
+as two numbers, making comparison an arithmetic exercise on the page that
+exists to make it a glance. A bar carries the shape, the count beside it
+carries the figure, the colour is the third signal and never the only one.
+
+### Repetition, again
+
+The Activity log stamped `21 Dec 2026, 08:30` on every row: nine copies of
+"Dec", nine of "2026", three of "21", and the two digits that told them apart
+arriving last. It now uses `time()`, like every other table in the product,
+which keeps the exact moment on the element's title.

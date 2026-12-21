@@ -511,17 +511,32 @@ export function requireSignIn(session) {
   return { ...current.me, permissions: narrow(current.me.permissions || []) };
 }
 
-/** A small key/value block — used by nearly every detail screen. */
+/**
+ * A small key/value block — used by nearly every detail screen.
+ *
+ * THE KEY COLUMN IS AS WIDE AS THE KEYS, NOT 40% OF THE CARD. It used to
+ * carry `width:40%` inline, which in a 1,140px card is 456 pixels of nothing
+ * between "Name" and the name. Every detail screen in both portals inherited
+ * that gap — Settings, Billing, Profile, a business's page in the staff
+ * console — and a key/value pair that far apart stops being a pair: the eye
+ * has to travel the width of a paragraph to find out what it is reading, and
+ * on the rows where the value is short it lands in whitespace first.
+ *
+ * `width: 1%` with `nowrap` is the table-layout idiom for shrink-to-fit: the
+ * column ends up exactly as wide as its longest key, so the keys share a
+ * right edge, the values share a left one, and the gap between them is the
+ * padding rather than an arbitrary fraction of however wide the card is.
+ */
 export function facts(pairs) {
   return el(
-    'table',
+    'table.facts',
     el(
       'tbody',
       pairs
         .filter(Boolean)
         .map(([key, value]) =>
           el('tr', [
-            el('td', { text: key, style: 'color:var(--ink-faint);width:40%' }),
+            el('td.facts-k', { text: key }),
             el('td', value instanceof Node ? [value] : String(value ?? '—')),
           ]),
         ),

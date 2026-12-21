@@ -121,11 +121,11 @@ export const CONFIG = {
    * ticket history, and should have one address to remember rather than a
    * decision to make about which of ours their question belongs to.
    */
-  portalSupportEmail: 'Support@wouchh.com',
+  portalSupportEmail: 'support@wouchh.com',
 
   enquiryEmails: {
-    contact: 'Support@wouchh.com',
-    help: 'Help@wouchh.com',
-    careers: 'Careers@wouchh.com',
+    contact: 'support@wouchh.com',
+    help: 'help@wouchh.com',
+    careers: 'careers@wouchh.com',
   },
 };

@@ -3766,6 +3766,21 @@ export const source = {
       await wait();
       return clone(state.credentials);
     },
+    /**
+     * The providers we can hold a key for, with the names their vendors spell.
+     *
+     * ITS OWN METHOD BECAUSE IT BELONGS TO NO BUSINESS. The list was only
+     * reachable through `aiSettings(enterpriseRefId)`, so the AI keys screen
+     * — which is about the platform's keys and has no business in hand —
+     * fetched it by passing a hardcoded tenant id, and the Assistant defaults
+     * screen could not reach it at all and fell back to title-casing the id.
+     * That is how a console run by the people who integrate with OpenAI came
+     * to print "Openai" on two screens.
+     */
+    async aiProviders() {
+      await wait();
+      return clone(F.AI_PROVIDERS);
+    },
     async createCredential({ name, provider, model, secret }) {
       await wait();
       if (!name || !provider || !secret) {

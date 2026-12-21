@@ -30,6 +30,29 @@
   --warn-soft: #fdf3e0;
   --bad: #b3261e;
   --bad-soft: #fdeceb;
+  /*
+   * The quiet aside — see `.note.info`. Carries no status meaning, which is
+   * the whole point of it.
+   *
+   * The other four soft tints are told apart by HUE, and separate from the
+   * surfaces they sit on by almost nothing: 1.03–1.07 against the page,
+   * 1.10–1.15 against a card. A grey has no hue to spend, so this one is
+   * stepped darker until it earns its edge without one:
+   *
+   *     vs page #f7f7f8   1.15        vs card #ffffff   1.23
+   *     --ink-soft on it  5.03:1      --ink on it      13.98:1
+   *
+   * Better separation on both surfaces than any of the four it joins, and
+   * text on it still clears 4.5:1. The page figure is the one that matters:
+   * an info note is the only one that regularly sits outside a card.
+   */
+  --info-soft: #e4e8f0;
+
+  /* The unfilled part of a bar: a workload lane's remainder, a rate-limit
+   * gauge's track, the lighter stripe of the "could not tell" texture. Dark
+   * enough to read as a track against a card rather than as nothing, light
+   * enough that it never competes with the fill in front of it. */
+  --track: #dcdee4;
 
   /*
    * ─── CHART FILLS, SEPARATE FROM THE STATUS COLOURS ───────────────────────
@@ -263,8 +286,33 @@ th {
 td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 tr:last-child td { border-bottom: 0; }
 tbody tr.clickable:hover { background: var(--bg); cursor: pointer; }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+/*
+ * A COUNT COLUMN IS AS WIDE AS THE COUNT.
+ *
+ * `table { width: 100% }` with auto layout hands every column a roughly equal
+ * share, so "People: 4" and "Channels: 2" each took as much of the Businesses
+ * table as the name of the business did. Shrinking the numeric columns to
+ * their content gives that width back to the columns made of words, which are
+ * the ones that were wrapping.
+ */
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; width: 1%; white-space: nowrap; }
+/* The same shrink for a column of short fixed vocabulary — a status, a badge,
+ * a four-character key hint. Use it on columns whose widest value is known
+ * and small, never on every column: a table with no flexible column collapses
+ * to the left and leaves the slack as a margin. */
+td.tight, th.tight { width: 1%; white-space: nowrap; }
 .mono { font-family: var(--mono); font-size: 13px; }
+
+/* The key/value block built by `facts()` — see the note there for why the key
+ * column shrinks to its content instead of taking a fixed share of the card.
+ * The cap stops one unusually long key from undoing it. */
+.facts .facts-k {
+  color: var(--ink-faint);
+  width: 1%;
+  white-space: nowrap;
+  max-width: 30ch;
+  padding-right: 26px;
+}
 
 .empty { color: var(--ink-faint); padding: 28px 10px; text-align: center; }
 
@@ -289,7 +337,30 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 label { display: block; font-size: 13px; font-weight: 550; margin-bottom: 5px; }
 .field { margin-bottom: 14px; }
-.field .help { color: var(--ink-faint); font-size: 12px; margin-top: 4px; }
+/* The help under a field is prose and was the last prose in the product still
+ * running the full 1,140px of a card — on Settings it put a 130-character
+ * line under a control holding twenty. */
+.field .help { color: var(--ink-faint); font-size: 12px; margin-top: 4px; max-width: var(--measure); }
+
+/*
+ * A CONTROL IS AS WIDE AS WHAT GOES IN IT.
+ *
+ * `width: 100%` is right for a field in a 380px sign-in card and absurd in a
+ * 1,140px one: Settings drew a time-zone select 1,120px wide to hold
+ * "Europe/London", with the arrow a hand's width from the text, and sized the
+ * choice of a fallback owner exactly the same as it. Width is a claim about
+ * how much a thing matters, and every control making the maximum claim is
+ * the same as none of them making any.
+ *
+ * Caps rather than widths, so the narrow cases are untouched — a 380px card
+ * still fills, because 100% of 380 is below every ceiling here.
+ *
+ * Three ceilings, by what the control actually holds: a line of text, a
+ * paragraph of it, or a number/date that is a handful of characters.
+ */
+.field > input, .field > select { max-width: 420px; }
+.field > textarea { max-width: var(--measure); }
+.field > input[type='number'], .field > input[type='date'], .field > input[type='time'] { max-width: 180px; }
 
 input, select, textarea {
   width: 100%;
@@ -314,6 +385,22 @@ button {
 }
 button.quiet { background: var(--surface); color: var(--ink); border-color: var(--line); }
 button.danger { background: var(--bad); border-color: var(--bad); }
+/*
+ * A DESTRUCTIVE ACTION THAT REPEATS ON EVERY ROW IS NOT AN EMPHASIS.
+ *
+ * Filled red is for the one irreversible button on a screen — the confirm in
+ * a dialog, the Suspend on a single business. On the AI keys table it landed
+ * once per row, and two solid red blocks became the most prominent thing on
+ * the page: the eye reached "Disable" before it reached the name of the key
+ * being disabled, on a screen whose whole job is to be read carefully before
+ * anything is clicked.
+ *
+ * The outline keeps the warning in the word and the colour, and gives the
+ * weight back to the row. The confirm dialog is still where the red fill
+ * belongs, and it is still there.
+ */
+button.quiet.danger { background: var(--surface); color: var(--bad); border-color: var(--line); }
+button.quiet.danger:hover { border-color: var(--bad); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 .row { display: flex; gap: 8px; align-items: center; }
 /* The field gives way, the button does not: "Write it down" was breaking
@@ -330,6 +417,30 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .note.bad { background: var(--bad-soft); color: var(--bad); }
 .note.good { background: var(--good-soft); color: var(--good); }
 .note.warn { background: var(--warn-soft); color: var(--warn); }
+/*
+ * THE TONE THAT HAD NO RULE.
+ *
+ * `note('info', …)` is the most-used of the four — twenty-one call sites
+ * across fourteen screens — and until now it matched nothing here. Every one
+ * of them rendered as bare text with some padding: no fill, no border, no
+ * colour, sitting on the page at an indent that belonged to a box that was
+ * never drawn. On the Activity log, where the note sits alone above the card
+ * rather than inside one, it read as a stray paragraph somebody forgot to
+ * delete. It had been that way on every screen I reviewed, and I read past it
+ * every time, because unstyled prose is exactly what prose looks like.
+ *
+ * NOT TINTED WITH THE ACCENT, though `.badge.info` is. A badge is a label on
+ * one row; a note is a block, and twenty-one accent-blue blocks would be the
+ * product raising its voice on every screen to say "nothing watched yet".
+ * Most of these are explanations and empty states — the absence of news. They
+ * get a neutral fill and recessive ink, which is what a quiet aside looks
+ * like, and keeps the three status tints meaning status.
+ *
+ * Its own token rather than --bg, because --bg IS the page: a note tinted
+ * with it would be invisible wherever one sits outside a card, which is
+ * precisely where the broken one was easiest to miss.
+ */
+.note.info { background: var(--info-soft); color: var(--ink-soft); }
 
 /* --- sign in ----------------------------------------------------------- */
 
@@ -708,7 +819,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .lanebar > .flat { background: var(--mood-neutral); }
 /* Everything that is not the lane being named. Recessive on purpose: it is
  * the ground the share is read against, not a sixth series. */
-.lanebar > .lanerest { background: #dcdee4; }
+.lanebar > .lanerest { background: var(--track); }
 .lanecell { display: flex; flex-direction: column; gap: 5px; min-width: 132px; }
 .lanecell-say { font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .lanecell-say strong { color: var(--ink); font-weight: 600; }
@@ -1092,18 +1203,39 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border-bottom: 1px solid var(--line);
 }
 .prodrow:last-child { border-bottom: 0; }
-/* The ones not sold yet recede, rather than being dressed up as offers. */
-.prodrow:not(.on) .prodrow-main strong,
-.prodrow:not(.on) .prodrow-main p { color: var(--ink-faint); }
+/*
+ * The ones not sold yet recede, rather than being dressed up as offers.
+ *
+ * `:not(.total)` because the total row carries no `.on` either, so this rule
+ * was greying it: the one number somebody opened the page for was printed in
+ * the ink reserved for things they have NOT bought, fainter than every line
+ * item above it.
+ */
+.prodrow:not(.on):not(.total) .prodrow-main strong,
+.prodrow:not(.on):not(.total) .prodrow-main p { color: var(--ink-faint); }
 .prodrow-main { flex: 1; min-width: 0; }
 .prodrow-main strong { font-size: 15px; }
 .prodrow-main p { margin: 1px 0 0; font-size: 13px; color: var(--ink-soft); }
 
-/* The money is right-aligned and tabular so a column of amounts can be
- * compared by eye — the one thing a reader does on a billing page. */
+/*
+ * The money is right-aligned and tabular so a column of amounts can be
+ * compared by eye — the one thing a reader does on a billing page.
+ *
+ * THAT WAS THE INTENT AND THE LAYOUT DEFEATED IT. The state badge sat after
+ * the price as an ordinary flex item, so its width — "Active" against
+ * "Included, always" — pushed each row's price left by a different amount.
+ * The three amounts landed at 1325, 1264 and 1380 pixels, and the total at
+ * 1380: a column of figures with no shared edge, on the page whose entire
+ * job is a column of figures. The total not lining up with the lines it
+ * totals is the version of this that looks like an arithmetic error.
+ *
+ * Fixing it takes a fixed column for the state, not a tidier badge: any
+ * variable-width thing between the price and the card edge reintroduces it.
+ */
 .prodprice { text-align: right; font-variant-numeric: tabular-nums; }
 .prodprice strong { display: block; font-size: 15px; }
 .prodprice span { font-size: 12px; color: var(--ink-faint); }
+.prodstate { flex: none; width: 132px; display: flex; }
 
 /* The total is the line somebody came for: separated by a rule, not shouted
  * in a colour that would compete with the status badges beside it. */
@@ -1125,38 +1257,73 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* --- the permission list ------------------------------------------------ */
 
-.permlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
-.permlist li {
-  display: grid;
-  grid-template-columns: 62px 1fr;
-  align-items: baseline;
-  gap: 12px;
-  padding: 6px 0;
-  font-size: 14px;
-}
+/*
+ * THE TICK COLUMN IS GONE, AND THE RULE THAT WROTE IT WAS RIGHT AT THE TIME.
+ *
+ * It used to read: "A tick alone is a shape somebody has to decode, and ✓
+ * against ✕ is one stray pixel from meaning the opposite; the word settles it
+ * and the colour is the third, redundant signal." All true — of a list with
+ * two states in it.
+ *
+ * This list no longer has two states. The page was changed to show only what
+ * you hold, and from that moment every row could only ever say Yes, so the
+ * column said YES fifteen times down a page whose heading already said so. A
+ * second encoding of a constant is not redundancy, it is fifteen marks of
+ * ink spent distinguishing nothing — the same fault the screen's own comment
+ * describes removing when it took "via Owner" off every row.
+ *
+ * The matching rule that gave held rows darker ink than the rest went with
+ * it, for the same reason: there is no "rest".
+ */
+.permlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.permlist li { padding: 4px 0; font-size: 14px; color: var(--ink); }
 
 /*
- * The tick and the word together. A tick alone is a shape somebody has to
- * decode, and "✓" against "✕" is one stray pixel from meaning the opposite;
- * the word settles it and the colour is the third, redundant signal.
+ * Seven groups holding fifteen short lines were seven full-width cards, one
+ * under another: 1,250px of scrolling, each card a 1,140px box around a
+ * 300px sentence. They are one card now, and the groups sit side by side,
+ * because they are a reference list somebody scans for one entry rather than
+ * a sequence somebody reads in order.
  */
-.permmark {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
+.permgroups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px 32px; }
+.permgroup h3 {
   font-size: 11px;
-  font-weight: 700;
-  color: var(--ink-faint);
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  color: var(--ink-faint);
+  margin: 0 0 7px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
 }
-.permtick { font-size: 13px; line-height: 1; }
-.permlist li.has .permmark { color: var(--good); }
 
-/* Held rows carry the ink, the rest recede — so "what do I have" is a scan
- * down one column rather than a read of every line. */
-.permwhat { color: var(--ink-soft); }
-.permlist li.has .permwhat { color: var(--ink); }
+/* --- a headroom gauge ---------------------------------------------------- */
+
+/*
+ * A bar plus the figure, in a table cell. Status tones only — this is a
+ * threshold being crossed, not a series — and the figure is always printed
+ * beside it, so the colour is never carrying the answer alone.
+ */
+.gauge { display: grid; gap: 4px; width: 180px; }
+/* Fixed, not flexible. Left to take a share of the table the bar grew to
+ * 430px, which both over-weights a secondary column and flatters a small
+ * number: ten per cent of 430 pixels still looks like a piece of
+ * something. A bar read against its neighbours has to be the same length
+ * as its neighbours, and short enough that the fill is the only thing
+ * carrying the magnitude. */
+.gauge-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+.gauge-bar > span { display: block; height: 100%; border-radius: 3px; }
+.gauge-bar > .good { background: var(--good); }
+.gauge-bar > .warn { background: var(--warn); }
+.gauge-bar > .bad { background: var(--bad); }
+.gauge-say { font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.gauge-say strong { color: var(--ink); }
 
 /* --- a person's own requests -------------------------------------------- */
 
@@ -1170,7 +1337,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
  * tell two voices apart is to name them. */
 .ticket-said { margin: 0; }
 .ticket-said strong { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-faint); }
-.ticket-said p { margin: 3px 0 0; font-size: 14px; }
+.ticket-said p { margin: 3px 0 0; font-size: 14px; max-width: var(--measure); }
 
 /* Indented and on the surface tint, so the two voices in a thread are
  * tellable apart at a glance rather than by reading the label. */
@@ -1182,7 +1349,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border-left: 3px solid var(--good);
 }
 .ticket-answer strong { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--good); }
-.ticket-answer p { margin: 3px 0 4px; font-size: 14px; }
+.ticket-answer p { margin: 3px 0 4px; font-size: 14px; max-width: var(--measure); }
 .ticket-waiting { margin: 10px 0 0; font-size: 13px; color: var(--ink-faint); }
 
 /* ===================================================================== */
@@ -1353,7 +1520,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .chart-seg.accent { background: var(--accent); }
 .chart-seg.flat { background: var(--mood-neutral); }
 .chart-seg.unknown {
-  background: repeating-linear-gradient(45deg, #c9cbd2 0 4px, #dcdee4 4px 8px);
+  background: repeating-linear-gradient(45deg, #c9cbd2 0 4px, var(--track) 4px 8px);
 }
 .chart-axis { display: flex; gap: 4px; margin-top: 6px; }
 .chart-axis span { flex: 1; font-size: 11px; color: var(--ink-faint); text-align: center; }
@@ -1822,7 +1989,19 @@ nav .nav-group:first-child { margin-top: 2px; }
 
 /* --- the activity log ----------------------------------------------------- */
 .logrow-brand { font-weight: 600; }
-tr.asbrand td { background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); }
+/*
+ * ONE FACT, ONE COLOUR.
+ *
+ * The rows where somebody spoke as the brand were tinted with the accent
+ * while the badge in their own last cell was amber, so the same fact was
+ * being told in two colours three inches apart — and the accent is the
+ * product's "this is a link, this is selected" blue, which on a log means
+ * nothing at all. The tint now matches the badge it belongs to, and the left
+ * rule gives the block an edge so a run of them reads as one group rather
+ * than as striping.
+ */
+tr.asbrand td { background: color-mix(in srgb, var(--warn-soft) 55%, var(--surface)); }
+tr.asbrand td:first-child { box-shadow: inset 2px 0 0 var(--warn); }
 
 /* --- the account page ----------------------------------------------------- */
 .blocked { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

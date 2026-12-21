@@ -16,20 +16,20 @@ page({ portal: 'staff', title: 'Staff', subtitle: 'Who works here, and what they
     return { people, roles };
   }, ({ people, roles }) => {
     mount(host, [
-      note('warn', 'A staff role grants reach into a business. It does not grant that business’s permissions — those still come from the business’s own roles.'),
+      note('info', 'A staff role grants reach into a business. It does not grant that business’s permissions — those still come from the business’s own roles.'),
       card('People', null, table(
         [
           { head: 'Name', cell: (s) => s.name },
           { head: 'Email', cell: (s) => el('span.mono', s.email) },
           { head: 'Roles', cell: (s) => s.roles.join(', ') || '—' },
-          { head: 'State', cell: (s) => badge(s.status) },
+          { head: 'State', class: 'tight', cell: (s) => badge(s.status) },
           { head: 'Last active', cell: (s) => time(s.lastActiveAt) },
         ],
         people,
       )),
       card('Roles', null, table(
         [
-          { head: 'Role', cell: (r) => r.name },
+          { head: 'Role', class: 'tight', cell: (r) => r.name },
           { head: 'Reach', cell: (r) => r.description },
         ],
         roles,
