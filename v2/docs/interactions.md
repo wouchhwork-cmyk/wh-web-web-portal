@@ -1172,3 +1172,159 @@ buttons say the same thing about the prototype. That one is different in kind
 — the button has to exist, and what it hands off to is a Meta OAuth flow that
 genuinely is not here — so it is a note for whoever wires it rather than
 something to quietly delete.
+
+---
+
+## 31. Where things sit, who the person is, and what nobody recorded
+
+Four complaints, each about placement rather than about a missing feature,
+and following them out produced three bugs that nothing on screen reported.
+
+### The way up was a label pretending to be a control
+
+`↑ All 3 tags on @benj_makes's post · 1 still open` — right fact, three
+things wrong with how it sat.
+
+It was **35px tall against a 53px header** on the other side of the panel, so
+the modal's top edge had a visible step in it at the column seam. It pushed
+its state to the far end with `margin-left: auto`, which at that width left
+**214px of dead space** between the words and the count that qualifies them —
+one fact rendered as two that look unrelated. And a 1px hairline box is
+exactly how this stylesheet draws a *static caption*; the one control in that
+column was indistinguishable from a label, with nothing but the cursor saying
+otherwise.
+
+It is now the panel's top bar: same height as the header beside it, one
+unbroken band across the top, **sticky** — because the left column scrolls,
+and somebody reading a comment section and deciding they want the post had
+to scroll 600px back up to find the way there. The band is chrome; the
+control inside it is sized to its own content, so hover tints a control
+rather than a strip. Where there is no level above, the bar names the place
+instead of vanishing: a 53px step that appears or not depending on how many
+other people tagged us is not a fact the chrome should report.
+
+Measured before and after: seam step **18px → 0px**, gap between the words
+and the count **214px → 8px**.
+
+### A person page that counted everything three times
+
+The handle was printed **twice, 50px apart** and at nearly the same weight —
+the page head and the identity card, the most prominent slot on the page
+spent twice on eight characters. The card leads with their name now.
+
+**96k followers** was the biggest number on the page, bigger than "3 never
+answered", and it is the one fact nobody can act on. Sized as context.
+
+Three stacked full-width blocks all counted: a standing strip, four stat
+tiles, a strip of four more counts. **Mood was said twice** inside 30px, and
+the fourth tile was a *stat tile with no stat* — a chip dropped where the big
+number goes, breaking the row's own grammar. The breakdown — `1 thread · 1
+mention · 0 story tags · 1 comment` — **sums to the first tile** and sat
+below all four in its own card, reading as a fifth unrelated band. And
+nobody said the headline: three tiles each reading `3` means everything they
+have ever sent is open and none of it has been answered, left as arithmetic
+for the reader.
+
+One card now. The sentence first — *"Nothing they have sent has ever been
+answered — all 3 of them."* — then three tiles, then the breakdown under the
+number it breaks down. Its cells pointed at `/app/inbox.html` and
+`/app/mentions.html` with no parameter, which is the dead-deep-link fault
+again; the evidence is further down the same page, so that is where they go.
+
+Two cards that were each 85% empty went side by side. The gallery's "2,
+newest first" **disagreed with "3 times they have come to you"** four hundred
+pixels above it — both right, the third being a DM — and now says so.
+
+### "There is nothing called thread"
+
+The page ended with **Every thread**, a list of links whose rows read
+*"Story mention · Mention · Open · nobody"*. This product has three words for
+where something arrived — a mention, a story mention, a direct message — and
+`thread` is not one of them; it is a word from our storage. Worse, eight
+conversations carried `topicSubject: 'Story mention'`, so the *channel name*
+was being offered as a topic the customer keeps coming about.
+
+The page now splits below the summary: **public on the left** — what they
+said where others could see it, and what we did — and **their direct
+messages on the right**, read in place, sticky, in the same chat shape as the
+inbox. "What have they actually said to us" is the question this page exists
+for and it was the one question that sent you to another screen. Replying
+still goes to the inbox, deliberately: the reply window, the blocked reasons
+and the note that goes with a send are rules kept in one place.
+
+### Customer or not, said both ways
+
+The badge drew *"not a customer"* and nothing at all for somebody who is one,
+so the commonest case was silent — and silence is not a reading. Somebody
+glancing at a page with no badge cannot tell whether it means "they are a
+customer", "we have not worked it out" or "the badge is only drawn
+sometimes".
+
+### Internal notes on the person, at the top with the person
+
+Notes existed on a single interaction. What had nowhere to live is the thing
+about the **person**: wholesale not retail, a journalist, promised a refund
+twice — it outlives every thread it was learned in. Many notes, many
+authors, append-only and signed, because one editable field would let the
+fourth person to open the page quietly delete what the first three learned.
+
+It sits directly under their card, not under the grids: *"do not send them
+the discount code"* is worth nothing read after you have sent it. Where
+nothing is written there is one quiet line rather than 190px of empty
+furniture at the top of every page.
+
+### The buttons under the composer
+
+**Mark resolved** and **Hand to…** sat below the message box. That is the
+wrong place in every product that has one: the composer is about the message
+you are writing, those two are about the thread, and pressing either throws
+away what you have typed. On a long thread they were below the fold as well.
+They are in the pane's header now, beside the state they change, with
+**History** added next to them.
+
+### Three things nothing was recording
+
+Following the audit request turned up gaps rather than missing screens.
+
+**A thread had no history at all.** Every tag and comment in this product has
+carried a trail for a while; the object people spend all day in had none.
+`setStatus` wrote the new word into one field and recorded nothing — no trail
+entry, no Activity log line — while handing the same thread over wrote both.
+The two commonest acts in the product, one of them leaving no trace. A
+thread's trail is derived the way an interaction's is, from what the thread
+already carries, with `statusLog` the one new stored field.
+
+**"Open the thread →" pointed back through the wall.** Every comment under
+every post carried a link to `/app/inbox.html?c=…`, and the inbox has held
+direct messages and story mentions *only* since comment threads were taken
+out of it. The list would not contain the thread; the pane beside it would
+open it anyway — a public reply read inside the private inbox, which is the
+one thing that separation exists to prevent. The comment three lines above
+that link in the source says exactly this, and the link had gone on doing the
+opposite. What we said back is now shown under the comment we said it to.
+Where a comment is marked answered but we hold no reply — three of the five
+in this account, answered from the Instagram app — it says so rather than
+showing an "Answered" chip above nothing.
+
+**Two strips of counts that did not add up.** `open · mine · nobody · closed
+· nothing needed · not valid` drawn as six siblings, where `mine` and
+`nobody` are *subsets of* `open`: on one post the mood strip summed to 6 and
+the state strip to 5, same comments, two totals, nothing explaining why. And
+one row up, `complaints · unhappy · asking · praise · happy · abuse`
+interleaved two different censuses — three of those are what a comment *was*,
+three are how it *sounded*, every comment counted in both, so the row summed
+to roughly twice the comments under the post. `abuse` was in the wrong one of
+the two: it is `category: 'abuse'` in the data, with `mood: 'unhappy'`
+alongside, so it was being counted twice on its own.
+
+Now: the partition is the line and the subsets are nested inside the state
+they belong to; the two censuses share one line with a divider between them;
+and on a post with seven comments all three strips read seven.
+
+### Verified
+
+14 probes, 0 fails. `person` gained the three-tiles / one-mood / notes-above-
+history assertions; `eye-ui` now measures the seam step and the gap the bar
+was rebuilt for. 164 files clean, 61 modules resolve, 2 stylesheets with no
+orphans, every module parses. Shape walk: 32 screens, 0 unreachable, 0 keys
+nothing carries. Litter probe: 0 findings across 31 screens and 6 panels.

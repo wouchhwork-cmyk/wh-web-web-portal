@@ -642,6 +642,36 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .tally.bad strong { color: var(--bad); }
 .tallies-cap { flex: none; min-width: 94px; font-size: 10px; letter-spacing: .08em;
   text-transform: uppercase; color: var(--ink-faint); align-self: center; }
+/*
+ * WHAT WE DID, NOT WHAT THEY SAID — and it has to look like a different
+ * kind of fact.
+ *
+ * On a card there is no room for the two captions the page header uses, so
+ * the two strips were identical rows of number-plus-word and telling them
+ * apart meant reading the vocabulary. The state strip is quieter, separated
+ * by a hairline, and its numbers do not carry mood's colours.
+ */
+/* Divides the two censuses that share one line. */
+/* ─── What we said back, under a comment ─────────────────────────
+   Indented and ruled, the way a reply is nested everywhere else, so it reads
+   as an answer to the words above it rather than as another comment. */
+.creplies { margin: 8px 0 0 10px; padding-left: 11px;
+  border-left: 2px solid var(--accent-soft);
+  display: flex; flex-direction: column; gap: 8px; }
+.creply-head { display: flex; align-items: baseline; gap: 6px; font-size: 11.5px;
+  color: var(--ink-faint); }
+.creply-mark { font-weight: 600; color: var(--accent); }
+.creply-said { margin: 3px 0 0; font-size: 13px; color: var(--ink); }
+.creply-none { margin: 8px 0 0; font-size: 12px; color: var(--ink-faint); }
+
+.tallies-split { flex: none; width: 1px; align-self: stretch; margin: 0 2px;
+  background: var(--line); }
+.tallies-work { margin-top: 6px; padding-top: 7px; border-top: 1px solid var(--line); }
+.gtile .tallies-work { margin: 6px 12px 0; padding: 7px 0 0; }
+.tallies-work .tally strong { color: var(--ink-soft); }
+.work-open strong { color: var(--ink) !important; }
+/* Inside that number, not beside it. */
+.work-within { color: var(--ink-faint); }
 
 /* Where a card stands, under the reading. */
 /* Two `margin-top:auto` boxes in one flex column split the slack between
@@ -791,6 +821,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
    scroll. The picture is context here, not the subject. */
 .postleft .gtile-media { aspect-ratio: 4 / 3; max-height: 26vh; }
 .postleft.tall .gtile-media { aspect-ratio: 9 / 16; max-height: 56vh; }
+/* Our own post, opened: its comments are in the column beside it, so
+   nothing is pushed under the fold by letting the picture be a picture. */
+.postleft.own .gtile-media { max-height: 46vh; }
 .postmeta { padding: 14px 16px; }
 .postmeta p { margin: 0 0 10px; font-size: 14px; }
 /* The composer sits at the BOTTOM, the way every message window does. It was
@@ -1735,6 +1768,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .thread-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .thread-meta .hint { font-size: 12px; }
 .hint.unassigned { color: var(--warn); }
+/* TWO CELLS, NOT FOUR. `.thread` is shared with the inbox list, which fills
+   all four of its columns; the person page fills two, so its timestamp was
+   parked in column 2 right beside the subject with 600px of empty grid to
+   its right, floating between the subject's two lines. */
+.threadlist.plain .thread { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.threadlist.plain .thread-right { padding-top: 3px; }
+.threadlist.plain .thread-what { margin-top: 0; }
 .thread-right { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .thread-reach { display: block; font-size: 15px; font-weight: 600; }
 .thread-right .hint { font-size: 11px; display: block; }
@@ -1801,9 +1841,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .personhead-main { flex: 1; min-width: 0; }
 .personhead-main h2 { margin: 0 0 3px; font-size: 20px; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
 .personhead-main .hint { margin: 0; }
+/* NOT THE HERO. At 24px the follower count was the biggest number on the
+   page — bigger than "3 never answered" — and it is the one fact here
+   nobody can act on. Sized as what it is: context about reach, beside a
+   name. */
 .personhead-reach { text-align: right; font-variant-numeric: tabular-nums; }
-.personhead-reach strong { display: block; font-size: 24px; }
-.personhead-reach span { font-size: 12px; color: var(--ink-faint); }
+.personhead-reach strong { display: block; font-size: 17px; }
+.personhead-reach span { font-size: 11px; color: var(--ink-faint); }
 
 .standingnote {
   display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
@@ -1816,6 +1860,53 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .standingnote.bad { border-left-color: var(--bad); }
 .standingnote strong { color: var(--ink); }
 .stat.bad .n { color: var(--bad); }
+
+/* ─── The one sentence the three tiles were making you derive ──────── */
+.owed { margin: 0 0 14px; font-size: 15px; font-weight: 550; color: var(--ink); }
+.owed.bad { color: var(--bad); }
+.owed.warn { color: var(--warn); }
+.owed.good { color: var(--good); }
+.owed.flat { color: var(--ink-soft); font-weight: 400; }
+/* Inside a card, so they drop the second border the page already drew. */
+.owed-stats .stat { background: var(--bg); }
+
+/* ─── Notes colleagues leave about a person ───────────────────────
+   The same amber as every other internal note in the product, because it is
+   the same promise: written for us, never sent anywhere. */
+/* ─── The person page's lower split ──────────────────────────────
+   Public on the left, private on the right. The right column sticks because
+   the left one is long and the messages are what you keep checking against
+   while you read it. */
+.personsplit { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: var(--gap); align-items: start; }
+.personsplit-main { min-width: 0; display: flex; flex-direction: column; gap: var(--gap); }
+.personsplit-main > * { margin: 0; }
+.personsplit-side { min-width: 0; position: sticky; top: 12px; }
+.personsplit-side .card { margin: 0; }
+.dmtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.dmtabs button { padding: 5px 11px; font: inherit; font-size: 12px; color: var(--ink-soft);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.dmtabs button.on { color: #fff; background: var(--ink); border-color: var(--ink); }
+.dmhead { padding-bottom: 9px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.dmhead-what { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.dmhead-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
+/* Capped, so a long correspondence does not stretch the sticky column past
+   the viewport and take its own stickiness away. */
+.dmscroll { max-height: min(460px, 52vh); overflow: auto; padding: 4px 0; }
+
+.pnotes { list-style: none; margin: 0 0 14px; padding: 0;
+  display: flex; flex-direction: column; gap: 8px; }
+.pnote { padding: 10px 12px; background: var(--warn-soft);
+  border: 1px solid #f0dfbe; border-radius: 8px; }
+.pnote-head { display: flex; align-items: baseline; gap: 6px; font-size: 12px;
+  color: var(--ink-soft); }
+.pnote-head strong { font-size: 12.5px; color: var(--ink); }
+.pnote-body { margin: 4px 0 0; font-size: 13.5px; color: var(--ink);
+  overflow-wrap: anywhere; }
+.pnote-add { max-width: 620px; }
+.pnote-acts { display: flex; margin-top: 8px; }
 
 .topicchips { list-style: none; margin: 0; padding: 0; display: flex; gap: 7px; flex-wrap: wrap; }
 .topicchips .chip { cursor: default; }
@@ -1852,6 +1943,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .watchwho { display: none; }
   .thread { grid-template-columns: auto minmax(0, 1fr); }
   .thread-right { grid-column: 2; text-align: left; }
+  .personsplit { grid-template-columns: 1fr; }
+  .personsplit-side { position: static; }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -2240,13 +2333,18 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .chatpane { display: flex; flex-direction: column; min-height: 0;
   height: 100%; background: var(--surface);
   border: 1px solid var(--line); border-radius: var(--radius); }
-.chathead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+/* Two rows: who and what you can do, then what we know about them. They
+   shared one wrapping row, so on a narrow pane the buttons and the badges
+   traded places depending on how many badges a customer happened to have. */
+.chathead { display: flex; flex-direction: column; gap: 8px;
   padding: 12px 16px; border-bottom: 1px solid var(--line); }
-.chathead-who { display: flex; flex-direction: column; min-width: 0; }
+.chathead-top { display: flex; align-items: center; gap: 10px; }
+.chathead-who { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
 .chathead-who strong { font-size: 14.5px; }
 .chathead-who .hint { font-size: 12px; }
-.chathead-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-  margin-left: auto; }
+/* The thread's own verbs, where every messaging product keeps them. */
+.chathead-acts { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.chathead-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 /* A short thread sits at the bottom, against the composer, the way it does
  * in every messaging app — not stranded at the top of an empty pane. */
 .chatbody { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 16px;
@@ -2266,7 +2364,6 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   font-weight: 600; color: #fff; background: var(--accent); border: 0;
   border-radius: 999px; cursor: pointer; }
 .chatsend:disabled { background: var(--line); color: var(--ink-faint); cursor: default; }
-.chatacts { display: flex; gap: 8px; margin-top: 8px; }
 
 .igc { border-top: 1px solid var(--line); margin-top: 12px; }
 /* STICKY, because the section is reached by scrolling past the post and its
@@ -2375,6 +2472,9 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   border-radius: 999px; }
 .standing-tag.good { color: var(--good); background: var(--good-soft); border-color: transparent; }
 /* Tighter than the dialog's trail — this is three rows, not a record. */
+/* Which object a pooled trail's row belongs to. */
+.trail-on { padding: 1px 7px; font-size: 11px; color: var(--ink-soft);
+  background: var(--bg); border-radius: 999px; }
 .trail-tight { margin: 0; }
 .trail-tight .trail-row { padding-bottom: 10px; }
 .trail-tight .trail-row:last-child { padding-bottom: 0; }
@@ -2382,18 +2482,41 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   color: var(--accent); background: none; border: 0; cursor: pointer; }
 .standing-more:hover { text-decoration: underline; }
 
-/* ─── Up a level: the post every tag on it shares ──────────────────────────
-   Reads as a place with a reason to go there, not as a fourth button. */
-.crumb { display: flex; align-items: center; gap: 8px; width: 100%;
-  margin: 0 0 10px; padding: 7px 11px; font: inherit; font-size: 12.5px;
-  text-align: left; color: var(--ink-soft); background: var(--surface);
-  border: 1px solid var(--line); border-radius: 999px; }
-.crumb-up { cursor: pointer; }
-.crumb-up:hover { background: var(--accent-soft); border-color: var(--accent); }
-.crumb-arrow { color: var(--accent); font-weight: 700; }
-.crumb-where { color: var(--ink); font-weight: 600; }
-.crumb-state { margin-left: auto; font-size: 11.5px; color: var(--ink-faint); }
-.crumb-state.warn { color: var(--warn); font-weight: 600; }
+/* ─── The panel's top bar, over the left column ──────────────────────────
+   `min-height` MATCHES `.postright-head` so the two make one band across the
+   panel instead of a 35px box beside a 53px one. Sticky, because the column
+   under it scrolls and the way up is worth nothing once it has scrolled off.
+   The band is chrome; the control inside it is sized to its own content, so
+   hover tints a control rather than a strip, and the 214px of dead space
+   that `margin-left: auto` used to open between the words and their count
+   is gone with it. */
+.upbar { display: flex; align-items: center; gap: 8px; min-height: 53px;
+  padding: 0 10px; background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 3; }
+.upgo { display: inline-flex; align-items: center; gap: 8px; min-width: 0;
+  margin: 0; padding: 5px 10px 5px 5px; font: inherit; font-size: 12.5px;
+  text-align: left; color: var(--ink); background: transparent;
+  border: 1px solid transparent; border-radius: 999px; cursor: pointer; }
+.upgo:hover { background: var(--accent-soft); border-color: var(--accent-soft); }
+.upgo:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* The glyph carries the affordance the hairline box failed to: a filled,
+   accent-tinted tile reads as pressable AT REST, which is the one thing a
+   1px outline identical to every static caption never managed. */
+.upgo-icon { display: grid; place-items: center; flex: none; width: 23px; height: 23px;
+  font-size: 12px; font-weight: 700; line-height: 1; color: var(--accent);
+  background: var(--accent-soft); border-radius: 8px; }
+.upgo:hover .upgo-icon { color: #fff; background: var(--accent); }
+.upgo-text { font-weight: 600; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+/* Beside the words it qualifies, not at the far end of the bar. */
+.upgo-state { flex: none; padding: 2px 8px; font-size: 11px; font-weight: 600;
+  color: var(--ink-faint); background: var(--bg); border-radius: 999px; }
+.upgo-state.warn { color: var(--warn); background: var(--warn-soft); }
+/* Nothing above to go to: the same bar, naming the place instead. */
+.upgo-static { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0;
+  padding: 5px 6px; font-size: 13px; color: var(--ink); }
+.upgo-static .hint { font-size: 12px; }
 
 /* ─── Every tag on one post ───────────────────────────────────────────────── */
 .postmentions { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; }
@@ -2488,10 +2611,12 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .gtile-by { margin: 0 0 6px; font-size: 12px; color: var(--ink-faint); }
 .gtile-by .wholink { font-weight: 600; }
 
-.breakdown { display: flex; flex-wrap: wrap; gap: 6px 20px;
-  margin: 0 0 var(--gap); padding: 10px 14px; background: var(--surface);
-  border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px;
-  color: var(--ink-soft); }
+/* NO LONGER A CARD OF ITS OWN. It is the first stat's breakdown and it now
+   sits under it, inside the same card, as a footnote rather than as a fifth
+   full-width band of counting. */
+.breakdown { display: flex; flex-wrap: wrap; gap: 6px 18px;
+  margin: 12px 0 0; padding: 11px 2px 0; border-top: 1px solid var(--line);
+  font-size: 12.5px; color: var(--ink-soft); }
 .breakdown-cell strong { font-variant-numeric: tabular-nums; color: var(--ink); }
 .breakdown-cell a { color: var(--accent); }
 .breakdown-cell.none { color: var(--ink-faint); }

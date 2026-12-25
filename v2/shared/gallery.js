@@ -405,25 +405,71 @@ export function openDetail({ load, render }) {
 }
 
 /**
+ * THE PANEL'S OWN TOP BAR, over the left column.
+ *
+ * WHY A BAR AND NOT A BUTTON IN THE STACK. The way up used to be a
+ * full-width pill sitting as the first item of the left column's content,
+ * above the picture, and it was wrong in three ways at once. It was 35px
+ * tall against a 53px header on the right, so the panel's top edge had a
+ * visible step in it at the seam. It pushed its state to the far end with
+ * `margin-left: auto`, which at this width left 214px of nothing between
+ * "All 3 tags on @benj_makes's post" and "1 still open" — one fact split
+ * into two that look unrelated. And a 1px hairline box is exactly how this
+ * stylesheet draws a STATIC caption, so the one control on the column read
+ * as a label and nothing but the cursor said otherwise.
+ *
+ * So: the bar is chrome, the same height as the header beside it, and the
+ * two now make one unbroken band across the top of the panel. It STICKS,
+ * because the left column scrolls — somebody reads a comment section,
+ * decides they want the post, and the way up had scrolled 600px away.
+ *
+ * The pressable thing inside it is sized to its own content rather than to
+ * the column, so it looks like a control, and hovering tints the control
+ * rather than the whole band.
+ */
+export function upBar(inner) {
+  return el('div.upbar', inner);
+}
+
+/**
  * THE WAY UP, from one tag to the post every tag on it shares.
  *
- * Reads as a place, not as an action: "@priyacooks's post · 2 tags, both
- * open". A button saying "See the post" would be the fourth button in this
- * column and would say nothing about whether pressing it is worth it. The
- * counts are the reason to press it, so the counts are the label.
+ * Reads as a place, not as an action: "All 3 tags on @priyacooks's post ·
+ * 1 still open". A button saying "See the post" would be the fourth button
+ * in this column and would say nothing about whether pressing it is worth
+ * it. The counts are the reason to press it, so the counts are the label —
+ * and they sit next to the words they qualify, not at the far end of a bar.
  */
-export function crumb(onPost, onclick) {
+export function wayUp(onPost, onclick) {
   const where = onPost.ours ? 'your own post'
     : onPost.ownerHandle ? `${onPost.ownerHandle}\u2019s post` : 'this post';
-  const node = el('button.crumb.crumb-up', { type: 'button' }, [
-    el('span.crumb-arrow', '\u2191'),
-    el('span.crumb-where', `All ${onPost.tags} tags on ${where}`),
-    onPost.open
-      ? el('span.crumb-state.warn', `${onPost.open} still open`)
-      : el('span.crumb-state', 'all handled'),
+  const what = `All ${onPost.tags} tags on ${where}`;
+  const state = onPost.open ? `${onPost.open} still open` : 'all handled';
+  const node = el('button.upgo', {
+    type: 'button',
+    'aria-label': `Go up to the post: ${what}, ${state}`,
+  }, [
+    el('span.upgo-icon', '\u2191'),
+    el('span.upgo-text', what),
+    el(`span.upgo-state${onPost.open ? '.warn' : ''}`, state),
   ]);
   node.onclick = onclick;
   return node;
+}
+
+/**
+ * The same bar with nothing above to go to — so it names the place instead.
+ *
+ * It is NOT omitted in that case. A band that appears for some mentions and
+ * not others puts a 53px step in the panel's top edge depending on how many
+ * other people happened to tag us, which is not a fact the chrome should be
+ * reporting.
+ */
+export function placeHere(text, hint = null) {
+  return el('span.upgo-static', [
+    el('strong', text),
+    hint ? el('span.hint', hint) : null,
+  ].filter(Boolean));
 }
 
 /**
@@ -1122,6 +1168,10 @@ function trailRow(entry) {
           outcome ? el('span.hint', `· ${outcome}`) : null,
           /* Who did it, except for "arrived", which nobody here did. */
           entry.by ? el('span.hint', `· ${entry.by}`) : null,
+          /* WHAT IT HAPPENED TO, and only where that is not the card the
+           * trail is drawn inside. A pooled trail across a person's whole
+           * history is three "Arrived" lines without it. */
+          entry.on ? el('span.trail-on', entry.on) : null,
           /*
            * INTERLEAVED, NOT INTERPOLATED, and this is the third time.
            * `time()` returns an element carrying the exact timestamp as a
@@ -1184,6 +1234,25 @@ export async function showHistory(refId) {
   const trail = await data.interactions.history(refId);
   await confirmDialog({
     title: 'What happened to this',
+    body: [historyTrail(trail.items)],
+    confirmText: 'Close',
+    cancelText: '',
+    tone: '',
+  });
+}
+
+/**
+ * The same dialog, for a DM thread.
+ *
+ * Deliberately the SAME dialog and the same rows. A handover reads
+ * identically whether it happened to a tag in a post or to a thread,
+ * because it is the same act, and somebody who has learned to read one of
+ * these should not have to learn a second shape for the other.
+ */
+export async function showThreadHistory(refId) {
+  const trail = await data.inbox.history(refId);
+  await confirmDialog({
+    title: 'What happened to this thread',
     body: [historyTrail(trail.items)],
     confirmText: 'Close',
     cancelText: '',
@@ -1751,24 +1820,103 @@ export function tallyStrip(stats, keys, caption = null) {
  * those two steps were measured for it. Everything else is a census and
  * wears the text ink: the word beside each number already says what it is.
  */
-export const MOOD_TALLIES = [
+/*
+ * TWO CENSUSES, NOT ONE ROW — the same fault as the work strip, one level up.
+ *
+ * `MOOD_TALLIES` read `complaints · unhappy · asking · praise · happy ·
+ * abuse` in one line, and three of those are WHAT A COMMENT WAS while three
+ * are HOW IT SOUNDED. Every comment is counted in both, so the row summed to
+ * roughly twice the number of comments under the post — 25 against 19
+ * states on the strip directly beneath it. Interleaved, so you could not
+ * even see that it was two lists: complaint, unhappy, asking, praise,
+ * happy, abuse alternates between them.
+ *
+ * They keep one line, because a card has no room for two, and they are
+ * divided inside it. The names are the ones the person page already uses
+ * for exactly these two tallies.
+ */
+export const KIND_TALLIES = [
   { key: 'complaint', label: 'complaints', tone: 'bad' },
-  { key: 'unhappy', label: 'unhappy', tone: 'bad' },
   { key: 'enquiry', label: 'asking', tone: null },
   { key: 'praise', label: 'praise', tone: 'good' },
-  { key: 'happy', label: 'happy', tone: 'good' },
+  /* ABUSE IS A CATEGORY, not a mood — it is `category: 'abuse'` in the data
+   * and the comments carrying it are read as `mood: 'unhappy'`. Counted as a
+   * mood it was counted twice: a post with three comments reported five. */
   { key: 'abuse', label: 'abuse', tone: 'bad' },
 ];
 
-export const WORK_TALLIES = [
-  { key: 'open', label: 'open', tone: null },
-  { key: 'mine', label: 'mine', tone: null },
-  /* The one state that is asking for a person. */
-  { key: 'unassigned', label: 'nobody', tone: 'warn' },
-  { key: 'closed', label: 'closed', tone: null },
-  { key: 'no_action', label: 'nothing needed', tone: null },
-  { key: 'not_valid', label: 'not valid', tone: null },
+export const MOOD_TALLIES = [
+  { key: 'unhappy', label: 'unhappy', tone: 'bad' },
+  { key: 'happy', label: 'happy', tone: 'good' },
 ];
+
+/** What came in: what each comment was, then how it sounded. */
+export function kindStrip(stats, caption = null) {
+  const group = (keys) => keys
+    .filter(({ key }) => stats?.[key])
+    .map(({ key, label, tone }) => el(`span.tally${tone ? '.' + tone : ''}`, [
+      el('strong', String(stats[key])), el('span', label),
+    ]));
+  const was = group(KIND_TALLIES);
+  const sounded = group(MOOD_TALLIES);
+  if (!was.length && !sounded.length) return null;
+  return el('div.tallies', [
+    caption ? el('span.tallies-cap', caption) : null,
+    ...was,
+    /* Only between two groups that are both there — a rule with nothing on
+     * one side of it is a rule about nothing. */
+    was.length && sounded.length ? el('span.tallies-split') : null,
+    ...sounded,
+  ].filter(Boolean));
+}
+
+/**
+ * WHERE THE WORK STANDS, and it stops pretending six counts are siblings.
+ *
+ * This was a flat strip: `open · mine · nobody · closed · nothing needed ·
+ * not valid`, drawn exactly like the mood strip above it. Two faults, and
+ * the second is the serious one.
+ *
+ *   IT DID NOT ADD UP, VISIBLY. Four of those six partition the comments;
+ *   `mine` and `nobody` are SUBSETS OF `open`. On the post I checked, the
+ *   mood strip summed to 6 and the state strip to 5 — same comments, two
+ *   totals, nothing on screen explaining why. A reader who adds up a row of
+ *   numbers and gets the wrong answer does not conclude they misread the
+ *   row; they conclude the product cannot count.
+ *
+ *   AND IT WAS INDISTINGUISHABLE FROM THE MOOD STRIP. Two twelve-pixel
+ *   rows of number-plus-word, stacked, with the only labels six hundred
+ *   pixels away in the page header. Which row is what people SAID and which
+ *   is what WE DID had to be worked out from the vocabulary each time.
+ *
+ * So the partition is the line, the subsets are nested inside the one state
+ * they belong to, and the shape itself now says it is a different kind of
+ * fact from the row above.
+ */
+export function workStrip(stats, caption = null) {
+  if (!stats) return null;
+  const open = stats.open || 0;
+  const within = [
+    stats.mine ? `${stats.mine} yours` : null,
+    stats.unassigned ? `${stats.unassigned} on nobody` : null,
+  ].filter(Boolean);
+
+  const parts = [];
+  if (open) {
+    parts.push(el('span.tally.work-open', [
+      el('strong', String(open)), el('span', 'open'),
+      /* Nested, because they are inside that number and not beside it. */
+      within.length ? el('span.work-within', `(${within.join(', ')})`) : null,
+    ].filter(Boolean)));
+  }
+  for (const [key, word] of [['closed', 'closed'], ['no_action', 'nothing needed'], ['not_valid', 'not valid']]) {
+    if (!stats[key]) continue;
+    parts.push(el('span.tally', [el('strong', String(stats[key])), el('span', word)]));
+  }
+  if (!parts.length) return null;
+  return el('div.tallies.tallies-work',
+    (caption ? [el('span.tallies-cap', caption)] : []).concat(parts));
+}
 
 
 /* ══════════════════════════════════════════════════════════════════════════

@@ -31,7 +31,7 @@ import {
   compact, count, avatar, confirmDialog,
   windowChip, hours,
 } from '/shared/ui.js';
-import { chatThread, atBottom, peoplePicker, noteBox } from '/shared/gallery.js';
+import { chatThread, atBottom, peoplePicker, noteBox, showThreadHistory } from '/shared/gallery.js';
 
 const SORTS = [
   { value: 'reach', text: 'Furthest reach first' },
@@ -574,12 +574,50 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
            * was trying to do — stays below, out of the conversation.
            */
           el('div.chatpane', [
+            /*
+             * THE THREAD'S VERBS LIVE IN THE THREAD'S HEADER.
+             *
+             * They were under the composer, and that is the wrong place in
+             * every product that has one. The composer is about the MESSAGE
+             * you are writing; "Mark resolved" and "Hand to…" are about the
+             * THREAD, and pressing either throws away what you have typed.
+             * Sitting them in the send button's own reading order invites
+             * exactly that — and on a long thread they were below the fold,
+             * so the two acts a thread actually needs were reachable only by
+             * scrolling to the bottom of somebody else's words.
+             *
+             * Top right, beside the state they change, is where every
+             * messaging and support product puts them, and it is the one
+             * strip of this pane that never moves.
+             */
             el('div.chathead', [
-              avatar(customer.handle, customer.displayName),
-              el('div.chathead-who', [
-                el('strong', customer.handle || customer.displayName || 'Unnamed customer'),
-                el('span.hint', `${label(c.conversationKind)} on ${label(c.platform)}`),
+              el('div.chathead-top', [
+                avatar(customer.handle, customer.displayName),
+                el('div.chathead-who', [
+                  el('strong', customer.handle || customer.displayName || 'Unnamed customer'),
+                  el('span.hint', `${label(c.conversationKind)} on ${label(c.platform)}`),
+                ]),
+                el('div.chathead-acts', [
+                  /*
+                   * WHAT HAPPENED TO THIS THREAD, reachable from the thread.
+                   *
+                   * Every tag and comment in this product has carried a
+                   * trail for a while; the object people spend all day in
+                   * had none. The header showed a name and a status word,
+                   * each the LAST value of a field, with nothing saying who
+                   * set it, when, or what they said while doing it.
+                   */
+                  button('History', () => { void showThreadHistory(c.refId); }, 'quiet'),
+                  resolveAction(c),
+                  handAction(c),
+                ].filter(Boolean)),
               ]),
+              /*
+               * The badges drop to their own line rather than competing with
+               * the buttons for the right-hand end. They are what we KNOW;
+               * the buttons are what you can DO, and the two reading jobs
+               * were sharing one row.
+               */
               el('div.chathead-badges', [
                 badge(c.status),
                 customer.followerCount ? badge(`${compact(customer.followerCount)} followers`, 'info') : null,
@@ -688,8 +726,10 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
        * ENTER SENDS, shift-Enter breaks the line. The other way round in a
        * chat window is a small daily tax paid by the person typing fastest.
        *
-       * The state actions stay below it and stay quiet: resolving a thread is
-       * not a sibling of replying to one.
+       * THE STATE ACTIONS ARE NOT HERE. Resolving a thread is not a sibling
+       * of replying to one, and putting them in the send button's reading
+       * order is how somebody loses a half-typed reply to a misplaced click.
+       * They are in the pane's header, where the state they change is.
        */
       /**
        * Hand one thread to one person, from inside the thread.
@@ -768,41 +808,33 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
           if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void go(); }
         };
 
-        return el('div', [
-          el('div.chatbox', [box, send]),
-          el('div.chatacts', [
-            button(c.status === 'open' ? 'Mark resolved' : 'Reopen', async () => {
-              await data.inbox.setStatus(c.refId, c.status === 'open' ? 'resolved' : 'open');
-              void drawThread(c.refId);
-              void drawList();
-            }, 'quiet'),
-            /*
-             * THE VERB NEXT TO THE STATE IT CHANGES.
-             *
-             * The header of this pane prints "unassigned" in a warning tone
-             * on every thread nobody holds, and the only way to do anything
-             * about it was to close the thread, find its row in the list,
-             * tick it, and use the bulk bar. A state with no verb beside it
-             * is a complaint, not a control — the same fault as roles
-             * living on Workload instead of on Team.
-             *
-             * Same picker, same optional note and same record as every other
-             * handover in this product, which is the point: a thread handed
-             * on from here lands on Workload and carries its note into the
-             * top of the thread exactly as one moved from Workload does.
-             */
-            handAction(c),
-            /*
-             * "HIDE COMMENT" IS GONE. It did nothing — it toasted that it
-             * was not wired, which is our build status printed on a
-             * customer's screen — and it was wrong in kind as well: this
-             * list has been the page's real DM inbox since comment threads
-             * moved out to the post they sit under, and a direct message is
-             * not a comment anybody can hide. Hiding and deleting live on
-             * Our posts, where the comments are.
-             */
-          ].filter(Boolean)),
-        ]);
+        /* Nothing under the composer any more. See `.chathead-acts`. */
+        return el('div.chatbox', [box, send]);
+      }
+
+      /*
+       * THE VERB NEXT TO THE STATE IT CHANGES.
+       *
+       * The header of this pane prints "unassigned" in a warning tone on
+       * every thread nobody holds, and the only way to do anything about it
+       * used to be to close the thread, find its row in the list, tick it,
+       * and use the bulk bar. A state with no verb beside it is a complaint,
+       * not a control.
+       *
+       * "HIDE COMMENT" IS GONE from this strip and is not coming back. It
+       * toasted that it was not wired, which is our build status printed on
+       * a customer's screen — and it was wrong in kind as well: this list
+       * has been the page's real DM inbox since comment threads moved out to
+       * the post they sit under, and a direct message is not a comment
+       * anybody can hide. Hiding and deleting live on Our posts, where the
+       * comments are.
+       */
+      function resolveAction(c) {
+        return button(c.status === 'open' ? 'Mark resolved' : 'Reopen', async () => {
+          await data.inbox.setStatus(c.refId, c.status === 'open' ? 'resolved' : 'open');
+          void drawThread(c.refId);
+          void drawList();
+        }, c.status === 'open' ? 'quiet' : '');
       }
     }
   });

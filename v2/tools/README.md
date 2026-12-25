@@ -123,3 +123,13 @@ thread pane rather than the list. Read the screen before changing the code.
 The checks above all passed on a dashboard whose chart legend said 2.6k while
 the tile directly above it said 3,184. Nothing automated here can see that.
 Screenshot it and read it.
+
+### shot5 / shot6 / shot7 / shot8
+
+Screenshot harnesses, same shape as `shot.html`: sign in, navigate, wait for
+a selector, settle, then set `document.title`. `shot5` opens one tag on a
+post that carries three, so the way-up bar is on screen with a real count
+behind it. `shot6` takes `?p=` for any page and `?h=` for the iframe height —
+the app shell is `100vh` with its own scrolling, so a tall page needs a tall
+iframe, not a tall window. `shot7` opens one post's panel by `?p=pst-0001`.
+`shot8` scrolls that panel to the first inline comment reply.

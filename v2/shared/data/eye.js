@@ -972,10 +972,20 @@ export const EYE_CONVERSATIONS = [
    * it: our copy of the media outlives the story, and the thread outlives
    * both.
    */
+  /*
+   * A TOPIC IS WHAT IT IS ABOUT, NOT WHICH SURFACE IT CAME IN ON.
+   *
+   * These all read `topicSubject: 'Story mention'`, so the person page's
+   * topic chips offered "Story mention" as a thing a customer keeps coming
+   * about, and the thread picker labelled two different conversations with
+   * the name of the channel they share. The product has three words for
+   * where something arrived — mention, story mention, direct message — and
+   * none of them is a subject.
+   */
   thread('cnv-0201', {
     lane: 'praise', category: 'appreciation', mood: 'happy', kind: 'mention',
     subject: 'mentioned you in a story — “the compostable liner actually works”',
-    topicSubject: 'Story mention',
+    topicSubject: 'The compostable liner',
     handle: '@slowbrewdaily', displayName: 'Slow Brew Daily', customerRefId: 'cus-0103',
     followerCount: 184_000, followsUs: true, standing: 'champion',
     assignedTo: null, unread: 0, messages: 2, lastAt: ago(44),
@@ -985,7 +995,7 @@ export const EYE_CONVERSATIONS = [
   thread('cnv-0202', {
     lane: 'all', category: 'other', mood: 'unclear', kind: 'mention',
     subject: 'mentioned you in a story',
-    topicSubject: 'Story mention',
+    topicSubject: 'A story we were tagged in',
     handle: '@thebeanjournal', displayName: 'The Bean Journal', customerRefId: null,
     followerCount: null, followsUs: false, standing: 'neutral',
     assignedTo: null, unread: 1, messages: 1, lastAt: ago(130),
@@ -995,7 +1005,7 @@ export const EYE_CONVERSATIONS = [
   thread('cnv-0203', {
     lane: 'praise', category: 'appreciation', mood: 'happy', kind: 'mention',
     subject: 'mentioned you in a story — “bristol roast, third bag this month”',
-    topicSubject: 'Story mention',
+    topicSubject: 'The Bristol roast',
     handle: '@aisha.noor', displayName: 'Aisha Noor', customerRefId: 'cus-0108',
     followerCount: 3_100, followsUs: true, standing: 'champion',
     assignedTo: null, unread: 1, messages: 1, lastAt: ago(260),
@@ -1005,7 +1015,7 @@ export const EYE_CONVERSATIONS = [
   thread('cnv-0204', {
     lane: 'all', category: 'other', mood: 'neutral', kind: 'mention',
     subject: 'mentioned you in a story — “new on the shelf”',
-    topicSubject: 'Story mention',
+    topicSubject: 'Being stocked \u00b7 Clifton Larder',
     handle: '@cliftonlarder', displayName: 'Clifton Larder', customerRefId: null,
     followerCount: 4_200, followsUs: false, standing: 'neutral',
     assignedTo: null, unread: 1, messages: 1, lastAt: ago(420),
@@ -1015,7 +1025,7 @@ export const EYE_CONVERSATIONS = [
   thread('cnv-0205', {
     lane: 'praise', category: 'appreciation', mood: 'happy', kind: 'mention',
     subject: 'mentioned you in a story',
-    topicSubject: 'Story mention',
+    topicSubject: 'A story we were tagged in',
     handle: '@benj_makes', displayName: 'Ben J', customerRefId: 'cus-0109',
     followerCount: 2_400, followsUs: true, standing: 'champion',
     assignedTo: null, unread: 0, messages: 2, lastAt: ago(700),
@@ -1025,7 +1035,7 @@ export const EYE_CONVERSATIONS = [
   thread('cnv-0206', {
     lane: 'praise', category: 'appreciation', mood: 'happy', kind: 'mention',
     subject: 'mentioned you in a story — “sunday setup”',
-    topicSubject: 'Story mention',
+    topicSubject: 'A Sunday setup',
     handle: '@morning.pours', displayName: 'Morning Pours', customerRefId: null,
     followerCount: null, followsUs: false, standing: 'neutral',
     assignedTo: null, unread: 1, messages: 1, lastAt: ago(1180),
@@ -1035,7 +1045,7 @@ export const EYE_CONVERSATIONS = [
   thread('cnv-0207', {
     lane: 'complaints', category: 'complaint', mood: 'unhappy', kind: 'mention',
     subject: 'mentioned you in a story — “the box does not fit my letterbox”',
-    topicSubject: 'Story mention',
+    topicSubject: 'The box and the letterbox',
     handle: '@h_okonjo', displayName: 'Hana Okonjo', customerRefId: 'cus-0110',
     followerCount: 9_200, followsUs: false, standing: 'neutral',
     assignedTo: null, unread: 1, messages: 1, lastAt: ago(1600),
@@ -1045,7 +1055,7 @@ export const EYE_CONVERSATIONS = [
   thread('cnv-0208', {
     lane: 'all', category: 'other', mood: 'unclear', kind: 'mention',
     subject: 'mentioned you in a story — “wrong tag, different brew & bloom”',
-    topicSubject: 'Story mention',
+    topicSubject: 'Tagged by mistake',
     handle: '@tour_dates_uk', displayName: 'Tour Dates UK', customerRefId: null,
     followerCount: 31_000, followsUs: false, standing: 'neutral',
     assignedTo: null, unread: 1, messages: 1, lastAt: ago(1900),
@@ -2877,3 +2887,35 @@ export const POSTS = [
     topTopic: 'Oat milk', momentRefId: null, unanswered: 96,
   },
 ];
+
+/*
+ * WHAT COLLEAGUES HAVE WRITTEN ABOUT A PERSON, keyed by handle in lower case.
+ *
+ * Two of them on one customer, by two different people, days apart — which
+ * is the case the feature exists for and the one a single editable field
+ * would have destroyed. Everybody else starts empty, because most people you
+ * have spoken to once need no note and a page that implies otherwise invites
+ * somebody to write one.
+ */
+export const PERSON_NOTES = {
+  '@kettle.and.co': [
+    {
+      refId: 'pnt-seed01', at: ago(3_600), by: 'Jo Mara',
+      body: 'Wholesale, not retail — they run 40 cafés across the south west. '
+        + 'Do not send them the consumer discount code, it does not apply and it has '
+        + 'annoyed them before.',
+    },
+    {
+      refId: 'pnt-seed02', at: ago(1_440), by: 'Sam Okafor',
+      body: 'Spoke to ops: we can do trade pricing from 20 units. Nobody has told '
+        + 'them yet — worth leading with it when somebody answers.',
+    },
+  ],
+  '@priyacooks': [
+    {
+      refId: 'pnt-seed03', at: ago(2_900), by: 'Sam Okafor',
+      body: 'Third delivery problem this year. She has been patient every time. '
+        + 'If it happens again this needs more than an apology.',
+    },
+  ],
+};

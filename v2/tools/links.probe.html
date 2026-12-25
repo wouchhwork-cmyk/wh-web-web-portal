@@ -88,7 +88,7 @@ say(!!D().querySelector('.lanetab.on'),'which puts you back in a lane');
 await go('/app/inbox.html','.chatpane');
 say(!/Hide comment/.test(D().body.textContent),'the inbox no longer offers to hide a comment on a direct message');
 say(!/not wired in the prototype/i.test(D().body.textContent),'and says nothing about what we have built');
-const hand=btn(D().querySelector('.chatacts'),/^(Hand to|Assign)/);
+const hand=btn(D().querySelector('.chathead-acts'),/^(Hand to|Assign)/);
 say(!!hand,'the open thread can be handed to somebody from where it is read',hand?.textContent.trim());
 const badges=D().querySelector('.chathead-badges').textContent;
 say(/unassigned|assigned/i.test(badges),'the header still says who holds it',badges.replace(/\s+/g,' ').trim().slice(0,60));

@@ -31,7 +31,7 @@ if (show === 'comment-menu') {
   const m=D().querySelector('.postback .comments li .menu-open');
   if(m) m.click();
 } else if (show === 'hand') {
-  const h=[...D().querySelectorAll('.chatacts button')].find(x=>/^(Hand to|Assign)/.test(x.textContent.trim()));
+  const h=[...D().querySelectorAll('.chathead-acts button')].find(x=>/^(Hand to|Assign)/.test(x.textContent.trim()));
   if(h) h.click();
   for(let i=0;i<70;i++){await sleep(150); if(D().querySelector('dialog.modal .picker')) break;}
 }

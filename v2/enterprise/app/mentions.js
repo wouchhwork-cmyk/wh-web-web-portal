@@ -43,7 +43,8 @@ import {
 } from '/shared/ui.js';
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
-  filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, igComments, menuButton, crumb,
+  filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, igComments, menuButton,
+  upBar, wayUp, placeHere,
   standingPanel, showHistory,
   correctReadingDialog,
 } from '/shared/gallery.js';
@@ -233,12 +234,14 @@ page(
         load: () => data.interactions.mentionPost(mediaRefId),
         render: ({ owner, ours, caption, subject, mentions, room, counts }, close) => [
           el('div.postleft', [
-            el('p.crumb', [
-              el('span.crumb-where', ours
-                ? 'A post of yours'
-                : `${owner.handle || 'Somebody'}\u2019s post`),
-              el('span.hint', `${count(counts.tags)} ${counts.tags === 1 ? 'tag' : 'tags'} on it`),
-            ]),
+            /* The same band as the mention panel's, so the two levels of
+             * this screen have one top edge between them. No count: the
+             * header on the right already says "3 tags here", and the pair
+             * sat 400px apart saying one number in two wordings. The left
+             * names the room, the right names our work in it. */
+            upBar(placeHere(ours
+              ? 'A post of yours'
+              : `${owner.handle || 'Somebody'}\u2019s post`)),
             mediaTile(caption || subject),
             el('div.postmeta', [
               /* The OWNER heads this screen, not whoever tagged us — their
@@ -334,9 +337,13 @@ page(
              * to the post they are all on. The post view answers it, and this
              * is how you reach it without closing anything.
              */
-            onPost
-              ? crumb(onPost, () => { close(); openPost(onPost.mediaRefId); })
-              : null,
+            upBar(onPost
+              ? wayUp(onPost, () => { close(); openPost(onPost.mediaRefId); })
+              : placeHere(
+                  mention.ours ? 'On a post of yours'
+                    : mention.mediaOwnerHandle ? `On ${mention.mediaOwnerHandle}\u2019s post`
+                    : 'In a post',
+                  mention.kind === 'post' ? 'tagged in the caption' : 'tagged in a comment')),
             mediaTile(mention),
             el('div.postmeta', [
               authorHead(mention),

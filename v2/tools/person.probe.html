@@ -22,11 +22,26 @@ say(!/not a customer/i.test(D().querySelector('.personhead').textContent),'and i
 const cells=[...D().querySelectorAll('.breakdown-cell')].map(n=>n.textContent.trim());
 say(cells.length===4,'the interaction breakdown names all four surfaces',cells.join(' | '));
 const stats=[...D().querySelectorAll('.stat .n')].map(n=>n.textContent.trim());
-say(stats.length===4,'four headline numbers',stats.join(' / '));
+// THREE, not four. The fourth was mood — a stat tile with a chip where the
+// number goes, saying what the standing strip 30px above already said.
+say(stats.length===3,'three headline numbers',stats.join(' / '));
+say(!!D().querySelector('.owed'),'with the sentence they add up to, said rather than derived',
+  D().querySelector('.owed')?.textContent.trim()||'');
+say(D().querySelectorAll('.standingnote').length===1,'and mood is said exactly once');
+// The notes a colleague leaves about the person, at the top with them.
+say(!!D().querySelector('.pnote'),'internal notes on the customer are shown');
+say([...D().querySelectorAll('.pnote-head strong')].every(n=>n.textContent.trim()),'every one of them signed');
+const noteTop=D().querySelector('.pnotes')?.getBoundingClientRect().y ?? 1e9;
+const gridTop=D().querySelector('.grid-gallery')?.getBoundingClientRect().y ?? 0;
+say(noteTop<gridTop,'and they sit above the history, not under it');
 say(!!D().querySelector('.grid-gallery .gtile'),'their posts render as a grid');
 say(!!D().querySelector('.grid-gallery .reading'),'each carries the reading');
 say(!!D().querySelector('.grid-gallery .gtile-foot'),'and its metrics');
-say(!!D().querySelector('.threadlist'),'and the threads they opened with us');
+// Not a list of links called "threads" — the messages themselves, beside
+// the public half, because "what did they actually say to us" is this
+// page's own question and it used to send you to another screen.
+say(!!D().querySelector('.personsplit-side .chat'),'their direct messages are readable in place');
+say(!/Every thread/.test(D().body.textContent),'and the word "thread" is gone from the page');
 say(!!D().querySelector('.spread'),'what they send, and how it sounds');
 
 // ── the owner of a post somebody ELSE tagged us under ────────────────────
@@ -38,7 +53,7 @@ say(!D().querySelector('.personhead-reach'),'and shows NO follower count rather 
 say(/never contacted you/.test(D().body.textContent),'and says why we know nothing about them');
 say(!!D().querySelector('.grid-gallery .gtile'),'but still shows what happened on their ground');
 say(/Tagged by/.test(D().body.textContent),'naming who did the tagging, not them');
-say(/never messaged us/.test(D().body.textContent),'empty threads says it about them, not about us');
+say(/never messaged you/.test(D().body.textContent),'an empty message pane says it about them, not about us');
 
 // ── a customer we still cannot size ──────────────────────────────────────
 // They have tagged us, so they are a customer. They have never DMd, so

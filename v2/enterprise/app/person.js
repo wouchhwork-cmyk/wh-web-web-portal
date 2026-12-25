@@ -18,8 +18,11 @@ import { setTitle } from '/shared/shell.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, loading, badge, time, stamp, compact, count, avatar, note, label,
+  button, toast,
 } from '/shared/ui.js';
-import { mediaTile, readingBlock, handledChips, cardFoot, when } from '/shared/gallery.js';
+import {
+  mediaTile, readingBlock, handledChips, cardFoot, when, noteBox, historyTrail, chatThread,
+} from '/shared/gallery.js';
 
 const MOOD_TONE = { happy: 'good', unhappy: 'bad', neutral: 'flat', unclear: 'unknown' };
 const STANDING = {
@@ -44,7 +47,7 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
     return;
   }
 
-  await loading(host, () => data.people.profile({ refId, handle }), (person) => {
+  const draw = () => loading(host, () => data.people.profile({ refId, handle }), (person) => {
     setTitle(person.handle);
     const standing = STANDING[person.standing] || STANDING.neutral;
 
@@ -59,8 +62,19 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
       el('div.personhead', [
         avatar(person.handle, person.displayName),
         el('div.personhead-main', [
+          /*
+           * THE NAME, NOT THE HANDLE A SECOND TIME.
+           *
+           * The page head above already prints `@kettle.and.co` — that is
+           * what `setTitle` is for, and it is what the browser history and a
+           * bookmark get. This card printed the same eight characters again
+           * 50px lower at nearly the same weight, so the single most
+           * prominent slot on the page was spent twice on one string. It
+           * leads with who they are and keeps the handle in the line below,
+           * which is also the order you would read them in.
+           */
           el('h2', [
-            person.handle,
+            person.displayName || person.handle,
             /*
              * EVERY BADGE HERE IS A PLATFORM FACT, and we only hold them for
              * somebody who has MESSAGED us — a scoped id is what
@@ -68,15 +82,34 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
              * only from a tag they are not false, they are unknown, so they
              * are absent rather than drawn as "not verified".
              */
+            /*
+             * SAID BOTH WAYS, not only the bad one.
+             *
+             * This drew "not a customer" and nothing at all for somebody who
+             * is one, so the commonest case was silent — and silence is not
+             * a reading. Somebody glancing at a page with no badge could not
+             * tell whether it meant "they are a customer", "we have not
+             * worked it out", or "the badge is only drawn sometimes".
+             *
+             * THE RULE IS BELOW, in the note: a customer is anybody who has
+             * come to us by ANY route they have — a message, a tag, a
+             * comment, a story. The account whose post somebody ELSE tagged
+             * us under has not, and is the case this exists for.
+             */
+            person.isCustomer
+              ? badge('customer', 'good')
+              : badge('not a customer', 'warn'),
             person.isVerified ? badge('verified', 'info') : null,
             person.followsUs ? badge('follows you', null) : null,
-            person.isCustomer ? null : badge('not a customer', 'warn'),
           ].filter(Boolean)),
           el('p.hint', [
-            person.displayName || 'No name given',
-            ' · ', label(person.platform),
+            /* Only when it is not already the heading, which it is for
+             * somebody the platform gave us no name for. */
+            person.displayName ? person.handle : null,
+            person.displayName ? ' · ' : null,
+            label(person.platform),
             ' · first heard from ', time(earliest(person.interactions.firstAt, person.firstSeenAt)),
-          ]),
+          ].filter((part) => part !== null)),
         ]),
         /* `null` is not nought. We do not know their follower count and the
          * page must not make that claim on the platform's behalf. */
@@ -117,92 +150,183 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
             + 'to tell whether they follow you. Everything below they did themselves.')
         : null,
 
-      /* The standing, said in a sentence rather than left as a chip. The word
-       * on its own invites the wrong reading — "critic" sounds like somebody
-       * who dislikes you, and usually means somebody you have let down. */
+      /*
+       * THREE STACKED BLOCKS OF COUNTING BECAME ONE, because they were one
+       * thought and the page made you assemble it.
+       *
+       * What was here: a standing strip, then four stat tiles, then a strip
+       * of four more counts — three full-width blocks in a row, every one of
+       * them a number about this person. Three faults ran through them.
+       *
+       *   MOOD WAS SAID TWICE, 30px apart. The standing strip read "Neutral
+       *   — nothing strong either way yet" and the fourth tile read
+       *   "● Neutral / how they usually sound". The fourth tile was also a
+       *   STAT TILE WITH NO STAT: a row whose grammar is a big number over a
+       *   unit, with a chip dropped into the number's place.
+       *
+       *   THE BREAKDOWN WAS AN ORPHAN. "1 thread · 1 mention · 0 story tags
+       *   · 1 comment" sums to 3, which is the FIRST tile. It is that
+       *   number's own breakdown and it sat below all four, in its own card,
+       *   reading as a fifth unrelated row of counts.
+       *
+       *   NOBODY SAID THE HEADLINE. Three tiles each showing 3 means
+       *   everything they have ever sent is open and none of it has been
+       *   answered. That is the page's whole point and it was left as
+       *   arithmetic for the reader.
+       *
+       * So: the standing keeps its own strip, because it is about THEM. The
+       * rest is about US, it gets one card, it opens with the sentence, and
+       * the breakdown sits under the number it breaks down.
+       */
       el(`div.standingnote.${standing.tone || 'flat'}`, [
         el('strong', standing.label),
         el('span', standing.line),
       ]),
 
       /*
-       * EVERY TIME THEY HAVE TOUCHED US, not only the threads.
+       * WHAT WE HAVE LEARNED ABOUT THEM — AT THE TOP, WITH THEM.
        *
-       * The page counted `conversationCount` and called it the relationship,
-       * which quietly said that somebody who has tagged us in four posts and
-       * never opened a DM has no history with this business. They have four.
-       * A tag is an interaction; so is a comment; so is a story.
+       * A note on a comment belongs to that comment: "checked with ops, we
+       * do not sell the liners separately" is about that question and dies
+       * with it. What had nowhere to live is the thing about the PERSON —
+       * they are wholesale not retail, they are a journalist, they have been
+       * promised a refund twice and must not be promised a date again. It
+       * outlives every thread it was learned in, and the next contact will
+       * be on another surface entirely.
+       *
+       * IT SITS DIRECTLY UNDER THEIR CARD because it is a fact about THEM,
+       * in the same class as their name and their standing — and because
+       * "do not send them the discount code" is worth nothing read after
+       * you have sent it. Buried under the grids it was a record; here it
+       * is a warning.
+       *
+       * MANY, BY MANY, IN ORDER. Not one editable field — that would let
+       * the fourth person to open this page quietly delete what the first
+       * three learned, with nothing saying it had happened. Every note is
+       * signed and dated and stays.
        */
-      el('div.grid.cols-4', [
-        tile(count(person.interactions.total), 'times they have touched us'),
-        tile(count(person.interactions.open), 'still open',
-          person.interactions.open > 0 ? 'warn' : null),
-        tile(count(person.interactions.unanswered), 'never answered',
-          person.interactions.unanswered > 0 ? 'bad' : null),
-        tile(
-          el('span.moodchip', [el(`span.meter-dot.${MOOD_TONE[person.mood] || 'unknown'}`), label(person.mood)]),
-          'how they usually sound'),
+      notesCard(person, draw),
+
+      card('Where this has got to', null, [
+        owedLine(person.interactions),
+        el('div.grid.cols-3.owed-stats', [
+          tile(count(person.interactions.total), 'times they have come to you'),
+          tile(count(person.interactions.open), 'still open',
+            person.interactions.open > 0 ? 'warn' : null),
+          tile(count(person.interactions.unanswered), 'never answered',
+            person.interactions.unanswered > 0 ? 'bad' : null),
+        ]),
+        /*
+         * WHERE THE FIRST NUMBER CAME FROM, under the first number.
+         *
+         * Its cells used to be links to `/app/inbox.html` and
+         * `/app/mentions.html` with no parameter on them — the same fault
+         * as every other dead deep link: a number that promises its own
+         * evidence and delivers the unfiltered list of everybody's. The
+         * evidence is already further down THIS page, so that is where they
+         * go.
+         */
+        el('div.breakdown', [
+          ['direct message', 'direct messages', person.interactions.threads, '#dms'],
+          ['mention', 'mentions', person.interactions.mentions, '#sent'],
+          ['story tag', 'story tags', person.interactions.stories, '#sent'],
+          ['comment on our posts', 'comments on our posts', person.interactions.comments, '#sent'],
+        ].map(([one, many, n, href]) => {
+          /* "1 story tags" is the kind of sentence that makes a reader stop
+           * and check whether the number is right. */
+          const word = n === 1 ? one : many;
+          return el(`span.breakdown-cell${n ? '' : '.none'}`, [
+            el('strong', String(n)), ' ', (n ? el('a', { href }, word) : el('span', word)),
+          ]);
+        })),
       ]),
 
-      /* The same total, broken into where it came from — four threads and
-       * four tags are a different relationship from eight of either. */
-      el('div.breakdown', [
-        ['thread', 'threads', person.interactions.threads, '/app/inbox.html'],
-        ['mention', 'mentions', person.interactions.mentions, '/app/mentions.html'],
-        ['story tag', 'story tags', person.interactions.stories, '/app/story-mentions.html'],
-        ['comment on our posts', 'comments on our posts', person.interactions.comments, '/app/posts.html'],
-      ].map(([one, many, n, href]) => {
-        /* "1 story tags" is the kind of sentence that makes a reader stop
-         * and check whether the number is right. */
-        const word = n === 1 ? one : many;
-        return el(`span.breakdown-cell${n ? '' : '.none'}`, [
-          el('strong', String(n)), ' ', (n ? el('a', { href }, word) : el('span', word)),
-        ]);
-      })),
-
-      card('What they keep coming about', 'The model’s own words, across everything they have said.',
-        person.topics.length
-          ? el('ul.topicchips', person.topics.map((topic) => el('li', el('span.chip', topic))))
-          : el('p.hint', { style: 'margin:0' }, 'Nothing recorded yet.')),
-
       /*
-       * HOW THEY SOUND AND WHAT ABOUT, over everything rather than one
-       * surface. Two numbers a person page is actually asked for: is this
-       * somebody who is usually fine and has had one bad week, or somebody
-       * for whom every contact has been a complaint?
+       * TWO CARDS THAT WERE EACH 85% EMPTY, SIDE BY SIDE.
+       *
+       * Topics and the tallies are both "what they talk about and how it
+       * sounds". Full width, one above the other, each held two chips
+       * against 700px of nothing and the pair read as a page that had run
+       * out of things to say. Half the width each, in one row, and they
+       * read as two halves of one answer.
+       *
+       * "Across everything they have sent" also went: it was a near-synonym
+       * of the heading two cards below it ("Everywhere they have tagged or
+       * written to us") while meaning something else entirely — one is a
+       * tally, the other is the things themselves.
        */
-      Object.keys(person.categories).length
-        ? card('Across everything they have sent', null, el('div.spread', [
-            el('div.spread-half', [
-              el('p.dialog-sub', 'What it was'),
-              el('ul.topicchips', Object.entries(person.categories)
-                .sort((a, b) => b[1] - a[1])
-                .map(([key, n]) => el('li', el('span.chip', [
-                  CATEGORY_WORD[key] || key, ' ', el('strong', String(n)),
-                ])))),
-            ]),
-            el('div.spread-half', [
-              el('p.dialog-sub', 'How it sounded'),
-              el('ul.topicchips', Object.entries(person.moods)
-                .sort((a, b) => b[1] - a[1])
-                .map(([key, n]) => el('li', el('span.chip', [
-                  el(`span.meter-dot.${MOOD_TONE[key] || 'unknown'}`), ' ',
-                  label(key === 'unknown' ? 'unclear' : key), ' ', el('strong', String(n)),
-                ])))),
-            ]),
-          ]))
-        : null,
+      /*
+       * BELOW HERE THE PAGE SPLITS, and the split is the product's own.
+       *
+       * Everything on the left is PUBLIC: what they said where other people
+       * could see it, and what we did about it. On the right is the one
+       * place they spoke to us privately. Those are different in kind —
+       * different surfaces, different reply rules, different reply windows
+       * — and the page used to end with a list of links to the second,
+       * labelled "Every thread", which is a word this product does not use
+       * anywhere a customer-facing person can see it. Everything here is a
+       * mention, a story mention, or a direct message.
+       *
+       * So the messages are READ HERE rather than linked to. "What have
+       * they actually said to us" is the question this page exists for, and
+       * it was the one question that sent you to another screen.
+       */
+      el('div.personsplit', [
+       el('div.personsplit-main', [
+      el('div.grid.cols-2', [
+        card('What they keep coming about', 'The model\u2019s own words.',
+          person.topics.length
+            ? el('ul.topicchips', person.topics.map((topic) => el('li', el('span.chip', topic))))
+            : el('p.hint', { style: 'margin:0' }, 'Nothing recorded yet.')),
+
+        /*
+         * HOW THEY SOUND AND WHAT ABOUT, over everything rather than one
+         * surface. The question a person page is actually asked: is this
+         * somebody who is usually fine and has had one bad week, or
+         * somebody for whom every contact has been a complaint?
+         */
+        Object.keys(person.categories).length
+          ? card('How it has landed', 'Every tag, comment and story, pooled.',
+              el('div.spread', [
+                el('div.spread-half', [
+                  el('p.dialog-sub', 'What it was'),
+                  el('ul.topicchips', Object.entries(person.categories)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([key, n]) => el('li', el('span.chip', [
+                      CATEGORY_WORD[key] || key, ' ', el('strong', String(n)),
+                    ])))),
+                ]),
+                el('div.spread-half', [
+                  el('p.dialog-sub', 'How it sounded'),
+                  el('ul.topicchips', Object.entries(person.moods)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([key, n]) => el('li', el('span.chip', [
+                      el(`span.meter-dot.${MOOD_TONE[key] || 'unknown'}`), ' ',
+                      label(key === 'unknown' ? 'unclear' : key), ' ', el('strong', String(n)),
+                    ])))),
+                ]),
+              ]))
+          : null,
+      ].filter(Boolean)),
 
       /*
        * THE GRID THE PAGE WAS MISSING: every post of theirs we were tagged
        * in, every story, every comment, with what we made of it and where it
        * got to. Newest first — on a person page the question is "what now".
        */
-      card('Everywhere they have tagged or written to us',
-        person.touches.length === 1 ? 'One, newest first.' : `${person.touches.length}, newest first.`,
+      anchored('sent', card('Everything they have sent you',
+        /*
+         * IT SAYS WHY IT DISAGREES WITH THE NUMBER ABOVE IT.
+         *
+         * "3 times they have come to you", then four hundred pixels lower,
+         * "2, newest first". Both are right — the third is a DM thread and
+         * threads are the section below — but a reader who counts finds the
+         * page contradicting itself and has no way to learn it has not.
+         */
+        inPublic(person),
         person.touches.length
           ? el('div.grid-gallery', person.touches.map(touchTile))
-          : el('p.hint', { style: 'margin:0' }, 'Nothing from them on any post or story yet.')),
+          : el('p.hint', { style: 'margin:0' }, 'Nothing from them on any post or story yet.'))),
 
       /*
        * THEIR GROUND, NOT THEIR DOING — and never summed into the total
@@ -227,18 +351,154 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
             el('div.grid-gallery', person.taggedIn.map(taggedTile)))
         : null,
 
-      card('Every thread', null,
-        person.conversations.length
-          ? el('ul.threadlist', person.conversations.map(threadRow))
-          /* An empty state about THIS PERSON, not about how much of the
-           * product is built. What we have or have not finished is not a fact
-           * about the customer they are looking at. */
-          : el('p.hint', { style: 'margin:0' },
-              person.isCustomer ? 'No threads with this person yet.'
-                : 'They have never messaged us.')),
+      /*
+       * EVERYTHING WE DID, pooled across everything they sent.
+       *
+       * Each tag, comment and story already carried its own trail behind a
+       * History button on its own card. Nobody could see the shape of the
+       * relationship from that: four separate dialogs, each a fragment, and
+       * no way to ask "what have we actually done for this person". Same
+       * rows, one sequence.
+       */
+      doneCard(person),
+       ].filter(Boolean)),
+
+       messagePane(person),
+      ]),
     ].filter(Boolean));
   });
+
+  await draw();
 });
+
+/*
+ * AN ID ON THE SECTION, so the breakdown's cells land on their own evidence.
+ *
+ * Set on the card rather than wrapped around it: a wrapper would break the
+ * `.grid` the cards sit in and the anchor would own a box of its own.
+ */
+function anchored(id, section) {
+  section.id = id;
+  return section;
+}
+
+/*
+ * WHAT IS OUTSTANDING, in one sentence, before any of the numbers.
+ *
+ * Three tiles each reading 3 is the page's headline written as a puzzle.
+ * Said plainly it is the only line on the page anybody has to read.
+ */
+function owedLine({ total, open, unanswered }) {
+  if (!total) {
+    return el('p.owed.flat', 'Nothing from them yet — their handle is here because '
+      + 'of something that happened on their ground.');
+  }
+  if (unanswered >= total && total > 1) {
+    return el('p.owed.bad',
+      `Nothing they have sent has ever been answered — all ${count(total)} of them.`);
+  }
+  if (unanswered) {
+    return el('p.owed.bad',
+      `${count(unanswered)} of their ${count(total)} ${unanswered === 1 ? 'has' : 'have'} `
+      + 'never been answered.');
+  }
+  if (open) {
+    return el('p.owed.warn',
+      `Every one of them has been answered. ${count(open)} ${open === 1 ? 'is' : 'are'} `
+      + 'still open.');
+  }
+  return el('p.owed.good', 'Nothing outstanding. Everything they have sent has been handled.');
+}
+
+/*
+ * The gallery's subtitle, and it reconciles itself with the total above it.
+ */
+function inPublic(person) {
+  const shown = person.touches.length;
+  const threads = person.interactions.threads;
+  if (!shown) return null;
+  const head = shown === 1 ? 'One, newest first.' : `${shown}, newest first.`;
+  if (!threads) return head;
+  return `${head} The other ${threads === 1 ? 'one came' : `${threads} came`} by message `
+    + '\u2014 read those on the right.';
+}
+
+/*
+ * The note thread, and the box to add to it.
+ *
+ * REDRAWS THE PAGE rather than appending to the list by hand: the note is
+ * also an audit line and a change to what this page says, and a screen that
+ * paints its own optimistic copy is how a list and its source start to
+ * disagree.
+ */
+function notesCard(person, redraw) {
+  const box = noteBox({
+    label: 'Add a note about them',
+    placeholder: 'Anything the next person to pick this up should know.',
+    hint: 'colleagues only \u2014 never sent to Instagram',
+    rows: '3',
+  });
+  const save = button('Save the note', async () => {
+    const text = String(box.value || '').trim();
+    if (!text) { toast('Write the note first.', 'warn'); return; }
+    try {
+      await data.people.note(person.handle, text);
+      toast('Noted.');
+      await redraw();
+    } catch (error) {
+      toast(error.message, 'bad');
+    }
+  });
+
+  const adder = el('div.pnote-add', [box, el('div.pnote-acts', save)]);
+
+  /*
+   * NOTHING WRITTEN YET IS NOT A SECTION.
+   *
+   * At the top of the page, an empty note card is a heading, a sentence
+   * about emptiness, a textarea and a primary button — 190px of furniture
+   * above the first fact, on every person nobody has needed to note, which
+   * is most of them. Worse, a note box open and waiting on arrival reads as
+   * a thing the page is asking you to fill in.
+   *
+   * So when there is nothing, there is one quiet line, and pressing it
+   * opens exactly the same box.
+   */
+  if (!person.notes.length) {
+    const open = button('Add an internal note', () => {
+      slot.replaceChildren(adder);
+      adder.querySelector('textarea')?.focus();
+    }, 'quiet');
+    const slot = el('div', open);
+    return card('Internal notes',
+      'Nothing written about them yet. Anything here is for colleagues only.',
+      slot);
+  }
+
+  return card('Internal notes',
+    `${person.notes.length} ${person.notes.length === 1 ? 'note' : 'notes'}, oldest first. `
+      + 'Everyone on the account can read and add to these.',
+    [
+      el('ul.pnotes', person.notes.map((entry) => el('li.pnote', [
+        el('div.pnote-head', [
+          el('strong', entry.by),
+          el('span.hint', ['\u00b7 ', time(entry.at)]),
+        ]),
+        el('p.pnote-body', entry.body),
+      ]))),
+      adder,
+    ]);
+}
+
+/*
+ * One trail out of every trail, newest last, so it reads as a sequence.
+ */
+function doneCard(person) {
+  if (!person.trail?.length) return null;
+  return card('Everything we did',
+    'Every tag, comment, story and thread from them, in one sequence.',
+    historyTrail(person.trail));
+}
 
 /* The EARLIER of the two, not whichever we happened to compute. Taking the
    observed one alone said "first heard from 7h ago" about somebody who has
@@ -313,21 +573,82 @@ function tile(value, unit, tone) {
   ]);
 }
 
-function threadRow(c) {
-  const row = el('li.thread', [
-    el('div.thread-main', [
-      el('p.thread-what', c.topic?.subject || c.subject),
-      el('div.thread-meta', [
-        c.reading?.mood
-          ? el('span.moodchip', [el(`span.meter-dot.${MOOD_TONE[c.reading.mood] || 'unknown'}`), label(c.reading.mood)])
-          : null,
-        el('span.hint', label(c.conversationKind)),
-        badge(c.status),
-        c.assignedTo ? el('span.hint', `→ ${c.assignedTo.name}`) : el('span.hint.unassigned', 'nobody'),
+/*
+ * WHAT THEY SAID TO US PRIVATELY, read in place.
+ *
+ * STICKY, because the column beside it is long and this is the thing you
+ * keep glancing back at while reading it — a complaint under a post reads
+ * differently when you can see they also wrote to you about it on Tuesday.
+ *
+ * THE WORD IS "DIRECT MESSAGES", not "threads". A thread is a thing in our
+ * storage; what the person on this page did was send a message, or tag us
+ * in a post, or tag us in a story. Those three are the whole vocabulary and
+ * the screens that use a fourth word make somebody translate.
+ */
+function messagePane(person) {
+  const threads = person.conversations || [];
+
+  if (!threads.length) {
+    return el('aside.personsplit-side', anchored('dms', card('Direct messages', null,
+      el('p.hint', { style: 'margin:0' },
+        person.isCustomer
+          ? 'They have never sent you a direct message. Everything from them '
+            + 'is public — it is on the left.'
+          : 'They have never messaged you.'))));
+  }
+
+  /* One pane, and a selector only when there is a choice to make. */
+  let shown = threads[0];
+  const body = el('div.dmbody');
+  const paint = () => {
+    mount(body, [
+      el('div.dmhead', [
+        /* Not when a tab above already carries it — the picker and this
+         * line printed the same words 30px apart. */
+        threads.length > 1
+          ? null
+          : el('div.dmhead-what', shown.topic?.subject || shown.subject || 'Direct message'),
+        el('div.dmhead-meta', [
+          badge(shown.status),
+          shown.assignedTo
+            ? el('span.hint', `→ ${shown.assignedTo.name}`)
+            : el('span.hint.unassigned', 'nobody has it'),
+          el('span.hint', time(shown.lastMessageAt)),
+        ]),
       ].filter(Boolean)),
-    ]),
-    el('div.thread-right', [el('span.hint', time(c.lastMessageAt))]),
-  ]);
-  row.onclick = () => { location.href = `/app/inbox.html?lane=all&c=${c.refId}`; };
-  return row;
+      el('div.dmscroll', chatThread(shown.messages, { who: person })),
+      /*
+       * THE WAY IN, and it is a link rather than a composer. Replying needs
+       * the reply window, the blocked reasons, the saved replies and the
+       * note that goes with a send — a second, thinner composer here would
+       * be a second set of those rules to keep in step, and the first one
+       * to fall behind.
+       */
+      el('a.btn-link', { href: `/app/inbox.html?lane=all&c=${shown.refId}` },
+        'Open it in the inbox to reply →'),
+    ]);
+  };
+
+  const picker = threads.length > 1
+    ? el('div.dmtabs', threads.map((c) => {
+        const tab = el(`button${c === shown ? '.on' : ''}`, {
+          type: 'button',
+          text: c.topic?.subject || c.subject || 'Direct message',
+        });
+        tab.onclick = () => {
+          shown = c;
+          for (const other of picker.children) other.classList.remove('on');
+          tab.classList.add('on');
+          paint();
+        };
+        return tab;
+      }))
+    : null;
+
+  paint();
+  return el('aside.personsplit-side', anchored('dms', card('Direct messages',
+    threads.length === 1
+      ? 'The one conversation you have had by message.'
+      : `${threads.length} conversations by message.`,
+    [picker, body].filter(Boolean))));
 }

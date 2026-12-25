@@ -36,9 +36,20 @@ say(!!D().querySelector('.standing .trail-row'),'and how it got there, as attrib
 say(!D().querySelector('.postleft .lastnote'),'the old loose note strip is gone from the detail');
 say(!D().querySelector('.postleft .reopened'),'and so is the loose reopen paragraph');
 
-const cr=D().querySelector('.crumb-up');
+const cr=D().querySelector('.upbar .upgo');
 say(!!cr,'a way up to the post is offered', cr?cr.textContent.trim().replace(/\s+/g,' '):'');
 say(!!cr && vis(cr),'and it is visible');
+// The fault it was rebuilt for: a 35px control beside a 53px header put a
+// visible step in the panel's top edge, and `margin-left:auto` opened 214px
+// between the words and the count that qualifies them.
+const bar=D().querySelector('.postleft .upbar'), hd=D().querySelector('.postright-head');
+if(bar&&hd){const a=bar.getBoundingClientRect(),b=hd.getBoundingClientRect();
+  say(Math.abs((a.y+a.height)-(b.y+b.height))<1.5,'and its bar lines up with the header beside it',
+    a.height.toFixed(0)+' vs '+b.height.toFixed(0));}
+const wt=D().querySelector('.upgo-text'), ust=D().querySelector('.upgo-state');
+if(wt&&ust){const rw=wt.getBoundingClientRect(), rs=ust.getBoundingClientRect();
+  say(rs.x-(rw.x+rw.width) < 24,'with its count beside the words, not at the far end',
+    Math.round(rs.x-(rw.x+rw.width))+'px apart');}
 
 // the composer no longer carries a second textarea
 say(D().querySelectorAll('.postright textarea').length===1,'the composer holds exactly one text box',

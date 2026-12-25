@@ -28,12 +28,12 @@
 import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, count, compact, loading, badge, note, button, toast,
+  el, mount, card, count, compact, loading, badge, note, button, toast, time, stamp,
 } from '/shared/ui.js';
 import {
   mediaTile, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
-  filterBar, handledChips, reopenNote, noteStrip, handleActions, tallyStrip, MOOD_TALLIES, WORK_TALLIES,
-  composer, menuButton,
+  filterBar, handledChips, reopenNote, noteStrip, handleActions, kindStrip, workStrip,
+  composer, menuButton, upBar, placeHere,
 } from '/shared/gallery.js';
 
 /**
@@ -113,8 +113,8 @@ page(
           card('Everything said under our posts',
             'What kind of comments came in, and how much of it is still open.',
             el('div', [
-              tallyStrip(result.stats, MOOD_TALLIES, 'What kind'),
-              tallyStrip(result.stats, WORK_TALLIES, 'Where it stands'),
+              kindStrip(result.stats, 'What came in'),
+              workStrip(result.stats, 'Where it stands'),
             ].filter(Boolean))),
 
           card('Everything we published', 'Newest first. Open one to read what was said under it.',
@@ -135,8 +135,8 @@ page(
           onclick: open,
         }),
         el('p.gtile-cap', post.caption),
-        tallyStrip(post.stats, MOOD_TALLIES),
-        tallyStrip(post.stats, WORK_TALLIES),
+        kindStrip(post.stats),
+        workStrip(post.stats),
         post.latestComment
           ? el('p.gtile-cap', { style: 'padding-top:6px' }, [
               el('span.hint', 'latest: '),
@@ -180,7 +180,20 @@ page(
       openDetail({
         load: () => data.interactions.post(refId, { filters: view.filters, sort: view.sort }),
         render: ({ post, comments, stats, hiddenByFilter }, close, reload) => [
-          el('div.postleft', [
+          /* `.own` because NOTHING SITS UNDER THE PICTURE HERE. The 26vh
+           * cap on `.postleft .gtile-media` exists for the mention panel,
+           * where the comment section is below the image and a 390px photo
+           * put every comment under the fold. In this panel the comments
+           * are in the column to the right, so the cap was buying nothing
+           * and costing 400px of empty column under a stamp-sized post. */
+          el('div.postleft.own', [
+            /* The same band the mention panel carries, for the same reason:
+             * without it this column started flush with the picture while
+             * the header beside it was 53px tall, so the panel's top edge
+             * had a step in it. The left names the post; the right names
+             * what came back. */
+            upBar(placeHere('A post of yours',
+              post.publishedAt ? stamp(post.publishedAt) : null)),
             mediaTile(post),
             el('div.postmeta', [
               el('p', post.caption),
@@ -219,8 +232,8 @@ page(
              */
             detailHead(`${count(stats.total)} ${stats.total === 1 ? 'comment' : 'comments'} since you connected`, close),
             el('div.postcontrols', [
-              tallyStrip(stats, MOOD_TALLIES, 'What kind'),
-              tallyStrip(stats, WORK_TALLIES, 'Where it stands'),
+              kindStrip(stats, 'What came in'),
+              workStrip(stats, 'Where it stands'),
               /* The comment list is neither mentions nor stories, so the
                * facets that only apply to those are left out and the rest —
                * what it is, mood, who has it, state, waiting — apply here
@@ -328,19 +341,50 @@ page(
         el('div.gtile-state', handledChips(comment, me.employeeRefId)),
         reopenNote(comment),
         /*
-         * A PUBLIC COMMENT IS A THREAD, AND THIS IS NOW ITS ONLY DOOR.
+         * WHAT WE SAID BACK, UNDER WHAT WE SAID IT TO.
          *
-         * Comment threads left the inbox when the inbox became strictly the
-         * page's DMs, which is right — a reply under a post is published
-         * where everybody can read it and a DM is not. But it left nine
-         * threads with no screen to reach them from, which is how a rule
-         * that is correct ships as a regression. The post they sit under is
-         * the honest home for them.
+         * This row used to carry "Open the thread →", pointing at
+         * `/app/inbox.html?c=…`. The inbox has held direct messages and
+         * story mentions ONLY since comment threads were taken out of it,
+         * so the list there would not contain the thread while the pane
+         * beside it opened it regardless — a public reply read in the
+         * private inbox, which is the one thing that separation exists to
+         * prevent. The door was pointing back through the wall.
+         *
+         * A reply under a post is published where the comment is, so it is
+         * read where the comment is. Nothing to open, nowhere to go.
+         */
+        /*
+         * AND WHERE WE SAY IT WAS ANSWERED BUT HOLD NOTHING, SAY THAT.
+         *
+         * Three of the five answered comments in this account have no
+         * thread behind them at all — answered in the Instagram app, which
+         * is the gap the "comments left unanswered" caveat at the top of
+         * this screen already warns about. Showing the "Answered" chip and
+         * then nothing underneath reads as a reply that failed to load.
+         */
+        !comment.replies?.length && comment.answered
+          ? el('p.creply-none', 'Answered, but not from here — so we do not hold '
+              + 'what was said.')
+          : null,
+        comment.replies?.length
+          ? el('div.creplies', comment.replies.map((reply) => el('div.creply', [
+              el('div.creply-head', [
+                el('span.creply-mark', 'Replied'),
+                reply.by ? el('span.hint', reply.by) : null,
+                el('span.hint', ['· ', time(reply.at)]),
+              ].filter(Boolean)),
+              reply.body ? el('p.creply-said', `“${reply.body}”`) : null,
+              reply.note ? el('p.trail-note', [
+                el('span.trail-only', 'Internal'), reply.note,
+              ]) : null,
+            ].filter(Boolean))))
+          : null,
+        /*
+         * The acts on the comment, in one control.
          */
         el('div', { style: 'margin-top:6px;display:flex;gap:8px;align-items:center' }, [
-          comment.conversationRefId
-            ? el('a.btn-link', { href: `/app/inbox.html?c=${comment.conversationRefId}` }, 'Open the thread →')
-            : null,
+
           !comment.withheld && canReply
             ? button(comment.answered ? 'Reply again' : 'Reply', () => openReply(comment, reload), 'quiet')
             : null,

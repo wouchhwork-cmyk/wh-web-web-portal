@@ -402,6 +402,21 @@ const state = {
   storyMentions: clone(F.STORY_MENTIONS),
   mentions: clone(F.MENTIONS),
   postComments: clone(F.POST_COMMENTS),
+  /*
+   * WHAT COLLEAGUES HAVE SAID ABOUT A PERSON, keyed by handle.
+   *
+   * BY HANDLE AND NOT BY refId, because half the people with a page here
+   * have no row of their own — somebody known only from a tag, or the owner
+   * of a post we were named under, exists as a username and nothing else.
+   * Keying on the id would have given a note-taking box to the subset of
+   * people the platform happens to have told us about, which is not the
+   * subset anybody needs to leave a note on.
+   *
+   * MANY NOTES, MANY AUTHORS, NEVER OVERWRITTEN. This is a thread, not a
+   * field: the fourth person to pick up a customer needs the three readings
+   * before theirs, not the last one to have saved.
+   */
+  personNotes: clone(F.PERSON_NOTES),
   /* Seeded below, once state exists — see seedHistory. */
   settings: clone(F.BUSINESS_SETTINGS),
 };
@@ -910,6 +925,67 @@ function handOver(conversation, to, { note = null, at = new Date().toISOString()
     note,
   });
   return from;
+}
+
+/*
+ * WHAT HAPPENED TO A THREAD, DERIVED AND NOT STORED.
+ *
+ * Every interaction in this product has had a trail for a while — arrived,
+ * assigned, replied, closed, reopened, noted — and a DM thread, which is the
+ * one object people spend all day in, had none. You could hand a thread to
+ * somebody and resolve it and the only trace was the name in the header and
+ * the word in the badge: two fields, each showing the LAST value, with
+ * nothing saying who set it or when.
+ *
+ * Built the way `seedHistory` builds an interaction's: from the state the
+ * thread already carries, so a trail and the thread it describes cannot
+ * drift apart. The one thing nothing recorded is a status change — that now
+ * has `statusLog`, and it is the only new field here.
+ */
+function threadTrail(conversation) {
+  const said = (state.messages[conversation.refId] || []);
+  const trail = [];
+  const first = said[0];
+  if (first) trail.push({ at: first.sentAt, what: 'arrived', by: null });
+  for (const hand of conversation.handover || []) {
+    trail.push({ at: hand.at, what: 'assigned', by: hand.by, to: hand.to, note: hand.note || null });
+  }
+  /* Only what WE sent. An inbound message is the thread, not an act on it. */
+  for (const message of said) {
+    if (message.direction !== 'outbound') continue;
+    trail.push({
+      at: message.sentAt, what: 'replied',
+      by: message.authorName || null,
+      body: message.body || null,
+      note: message.note || null,
+    });
+  }
+  for (const entry of conversation.statusLog || []) {
+    trail.push({
+      at: entry.at,
+      what: entry.to === 'open' ? 'reopened' : 'closed',
+      by: entry.by || null,
+    });
+  }
+  return trail.sort((a, b) => new Date(a.at) - new Date(b.at));
+}
+
+/* One spelling of a handle, so a note left from a comment and a note left
+ * from a thread land on the same person. Instagram usernames are
+ * case-insensitive and the fixtures write them both ways. */
+/* What one row of `touches` actually is, in the fewest words that tell the
+ * three kinds apart. A story mention, a tag in a post and a comment under
+ * one of ours are answered in three different places. */
+function whatItWas(row) {
+  const ref = String(row.refId || '');
+  if (ref.startsWith('stm-')) return 'their story';
+  if (ref.startsWith('cmt-')) return 'a comment on our post';
+  return row.kind === 'post' ? 'their caption' : 'their comment';
+}
+
+function personKey(handle) {
+  const value = String(handle ?? '').trim().toLowerCase();
+  return value || null;
 }
 
 function cleanNote(text, { required = false, what = 'note' } = {}) {
@@ -2636,8 +2712,31 @@ export const source = {
         throw new FixtureError('VALIDATION_FAILED', 'That is not an order we keep.', 422);
       }
       const all = state.postComments[refId] || [];
+      /*
+       * WHAT WE SAID BACK, UNDER THE COMMENT WE SAID IT TO.
+       *
+       * The row carried a link reading "Open the thread →" that went to
+       * `/app/inbox.html?c=…` — and the inbox has held direct messages and
+       * story mentions only since comment threads were taken out of it. The
+       * list would not contain the thread; the reading pane beside it would
+       * open it anyway, which is the exact conflation of a public reply and
+       * a private one that removing them was meant to end. The comment three
+       * lines above that link in the screen says so, and the link had gone
+       * on doing the opposite.
+       *
+       * The replies belong where the comment is, so they come with it.
+       */
       const comments = applyInteractionFilters(all, filters, F.ME.enterprise.employeeRefId)
-        .sort(COMMENT_SORTS[sort]);
+        .sort(COMMENT_SORTS[sort])
+        .map((row) => ({
+          ...row,
+          replies: (state.messages[row.conversationRefId] || [])
+            .filter((m) => m.direction === 'outbound')
+            .map((m) => ({
+              refId: m.refId, at: m.sentAt, by: m.authorName || null,
+              body: m.body || null, note: m.note || null,
+            })),
+        }));
       return clone({
         post,
         comments,
@@ -2969,9 +3068,17 @@ export const source = {
       const stories = state.storyMentions.filter(mine);
       const comments = Object.entries(state.postComments)
         .flatMap(([postRefId, rows]) => rows.filter(mine).map((row) => ({ ...row, postRefId })));
-      const conversations = person.refId
+      /*
+       * THE MESSAGES COME WITH THEM.
+       *
+       * The person page used to list the threads and link away to the
+       * Inbox to read any of them — which is the one screen a person page
+       * should never need, because "what have they actually said to us" is
+       * the question the page exists to answer.
+       */
+      const conversations = (person.refId
         ? state.eyeConversations.filter((c) => c.customer.refId === person.refId)
-        : [];
+        : []).map((c) => ({ ...c, messages: state.messages[c.refId] || [] }));
 
       /*
        * THEIR POSTS WE WERE NAMED ON, BY SOMEBODY ELSE.
@@ -3076,6 +3183,32 @@ export const source = {
           firstAt: times.length ? new Date(Math.min(...times)).toISOString() : null,
           lastAt: times.length ? new Date(Math.max(...times)).toISOString() : null,
         },
+        /* Oldest first: a note thread is read in the order it was written,
+         * the way the trail on an interaction is. */
+        notes: [...(state.personNotes[personKey(person.handle)] || [])]
+          .sort((a, b) => new Date(a.at) - new Date(b.at)),
+        /*
+         * EVERY TRAIL, POOLED. Each tag, comment and story already carries
+         * its own; a thread's is derived. Handed over as one list so the
+         * person page does not have to know that two of the objects it
+         * holds keep their history in different shapes.
+         */
+        /*
+         * EVERY ENTRY SAYS WHAT IT HAPPENED TO.
+         *
+         * Pooled without that, the list reads "Arrived · 1d ago / Arrived ·
+         * 5h ago / Arrived · 4h ago" — three identical lines about three
+         * different things, which is worse than no list. Inside one card
+         * the subject is the card; in a pooled sequence it has to be said.
+         */
+        trail: [
+          ...everything.flatMap((row) => (row.history || []).map((entry) => ({
+            ...entry, on: whatItWas(row),
+          }))),
+          ...conversations.flatMap((c) => threadTrail(c).map((entry) => ({
+            ...entry, on: c.topic?.subject || c.subject || 'a thread',
+          }))),
+        ].sort((a, b) => new Date(a.at) - new Date(b.at)),
         moods: tally('mood'),
         categories: tally('category'),
         topics,
@@ -3087,6 +3220,41 @@ export const source = {
          * lists that mean different things must not be summed by accident. */
         taggedIn: [...taggedIn].sort((a, b) => new Date(b.at) - new Date(a.at)),
       });
+    },
+
+    /**
+     * LEAVE A NOTE ON A PERSON, and leave it where the next person looks.
+     *
+     * Notes already existed on a single interaction — "checked with ops, we
+     * do not sell the liners separately" — and that is the right place for
+     * something about that comment. What had nowhere to go is the thing
+     * about the PERSON: they run a wholesale account, they are a journalist,
+     * they have been promised a refund twice, do not offer them a discount
+     * code. It belongs to them and it has to survive the thread it was
+     * learned in, because the next contact will be somewhere else entirely.
+     *
+     * APPEND ONLY, AND SIGNED. Many notes by many people, in order. A single
+     * editable field would have let the fourth person to open this page
+     * quietly delete what the first three learned, and nothing would say it
+     * had happened.
+     *
+     * NEVER SHOWN TO THE CUSTOMER. Same rule as every other internal note in
+     * this product: it has one audience and it is us.
+     */
+    async note(handle, body) {
+      await wait();
+      const key = personKey(handle);
+      if (!key) throw new FixtureError('VALIDATION_FAILED', 'Say who the note is about.', 422);
+      const text = cleanNote(body, { required: true, what: 'leave a note' });
+      const entry = {
+        refId: `pnt-${Math.random().toString(36).slice(2, 8)}`,
+        at: new Date().toISOString(),
+        by: F.ME.enterprise.person.name,
+        body: text,
+      };
+      (state.personNotes[key] ||= []).push(entry);
+      recordAudit('Left a note on somebody', handle, { detail: text.slice(0, 60) });
+      return clone(entry);
     },
 
     async get(refId) {
@@ -3349,13 +3517,47 @@ export const source = {
       conversation.unreadCount = 0;
       return clone(message);
     },
+    /**
+     * Resolve or reopen a thread — AND SAY SO SOMEWHERE.
+     *
+     * This wrote the new word into one field and recorded nothing: no trail
+     * entry, no line in the Activity log. Handing the same thread over wrote
+     * both. One of the two most common acts in the product was the only one
+     * leaving no trace, which is the same gap, in the same screen, as the
+     * handover that used to be recorded from Workload and not from here.
+     */
     async setStatus(refId, status) {
       await wait();
       const conversation = findConversation(refId);
       if (!conversation) throw notFound('CONVERSATION');
+      if (status !== 'open' && status !== 'resolved') {
+        throw new FixtureError('VALIDATION_FAILED', 'A thread is either open or resolved.', 422);
+      }
+      const from = conversation.status;
       conversation.status = status;
       conversation.canReply = status === 'open' && conversation.replyBlockedReason !== 'REPLY_WINDOW_EXPIRED';
+      /* Nothing happened, so nothing is recorded. A log that fills with
+       * "set to resolved" on an already-resolved thread buries the moves
+       * that meant something. */
+      if (from !== status) {
+        (conversation.statusLog ||= []).push({
+          at: new Date().toISOString(),
+          by: F.ME.enterprise.person.name,
+          from, to: status,
+        });
+        recordAudit(status === 'open' ? 'Reopened a thread' : 'Resolved a thread',
+          conversation.customer?.handle || conversation.refId,
+          { detail: conversation.topic?.subject || conversation.subject || null });
+      }
       return clone(conversation);
+    },
+
+    /** The whole account of what happened to one thread. */
+    async history(refId) {
+      await wait();
+      const conversation = findConversation(refId);
+      if (!conversation) throw notFound('CONVERSATION');
+      return clone({ items: threadTrail(conversation) });
     },
     /**
      * One thread, handed to one person — and recorded like every other

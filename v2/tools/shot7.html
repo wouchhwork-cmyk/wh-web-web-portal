@@ -1,0 +1,20 @@
+<!doctype html><html><head><meta charset="utf-8"><title>shot7</title>
+<style>html,body{margin:0;padding:0}iframe{display:block;border:0}</style></head><body>
+<script type="module">
+const q=new URL(location.href).searchParams;
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const f=document.createElement('iframe');
+f.style.cssText=`width:${q.get('w')||1440}px;height:${q.get('h')||960}px`;
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+f.contentWindow.location.href='/app/posts.html?p='+(q.get('p')||'pst-0002');
+await new Promise(r=>{f.onload=r});
+for(let i=0;i<120;i++){await sleep(150); if(D().querySelector('.postback .comments li')) break;}
+await sleep(900);
+document.title='shot7:ready';
+</script></body></html>
