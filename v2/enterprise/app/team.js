@@ -37,6 +37,20 @@
  * invitation sent by somebody who did not read the form carefully granted
  * everything. A default that is only safe when people pay attention is not a
  * safe default.
+ *
+ * ───────────────────────────────────────────────────────────────────────────
+ * WHICH ROLES SOMEBODY HOLDS IS CHANGED HERE, AND NOWHERE ELSE.
+ *
+ * It was on Workload, next to a button for moving somebody's threads around.
+ * That put the one control over what a colleague may do behind a panel on a
+ * measurement screen — reachable only by a reader who had already gone to
+ * look at how hard that colleague was working, and invisible to anybody who
+ * came looking for it where the roles are defined.
+ *
+ * It belongs beside the role catalogue, because the two questions are one
+ * question asked from opposite ends: what does this role grant, and who
+ * holds it. The Roles table below counts the people in each role; this
+ * changes which role a person is counted in. Workload keeps a link here.
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
@@ -54,6 +68,9 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
   /* The invite form is hidden until asked for, so the People table runs
    * straight into Roles — which is the thing this screen is really about. */
   let inviting = false;
+  /* Whose roles are open for editing, by refId. One at a time: two open
+   * editors means two Save buttons and a guess about which one you pressed. */
+  let editingRoles = null;
 
   await draw();
 
@@ -89,12 +106,16 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
                * disabled: there is no account to disable yet, and "Disable"
                * against a pending invite reads as though one exists.
                */
-              { head: '', cell: (e) => rowAction(e) },
+              { head: '', cell: (e) => rowActions(e) },
             ],
             people.items,
             { empty: 'Nobody here yet.' },
           ),
         ]),
+
+        editingRoles
+          ? roleEditor(people.items.find((e) => e.refId === editingRoles), roles)
+          : null,
 
         card('Roles', 'A role is a set of permission codes. Nothing else grants anything.', [
           table(
@@ -121,15 +142,36 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
   }
 
   /**
-   * One row's action.
+   * One row's actions.
+   *
+   * ROLES AND STATE ARE SEPARATE BUTTONS because they are separate powers,
+   * gated separately, and a team lead who may do one often may not do the
+   * other. A single "Edit" covering both would be a button that sometimes
+   * opens half of itself.
+   */
+  function rowActions(e) {
+    const kids = [
+      canManageRoles
+        ? button(editingRoles === e.refId ? 'Close' : 'Roles', () => {
+            editingRoles = editingRoles === e.refId ? null : e.refId;
+            void draw();
+          }, 'quiet')
+        : null,
+      stateAction(e),
+    ].filter(Boolean);
+    return kids.length ? el('div.row', { style: 'gap:6px;flex-wrap:nowrap' }, kids) : '—';
+  }
+
+  /**
+   * Revoke, disable or enable.
    *
    * Three states, three different verbs, because collapsing them lies. A
    * pending invitation has no account behind it, so it is withdrawn rather
    * than disabled; and you cannot act on yourself, which is what stops an
    * owner locking themselves out of their own business.
    */
-  function rowAction(e) {
-    if (!canManage || e.refId === me.employeeRefId) return '—';
+  function stateAction(e) {
+    if (!canManage || e.refId === me.employeeRefId) return null;
 
     if (e.status === 'invited') {
       return button('Revoke invite', async () => {
@@ -197,6 +239,64 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
         void draw();
       } catch (err) { toast(err.message, 'bad'); }
     });
+  }
+
+  /**
+   * Which roles one person holds.
+   *
+   * THE ROLES ARE NAMED WITH WHAT THEY GRANT, not just named. "Agent" tells
+   * a reader nothing they did not already assume; "Agent — reply and close,
+   * no billing, 6 permissions" is the sentence they came to this screen to
+   * find out. The full list is one row down in the Roles table, so this says
+   * enough to choose and no more.
+   *
+   * SELF-EDITING IS ALLOWED, unlike disabling yourself. Handing the business
+   * to somebody else and stepping back is a real thing an owner does, and the
+   * last-owner rule in the data layer is the backstop that makes it safe to
+   * permit — it refuses the one move nobody could undo from here.
+   */
+  function roleEditor(person, roles) {
+    if (!person) return null;
+    const chosen = new Set(person.roles || []);
+
+    const boxes = roles.map((r) => {
+      const box = el('input', { type: 'checkbox', style: 'width:auto', checked: chosen.has(r.name) });
+      box.onchange = () => (box.checked ? chosen.add(r.name) : chosen.delete(r.name));
+      const grants = `${r.permissions.length} ${r.permissions.length === 1 ? 'permission' : 'permissions'}`;
+      return el('label', { style: 'display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-bottom:8px' }, [
+        box,
+        el('span', [
+          el('span', { text: r.name, style: 'font-weight:500' }),
+          el('div', {
+            text: r.description ? `${r.description} — ${grants}` : grants,
+            style: 'color:var(--ink-faint);font-size:12px',
+          }),
+        ]),
+      ]);
+    });
+
+    return card(`What ${person.name} may do`,
+      'Holding no role at all is allowed: they can sign in and see nothing. Somebody has to keep '
+      + 'the Owner role — the last one cannot give it up, because only we could put it back.',
+      [
+        el('div.field', boxes),
+        el('div.row', [
+          button('Save', async () => {
+            const wanted = [...chosen];
+            try {
+              await data.team.setRoles(person.refId, wanted);
+              editingRoles = null;
+              toast(wanted.length
+                ? `${person.name}: ${wanted.join(', ')}.`
+                : `${person.name} now holds no role.`);
+              void draw();
+            } catch (error) {
+              toast(error.message || 'That did not save.', 'bad');
+            }
+          }),
+          button('Cancel', () => { editingRoles = null; void draw(); }, 'quiet'),
+        ]),
+      ]);
   }
 
   function editRole(role, permissions, roles) {

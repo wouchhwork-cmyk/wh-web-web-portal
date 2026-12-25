@@ -38,13 +38,14 @@
  * left is invisible in every lane, because it does not look unowned — it has
  * a name on it, and the name is the problem.
  *
- * Hence the one verb on this screen: move it all to somebody else, in a
- * single action, because doing it a thread at a time means it gets half done.
+ * Hence the one verb on this screen: hand work to somebody else — the
+ * particular threads that ought to move, or, when somebody has gone for
+ * good, the whole of what they were carrying in one action.
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, count, loading, badge, note, hours, pct, table, button,
+  el, mount, card, count, loading, badge, hours, pct, table, button,
   select, toast, confirmDialog,
 } from '/shared/ui.js';
 
@@ -68,7 +69,9 @@ page(
   { portal: 'enterprise', title: 'Workload', subtitle: 'What each person is carrying, and what came of it.' },
   async ({ host, me }) => {
     const canAssign = me.permissions.includes('conversations.assign');
-    const canSetRoles = me.permissions.includes('roles.manage');
+    /* Not a power on this screen any more — only whether the pointer to the
+     * screen that took it over is worth drawing for this reader. */
+    const canSeeRoles = me.permissions.includes('roles.manage');
     const view = { period: new URL(location.href).searchParams.get('period') || '7d', selected: null };
 
     const controls = el('div.row.listcontrols');
@@ -220,7 +223,7 @@ page(
         },
         {
           head: '',
-          cell: (p) => ((canAssign || canSetRoles)
+          cell: (p) => (canAssign
             ? button(view.selected === p.employeeRefId ? 'Close' : 'Manage', () => {
                 view.selected = view.selected === p.employeeRefId ? null : p.employeeRefId;
                 void draw();
@@ -269,11 +272,22 @@ page(
     }
 
     /**
-     * The edit panel.
+     * The move panel.
      *
-     * TWO VERBS, AND THEY ARE GATED SEPARATELY, because they are different
-     * powers: moving work needs to be ordinary enough that a team lead does
-     * it on a Tuesday, and changing what somebody may do should not be.
+     * ONE VERB NOW, AND IT IS THE ONE THIS SCREEN IS ABOUT. Changing what
+     * somebody may do used to sit here beside moving their work, which hid
+     * the business's permission model behind a button on a measurement
+     * screen — reachable only by somebody who had already come to look at
+     * how hard a colleague was working. It lives on Team, beside the roles
+     * themselves, and the line at the foot of this panel says so.
+     *
+     * PICKED, OR ALL OF IT. The panel offered one button, "move everything",
+     * because the case it was built for is somebody leaving. That case is
+     * the rarer one. The ordinary one is a colleague buried under three
+     * particular threads, and "move all 23" is not an answer to it — it
+     * just moves the burial somewhere else. So the threads are listed and
+     * ticked, and moving the lot stays as its own clearly counted action,
+     * because the leaving case still has to be one press.
      */
     function manage(w) {
       const person = w.people.find((p) => p.employeeRefId === view.selected);
@@ -281,95 +295,141 @@ page(
       const others = w.people.filter(
         (p) => p.employeeRefId !== person.employeeRefId && p.status === 'active');
 
-      return card(`Managing ${person.name}`, null, el('div', [
-        canAssign
-          ? el('div', [
-              el('h3', { style: 'font-size:14px;margin:0 0 4px' }, 'Move their open work'),
-              el('p.hint', { style: 'margin:0 0 10px' }, person.open
-                ? `${count(person.open)} open, the oldest waiting ${hours(person.oldestOpenHours)}. `
-                  + 'Everything moves at once — the thread keeps its history and the move is recorded.'
-                : 'Nothing open against their name.'),
-              person.open ? moveRow(person, others) : null,
-            ].filter(Boolean))
-          : null,
-
-        canSetRoles
-          ? el('div', { style: 'margin-top:18px' }, [
-              el('h3', { style: 'font-size:14px;margin:0 0 4px' }, 'What they may do'),
-              el('p.hint', { style: 'margin:0 0 10px' },
-                'A role is a set of permissions. Somebody has to keep the Owner role — the last one '
-                + 'cannot give it up, because only we could put it back.'),
-              rolesRow(person, w.roles),
+      return card(`${person.name}’s open work`, null, el('div', [
+        person.open
+          ? movePanel(person, others, w.lanes)
+          : el('p.hint', { style: 'margin:0' }, 'Nothing open against their name.'),
+        canSeeRoles
+          ? el('p.hint', { style: 'margin:16px 0 0' }, [
+              'Changing what they may do is on ',
+              el('a', { href: '/app/team.html', text: 'the Team screen' }),
+              ', beside the roles themselves.',
             ])
-          : null,
-
-        !canAssign && !canSetRoles
-          ? note('info', 'You can see this, but moving work needs the assign permission and changing '
-              + 'roles needs the roles permission.')
           : null,
       ].filter(Boolean)));
     }
 
-    function moveRow(person, others) {
+    /**
+     * Pick threads, or take the lot.
+     *
+     * OLDEST FIRST, and that ordering is load-bearing twice over: the thread
+     * that has waited longest is the one you most likely opened this panel
+     * to hand on, and it is what makes "the oldest N" an honest heading when
+     * the list is shorter than the count beside it. A queue long enough to
+     * page is a queue you scroll — the list scrolls rather than growing the
+     * panel past the table that sent you here.
+     */
+    function movePanel(person, others, lanes) {
+      const threads = [...person.openThreads].sort(
+        (a, b) => new Date(a.waitingSince) - new Date(b.waitingSince));
+      const laneName = (key) => lanes.find((l) => l.key === key)?.name || key;
+      const waited = (at) => hours((Date.now() - new Date(at).getTime()) / 3600000);
+      const picked = new Set();
+
+      const everything = el('input', { type: 'checkbox' });
+      everything.setAttribute('aria-label', `Pick all ${threads.length}`);
+
+      const rows = threads.map((thread) => {
+        const box = el('input', { type: 'checkbox' });
+        box.onchange = () => {
+          if (box.checked) picked.add(thread.refId); else picked.delete(thread.refId);
+          sync();
+        };
+        return { thread, box };
+      });
+
+      everything.onchange = () => {
+        picked.clear();
+        for (const { thread, box } of rows) {
+          box.checked = everything.checked;
+          if (everything.checked) picked.add(thread.refId);
+        }
+        sync();
+      };
+
       const picker = select('to', [
         { value: '', text: 'Nobody — back into the open queue' },
         ...others.map((p) => ({ value: p.employeeRefId, text: `${p.name} (${p.open} open)` })),
       ], '');
-      picker.setAttribute('aria-label', `Move ${person.name}'s work to`);
+      picker.setAttribute('aria-label', `Move ${person.name}’s work to`);
 
-      return el('div.row', { style: 'gap:8px;flex-wrap:wrap' }, [
-        picker,
-        button(`Move all ${person.open}`, async () => {
-          const to = others.find((p) => p.employeeRefId === picker.value);
-          const ok = await confirmDialog({
-            title: `Move ${person.open} ${person.open === 1 ? 'thread' : 'threads'}?`,
-            body: [
-              to
-                ? `Everything open against ${person.name} goes to ${to.name}, who has ${to.open} already.`
-                : `Everything open against ${person.name} goes back to nobody, and shows up in the `
-                  + 'unowned count on Today.',
-              'Nothing is sent and no customer is told anything by this.',
-            ],
-            confirmText: 'Move it',
-            cancelText: 'Leave it',
-          });
-          if (!ok) return;
-          try {
-            const result = await data.team.reassignAll(person.employeeRefId, picker.value || null);
-            /* The count, echoed back. A bulk action that says only "done" is
-             * one people stop trusting the second time they use it. */
-            toast(`Moved ${result.moved} to ${result.to ? result.to.name : 'nobody'}.`);
-            void draw();
-          } catch (error) {
-            toast(error.message || 'That did not move.', 'bad');
-          }
-        }),
-      ]);
-    }
+      const movePicked = button('Move the picked', () => void run([...picked]));
+      const moveAll = button(`Move everything open (${person.open})`, () => void run(null), 'quiet');
 
-    function rolesRow(person, roleNames) {
-      const boxes = new Map();
-      const list = el('div', { style: 'display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px' },
-        roleNames.map((name) => {
-          const box = el('input', { type: 'checkbox' });
-          box.checked = (person.roles || []).includes(name);
-          boxes.set(name, box);
-          return el('label.inline', [box, el('span', name)]);
-        }));
+      /* The primary button counts what is ticked, so the press and the thing
+       * it does are described by the same number. */
+      function sync() {
+        const n = picked.size;
+        movePicked.textContent = n ? `Move the ${n} picked` : 'Move the picked';
+        movePicked.disabled = n === 0;
+        everything.checked = n === rows.length && n > 0;
+        everything.indeterminate = n > 0 && n < rows.length;
+      }
+      sync();
+
+      async function run(refIds) {
+        const to = others.find((p) => p.employeeRefId === picker.value);
+        const n = refIds ? refIds.length : person.open;
+        const many = Boolean(refIds) && n !== 1;
+        const subject = refIds
+          ? (n === 1 ? 'That thread' : `Those ${n} threads`)
+          : `Everything open against ${person.name}`;
+        const ok = await confirmDialog({
+          title: `Move ${n} ${n === 1 ? 'thread' : 'threads'}?`,
+          body: [
+            to
+              ? `${subject} ${many ? 'go' : 'goes'} to ${to.name}, who has ${to.open} already.`
+              : `${subject} ${many ? 'go' : 'goes'} back to nobody, and ${many ? 'show' : 'shows'} `
+                + 'up in the unowned count on Today.',
+            'Nothing is sent and no customer is told anything by this.',
+          ],
+          confirmText: 'Move it',
+          cancelText: 'Leave it',
+        });
+        if (!ok) return;
+        try {
+          const result = await data.team.reassign(
+            person.employeeRefId, picker.value || null, refIds ? { refIds } : {});
+          /* The count, echoed back. A bulk action that says only "done" is
+           * one people stop trusting the second time they use it. */
+          toast(`Moved ${result.moved} to ${result.to ? result.to.name : 'nobody'}.`);
+          void draw();
+        } catch (error) {
+          toast(error.message || 'That did not move.', 'bad');
+        }
+      }
+
+      /* Work whose threads this screen cannot name one by one — the stranded
+       * case, where somebody left months ago. There is nothing to tick, so
+       * the list stays away rather than drawing an empty box above a button
+       * that could never be pressed. Moving the lot still works, and it is
+       * the only thing anybody wanted here anyway. */
+      const pickable = rows.length > 0;
 
       return el('div', [
-        list,
-        button('Save roles', async () => {
-          const wanted = [...boxes].filter(([, box]) => box.checked).map(([name]) => name);
-          try {
-            await data.team.setRoles(person.employeeRefId, wanted);
-            toast(wanted.length ? `${person.name}: ${wanted.join(', ')}.` : `${person.name} now holds no role.`);
-            void draw();
-          } catch (error) {
-            toast(error.message || 'That did not save.', 'bad');
-          }
-        }),
-      ]);
+        el('p.hint', { style: 'margin:0 0 12px' },
+          `${count(person.open)} open, the oldest waiting ${hours(person.oldestOpenHours)}. `
+          + 'A thread keeps its history wherever it goes, and the move is recorded.'),
+        pickable
+          ? el('div.picktop', [
+              el('label.inline', [everything, el('span', 'Pick the ones to move')]),
+              threads.length < person.open
+                ? el('span.hint', `Showing the ${threads.length} oldest of ${person.open}`)
+                : null,
+            ].filter(Boolean))
+          : null,
+        pickable
+          ? el('div.picklist', rows.map(({ thread, box }) => el('label', [
+              box,
+              el('span.pick-main', [
+                el('strong', thread.subject),
+                el('span', `${laneName(thread.lane)} · ${thread.handle} · waiting ${waited(thread.waitingSince)}`),
+              ]),
+            ])))
+          : null,
+        el('div.row.movebar', { style: 'gap:8px;flex-wrap:wrap' },
+          [picker, pickable ? movePicked : null, moveAll].filter(Boolean)),
+      ].filter(Boolean));
     }
 
     function hero(value, unit, why, tone) {

@@ -818,3 +818,83 @@ The Activity log stamped `21 Dec 2026, 08:30` on every row: nine copies of
 "Dec", nine of "2026", three of "21", and the two digits that told them apart
 arriving last. It now uses `time()`, like every other table in the product,
 which keeps the exact moment on the element's title.
+
+## 27. Two controls that were in the wrong place
+
+Both of these were asked for from the screen, which is the useful kind of
+report: not "this is broken" but "why does it work like that".
+
+### Roles were edited on the measurement screen
+
+`Workload` had two verbs behind one Manage button: move somebody's threads,
+and change which roles they hold. They were gated separately and documented as
+deliberate, and the gating was right — but the placement was not.
+
+Workload exists to answer *is the work in the right hands today*. It is a
+screen somebody opens when a queue is going stale. Hanging the only control
+over what a colleague may do off a panel there means the permission model is
+reachable **only by a reader who has already gone to look at how hard that
+colleague is working** — and invisible to anybody who goes looking for it
+where the roles are defined, which is Team.
+
+So it moved to Team, next to the role catalogue, because the two are one
+question asked from opposite ends: *what does this role grant* and *who holds
+it*. The Roles table counts the people in each role; the new editor changes
+which role a person is counted in. The last-owner rule travelled with it.
+
+Workload keeps a sentence pointing at Team, shown only to readers who hold
+`roles.manage` — a pointer to a door you cannot open is worse than no pointer.
+Its row button is now gated on `conversations.assign` alone, so the panel no
+longer opens for somebody with nothing in it to do.
+
+### "Move all 23" was the only thing you could do
+
+The panel offered one button, and the file said why: *doing it a thread at a
+time means it gets half done*. True for the case it was built for — somebody
+leaves, and everything with their name on it has to go at once.
+
+That is the rarer case. The ordinary one is a colleague buried under three
+particular threads, and moving all twenty-three does not answer it; it just
+moves the burial somewhere else. The bulk button was a correct answer to a
+question nobody was asking most days.
+
+Both now exist. The threads are listed with a tickbox each, oldest first, and
+the primary button counts what is ticked — *Move the 2 picked*, so the press
+and the thing it does are described by the same number. Moving everything
+survives beside it as its own labelled count. One destination picker serves
+both, and it still offers *nobody*, which `assignMany` could never do: that
+method requires a real employee, so sending work back to the open queue needed
+a method of its own.
+
+`team.reassignAll(from, to)` became `team.reassign(from, to, { refIds })`,
+where omitting `refIds` means everything. A thread that is not open, or not
+theirs, is refused outright rather than skipped — a partial success reported
+as a success is how people stop trusting bulk actions.
+
+**Ordering is load-bearing.** Oldest first is not a default; it is what makes
+*Showing the 4 oldest of 23* an honest heading when the list is shorter than
+the count beside it. Where nothing can be listed at all — the stranded case,
+somebody who left months ago — the list and its button stay away entirely
+rather than drawing an empty box above a button that could never be pressed.
+
+### Three things found while looking
+
+Not asked for, but in the files being opened.
+
+`workload()` read `c.handle` and `c.lastAt`. Those are the keys the thread
+*builder* takes; what it writes are `customer.handle` and `lastMessageAt`. Both
+had been `undefined` since the method was written, and nothing noticed because
+nothing read `openThreads` until the move list did. The oldest-waiting figure
+fell back to `undefined` for any thread without an explicit `waitingSince`.
+
+The stylesheet had an orphaned declaration block — `.permwhat`'s body, left
+behind when §26 deleted its selector. CSS error recovery does not skip it: it
+consumes the stray declarations as a selector, keeps reading until the next
+`{`, and swallows **the following rule whole**. The rule after it was `.chat`,
+the DM thread container, which had silently lost its padding and gap. There is
+now a check for the shape, because a balanced brace count does not catch it.
+
+`.pick-main` was sized to its own content, so a subject longer than the line
+beneath it would have ellipsed at ~340px with 800px of row standing empty.
+Clipping should mean *too long for the space*, never *the layout declined to
+use the space it had*.

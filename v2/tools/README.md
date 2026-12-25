@@ -3,6 +3,11 @@
 No build step, no test framework, no dependencies — same rules as the rest of
 `v2/`. Four things, in the order they catch things cheapest-first.
 
+There is a fifth, for the stylesheet: a rule whose selector has been deleted
+leaves its declarations behind, and CSS error recovery then eats the *next*
+rule whole. Brace counts stay balanced throughout, so count braces and you see
+nothing. Walk the file and flag any rule whose prelude contains a `;` or `}`.
+
 ## 1. Static — `node tools/check.mjs v2`
 
 Imports resolve, referenced files exist, every `data.*` call matches a method
@@ -19,14 +24,19 @@ kills the whole page and which step 1 could not see, because the file existed.
 
 ```sh
 for f in enterprise/app/*.js enterprise/*.js shared/*.js shared/data/*.js staff/app/*.js; do
-  node --input-type=module --eval "$(cat "$f")" 2>&1 |
-    grep -qE "SyntaxError: (Unexpected|Invalid|missing)" && echo "FAIL: $f"
+  node --input-type=module --check < "$f" 2>/dev/null || echo "FAIL: $f"
 done
 ```
 
-**`node --check` is not enough.** It parses as CommonJS, and it passed a
-dashboard with an unbalanced paren that the browser refused outright. Parse
-these as modules, which is how they are actually loaded.
+**Bare `node --check` is not enough.** It parses as CommonJS, and it passed a
+dashboard with an unbalanced paren that the browser refused outright. The
+`--input-type=module` flag is what makes it parse these as modules, which is
+how they are actually loaded — verified by feeding it a file using `import`
+and top-level await, which CommonJS rejects and this accepts.
+
+Reading the file on **stdin** rather than `--eval`-ing it matters too: `--eval`
+*runs* the module, so every one of these dies on `/shared/page.js` long before
+its own syntax is in question.
 
 ## 4. Headless — the `*.probe.html` files
 
@@ -45,10 +55,18 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   closing a moment, toggling an alert, writing and rejecting a saved reply,
   claiming and moving a partnership, moderating in the abuse lane, switching
   dashboard periods.
+- `move.probe.html` — the Workload move panel and the Team role editor:
+  picking threads, the count on the button, the move itself and the row
+  dropping by exactly what moved, plus the last-owner refusal. Carries its own
+  geometry assertions, because every one of these is a thing you have to see.
 - `public.probe.html` / `staff.probe.html` — the other two surfaces.
 
 `shot.html?to=/app/dashboard.html` signs in and navigates, so
-`--screenshot` captures an authenticated page.
+`--screenshot` captures an authenticated page. `shot2.html` does the same but
+can **press something** once it arrives — `?to=/app/workload.html&row=Sam
+Okafor&press=Manage&after=.picklist` — because the panels worth looking at are
+the ones behind a button. It keeps the page in an iframe rather than
+navigating, so the script outlives the navigation and can do the pressing.
 
 ### Two traps, both of which cost real time
 

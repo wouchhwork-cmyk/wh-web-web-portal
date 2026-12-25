@@ -1,0 +1,195 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe:RUN</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const f=document.createElement('iframe'); f.style.cssText='width:1500px;height:1100px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const wait=async(sel,n=60)=>{for(let i=0;i<n;i++){await sleep(120); if(D().querySelector(sel))return D().querySelector(sel);} return null;};
+const gone=async(sel,n=60)=>{for(let i=0;i<n;i++){await sleep(120); if(!D().querySelector(sel))return true;} return false;};
+const rowFor=(name)=>[...D().querySelectorAll('tbody tr')].find(r=>r.textContent.includes(name));
+const btn=(root,label)=>[...root.querySelectorAll('button')].find(b=>b.textContent.trim()===label);
+const hasText=(re)=>re.test(D().body.textContent);
+const clearToasts=()=>[...D().querySelectorAll('.note.good,.note.bad')].forEach(n=>n.remove());
+
+// ═══ WORKLOAD: picking threads out of somebody's queue ═══════════════════
+await go('/app/workload.html','tbody tr');
+const sam=rowFor('Sam Okafor');
+say(!!sam,'Workload lists the colleague carrying the most');
+const openBefore=Number(sam.querySelectorAll('td')[1].textContent.replace(/[^0-9]/g,''));
+btn(sam,'Manage').click();
+const list=await wait('.picklist');
+say(!!list,'Manage opens a list of their actual threads, not just one button');
+
+const boxes=[...D().querySelectorAll('.picklist input[type=checkbox]')];
+say(boxes.length>1,'with one tickbox per thread',boxes.length+' rows');
+const first=D().querySelector('.picklist .pick-main');
+say(!!first.querySelector('strong')?.textContent.trim(),'each row names the thread',
+  first.querySelector('strong')?.textContent.trim().slice(0,46));
+say(/waiting/.test(first.textContent)&&/@/.test(first.textContent),
+  'and says whose it is and how long it has waited',
+  first.querySelector('span:last-child')?.textContent.trim().slice(0,60));
+
+// oldest first, so "the N oldest" is a true heading
+const waits=[...D().querySelectorAll('.picklist .pick-main > span')]
+  .map(n=>{const m=n.textContent.match(/waiting\s+(\d+)\s*(min|h|days)/); if(!m)return 0;
+    return Number(m[1])*(m[2]==='min'?1/60:m[2]==='h'?1:24);});
+say(waits.every((v,i)=>i===0||waits[i-1]>=v),'longest-waiting first',waits.map(v=>Math.round(v)).join(' >= '));
+
+// the headline count and the list disagree in the fixtures; it must say so
+const top=D().querySelector('.picktop').textContent;
+say(boxes.length>=openBefore || /Showing the \d+ oldest of \d+/.test(top),
+  'a list shorter than the count says so rather than implying it is everything',top.replace(/\s+/g,' ').trim());
+
+const pick=btn(D(),'Move the picked');
+say(!!pick && pick.disabled,'the move button starts disabled, because nothing is picked yet');
+const all=[...D().querySelectorAll('button')].find(b=>/^Move everything open \(\d+\)$/.test(b.textContent.trim()));
+say(!!all,'and moving the lot survives as its own counted action',all?.textContent.trim());
+say(Number(all.textContent.replace(/[^0-9]/g,''))===openBefore,'counting what the row counted',openBefore+'');
+
+// ── geometry: a passing probe is not a visible UI ────────────────────────
+const R=(n)=>n.getBoundingClientRect();
+const plr=R(list);
+say(plr.width>300&&plr.width<1300,'the list is a readable width',Math.round(plr.width)+'px');
+say(plr.height>90&&plr.height<=290,'and four rows fit without needing a scroll',Math.round(plr.height)+'px');
+const b0=R(boxes[0]), lab=R(boxes[0].closest('label'));
+say(b0.width>=10&&b0.height>=10,'the tickbox is a real target',Math.round(b0.width)+'x'+Math.round(b0.height));
+say(lab.height>=32,'and its row is big enough to hit',Math.round(lab.height)+'px');
+say(b0.left>=lab.left-1&&b0.right<=lab.right+1,'the box sits inside its own row');
+const subs=[...D().querySelectorAll('.picklist strong')];
+say(subs.every(n=>R(n).width>140),'the subject has room to be read',
+  subs.map(n=>Math.round(R(n).width)).join(','));
+/* Ellipsis is for a subject genuinely too long for the row, not for one the
+   layout refused to give the width it had going spare. */
+const cut=subs.filter(n=>n.scrollWidth>n.clientWidth+1);
+say(!cut.length||R(list).width-R(cut[0]).width<60,'and is not clipped while the row has space to spare',
+  cut.length+' clipped; widest subject '+Math.round(Math.max(...subs.map(n=>R(n).width)))
+  +'px in a '+Math.round(R(list).width)+'px list');
+const tops=[...D().querySelectorAll('.picklist > label')].map(n=>R(n).top);
+say(tops.every((v,i)=>i===0||v>tops[i-1]+24),'rows are stacked, not piled on each other',
+  tops.map(v=>Math.round(v)).join(','));
+const pt=D().querySelector('.picktop'), ptl=pt.querySelector('label'), pth=pt.querySelector('.hint');
+say(!pth||R(ptl).right<=R(pth).left+1,'the "showing N of M" note clears the heading beside it',
+  Math.round(R(ptl).right)+' | '+Math.round(R(pth).left));
+
+// ── the header box takes the lot ─────────────────────────────────────────
+const allBox=pt.querySelector('input');
+allBox.click(); await sleep(200);
+say(boxes.every(b=>b.checked),'the header box picks every row');
+say(!!btn(D(),'Move the 4 picked'),'and the button counts all of them');
+say(!allBox.indeterminate,'and stops being half-ticked once it is all of them');
+allBox.click(); await sleep(200);
+say(boxes.every(b=>!b.checked),'pressing it again clears them');
+say(btn(D(),'Move the picked')?.disabled===true,'leaving the move button disabled again');
+
+// ── ticking two of them ──────────────────────────────────────────────────
+boxes[0].click(); boxes[1].click(); await sleep(150);
+say(pt.querySelector('input').indeterminate,'a part-picked header box shows as part-picked');
+const pick2=btn(D(),'Move the 2 picked');
+say(!!pick2,'the button counts what is ticked',btn(D(),'Move the 2 picked')?.textContent||'(not renamed)');
+say(pick2 && !pick2.disabled,'and is pressable once something is');
+
+const bar=D().querySelector('.movebar');
+const bits=[...bar.children].map(R);
+say(bits.every(r=>r.height>=28&&r.width>=60),'picker and both buttons are drawn at a usable size',
+  bits.map(r=>Math.round(r.width)+'x'+Math.round(r.height)).join(' '));
+say(bits.every((r,i)=>i===0||r.left>=bits[i-1].right-1||r.top>=bits[i-1].bottom-1),
+  'and none sits on top of another');
+say(bits.every(r=>Math.abs(r.top-bits[0].top)<2),'choosing and doing sit on one line',
+  bits.map(r=>Math.round(r.top)).join(','));
+
+// ── and moving them ──────────────────────────────────────────────────────
+const to=D().querySelector('select[name=to]');
+const jo=[...to.options].find(o=>/Jo Mara/.test(o.textContent));
+say(!!jo,'the destination offers active colleagues');
+say(/Nobody/.test(to.options[0].textContent),'and nobody, which bulk-assign alone could never do');
+to.value=jo.value;
+pick2.click();
+const dlg=await wait('dialog.modal');
+say(/Move 2 threads\?/.test(dlg.textContent),'the confirmation counts the picked ones, not the queue',
+  dlg.querySelector('h2')?.textContent);
+say(/Jo Mara/.test(dlg.textContent),'and names where they land');
+dlg.querySelector('.modal-actions button').click();
+const toast=await wait('.note.good,.note.bad');
+say(!!toast && /Moved 2 to Jo Mara/.test(toast.textContent),'and the result echoes the count back',
+  toast?.textContent.trim().slice(0,60));
+
+await sleep(900);
+const samAfter=rowFor('Sam Okafor');
+const openAfter=Number(samAfter.querySelectorAll('td')[1].textContent.replace(/[^0-9]/g,''));
+say(openAfter===openBefore-2,'the row drops by exactly what moved',openBefore+' -> '+openAfter);
+
+// ── roles are not here any more ──────────────────────────────────────────
+// The panel is still open on Sam: its button reads Close now, not Manage.
+say(btn(rowFor('Sam Okafor'),'Close')!==undefined,'the panel stays open on the person just edited');
+say(!hasText(/What they may do/),'the role editor is gone from Workload');
+say(!btn(D(),'Save roles'),'and so is its Save');
+const pointer=[...D().querySelectorAll('a')].find(a=>/team\.html/.test(a.getAttribute('href')||''));
+say(!!pointer,'which instead points at the screen that took it over',pointer?.getAttribute('href'));
+say(/Changing what they may do is on/.test(D().body.textContent),'in words, not just a link');
+
+// ═══ TEAM: which roles somebody holds ════════════════════════════════════
+await go('/app/team.html','tbody tr');
+const jorow=rowFor('Jo Mara');
+say(!!jorow,'Team lists the people');
+const rolesBtn=btn(jorow,'Roles');
+say(!!rolesBtn,'each row has a way into their roles');
+say(!!btn(jorow,'Disable')||!!btn(jorow,'Enable')||!!btn(jorow,'Revoke invite'),
+  'beside the state verb, not replacing it');
+rolesBtn.click();
+const ed=await wait('.card h2, .card h3');
+say(hasText(/What Jo Mara may do/),'which opens an editor naming the person');
+const rboxes=[...D().querySelectorAll('.field input[type=checkbox]')];
+say(rboxes.length>=2,'with a tickbox per role',rboxes.length+' roles');
+say(hasText(/permissions/),'each role saying how much it grants');
+say(hasText(/Somebody has to keep the Owner role/),'and the one rule that cannot be undone from here');
+const rl=D().querySelector('.field label'), RR=(n)=>n.getBoundingClientRect();
+say(RR(rl).height>=30,'each role row has room for its name and what it grants',Math.round(RR(rl).height)+'px');
+say(RR(rl.querySelector('input')).width>=10,'with a real tickbox beside it');
+const rtops=[...D().querySelectorAll('.field label')].map(n=>RR(n).top);
+say(rtops.every((v,i)=>i===0||v>rtops[i-1]+24),'and the roles are stacked clear of each other',
+  rtops.map(v=>Math.round(v)).join(','));
+
+// changing them sticks
+const ticked=rboxes.filter(b=>b.checked).length;
+const spare=rboxes.find(b=>!b.checked);
+say(!!spare,'there is a role she does not hold',ticked+' of '+rboxes.length+' held');
+spare.click();
+clearToasts();
+btn(D(),'Save').click();
+const t2=await wait('.note.good,.note.bad');
+say(!!t2 && !/did not save/.test(t2.textContent),'saving reports what she now holds',t2?.textContent.trim().slice(0,70));
+await sleep(900);
+const cell=rowFor('Jo Mara').querySelectorAll('td')[2].textContent;
+say(cell.split(',').length===ticked+1,'and the Roles column on the row agrees',cell.trim());
+
+// ── the invariant still bites ────────────────────────────────────────────
+// Reloaded on purpose: the step above handed Jo the Owner role, and with two
+// owners there is nothing left for the last-owner rule to refuse.
+await go('/app/team.html','tbody tr');
+const owner=[...D().querySelectorAll('tbody tr')].find(r=>/Owner/.test(r.querySelectorAll('td')[2]?.textContent||''));
+if (owner) {
+  btn(owner,'Roles').click();
+  await wait('.field input[type=checkbox]');
+  const ownerBox=[...D().querySelectorAll('.field label')].find(l=>/^Owner/.test(l.textContent.trim()))
+    ?.querySelector('input');
+  if (ownerBox && ownerBox.checked) {
+    ownerBox.click();
+    clearToasts();
+    btn(D(),'Save').click();
+    const t3=await wait('.note.good,.note.bad');
+    say(!!t3 && /Somebody has to be the owner/.test(t3.textContent),
+      'the last owner cannot give the role up',t3?.textContent.trim().slice(0,70));
+  } else say(true,'(only owner already unticked \u2014 invariant untested)');
+} else say(true,'(no owner row found \u2014 invariant untested)');
+
+document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
+</script></body></html>

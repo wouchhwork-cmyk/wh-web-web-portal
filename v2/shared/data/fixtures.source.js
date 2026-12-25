@@ -3489,11 +3489,14 @@ export const source = {
           roles: employee?.roles ?? [],
           open,
           openThreads: clone(mine.map((c) => ({
-            refId: c.refId, subject: c.subject, lane: c.lane, handle: c.handle,
-            waitingSince: c.waitingSince ?? c.lastAt,
+            refId: c.refId,
+            subject: c.subject,
+            lane: c.lane,
+            handle: c.customer?.handle ?? null,
+            waitingSince: c.waitingSince ?? c.lastMessageAt,
           }))),
           oldestOpenHours: mine.length
-            ? Math.round(Math.max(...mine.map((c) => hoursSince(c.waitingSince ?? c.lastAt))))
+            ? Math.round(Math.max(...mine.map((c) => hoursSince(c.waitingSince ?? c.lastMessageAt))))
             : row.oldestOpenHours,
           interactions: interactionsOf(row.employeeRefId),
         };
@@ -3503,9 +3506,6 @@ export const source = {
         period,
         periods: F.WORKLOAD_PERIODS,
         lanes: F.LANES.filter((l) => l.key !== 'all'),
-        /* Named here rather than typed into the screen, so a business that
-         * writes its own role gets it in the list without an edit. */
-        roles: state.roles.map((r) => r.name),
         people,
         totals: {
           open: people.reduce((sum, p) => sum + p.open, 0),
@@ -3550,15 +3550,22 @@ export const source = {
     },
 
     /**
-     * Move everything open from one person to another, or to nobody.
+     * Move open threads from one person to another, or to nobody — the
+     * ones that were picked, or everything they hold.
      *
-     * ONE ACTION, NOT TWENTY-THREE. The case this exists for is somebody
-     * leaving or going off sick, and doing it a thread at a time means it
-     * gets half done. Returning the count matters: "moved 23" is checkable
-     * against the number the screen showed a second earlier, and a silent
-     * success on a bulk action is how people stop trusting bulk actions.
+     * TWO SHAPES OF ONE MOVE, because they are not the same job. A colleague
+     * leaves and everything they are carrying has to go at once; a colleague
+     * is drowning and three particular threads should go to whoever has room.
+     * Doing the first by hand means it never gets done, and the second
+     * wholesale means work lands on somebody who did not need it.
+     *
+     * `refIds` omitted means every open thread they hold. A thread that is
+     * not open, or not theirs, is refused rather than quietly skipped: a
+     * partial success reported as a success is how people stop trusting bulk
+     * actions. Returning the count matters for the same reason — "moved 3"
+     * is checkable against the number the screen showed a second earlier.
      */
-    async reassignAll(fromRefId, toRefId) {
+    async reassign(fromRefId, toRefId, { refIds = null } = {}) {
       await wait();
       const from = state.employees.find((e) => e.refId === fromRefId);
       if (!from) throw notFound('EMPLOYEE');
@@ -3570,8 +3577,30 @@ export const source = {
       if (fromRefId === toRefId) {
         throw new FixtureError('VALIDATION_FAILED', 'That is the same person.', 422);
       }
-      const moving = state.eyeConversations.filter(
+      const theirs = state.eyeConversations.filter(
         (c) => c.status === 'open' && c.assignedTo?.refId === fromRefId);
+
+      let moving = theirs;
+      if (refIds !== null) {
+        const picked = [...new Set(refIds)];
+        if (!picked.length) {
+          throw new FixtureError('VALIDATION_FAILED', 'Pick at least one thread to move.', 422);
+        }
+        if (picked.length > MAX_BULK) {
+          throw new FixtureError('VALIDATION_FAILED', `At most ${MAX_BULK} at a time.`, 422);
+        }
+        const mine = new Map(theirs.map((c) => [c.refId, c]));
+        const stray = picked.filter((refId) => !mine.has(refId));
+        /* Somebody else moved or closed one while this screen sat open.
+         * Refusing the whole move is the kinder answer: moving the rest
+         * silently leaves them believing they moved something they did not. */
+        if (stray.length) {
+          throw new FixtureError('STALE_SELECTION',
+            'Some of those are no longer open, or no longer theirs. Reload and pick again.', 409);
+        }
+        moving = picked.map((refId) => mine.get(refId));
+      }
+
       for (const conversation of moving) {
         conversation.assignedTo = to ? { refId: to.refId, name: to.name } : null;
       }
