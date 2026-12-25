@@ -111,6 +111,20 @@ back.click(); await sleep(900);
 say(!!D().querySelector('.lanetab.on'),'which puts you back in a lane');
 
 // ═══ THE THREAD YOU ARE READING CAN BE HANDED ON ═════════════════════════
+// The window warning says only what it is about. This lane is direct
+// messages and only direct messages; the warning used to end "a public
+// comment can still be answered under the post either way" — consolation
+// about a surface that is not in this list and never will be.
+await go('/app/inbox.html?lane=needs_you','.listhead');
+const warn=[...D().querySelectorAll('.note, .listnote, p')]
+  .map(n=>n.textContent).find(t=>/passed 24 hours/.test(t))||'';
+if(warn){
+  say(!/public comment/i.test(warn),'the window warning does not answer a question about comments',
+    warn.replace(/\s+/g,' ').trim().slice(0,150));
+  say(!/either way/i.test(warn),'and offers no consolation about another screen');
+  say(/typed in the Instagram app/.test(warn),'it still says the one thing anybody can do about it');
+} else say(true,'(nothing near the window right now — warning untested)');
+
 await go('/app/inbox.html','.chatpane');
 say(!/Hide comment/.test(D().body.textContent),'the inbox no longer offers to hide a comment on a direct message');
 say(!/not wired in the prototype/i.test(D().body.textContent),'and says nothing about what we have built');

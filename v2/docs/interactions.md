@@ -1592,3 +1592,35 @@ no segmented sort, a select in its place, chips folded, one row under 70px,
 and More filters still opening every facet. `person` 72 ok (was 66): one chip
 per work item, the row outside the scroller and above it, and pressing the
 first chip scrolling a bottom-scrolled thread back to within 6px of its marker.
+
+### 33b. A warning that stops when it has finished warning
+
+The Needs-you lane carried this:
+
+> 1 thread has passed 24 hours — after that a reply has to be typed in the
+> Instagram app rather than here, so nothing is recorded against a name.
+> *A public comment can still be answered under the post either way.*
+
+The first sentence is the warning. The second is three mistakes in one clause.
+
+**It answers a question nobody asked.** This lane is direct messages and only
+direct messages; comments moved out to the post they sit under long ago. A
+reader looking at a list of messages, told what happens to comments, has to
+stop and work out whether there are comments in the list — which is the one
+thing that separation exists to stop them wondering.
+
+**It is consolation for a constraint.** Somebody whose customer is about to
+drop out of reach does not care that a different kind of interaction, from a
+different person, on a different screen, is unaffected. "You cannot do X, but
+Y still works" reads as an answer and is not one. It is the two-clocks fault
+in a softer register: a sentence that exists to make our limitation feel
+smaller, written on the customer's screen.
+
+**And it puts a word back into the Inbox's vocabulary** that was taken out of
+it on purpose.
+
+What is left says the fact, the consequence, and the one thing anybody can
+actually do about it. Nothing else belongs in a warning.
+
+`links` 51 ok: the warning mentions no comment, offers no "either way", and
+still says where the reply has to be typed.

@@ -408,6 +408,30 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
    *
    * "1 are past 24 hours" shipped, which is the kind of thing that makes a
    * careful reader doubt the numbers beside it.
+   *
+   * ────────────────────────────────────────────────────────────────────────
+   * AND IT ENDED WITH A CONSOLATION ABOUT A DIFFERENT SCREEN.
+   *
+   * "A public comment can still be answered under the post either way."
+   * Three things wrong with it, in one clause.
+   *
+   * It answers a question nobody asked. This lane is direct messages and
+   * only direct messages; comments moved out to the post they sit under a
+   * long time ago. A reader looking at a list of messages, being told what
+   * happens to comments, has to stop and work out whether there are
+   * comments in the list — which is the one thing this separation exists
+   * to stop them having to wonder.
+   *
+   * It is consolation for a constraint. Somebody whose customer is about to
+   * drop out of reach does not care that a different kind of interaction,
+   * from a different person, on a different screen, is unaffected. "You
+   * cannot do X, but Y still works" reads as an answer and is not one.
+   *
+   * And it puts a word back into the Inbox's vocabulary that was taken out
+   * of it on purpose.
+   *
+   * What is left says the fact, the consequence, and the one thing anybody
+   * can actually do about it. Nothing else belongs in a warning.
    */
   function windowLine(closing, closed) {
     const parts = [];
@@ -418,8 +442,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
       parts.push(`${closing} ${closing === 1 ? 'passes' : 'pass'} it within the hour`);
     }
     return `${parts.join(', and ')} \u2014 after that a reply has to be typed in the Instagram app `
-      + 'rather than here, so nothing is recorded against a name. A public comment can still be '
-      + 'answered under the post either way.';
+      + 'rather than here, so nothing is recorded against a name.';
   }
 
   function sortControl() {
