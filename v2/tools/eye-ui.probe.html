@@ -36,23 +36,34 @@ say(!!D().querySelector('.standing .trail-row'),'and how it got there, as attrib
 say(!D().querySelector('.postleft .lastnote'),'the old loose note strip is gone from the detail');
 say(!D().querySelector('.postleft .reopened'),'and so is the loose reopen paragraph');
 
-const cr=D().querySelector('.postbar .upgo');
+const cr=D().querySelector('.postleft .wayup');
 say(!!cr,'a way up to the post is offered', cr?cr.textContent.trim().replace(/\s+/g,' '):'');
 say(!!cr && vis(cr),'and it is visible');
-// It is navigation for the whole panel, so its bar spans the whole panel —
-// it used to be nested in the left column, where its band stopped at the
-// column divider and the close lived in the other column's header.
-const bar=D().querySelector('.postbar'), wrap=D().querySelector('.postwrap');
-if(bar&&wrap){const a=bar.getBoundingClientRect(),w=wrap.getBoundingClientRect();
-  say(a.width > w.width-4,'and its bar spans the panel, not one column of it',
-    Math.round(a.width)+' of '+Math.round(w.width));}
+say(!!cr && cr.tagName==='BUTTON','and it is a real button, not a line of text with a glyph');
+// Twice it was placed where it read as a caption — in the content stack, then
+// in the panel's top bar. It now sits directly under the picture, beside the
+// thing it points at, shaped like a row that leads somewhere.
+const med=D().querySelector('.postleft .gtile-media'), meta=D().querySelector('.postleft .postmeta');
+if(cr&&med&&meta){const rc=cr.getBoundingClientRect(),rm=med.getBoundingClientRect(),
+  rt=meta.getBoundingClientRect();
+  say(rc.y >= rm.y+rm.height-2,'it sits below the picture',
+    Math.round(rc.y-(rm.y+rm.height))+'px under it');
+  say(rc.y+rc.height <= rt.y+2,'and above the author line',
+    Math.round(rt.y-(rc.y+rc.height))+'px above it');}
+if(cr&&med){const rc=cr.getBoundingClientRect(),rm=med.getBoundingClientRect();
+  say(rc.width > rm.width-4,'and it runs as wide as the picture, so it is not a label',
+    Math.round(rc.width)+' of '+Math.round(rm.width));}
+const ic=D().querySelector('.wayup-icon'), chev=D().querySelector('.wayup-go');
+say(!!ic && !!chev,'it carries a tile at one end and a chevron at the other');
+if(ic&&chev){const ri=ic.getBoundingClientRect(),rg=chev.getBoundingClientRect();
+  say(rg.x > ri.x+ri.width,'with the chevron at the far end, the shape of a row that leads somewhere',
+    Math.round(rg.x-(ri.x+ri.width))+'px between them');}
+say(!D().querySelector('.postbar .wayup'),'and nothing of it is left in the top bar');
+say(!!D().querySelector('.postbar .upgo-static'),'which now only says where you are',
+  D().querySelector('.postbar .upgo-static')?.textContent.trim().replace(/\s+/g,' '));
 say(!!D().querySelector('.postbar .x'),'the close is in that bar');
 say(!D().querySelector('.postright-head .x'),'and no longer inside the right column');
 say(D().querySelectorAll('.postback .x').length===1,'exactly one close on the panel');
-const wt=D().querySelector('.upgo-text'), ust=D().querySelector('.upgo-state');
-if(wt&&ust){const rw=wt.getBoundingClientRect(), rs=ust.getBoundingClientRect();
-  say(rs.x-(rw.x+rw.width) < 24,'with its count beside the words, not at the far end',
-    Math.round(rs.x-(rw.x+rw.width))+'px apart');}
 
 // the composer no longer carries a second textarea
 say(D().querySelectorAll('.postright textarea').length===1,'the composer holds exactly one text box',
@@ -77,8 +88,9 @@ D().querySelector('dialog.modal button.quiet').click();  // Back
 await sleep(300);
 say(!D().querySelector('dialog.modal'),'Back closes it without sending');
 
-// up to the post
-D().querySelector('.crumb-up').click();
+// up to the post — the row under the picture is the only way, so clicking it
+// is how we find out the row is still wired to the thing it names.
+D().querySelector('.postleft .wayup').click();
 for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postmentions')) break;}
 say(!!D().querySelector('.postmentions'),'the post view opens');
 say(D().querySelectorAll('.pmrow').length===2,'listing every tag on it',

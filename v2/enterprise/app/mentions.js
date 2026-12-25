@@ -321,28 +321,15 @@ page(
           return { ...detail, reply };
         },
         /*
-         * THE WAY BACK UP, across the whole panel rather than inside one
-         * column of it.
-         *
-         * Somebody opens one complaint, reads a comment section with three
-         * more of the same underneath it, and the next question is never
-         * about the comment they opened — it is "how many of these are
-         * there, and who has them". From inside one mention that was
-         * unanswerable: you could step sideways to a sibling but never up
-         * to the post they are all on.
-         *
-         * IT IS NOT OMITTED WHERE THERE IS NOTHING ABOVE. A bar that comes
-         * and goes depending on how many other people happened to tag us
-         * would move the close button up and down the panel between one
-         * mention and the next.
+         * The bar says WHERE YOU ARE. The way up out of here is under the
+         * picture, where it is about the post rather than level with the
+         * close — see `wayUp`.
          */
-        bar: ({ mention, onPost }, close) => (onPost
-          ? wayUp(onPost, () => { close(); openPost(onPost.mediaRefId); })
-          : placeHere(
-              mention.ours ? 'On a post of yours'
-                : mention.mediaOwnerHandle ? `On ${mention.mediaOwnerHandle}\u2019s post`
-                : 'In a post',
-              mention.kind === 'post' ? 'tagged in the caption' : 'tagged in a comment')),
+        bar: ({ mention }) => placeHere(
+          mention.ours ? 'On a post of yours'
+            : mention.mediaOwnerHandle ? `On ${mention.mediaOwnerHandle}\u2019s post`
+            : 'In a post',
+          mention.kind === 'post' ? 'tagged in the caption' : 'tagged in a comment'),
         render: ({ mention, reply, room, onPost }, close, reload) => [
           el('div.postleft', [
             /*
@@ -358,6 +345,19 @@ page(
              * is how you reach it without closing anything.
              */
             mediaTile(mention),
+            /*
+             * THE WAY BACK UP, under the picture it belongs to.
+             *
+             * Somebody opens one complaint, reads a comment section with
+             * three more of the same underneath it, and the next question
+             * is never about the comment they opened — it is "how many of
+             * these are there, and who has them". From inside one mention
+             * that was unanswerable: you could step sideways to a sibling
+             * but never up to the post they are all on.
+             */
+            onPost
+              ? wayUp(onPost, () => { close(); openPost(onPost.mediaRefId); })
+              : null,
             el('div.postmeta', [
               authorHead(mention),
               mention.withheld

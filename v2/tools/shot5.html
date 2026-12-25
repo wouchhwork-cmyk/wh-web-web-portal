@@ -20,6 +20,6 @@ f.contentWindow.location.href = '/app/mentions.html?i='+ref;
 await new Promise(r=>{f.onload=r});
 for(let i=0;i<120;i++){await sleep(150); if(D().querySelector('.postback .postleft')) break;}
 await sleep(900);
-const c = D().querySelector('.crumb-up, .upbar');
-document.title = 'shot5:' + (c ? 'crumb' : 'none');
+const c = D().querySelector('.postleft .wayup');
+document.title = 'shot5:' + (c ? 'wayup' : 'none');
 </script></body></html>

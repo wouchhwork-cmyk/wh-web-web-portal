@@ -431,36 +431,54 @@ export function openDetail({ load, render, bar = null }) {
 /**
  * THE WAY UP, from one tag to the post every tag on it shares.
  *
- * Reads as a place, not as an action: "All 3 tags on @priyacooks's post ·
- * 1 still open". A button saying "See the post" would be the fourth button
- * in this column and would say nothing about whether pressing it is worth
- * it. The counts are the reason to press it, so the counts are the label —
- * and they sit next to the words they qualify, not at the far end of a bar.
+ * DIRECTLY UNDER THE PICTURE, which is the third place this has lived and
+ * the first one that is about the thing it points at. It was a pill in the
+ * content stack (too quiet, and 214px of dead air inside it), then an
+ * inline control in the panel's top bar (level with the close, where it
+ * read as a title and the eye went straight past it). The complaint both
+ * times was the same: hard to pick out, and not obviously pressable.
+ *
+ * So it sits where you look next after the picture, it takes the full width
+ * of the column, and it is drawn as a list row that leads somewhere — tile,
+ * two lines of text, chevron. The counts are still the label, because a
+ * button reading "See the post" says nothing about whether pressing it is
+ * worth it, and "1 of them still open" does.
+ *
+ * "THIS POST", not the handle. The bar across the top already says whose
+ * post you are in; repeating `@benj_makes` 200px lower spends the row's
+ * width on a word the reader has just read.
  */
 export function wayUp(onPost, onclick) {
-  const where = onPost.ours ? 'your own post'
-    : onPost.ownerHandle ? `${onPost.ownerHandle}\u2019s post` : 'this post';
-  const what = `All ${onPost.tags} tags on ${where}`;
-  const state = onPost.open ? `${onPost.open} still open` : 'all handled';
-  const node = el('button.upgo', {
+  const what = `All ${onPost.tags} tags on this post`;
+  const state = onPost.open
+    ? `${onPost.open} of them still open`
+    : 'all of them handled';
+  const node = el('button.wayup', {
     type: 'button',
     'aria-label': `Go up to the post: ${what}, ${state}`,
   }, [
-    el('span.upgo-icon', '\u2191'),
-    el('span.upgo-text', what),
-    el(`span.upgo-state${onPost.open ? '.warn' : ''}`, state),
+    el('span.wayup-icon', '\u2191'),
+    el('span.wayup-text', [
+      el('span.wayup-what', what),
+      el(`span.wayup-why${onPost.open ? '.warn' : ''}`, state),
+    ]),
+    /* The chevron is doing a job the arrow cannot. The arrow says WHICH
+     * DIRECTION (up a level); a chevron at the far end is the shape every
+     * list row that leads somewhere has, and it is what makes a row of text
+     * read as a row you can press rather than as a caption. */
+    el('span.wayup-go', '\u203a'),
   ]);
   node.onclick = onclick;
   return node;
 }
 
 /**
- * The same bar with nothing above to go to — so it names the place instead.
+ * The top bar's own content: where you are, said plainly.
  *
- * It is NOT omitted in that case. A band that appears for some mentions and
- * not others puts a 53px step in the panel's top edge depending on how many
- * other people happened to tag us, which is not a fact the chrome should be
- * reporting.
+ * EVERY PANEL HAS ONE, including the ones with no level above. A bar that
+ * appeared for some mentions and not others would move the close button up
+ * and down the panel depending on how many other people happened to tag us,
+ * which is not a fact the chrome should be reporting.
  */
 export function placeHere(text, hint = null) {
   return el('span.upgo-static', [

@@ -1353,3 +1353,36 @@ down the panel between one mention and the next.
 
 `detailHead` lost its close and kept its text: "Your reply", "7 comments
 since you connected" are labels on *half* the panel and stay on that half.
+
+### 31b. The third placement, and why shape beat position
+
+Two moves, same complaint: "not easy to identify". First it sat in the
+content stack as a hairline pill; then it ran across the panel's top bar. In
+both places it was still a line of text with an arrow glyph in front of it —
+which is exactly how this stylesheet draws labels. The top bar made that
+worse, not better, because a top bar is where a page says where you are, so
+everything in it reads as a caption by default.
+
+The fix was not a fourth position. It was giving it a shape no caption has: a
+full-width row, a filled square tile at one end, a chevron at the other, two
+lines of text between them. Nobody reads that as prose. The arrow in a solid
+block is the only thing on the panel coloured like a button, and the chevron
+at the far end is the one piece of punctuation in this product that means
+"this row goes somewhere".
+
+Under the picture, it also sits beside the thing it points at. The post is
+the picture; the tags are the comments underneath. Reading down the column is
+now: here is the post → here is every tag on it → here is this one.
+
+The top bar kept `placeHere`, which was all it ever should have carried:
+where you are, in words, and the way out. `.upgo*` is gone except
+`.upgo-static`, which is that label.
+
+**Checks.** 14 probes, 0 fails — `eye-ui` 34 ok, up from 29, and five of
+those five extra are assertions that *had not run since §31*: the probe's
+tail clicked `.crumb-up`, a class deleted two sections ago, so it threw and
+stopped. The runner counted zero failures and called it a pass. Both runners
+now mark a probe that never reaches `RESULT:` as **DIED**, and print the
+throw. A silent early exit was the only way left for this suite to lie.
+147 files clean, 61 modules resolve, 2 stylesheets with no orphans, every
+module parses.
