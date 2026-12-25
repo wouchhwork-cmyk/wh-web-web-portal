@@ -2514,6 +2514,22 @@ export const STORY_MENTIONS = [
  * one?" had no place to be answered. The reply targets are now derived from
  * these rows, so there is one model and not two.
  */
+/*
+ * A MENTION ON OUR OWN POST IS ALSO A COMMENT ON IT, and `commentRefId` is
+ * which one.
+ *
+ * The same event reaches us down two edges — the mentions edge and the
+ * comments edge of our own media — and the fixtures record both, because
+ * both screens are real and each needs its own row. What was missing was the
+ * join: mnt-0004 and cmt-3002 are the same sentence from the same person at
+ * the same second, and nothing said so, so the mention panel could not show
+ * the comment section its comment sits in and the two screens could drift
+ * without anything noticing.
+ *
+ * Only `ours` mentions carry it. A tag under somebody else's post has no
+ * comment row of ours to point at — we hold the stripped, mostly anonymous
+ * copy the platform hands over, and that is `MENTION_POST_COMMENTS`.
+ */
 export const MENTIONS = [
   {
     refId: 'mnt-0001', kind: 'post', mediaRefId: 'med-ben-01', mediaOwnerHandle: '@benj_makes', mediaOwnerName: 'Ben J', customerRefId: 'cus-0109',
@@ -2589,7 +2605,7 @@ export const MENTIONS = [
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0004', kind: 'comment', mediaRefId: 'pst-0001', mediaOwnerHandle: null, mediaOwnerName: null, customerRefId: 'cus-0103',
+    refId: 'mnt-0004', kind: 'comment', mediaRefId: 'pst-0003', commentRefId: 'cmt-3002', mediaOwnerHandle: null, mediaOwnerName: null, customerRefId: 'cus-0103',
     handle: '@slowbrewdaily', displayName: 'Slow Brew Daily', followerCount: 184_000,
     at: ago(210), likeCount: 41, commentCount: 3, ours: true,
     caption: 'what time do you open on the 26th?',
@@ -2686,7 +2702,7 @@ export const MENTIONS = [
     reopenedAt: null, reopenedBy: null, reopenReason: null,
   },
   {
-    refId: 'mnt-0006', kind: 'comment', mediaRefId: 'pst-0002', mediaOwnerHandle: null, mediaOwnerName: null, conversationRefId: null, customerRefId: null,
+    refId: 'mnt-0006', kind: 'comment', mediaRefId: 'pst-0002', commentRefId: 'cmt-2002', mediaOwnerHandle: null, mediaOwnerName: null, conversationRefId: null, customerRefId: null,
     handle: '@greenwash_watch_', displayName: null, followerCount: null,
     at: days(2), likeCount: 0, commentCount: 0, ours: true,
     caption: null, withheld: 'abusive language',

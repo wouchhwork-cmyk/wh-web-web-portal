@@ -25,7 +25,9 @@
  * real image, which is the point. A prototype that fakes customer photographs
  * is a prototype somebody screenshots into a deck.
  */
-import { el, mount, time, label, badge, compact, note, button, toast, confirmDialog, avatar } from './ui.js';
+import {
+  el, mount, time, label, badge, compact, count, note, button, toast, confirmDialog, avatar,
+} from './ui.js';
 import { data } from './data/index.js';
 
 /* Exported because Workload shows a mood too, and a second copy of this is
@@ -915,6 +917,181 @@ export function igComments(room, { meRefId = null, onOpen = null, here = null } 
     el('ul.igc-list', room.comments.map(row)),
     room.truncated
       ? el('p.igc-note', `Instagram gives us the most recent ${compact(room.kept)}. There are ${compact(room.total)} in total.`)
+      : null,
+  ].filter(Boolean));
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   OUR OWN COMMENT SECTION — one shape, wherever it is read.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/**
+ * ONE COMMENT, SHAPED THE WAY THE APP SHAPES IT — avatar, handle, the words,
+ * then the small print — because the person reading this is matching it
+ * against something they scrolled past on their phone.
+ *
+ * EVERYTHING WE ADD SITS BELOW THEIR WORDS: the reading, who has it, what was
+ * said back, what can be done. Above the words is theirs; below it is ours.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * IT LIVES HERE BECAUSE TWO SCREENS DRAW IT.
+ *
+ * Our posts opens a post and reads everything under it. The mention panel
+ * opens one tag that was left under one of our posts, and the rest of that
+ * comment section is the context for every decision somebody is about to
+ * make there. Both are the same comments on the same posts out of the same
+ * rows, so they are the same component — a second copy is how the mood
+ * badge ends up on one screen and not the other, six weeks apart, with
+ * nobody able to say which one is the design.
+ *
+ * WHAT DIFFERS BETWEEN THEM IS WHAT YOU CAN DO, not what it looks like, so
+ * the acts are passed in: Our posts hands it a menu and a Reply, the mention
+ * panel hands it neither, because there the reply is already being written in
+ * the column beside it and a second composer would be a second answer to the
+ * same question.
+ */
+export function commentRow(comment, {
+  meRefId = null,
+  menu = null,
+  onReply = null,
+  onOpen = null,
+} = {}) {
+  const mine = comment.assignedTo?.refId === meRefId;
+  /*
+   * THE ONE YOU OPENED, MARKED IN PLACE rather than lifted out of the list.
+   * Where it sits in the order is half of what the section is showing — a
+   * complaint with three more underneath it is a different thing from the
+   * same complaint with three apologies above it.
+   */
+  const here = Boolean(comment.here);
+  return el(`li${mine ? '.mine' : ''}${here ? '.here' : ''}`, { 'data-comment': comment.refId }, [
+    here ? el('span.comment-flag', 'the one you opened') : null,
+    el('div.comment-head', [
+      el('span.gtile-av.sm', (comment.handle || '?').replace('@', '').slice(0, 2).toUpperCase()),
+      el('strong', comment.handle),
+      when(comment.at),
+      comment.likeCount ? el('span', `${count(comment.likeCount)} likes`) : null,
+      comment.mood && MOOD_TONE[comment.mood] ? badge(comment.mood, MOOD_TONE[comment.mood]) : null,
+      comment.answered
+        ? badge(comment.answeredBy ? `answered by ${comment.answeredBy}` : 'answered', 'good')
+        : null,
+      /* The "yours" badge lives with the other state chips below, and the
+       * row's own tint is what makes it findable at a glance — saying it
+       * here as well printed it twice on the same comment. */
+      /*
+       * THE MENU AT THE TOP RIGHT OF THE THING IT ACTS ON.
+       *
+       * It used to sit at the bottom of the comment, after the reading, the
+       * chips, the reopen line and any replies — a bare "⋯" alone on its own
+       * row, at a different distance from the handle on every comment
+       * depending on how much we had written underneath. A control whose
+       * position is a function of the content above it is a control you hunt
+       * for. Top right is where every card, panel and post in this product
+       * keeps it, and it is level with the handle, which is the one line
+       * every comment has.
+       */
+      menu,
+    ].filter(Boolean)),
+    comment.withheld
+      ? el('p.comment-body', el('span.hint', `Held back — ${comment.withheld}.`))
+      : el('p.comment-body', comment.body),
+    readingBlock(comment, { compactLine: true }),
+    noteStrip(comment),
+    el('div.gtile-state', handledChips(comment, meRefId)),
+    reopenNote(comment),
+    /*
+     * WHAT WE SAID BACK, UNDER WHAT WE SAID IT TO.
+     *
+     * This row used to carry "Open the thread →", pointing at
+     * `/app/inbox.html?c=…`. The inbox has held direct messages and story
+     * mentions ONLY since comment threads were taken out of it, so the list
+     * there would not contain the thread while the pane beside it opened it
+     * regardless — a public reply read in the private inbox, which is the one
+     * thing that separation exists to prevent. The door was pointing back
+     * through the wall.
+     *
+     * A reply under a post is published where the comment is, so it is read
+     * where the comment is. Nothing to open, nowhere to go.
+     */
+    /*
+     * AND WHERE WE SAY IT WAS ANSWERED BUT HOLD NOTHING, SAY THAT.
+     *
+     * Three of the five answered comments in this account have no thread
+     * behind them at all — answered in the Instagram app, which is the gap
+     * the "comments left unanswered" caveat on Our posts already warns about.
+     * Showing the "Answered" chip and then nothing underneath reads as a
+     * reply that failed to load.
+     */
+    !comment.replies?.length && comment.answered
+      ? el('p.creply-none', 'Answered, but not from here — so we do not hold what was said.')
+      : null,
+    comment.replies?.length
+      ? el('div.creplies', comment.replies.map((reply) => el('div.creply', [
+          el('div.creply-head', [
+            el('span.creply-mark', 'Replied'),
+            reply.by ? el('span.hint', reply.by) : null,
+            el('span.hint', ['· ', time(reply.at)]),
+          ].filter(Boolean)),
+          reply.body ? el('p.creply-said', `“${reply.body}”`) : null,
+          reply.note ? el('p.trail-note', [
+            el('span.trail-only', 'Internal'), reply.note,
+          ]) : null,
+        ].filter(Boolean))))
+      : null,
+    /*
+     * ONE ACT ON THE ROW, and it is the one somebody does forty times a day.
+     * Everything rarer is in the menu at the top.
+     */
+    onReply || onOpen
+      ? el('div.comment-acts', [
+          onReply
+            ? button(comment.answered ? 'Reply again' : 'Reply', onReply, 'quiet')
+            : null,
+          /* Only on a row that is a tag of ours in its own right. The panel
+           * this appears in is one tag opened; stepping to a sibling is the
+           * move it exists to make possible. */
+          onOpen ? button('Open this one', onOpen, 'quiet') : null,
+        ].filter(Boolean))
+      : null,
+  ].filter(Boolean));
+}
+
+/**
+ * THE WHOLE SECTION UNDER ONE OF OUR POSTS, headed and counted.
+ *
+ * BOTH NUMBERS, because they are rarely the same and the gap is the caveat.
+ * Instagram reports 612 on a post where we hold five: the rest arrived before
+ * the account was connected, and the one number on the screen nobody can
+ * check must not also be the one that is wrong.
+ */
+export function ourComments(room, { meRefId = null, onOpen = null, postHref = null } = {}) {
+  if (!room?.ours) return null;
+  const rows = room.comments || [];
+  const counted = room.total && room.total !== room.shown
+    ? `${room.shown} of ${compact(room.total)}`
+    : `${room.shown ?? rows.length}`;
+
+  return el('div.igc.igc-ours', [
+    el('div.igc-head', [
+      el('strong', 'Comments'),
+      el('span.hint', counted),
+    ]),
+    rows.length
+      ? el('ul.comments.comments-inset', rows.map((row) => commentRow(row, {
+          meRefId,
+          onOpen: !row.here && row.mentionRefId && onOpen
+            ? () => onOpen(row.mentionRefId)
+            : null,
+        })))
+      : el('p.igc-note', 'Nothing has come in under this one since you connected the account.'),
+    /*
+     * THE WAY TO THE FULL SCREEN STAYS, and it is no longer a substitute for
+     * the section. Hiding, deleting, assigning a comment that is not this one
+     * and filtering four hundred of them are what Our posts is for; reading
+     * the room you are replying into is what this is for.
+     */
+    postHref
+      ? el('a.btn-link', { href: postHref }, 'Open the post to moderate or filter →')
       : null,
   ].filter(Boolean));
 }

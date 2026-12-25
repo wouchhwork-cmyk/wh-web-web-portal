@@ -64,6 +64,54 @@ say(last.what === 'replied' && last.note === 'Third on this post. Flagged to ops
 say(h.items.filter(e=>e.what==='noted' && e.note==='Third on this post. Flagged to ops.').length===0,
   'and no free-standing note was created beside it');
 
+/* ──────────────────────────────────────────────────────────────────────
+   A TAG UNDER OUR OWN POST IS ALSO A COMMENT ON IT.
+
+   The same sentence reaches us down two edges and the fixtures keep both
+   rows, because both screens are real. What was missing was the join, and
+   without it the mention panel could not draw the comment section its own
+   comment sits in, and the two rows could disagree about whether it had
+   been answered.
+   ────────────────────────────────────────────────────────────────────── */
+const own = await data.interactions.mention('mnt-0004');
+say(own.room && own.room.ours === true, 'a tag on our own post reports its room as ours');
+say(own.room.comments.length > 1, 'and hands over the whole comment section, not an empty list',
+  String(own.room.comments.length));
+say(own.room.comments.some(c => c.here), 'with the opened comment marked inside it');
+say(own.room.comments.filter(c => c.here).length === 1, 'exactly one of them');
+say(own.room.total >= own.room.shown, 'both numbers are reported, and the gap is the caveat',
+  own.room.shown + ' of ' + own.room.total);
+const hereRow = own.room.comments.find(c => c.here);
+say(hereRow.handle === own.mention.handle, 'and it is the same person who tagged us',
+  hereRow.handle + ' / ' + own.mention.handle);
+say(own.room.comments.every(c => 'replies' in c),
+  'every row carries what we said back under it');
+/* OLDEST FIRST. The section is context, and context is read in the order it
+   happened — not newest-first the way a queue is. */
+const times = own.room.comments.map(c => +new Date(c.at));
+say(times.every((t, i) => i === 0 || t >= times[i - 1]), 'the section runs oldest first');
+
+const beforeTwin = (await data.interactions.post('pst-0003', {})).comments
+  .find(c => c.refId === 'cmt-3002');
+say(beforeTwin && !beforeTwin.answered, 'the comment row starts unanswered');
+say(beforeTwin.replies.length === 0, 'and holds nothing under it');
+await data.interactions.reply('mnt-0004', { body: 'We open at 8 on the 26th.',
+  target: 'mention_comment_reply', note: 'Checked the rota.' });
+const afterTwin = (await data.interactions.post('pst-0003', {})).comments
+  .find(c => c.refId === 'cmt-3002');
+say(afterTwin.answered, 'answering the mention answers the comment row too');
+say(afterTwin.answeredBy === 'Alex Mehta', 'with a name against it', String(afterTwin.answeredBy));
+say(afterTwin.replies.length === 1, 'and the published words are kept under the comment',
+  String(afterTwin.replies.length));
+say(afterTwin.replies[0].body === 'We open at 8 on the 26th.', 'which are the words that went out');
+say(afterTwin.replies[0].note === 'Checked the rota.',
+  'with the internal note beside them, in its own field, never concatenated');
+/* A published comment reply is NOT a direct message and must never show up
+   in the inbox, whatever thread it was filed in. */
+const after = await data.inbox.list({ lane: 'all' });
+say(!after.items.some(c => c.refId === 'cnv-0115'),
+  'and the comment thread it was filed in stays out of the DM inbox');
+
 out.textContent += (window.__f ? 'RESULT: FAIL ('+window.__f+')' : 'RESULT: PASS') + '\n';
 } catch (e) { out.textContent += 'THREW '+(e&&e.message||e)+'\n'; }
 </script>

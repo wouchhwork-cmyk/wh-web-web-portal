@@ -1105,11 +1105,16 @@ function replyTargets(row) {
   }
   if (ref.startsWith('mnt-')) {
     if (row.kind === 'comment') {
+      /* WHOSE POST IT LANDS ON IS NOT ALWAYS THEIRS. This said "on their
+       * post" for every comment mention, including the ones left under our
+       * own — on a panel headed "On a post of yours", above a comment
+       * section of ours. Where it goes is the one thing this line is for. */
+      const where = row.ours ? 'on your own post' : 'on their post';
       return [{
         key: 'mention_comment_reply', where: 'nested',
         label: 'Reply to the comment',
-        audience: 'Published under their comment, on their post.',
-        line: 'Published under their comment, on their post.',
+        audience: `Published under their comment, ${where}.`,
+        line: `Published under their comment, ${where}.`,
       }];
     }
     /*
@@ -1148,26 +1153,124 @@ function replyTargets(row) {
 }
 
 /**
- * THE COMMENT SECTION OF SOMEBODY ELSE'S POST, as much of it as we are given.
+ * THE SAME EVENT'S OTHER ROW.
  *
- * Returns null where there is nothing honest to show, and the two reasons are
- * different enough that the screen says which:
+ * A tag left under our own post arrives twice — once down the mentions edge
+ * and once down our own post's comments edge — and both rows are real, both
+ * are shown, and each is the subject of its own screen. `commentRefId` is the
+ * join, written on the mention because the mention is the row that knows it
+ * is a duplicate.
  *
- *   - the post is OURS, so the real comment section is held in full, with
- *     names and replies and moderation, on the Our posts screen. Showing a
- *     stripped anonymous copy of something we have properly would be the
- *     worse version of our own data.
- *   - nothing was kept for this mention.
+ * Everything that observes a fact about the event has to write it to both or
+ * the two screens disagree about the same sentence: answered on Mentions,
+ * still waiting on Our posts, and nobody able to say which is lying.
+ */
+function twinOf(row) {
+  if (!row) return null;
+  if (row.commentRefId) return findInteraction(row.commentRefId).row;
+  const mention = state.mentions.find((m) => m.commentRefId === row.refId);
+  return mention ?? null;
+}
+
+/** The comment thread a published reply belongs in, down either row. */
+function commentThreadOf(row) {
+  if (!row) return null;
+  if (row.conversationRefId) return row.conversationRefId;
+  return twinOf(row)?.conversationRefId ?? null;
+}
+
+/**
+ * EVERY COMMENT ON ONE POST, WITH WHAT WE SAID BACK UNDER EACH.
  *
- * `shown` and `total` are both reported because they are rarely equal and the
- * difference is the whole caveat. `withoutText` counts the comments the
- * platform returned with no text at all — they are dropped rather than drawn
- * as empty bubbles, and counted rather than silently lost, since "fifty kept,
- * forty-eight readable" is a fact about the room.
+ * The replies are read out of the comment's own thread — a `comment_thread`
+ * conversation, which is NOT a direct message and is deliberately not in the
+ * inbox — and come back on the row rather than beside it, because a reply
+ * read anywhere other than under the comment it answers is a reply somebody
+ * has to match up by hand.
+ */
+function commentsWithReplies(postRefId) {
+  return (state.postComments[postRefId] || []).map((row) => ({
+    ...row,
+    replies: (state.messages[row.conversationRefId] || [])
+      .filter((m) => m.direction === 'outbound')
+      .map((m) => ({
+        refId: m.refId, at: m.sentAt, by: m.authorName || null,
+        body: m.body || null, note: m.note || null,
+      })),
+  }));
+}
+
+/**
+ * THE COMMENT SECTION THE MENTION SITS IN — ours in full, theirs as given.
+ *
+ * Returns null only where there is nothing honest to show, which is a mention
+ * on somebody else's post for which the platform kept us nothing.
+ *
+ * ON OUR OWN POST we hold the real thing: names, readings, owners, replies.
+ * This used to return an empty list and a pointer at the Our posts screen,
+ * on the reasoning that a stripped copy of our own data is worse than a link
+ * to the real one. That reasoning was sound and the conclusion was still
+ * wrong, because the premise did not hold: nothing forces the copy to be
+ * stripped. Somebody who opens a tag that was left under their own post is
+ * reading one comment out of a conversation, and the rest of that conversation
+ * is the context for every decision they are about to make — whether the same
+ * question was already answered three comments down, whether the room is
+ * piling on, whether this is one person or a pattern. Sending them to another
+ * screen to find that out spends a click and loses the reply they came to
+ * write. So the section is drawn where they are, in the same shape and by the
+ * same component as the Our posts screen, and the link to the full screen
+ * stays underneath it for the moderation this panel does not do.
+ *
+ * ON SOMEBODY ELSE'S POST most of it is anonymous, because Instagram only
+ * names the comments that tagged us. `shown` and `total` are both reported
+ * because they are rarely equal and the difference is the whole caveat.
+ * `withoutText` counts the comments the platform returned with no text at
+ * all — they are dropped rather than drawn as empty bubbles, and counted
+ * rather than silently lost, since "fifty kept, forty-eight readable" is a
+ * fact about the room.
  */
 function mentionRoom(mention, { here = mention.refId } = {}) {
   if (mention.ours) {
-    return { ours: true, postRefId: mention.mediaRefId ?? null, comments: [] };
+    const postRefId = mention.mediaRefId ?? null;
+    const post = postRefId ? F.POSTS.find((p) => p.refId === postRefId) ?? null : null;
+    /*
+     * WHICH COMMENT IS THE ONE THEY OPENED. A mention on our own post has a
+     * comment row of its own — same person, same words, same second, down a
+     * different edge — and `commentRefId` is the join. Without it the
+     * section would draw the opened comment as just another row and leave
+     * somebody hunting their own tag in their own comment section.
+     */
+    const marked = here === null ? null : (mention.commentRefId ?? null);
+    /*
+     * OLDEST FIRST, against the house rule and with the Our posts screen's
+     * own default, because this one is not a queue. The grid is newest-first
+     * everywhere because the newest row is the one needing work; a comment
+     * section read newest-first is people answering questions before they
+     * are asked. Our posts offers the choice because clearing a backlog is
+     * what that screen is for. Here there is no choice to offer: the section
+     * is context, and context is read in the order it happened.
+     */
+    const comments = commentsWithReplies(postRefId)
+      .map((row) => ({
+        ...row,
+        here: marked !== null && row.refId === marked,
+        /* The tag's own row, so the section can step to a sibling tag
+         * without anybody closing anything. Derived, never stored twice. */
+        mentionRefId: state.mentions.find((m) => m.commentRefId === row.refId)?.refId ?? null,
+      }))
+      .sort((a, b) => new Date(a.at) - new Date(b.at));
+    return {
+      ours: true,
+      postRefId,
+      postCaption: post?.caption ?? null,
+      comments,
+      here: marked,
+      shown: comments.length,
+      /* What Instagram says the post has, against what arrived since the
+       * account was connected. The gap is the same caveat Our posts makes
+       * in words, and it is not ours to hide on a smaller screen. */
+      total: post?.commentCount ?? comments.length,
+    };
   }
   const held = F.MENTION_POST_COMMENTS[mention.refId];
   if (!held) return null;
@@ -2374,6 +2477,61 @@ export const source = {
       /* The words are kept with the entry. "Alex replied" is a fact; what
        * Alex actually said is the thing anybody reading this back wants. */
       remember(row, { what: 'replied', target: chosen, body: text, note: why });
+
+      /*
+       * A PUBLISHED REPLY IS KEPT WHERE THE COMMENT IS, and until now it was
+       * kept nowhere.
+       *
+       * Only the DM branch above wrote a message. A reply published under a
+       * comment set `replied`, flipped the chip to "Answered", and left the
+       * comment section underneath showing nothing — which on Our posts
+       * reads as a reply that failed to load, and on the mention panel read
+       * as a reply that never left. The words were in the trail behind a
+       * dialog and in no other place on the product.
+       *
+       * They go in the comment's own thread, which is a `comment_thread`
+       * conversation and deliberately not a direct message: it is not in the
+       * inbox, and the one screen that reads it draws it under the comment,
+       * in public, where it was actually published.
+       */
+      if (chosen !== 'dm') {
+        const under = underComment ? findInteraction(underComment).row : null;
+        const threadRefId = commentThreadOf(under ?? row);
+        const thread = threadRefId ? findConversation(threadRefId) : null;
+        if (thread) {
+          const published = {
+            refId: `msg-${Math.random().toString(36).slice(2, 8)}`,
+            direction: 'outbound',
+            body: text,
+            sentAt: row.lastReply.at,
+            authorName: F.ME.enterprise.person.name,
+            deliveryStatus: 'sent',
+            attachments: [],
+            /* Never published. `body` goes to Instagram; this is for the
+             * colleague who reads the reply back next week and asks why. */
+            note: why,
+          };
+          (state.messages[threadRefId] ||= []).push(published);
+          thread.messageCount += 1;
+          thread.lastMessageAt = published.sentAt;
+        }
+      }
+
+      /*
+       * AND THE SAME EVENT'S OTHER ROW LEARNS IT TOO. A tag under our own
+       * post is a mention row and a comment row; answering it from either
+       * screen answers it, and leaving the other one reading "no reply sent"
+       * would put a real question back in somebody's queue.
+       */
+      const twin = twinOf(row);
+      if (twin) {
+        if ('replied' in twin) twin.replied = true;
+        if ('answered' in twin) {
+          twin.answered = true;
+          twin.answeredBy = F.ME.enterprise.person.name;
+        }
+        twin.lastReply = { ...row.lastReply };
+      }
       return clone({ row, target: chosen });
     },
 
@@ -2751,17 +2909,9 @@ export const source = {
        *
        * The replies belong where the comment is, so they come with it.
        */
-      const comments = applyInteractionFilters(all, filters, F.ME.enterprise.employeeRefId)
-        .sort(COMMENT_SORTS[sort])
-        .map((row) => ({
-          ...row,
-          replies: (state.messages[row.conversationRefId] || [])
-            .filter((m) => m.direction === 'outbound')
-            .map((m) => ({
-              refId: m.refId, at: m.sentAt, by: m.authorName || null,
-              body: m.body || null, note: m.note || null,
-            })),
-        }));
+      const withReplies = commentsWithReplies(refId);
+      const comments = applyInteractionFilters(withReplies, filters, F.ME.enterprise.employeeRefId)
+        .sort(COMMENT_SORTS[sort]);
       return clone({
         post,
         comments,

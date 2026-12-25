@@ -2559,6 +2559,34 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   color: var(--accent); cursor: pointer; text-decoration: underline; }
 .igc-read { margin: 4px 0 0; font-size: 11px; line-height: 1.45; color: var(--ink-soft); }
 
+/*
+ * OUR OWN POST'S COMMENTS, READ INSIDE A PANEL.
+ *
+ * The rows are `.comments` — the same markup the Our posts screen uses,
+ * drawn by the same function — and only their frame changes. Two things have
+ * to be undone for that markup to live in a scrolling column rather than in
+ * a column of its own: the 16px side padding, which would indent the rows
+ * away from the heading above them, and `overflow: auto`, which would open
+ * a second scroller inside the one the panel already has and strand half the
+ * section inside a 200px window.
+ */
+.igc-ours .comments { padding: 0; overflow: visible; }
+.igc-ours .comments li { padding: 10px 0; border-bottom: 1px solid var(--bg); }
+.igc-ours .comments li.mine { padding-left: 8px; padding-right: 8px;
+  border-radius: 6px; }
+/* The one that was opened. The same bar and tint as `.igc-row.tagged` on
+   somebody else's post, because it is the same claim — this row is why you
+   are on this screen. The tint alone would not carry it: a comment assigned
+   to whoever is reading wears the same wash, and on the first post tried
+   the two sat one above the other. */
+.igc-ours .comments li.here { background: var(--accent-soft);
+  border-left: 2px solid var(--accent); padding-left: 10px; padding-right: 8px;
+  border-radius: 0 6px 6px 0; }
+.comment-flag { display: inline-block; margin-bottom: 2px; font-size: 10px;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+/* The door to the full screen, under the section rather than instead of it. */
+.igc-ours > .btn-link { display: inline-block; margin: 12px 0 4px; }
+
 /* ─────────────────────────────────────────────────────────────────────────
    THE INTERNAL NOTE — why somebody did what they did, for colleagues.
 

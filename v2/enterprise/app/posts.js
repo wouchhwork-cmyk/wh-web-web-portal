@@ -28,13 +28,13 @@
 import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, count, compact, loading, badge, note, button, toast, time, stamp,
+  el, mount, card, count, compact, loading, badge, note, button, toast, stamp,
   select,
 } from '/shared/ui.js';
 import {
-  mediaTile, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
-  filterBar, handledChips, reopenNote, noteStrip, handleActions, kindStrip, workStrip,
-  composer, menuButton, placeHere,
+  mediaTile, cardFoot, cardActions, when, openDetail, detailHead,
+  filterBar, handleActions, kindStrip, workStrip,
+  composer, menuButton, placeHere, commentRow,
 } from '/shared/gallery.js';
 
 /**
@@ -62,8 +62,6 @@ function sortSelect(view, reload) {
   node.onchange = () => { view.sort = node.value; void reload(); };
   return node;
 }
-
-const MOOD_TONE = { happy: 'good', unhappy: 'bad', neutral: null, unclear: null };
 
 page(
   { portal: 'enterprise', title: 'Our posts', subtitle: 'What we published, and what came back.' },
@@ -294,7 +292,7 @@ page(
                 : null,
             ].filter(Boolean)),
             comments.length
-              ? el('ul.comments', comments.map((comment) => commentRow(comment, reload)))
+              ? el('ul.comments', comments.map((comment) => commentHere(comment, reload)))
               : el('div', { style: 'padding:16px' },
                   note('info', view.filters.length
                     ? 'Nothing under this post matches all of those at once.'
@@ -304,54 +302,15 @@ page(
       });
     }
 
-    /**
-     * ONE COMMENT, SHAPED THE WAY THE APP SHAPES IT — avatar, handle, the
-     * words, then the small print — because the person reading this is
-     * matching it against something they scrolled past on their phone.
-     *
-     * EVERYTHING WE ADD SITS BELOW THEIR WORDS: the reading, who has it, what
-     * can be done. Above the words is theirs; below it is ours.
+    /*
+     * THE ROW IS DRAWN BY `commentRow` IN THE GALLERY, because the mention
+     * panel draws the same comments out of the same rows and a second copy
+     * of a hundred lines of layout is how two screens stop agreeing about
+     * what a comment looks like. What this screen adds is what it lets you
+     * DO with one: the menu and the Reply, which the panel deliberately
+     * does not offer because the reply is already being written beside it.
      */
-    /**
-     * THE REPLY OPENS UNDER THE COMMENT IT ANSWERS, and nowhere else.
-     *
-     * A single composer at the foot of the column would make somebody scroll
-     * back up to check which comment they were answering, and the reply would
-     * publish under whichever one the code happened to hold. Opening it in
-     * place keeps the words being answered on screen beside the words being
-     * written.
-     *
-     * IT TOGGLES. A second press closes it, because the commonest thing after
-     * opening a reply box by accident is wanting it gone.
-     */
-    function openReply(comment, reload) {
-      const row = document.querySelector(`[data-comment="${comment.refId}"]`);
-      if (!row) return;
-      const existing = row.querySelector('.composer');
-      if (existing) { existing.remove(); return; }
-      void data.interactions.replyTargets(comment.refId).then((reply) => {
-        const node = composer({
-          handles: reply.handles,
-          targets: reply.targets,
-          placeholder: `Reply to ${comment.handle}…`,
-          onSend: async ({ body, target, commentRefId, note }) => {
-            try {
-              await data.interactions.reply(comment.refId, { body, target, commentRefId, note });
-              toast('Published under their comment.');
-              await reload();
-              await draw();
-            } catch (error) {
-              toast(error.message, 'bad');
-            }
-          },
-        });
-        row.append(node);
-        node.querySelector('.composer-input')?.focus();
-      });
-    }
-
-    function commentRow(comment, reload) {
-      const mine = comment.assignedTo?.refId === me.employeeRefId;
+    function commentHere(comment, reload) {
       /*
        * The same three acts as every other grid, from the same module, AND
        * THROUGH THE SAME CONTROL. They were spread straight into the row as
@@ -364,8 +323,8 @@ page(
        * buttons.
        *
        * A comment handed to Sam here shows up on Sam's Workload row beside
-       * the threads and stories, because it is the same kind of claim on the
-       * same person's day.
+       * the conversations and stories, because it is the same kind of claim
+       * on the same person's day.
        */
       const menu = el('span.comment-menu', menuButton(handleActions(comment, {
         people: people.items,
@@ -374,89 +333,13 @@ page(
         vocab: filterSet,
         after: async () => { await reload(); await draw(); },
       }), { drop: 'down' }));
-      return el(`li${mine ? '.mine' : ''}`, { 'data-comment': comment.refId }, [
-        el('div.comment-head', [
-          el('span.gtile-av.sm', (comment.handle || '?').replace('@', '').slice(0, 2).toUpperCase()),
-          el('strong', comment.handle),
-          when(comment.at),
-          comment.likeCount ? el('span', `${count(comment.likeCount)} likes`) : null,
-          comment.mood && MOOD_TONE[comment.mood] ? badge(comment.mood, MOOD_TONE[comment.mood]) : null,
-          comment.answered
-            ? badge(comment.answeredBy ? `answered by ${comment.answeredBy}` : 'answered', 'good')
-            : null,
-          /* The "yours" badge lives with the other state chips below, and the
-           * row's own tint is what makes it findable at a glance — saying it
-           * here as well printed it twice on the same comment. */
-          /*
-           * THE MENU AT THE TOP RIGHT OF THE THING IT ACTS ON.
-           *
-           * It used to sit at the bottom of the comment, after the reading,
-           * the chips, the reopen line and any replies — a bare "⋯" alone
-           * on its own row, at a different distance from the handle on every
-           * comment depending on how much we had written underneath. A
-           * control whose position is a function of the content above it is
-           * a control you hunt for. Top right is where every card, panel and
-           * post in this product keeps it, and it is level with the handle,
-           * which is the one line every comment has.
-           */
-          menu,
-        ].filter(Boolean)),
-        comment.withheld
-          ? el('p.comment-body', el('span.hint', `Held back — ${comment.withheld}.`))
-          : el('p.comment-body', comment.body),
-        readingBlock(comment, { compactLine: true }),
-        noteStrip(comment),
-        el('div.gtile-state', handledChips(comment, me.employeeRefId)),
-        reopenNote(comment),
-        /*
-         * WHAT WE SAID BACK, UNDER WHAT WE SAID IT TO.
-         *
-         * This row used to carry "Open the thread →", pointing at
-         * `/app/inbox.html?c=…`. The inbox has held direct messages and
-         * story mentions ONLY since comment threads were taken out of it,
-         * so the list there would not contain the thread while the pane
-         * beside it opened it regardless — a public reply read in the
-         * private inbox, which is the one thing that separation exists to
-         * prevent. The door was pointing back through the wall.
-         *
-         * A reply under a post is published where the comment is, so it is
-         * read where the comment is. Nothing to open, nowhere to go.
-         */
-        /*
-         * AND WHERE WE SAY IT WAS ANSWERED BUT HOLD NOTHING, SAY THAT.
-         *
-         * Three of the five answered comments in this account have no
-         * thread behind them at all — answered in the Instagram app, which
-         * is the gap the "comments left unanswered" caveat at the top of
-         * this screen already warns about. Showing the "Answered" chip and
-         * then nothing underneath reads as a reply that failed to load.
-         */
-        !comment.replies?.length && comment.answered
-          ? el('p.creply-none', 'Answered, but not from here — so we do not hold '
-              + 'what was said.')
+      return commentRow(comment, {
+        meRefId: me.employeeRefId,
+        menu,
+        onReply: !comment.withheld && canReply
+          ? () => openReply(comment, reload)
           : null,
-        comment.replies?.length
-          ? el('div.creplies', comment.replies.map((reply) => el('div.creply', [
-              el('div.creply-head', [
-                el('span.creply-mark', 'Replied'),
-                reply.by ? el('span.hint', reply.by) : null,
-                el('span.hint', ['· ', time(reply.at)]),
-              ].filter(Boolean)),
-              reply.body ? el('p.creply-said', `“${reply.body}”`) : null,
-              reply.note ? el('p.trail-note', [
-                el('span.trail-only', 'Internal'), reply.note,
-              ]) : null,
-            ].filter(Boolean))))
-          : null,
-        /*
-         * ONE ACT ON THE ROW, and it is the one somebody does forty times a
-         * day. Everything rarer is in the menu at the top.
-         */
-        !comment.withheld && canReply
-          ? el('div.comment-acts',
-              button(comment.answered ? 'Reply again' : 'Reply', () => openReply(comment, reload), 'quiet'))
-          : null,
-      ].filter(Boolean));
+      });
     }
 
     function hero(value, unit, why) {

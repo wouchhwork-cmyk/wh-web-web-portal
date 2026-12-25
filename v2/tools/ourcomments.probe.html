@@ -1,0 +1,130 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const vis=(n)=>{const r=n.getBoundingClientRect(); return r.width>1&&r.height>1;};
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+
+/* ════════════════════════════════════════════════════════════════════════
+   A TAG LEFT UNDER OUR OWN POST SHOWS THE COMMENT SECTION IT SITS IN.
+
+   This panel used to carry a heading, one sentence saying the comments were
+   held in full, and a link to the screen holding them. Everything below is
+   the claim that the section itself is there, in the same shape as on Our
+   posts, with the opened comment findable inside it.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/mentions.html?i=mnt-0004','.postwrap');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postleft .igc')) break;}
+
+const sec=D().querySelector('.postleft .igc-ours');
+say(!!sec,'our own post draws a comment section in the panel');
+say(!!sec && vis(sec),'and it is visible, not a zero-height block');
+say(!D().querySelector('.igc-note'),'no sentence standing in for the section it replaced');
+
+const rows=[...D().querySelectorAll('.igc-ours .comments li')];
+say(rows.length>1,'more than the opened comment is shown', rows.length+' rows');
+say(rows.every(r=>r.querySelector('.comment-body')),'every row has the words that were said');
+say(rows.some(r=>r.querySelector('.reading')),'and what we read into them');
+
+const here=D().querySelector('.igc-ours .comments li.here');
+say(!!here,'the comment you opened is marked in place');
+say(/slowbrewdaily/.test(txt(here)),'and it is the right one', txt(here).slice(0,46));
+say(/the one you opened/i.test(txt(here.querySelector('.comment-flag'))),'the mark says so in words, not only in colour');
+/* The tint alone did not carry it: a comment assigned to whoever is reading
+   wears the same wash, and on this very post the two sat one above the
+   other. The bar is what separates them. */
+const mine=D().querySelector('.igc-ours .comments li.mine:not(.here)');
+say(!!mine,'a comment assigned to me is also on this post', txt(mine).slice(0,40));
+if(mine){
+  const a=getComputedStyle(here).borderLeftWidth, b=getComputedStyle(mine).borderLeftWidth;
+  say(parseFloat(a)>parseFloat(b),'and the opened one is told apart by more than its tint', a+' vs '+b);
+}
+
+/* ONE SCROLLER, NOT TWO. `.comments` carries overflow:auto on Our posts,
+   where it is a column of its own. Inside the panel's left column that
+   would open a second scroller and strand the section in a short window. */
+const ul=D().querySelector('.igc-ours .comments');
+say(getComputedStyle(ul).overflowY!=='auto','the list does not open a scroller inside a scroller',
+  getComputedStyle(ul).overflowY);
+say(ul.scrollHeight<=ul.clientHeight+2,'and nothing is hidden inside it');
+
+/* The door to the full screen stays, under the section. */
+const door=[...D().querySelectorAll('.igc-ours a.btn-link')].pop();
+say(!!door && /posts\.html\?p=/.test(door.getAttribute('href')),'the way to the full post screen is still there',
+  door?door.getAttribute('href'):'');
+say(!!door && sec.lastElementChild===door,'and it is under the section rather than instead of it');
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND THE REPLY LANDS WHERE THE COMMENT IS.
+   ════════════════════════════════════════════════════════════════════════ */
+const before=D().querySelectorAll('.igc-ours .creply').length;
+const box=D().querySelector('.postright .composer-input');
+say(!!box,'there is somewhere to write the reply');
+box.value='We open at 8 on the 26th.';
+box.dispatchEvent(new f.contentWindow.Event('input',{bubbles:true}));
+const send=[...D().querySelectorAll('.postright .composer button')].find(b=>/send/i.test(b.textContent));
+say(!!send,'and a send button');
+send.click();
+await sleep(400);
+const dlg=D().querySelector('dialog[open], .dialog');
+const note=D().querySelector('.notebox');
+if(note){ note.value='Checked the rota.'; note.dispatchEvent(new f.contentWindow.Event('input',{bubbles:true})); }
+const confirm=dlg?[...dlg.querySelectorAll('button')].find(b=>/send|publish|post/i.test(b.textContent)):null;
+say(!!confirm,'sending asks before it publishes', confirm?txt(confirm):'no dialog');
+if(confirm) confirm.click();
+for(let i=0;i<70;i++){await sleep(150); if(D().querySelectorAll('.igc-ours .creply').length>before) break;}
+
+const replies=[...D().querySelectorAll('.igc-ours .creply')];
+say(replies.length>before,'the reply appears in the comment section', before+' \u2192 '+replies.length);
+const mounted=replies.find(r=>/We open at 8/.test(txt(r)));
+say(!!mounted,'and it is the words that were just sent');
+say(!!mounted && mounted.closest('li')?.classList.contains('here'),
+  'under the comment it answers, not at the foot of the list');
+say(!!mounted && /Internal/.test(txt(mounted)),'with the internal note kept beside it, unpublished');
+say(!/creply-none/.test(D().querySelector('.igc-ours li.here').innerHTML),
+  'and the "answered but we hold nothing" line is gone from that row');
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE FULL SCREEN KEEPS WHAT THE PANEL DOES NOT OFFER.
+
+   Whether the comment row learns it was answered is a question about the
+   data layer, and a reload throws the fixtures away, so it is asserted in
+   the model probe rather than across two navigations here. What is asked
+   here is the thing only a rendered page can answer: that the same markup
+   wears a menu and a Reply on Our posts and neither in the panel.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/posts.html?p=pst-0003','.comments li');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postback .comments li')) break;}
+const twin=[...D().querySelectorAll('.postback .comments li')].find(l=>/slowbrewdaily/.test(txt(l)));
+say(!!twin,'Our posts shows the same comment');
+say(!!twin && !!twin.querySelector('.comment-menu'),'and keeps the acts the panel does not offer');
+say(!!twin && !!twin.querySelector('.comment-acts button'),'including a reply button');
+say(!!twin && !!twin.querySelector('.comment-body'),'drawn by the same component, so the words sit in the same place');
+await go('/app/mentions.html?i=mnt-0004','.postwrap');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postleft .igc-ours')) break;}
+say(!D().querySelector('.igc-ours .comment-menu'),'the panel offers no per-row menu beside its own composer');
+say(!D().querySelector('.igc-ours .comment-acts button'),'and no second reply button');
+
+/* ════════════════════════════════════════════════════════════════════════
+   SOMEBODY ELSE'S POST IS UNCHANGED — it still gets the stripped section.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/mentions.html?i=mnt-0001','.postwrap');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postleft .igc')) break;}
+say(!!D().querySelector('.igc-list'),'a tag on their post still draws the anonymous section');
+say(!D().querySelector('.igc-ours'),'and not ours');
+}catch(e){ out.textContent+='THREW '+(e&&e.message)+'\n'; window.__f=(window.__f||0)+1; }
+out.textContent+='RESULT: '+(window.__f||0)+' fails\n';
+document.title=(window.__f?'FAIL ':'PASS ')+(window.__f||0);
+</script></body></html>

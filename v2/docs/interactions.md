@@ -1732,3 +1732,98 @@ mention replies without being asked, a caption mention with two comments under
 it is still refused. `links` 54: the window notice names Instagram's clock and
 no longer reads as a rule. `person` 75: the card never grows past the viewport
 and has no fixed ceiling.
+
+### 37. The comment section the tag is actually sitting in
+
+A tag left under one of our own posts opened a panel whose left column ended
+with a heading, one sentence, and a link:
+
+> **Comments**
+> This is our own post, so its comments are held in full.
+> Open the post →
+
+The reasoning behind that was written down and was sound: we hold our own
+comments properly — names, readings, owners, replies, moderation — and
+drawing a stripped anonymous copy of something we have in full would be the
+worse version of our own data.
+
+The conclusion was still wrong, because the premise did not hold. Nothing
+forced the copy to be stripped. These are our comments; the component that
+draws them on **Our posts** could draw them here unchanged.
+
+And the cost of the link was not one click. Somebody reading a tag left under
+their own post is reading one comment out of a conversation, and the rest of
+that conversation is the context for every decision they are about to make:
+whether the same question was already answered three comments down, whether
+the room is piling on, whether this is one person or a pattern. They were
+being sent to a different screen to find that out — losing the reply they had
+come here to write.
+
+So the section is drawn where they are, by the same function, and the door to
+the full screen stays underneath it for the moderating and filtering this
+panel does not do: **Open the post to moderate or filter →**.
+
+**What moved, and what deliberately did not.** `commentRow` now lives in the
+gallery, because two screens draw it and a second copy is how the mood badge
+ends up on one of them and not the other, six weeks apart, with nobody able
+to say which one is the design. What differs between the two is what you can
+*do* with a row, not what it looks like, so the acts are passed in: Our posts
+hands it a menu and a Reply; the panel hands it neither, because there the
+reply is already being written in the column beside it and a second composer
+would be a second answer to the same question.
+
+**The mark had to be more than a tint.** The opened comment is marked in
+place rather than lifted out of the list, because where it sits in the order
+is half of what the section is showing. The first version tinted it
+`--accent-soft` — which is also what a comment assigned to whoever is reading
+wears, and on the very first post tried the two sat directly above each
+other. It now takes the accent bar `.igc-row.tagged` uses on somebody else's
+post, and says **the one you opened** in words above the handle.
+
+### 37a. Two rows for one sentence, and nothing joining them
+
+A tag under our own post reaches us twice — once down the mentions edge and
+once down our own post's comments edge. Both rows are real and each is the
+subject of its own screen. Nothing said they were the same sentence.
+
+Three things followed from that, and all three were live:
+
+- **The fixtures had drifted.** `mnt-0004` claimed to be on `pst-0001`; its
+  words, its person, its second, its reading and its owner all matched
+  `cmt-3002`, which is on `pst-0003`. Nothing could notice, because nothing
+  compared them.
+- **The panel could not find its own comment.** Without the join there was no
+  way to say which row in the section was the one being opened.
+- **The two screens could disagree about the same sentence** — answered on
+  Mentions, still waiting on Our posts, and no way to tell which was lying.
+
+`commentRefId` on the mention is the join, written there because the mention
+is the row that knows it is a duplicate. Replying through either screen now
+writes the fact to both.
+
+### 37b. A published reply was kept nowhere
+
+Only the DM branch of `interactions.reply` ever wrote a message. A reply
+published **under a comment** set `replied`, flipped the chip to *Answered*,
+and left the comment section underneath showing nothing — which on Our posts
+reads as a reply that failed to load, and in the mention panel read as a
+reply that never left. The words existed in the trail, behind a dialog, and
+in no other place on the product.
+
+They now go into the comment's own `comment_thread` conversation, which is
+the store the comment section already reads from. That thread is deliberately
+not a direct message and is not in the inbox: it is a public reply, and it is
+read under the comment, in public, where it was actually published. The
+internal note rides beside it in its own field, never concatenated, never
+sent.
+
+**Checks.** 15 probes, 0 fails. New `ourcomments` 31 ok — the section renders
+and is visible, more than the opened comment is shown, the opened one is
+marked in words and told apart by more than its tint, the list does not open
+a scroller inside a scroller, the door is under the section rather than
+instead of it, and a reply sent from the panel appears under the comment it
+answers with its note beside it. `eye-model` 36 (was 20): the room reports
+both numbers, runs oldest first, marks exactly one row, and answering the
+mention answers the comment row too — with the comment thread still absent
+from the DM inbox. `interactions2` 51, `person` 75, `links` 54, `move` 67 all
+unchanged.

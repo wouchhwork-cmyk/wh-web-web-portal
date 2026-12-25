@@ -43,7 +43,7 @@ import {
 } from '/shared/ui.js';
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
-  filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, igComments, menuButton,
+  filterBar, handledChips, noteStrip, handleActions, composer, igComments, ourComments, menuButton,
   wayUp, placeHere,
   standingPanel, showHistory,
   correctReadingDialog,
@@ -264,13 +264,11 @@ page(
               ].filter(Boolean)),
             ].filter(Boolean)),
             room?.ours
-              ? el('div.igc', [
-                  el('div.igc-head', [el('strong', 'Comments')]),
-                  el('p.igc-note', 'This is our own post, so its comments are held in full.'),
-                  room.postRefId
-                    ? el('a.btn-link', { href: `/app/posts.html?p=${room.postRefId}` }, 'Open the post \u2192')
-                    : null,
-                ].filter(Boolean))
+              ? ourComments(room, {
+                  meRefId: me.employeeRefId,
+                  onOpen: (ref) => { close(); open(ref); },
+                  postHref: room.postRefId ? `/app/posts.html?p=${room.postRefId}` : null,
+                })
               : igComments(room, { onOpen: (ref) => { close(); open(ref); } }),
           ]),
 
@@ -390,20 +388,30 @@ page(
             ].filter(Boolean)),
             /*
              * THE ROOM THE MENTION IS IN. Under the post, as the app has it,
-             * and only where it is somebody else's post: where the post is
-             * ours we hold the real comment section — named, replyable,
-             * moderatable — and sending somebody there beats showing them a
-             * stripped copy of our own data.
+             * and in the same shape whoever owns the post.
+             *
+             * ON OUR OWN POST this was a heading, one sentence saying the
+             * comments are held in full, and a link to the screen that holds
+             * them — on the reasoning that a stripped copy of our own data is
+             * worse than a door to the real thing. The reasoning was right and
+             * the conclusion was not, because nothing made the copy stripped:
+             * these are our comments, we have the names and the readings and
+             * the replies, and the component that draws them on Our posts
+             * draws them here. Somebody reading one tag left under their own
+             * post needs to know whether the same question was already
+             * answered three comments down before they answer it again, and
+             * they were being sent to another screen to find out — losing the
+             * reply they had come here to write.
+             *
+             * The door stays, under the section, for the moderating and
+             * filtering this panel does not do.
              */
             room?.ours
-              ? el('div.igc', [
-                  el('div.igc-head', [el('strong', 'Comments')]),
-                  el('p.igc-note', 'This is our own post, so its comments are held in full.'),
-                  room.postRefId
-                    ? el('a.btn-link', { href: `/app/posts.html?p=${room.postRefId}` },
-                        'Open the post →')
-                    : null,
-                ].filter(Boolean))
+              ? ourComments(room, {
+                  meRefId: me.employeeRefId,
+                  onOpen: (ref) => { close(); open(ref); },
+                  postHref: room.postRefId ? `/app/posts.html?p=${room.postRefId}` : null,
+                })
               : igComments(room, { onOpen: (ref) => { close(); open(ref); } }),
           ]),
 
