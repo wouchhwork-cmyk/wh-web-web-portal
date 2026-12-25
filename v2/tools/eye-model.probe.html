@@ -39,9 +39,19 @@ const ppl = b.headline.people;
 say(ppl.count === 18 && ppl.waitingCount === 10, 'the people stat survived the list it came from',
   ppl.count+' people / '+ppl.waitingCount+' waiting');
 
+// ONE CANDIDATE IS NOT A CHOICE. A mention made inside a comment has exactly
+// one comment it could sit under — itself — so it sends without a pick.
 await data.interactions.reply('mnt-0012', { body: 'x', target: 'mention_comment_reply', note: null })
-  .then(()=>say(false,'replied with no comment picked'))
-  .catch((e)=>say(e.code==='VALIDATION_FAILED','still refuses a comment reply with no comment picked',e.code));
+  .then((r)=>say(!!r,'a mention inside a comment replies without being asked which comment'))
+  .catch((e)=>say(false,'a mention inside a comment replies without being asked which comment',e.code));
+// A mention in a CAPTION with several comments under it is genuinely
+// ambiguous, and still refused rather than guessed.
+const amb = await data.interactions.replyTargets('mnt-0001');
+say(amb.taggedComments.length>1,'a caption mention can have several comments under it',
+  String(amb.taggedComments.length));
+await data.interactions.reply('mnt-0001', { body: 'x', target: 'mention_comment_reply', note: null })
+  .then(()=>say(false,'replied with no comment picked and more than one to pick from'))
+  .catch((e)=>say(e.code==='VALIDATION_FAILED','and is still refused when nobody says which',e.code));
 
 const tgt = await data.interactions.replyTargets('mnt-0009');
 const pick = tgt.taggedComments[0];

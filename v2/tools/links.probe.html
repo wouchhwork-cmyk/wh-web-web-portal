@@ -98,9 +98,9 @@ await go(read.getAttribute('href'),'.listhead');
 const h2=D().querySelector('.listhead h2').textContent.trim();
 say(!/Needs you|Everything/.test(h2),'and the inbox opens on that topic, not the default lane',h2);
 const rows=D().querySelectorAll('.threadlist .thread');
-say(rows.length>0,'with the threads behind it',rows.length+' threads');
+say(rows.length>0,'with the conversations behind it',rows.length+' of them');
 const sub=D().querySelector('.listhead .hint').textContent;
-say(/mentions this week/.test(sub)&&/threads in the inbox/.test(sub),
+say(/mentions this week/.test(sub)&&/conversations in the inbox/.test(sub),
   'saying what was counted and what is held, apart',sub.trim());
 const n=D().querySelector('.listhead-n strong').textContent.trim();
 say(Number(n.replace(/[^0-9]/g,''))===rows.length,'the number over the list is the list',n+' vs '+rows.length);
@@ -117,12 +117,16 @@ say(!!D().querySelector('.lanetab.on'),'which puts you back in a lane');
 // about a surface that is not in this list and never will be.
 await go('/app/inbox.html?lane=needs_you','.listhead');
 const warn=[...D().querySelectorAll('.note, .listnote, p')]
-  .map(n=>n.textContent).find(t=>/passed 24 hours/.test(t))||'';
+  .map(n=>n.textContent).find(t=>/24-hour reply window/.test(t))||'';
 if(warn){
   say(!/public comment/i.test(warn),'the window warning does not answer a question about comments',
     warn.replace(/\s+/g,' ').trim().slice(0,150));
   say(!/either way/i.test(warn),'and offers no consolation about another screen');
-  say(/typed in the Instagram app/.test(warn),'it still says the one thing anybody can do about it');
+  say(/using the Instagram app/.test(warn),'it still says the one thing anybody can do about it');
+  // A guide, not a regulation: whose clock it is, said out loud.
+  say(/Instagram\u2019s 24-hour reply window/.test(warn),'it names whose clock the 24 hours belong to');
+  say(!/has to be/.test(warn),'and does not read as a rule being announced');
+  say(!/\bthread/i.test(warn),'in the vocabulary the rest of the inbox now uses');
 } else say(true,'(nothing near the window right now — warning untested)');
 
 await go('/app/inbox.html','.chatpane');

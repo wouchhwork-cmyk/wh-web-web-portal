@@ -112,6 +112,49 @@ say(!!D().querySelector('.composer .targetpick'), 'and its target picker');
 say(!/object HTML/.test(D().querySelector('.postleft')?.textContent||''), 'no node printed as [object …] anywhere in the panel');
 say(!!D().querySelector('.lastnote'), 'the note shows in the opened panel too');
 
+// ── a mention made INSIDE somebody's comment can actually be replied to ──
+// Its one target is "reply to the comment", the comment is the mention, and
+// both the picker and the list it reads from used to exclude it — so the
+// composer asked for a choice it never showed and Send came back
+// "Pick the comment to reply to."
+D().querySelector('.postback .x')?.click(); await sleep(400);
+f.contentWindow.location.href='/app/mentions.html?i=mnt-0008';
+await new Promise(r=>{f.onload=r});
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postright .composer')) break;}
+say(!!D().querySelector('.composer'),'a mention inside a comment offers the composer');
+const pick=D().querySelector('.composer .targetpick.is-comment');
+say(!!pick,'and the comment it would go under is on screen',
+  pick?pick.textContent.trim().replace(/\s+/g,' ').slice(0,60):'none');
+say(!!D().querySelector('.composer .targetpick.is-comment.on'),
+  'already chosen, because there is only one of them');
+const ask=D().querySelector('.composer .targets-ask');
+say(!!ask && !/which/i.test(ask.textContent),'so the panel states it rather than asking',
+  ask?ask.textContent.trim():'');
+// and it sends
+const ta=D().querySelector('.composer-input');
+ta.value='Thank you \u2014 that is kind of you to say.';
+ta.dispatchEvent(new f.contentWindow.Event('input'));
+[...D().querySelectorAll('.composer-foot button')].find(b=>/Send/.test(b.textContent)).click();
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('dialog.modal .sendpreview')) break;}
+say(!!D().querySelector('dialog.modal .sendpreview'),'Send opens the last look');
+[...D().querySelectorAll('dialog.modal button')].find(b=>/^Send$/.test(b.textContent.trim())).click();
+await sleep(1600);
+say(!/Pick the comment/i.test(D().body.textContent),'and it goes, with nothing asking for a pick');
+say(!!D().querySelector('.toast, .toasts')||!D().querySelector('dialog.modal'),'the dialog closes behind it');
+
+// ── a withheld comment on OUR OWN post does not refuse what it can do ──
+f.contentWindow.location.href='/app/mentions.html?i=mnt-0006';
+await new Promise(r=>{f.onload=r});
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postright')) break;}
+const right=D().querySelector('.postright')?.textContent||'';
+if(/own post/i.test(D().querySelector('.postleft')?.textContent||'')){
+  say(!/only possible where it sits on our own post/i.test(right),
+    'a withheld comment on our own post is not told that moderating needs our own post');
+  say(/hidden or deleted there|hide or delete/i.test(right),
+    'it is told where the act actually is', right.replace(/\s+/g,' ').slice(-150));
+  say(!!D().querySelector('.postright a[href*="posts.html"]'),'and given the way to it');
+} else say(true,'(mnt-0006 is not on our own media \u2014 untested)');
+
 document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
 out.textContent += '\nDONE — '+(window.__f||0)+' failure(s)\n';
 </script></body></html>

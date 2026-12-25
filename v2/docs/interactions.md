@@ -1624,3 +1624,111 @@ actually do about it. Nothing else belongs in a warning.
 
 `links` 51 ok: the warning mentions no comment, offers no "either way", and
 still says where the reply has to be typed.
+
+### 34. One word for the thing, across the whole product
+
+"Thread" was the Inbox's word for its own rows and it had leaked everywhere:
+Today's two hero tiles, Settings' default-owner field, Workload's move
+dialogs, the Dashboard's coverage stat, Signals, Moments, Partnerships, the
+story panel, the history dialog, the handover confirmation, the marketing
+pages. Twenty-odd places, in a product whose own rule is that there are three
+things a person can send you — **a mention, a story mention, a direct
+message** — and nothing else.
+
+The replacement is **conversation**. It is ordinary English for an exchange
+of messages, it is what the data has always called it (`conversationKind`,
+`cnv-`), and it is not a fourth *kind* of interaction — it is the container,
+which is exactly what these screens were naming. "Thread" is forum and
+developer vocabulary; a café owner does not have threads.
+
+Scope is deliberately **what is rendered**. Class names (`.threadlist`,
+`.thread-who`) and identifiers (`drawThread`, `threadTrail`,
+`data.inbox.thread`) are ours and stay: renaming them would churn the
+stylesheet, the probes and the data seam to change nothing anybody reads.
+
+### 34a. The window notice becomes a guide
+
+> ~~1 thread has passed 24 hours — after that a reply **has to be** typed in
+> the Instagram app rather than here, so **nothing is recorded** against a
+> name.~~
+
+That is written the way a notice on a wall is written: passive, impersonal,
+announcing a law. And it never says *whose* law — the 24 hours are
+Instagram's, not ours, and a reader who cannot tell will blame the screen in
+front of them.
+
+> 1 conversation has passed Instagram's 24-hour reply window. Answering it
+> means using the Instagram app, and replies sent from there are not recorded
+> here against anybody's name.
+
+Situation, action, cost. Naming the clock's owner is the two-clocks doctrine
+done in copy rather than in layout.
+
+It also fixes a sentence that did not parse. With nothing past the window and
+three about to be, the old line read *"3 pass **it** within the hour — after
+that…"*, where "it" pointed at a clause that was never printed, because the
+only mention of 24 hours lived in the branch that had not run. The
+closing-only clause is self-contained now.
+
+The story panel's version of the same message got the same treatment.
+
+### 35. The message card sizes itself
+
+`.dmscroll` had `max-height: min(430px, 48vh)` — two guesses in one. 430px of
+messages on a tall screen with 900px going spare; 48vh on a laptop, where the
+card then ran past the fold and lost the stickiness it exists for.
+
+The card is a column now, capped at `calc(100vh - 24px)`. The heading, the
+jump chips, the sending line and the composer take what they need; the
+messages take everything left, down to a floor of 150px. On a short
+correspondence nothing stretches — a flex item is only as tall as its content
+until it has to shrink. The chip row has its own 84px cap, because a dozen
+work items with one person is possible and would otherwise push the messages
+out of the card entirely.
+
+### 36. Two mention-panel bugs, both of them "the screen asked for something
+it never showed"
+
+**Replying to a mention made inside a comment was impossible.** Its one reply
+target is "reply to the comment", the comment in question *is* the mention —
+and two separate pieces of code conspired to hide it:
+
+- `taggedCommentsFor` excluded the row itself. For a caption mention that
+  changes nothing (a caption is not a comment and was never in the list); for
+  a mention inside a comment — which is most of them — it removed the only
+  answer. The `kind === 'comment'` filter is what keeps a caption out, so the
+  self-check had nothing left to do.
+- The composer built its comment picker only `if (targets.length > 1)`. But
+  the comment row belongs to **one particular target**, and whether that
+  target needs a comment has nothing to do with how many targets were offered
+  beside it.
+
+So the composer asked for a choice it never rendered, and Send came back
+*"Pick the comment to reply to."* Now the comment is listed, preselected
+(one candidate is not a choice — the row says "Under this comment" rather
+than asking which), and `reply` defaults `commentRefId` to the mention itself
+when the mention *is* the comment. The hard refusal survives where it is
+genuinely ambiguous: tagged in a caption with three comments underneath,
+nobody can guess which.
+
+**A withheld comment on our own post was told it could not be moderated.**
+The panel printed "Hiding or deleting it is only possible where it sits on
+our own post" under a header reading **On a post of yours**, above a block
+already saying "This is our own post, so its comments are held in full" and a
+link to open that post. The condition was met, stated twice, and then refused.
+
+Two situations, two sentences. On our own media the act exists and its screen
+is one link away, so say that and point at it (*"It sits on your own post, so
+it can be hidden or deleted there"* + **Hide or delete it under the post →**).
+On somebody else's it genuinely is not available anywhere, and the reason is
+Instagram's rather than ours — worth naming, because a limit with no owner
+reads as a gap in the product.
+
+**Checks.** 14 probes, 0 fails. `interactions2` 53 ok (was 43): the picker is
+on screen and preselected, the panel states rather than asks, and the reply
+sends end to end with nothing asking for a pick; the withheld-on-our-own-post
+panel names where the act is and links to it. `eye-model` 20: a comment
+mention replies without being asked, a caption mention with two comments under
+it is still refused. `links` 54: the window notice names Instagram's clock and
+no longer reads as a rule. `person` 75: the card never grows past the viewport
+and has no fixed ceiling.

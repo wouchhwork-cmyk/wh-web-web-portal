@@ -626,7 +626,7 @@ export function chatThread(messages, { who = null, storyFor = null, onWithheld =
   });
 
   if (!rows.length) {
-    return el('div.chat', el('p.chat-none', 'Nothing has been said in this thread yet.'));
+    return el('div.chat', el('p.chat-none', 'Nothing has been said in this conversation yet.'));
   }
   return el('div.chat', rows);
 }
@@ -1291,7 +1291,7 @@ export async function showHistory(refId) {
 export async function showThreadHistory(refId) {
   const trail = await data.inbox.history(refId);
   await confirmDialog({
-    title: 'What happened to this thread',
+    title: 'What happened to this conversation',
     body: [historyTrail(trail.items)],
     confirmText: 'Close',
     cancelText: '',
@@ -2129,10 +2129,19 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
       : []);
   };
 
-  if (targets.length > 1) {
-    targetRow = el('div.targets');
-    commentRow = el('div.targets');
-  }
+  /*
+   * THE TARGET ROW IS A CHOICE BETWEEN TARGETS, so it appears when there is
+   * more than one. THE COMMENT ROW IS NOT: it belongs to one particular
+   * target, and whether that target needs a comment has nothing to do with
+   * how many targets were offered beside it.
+   *
+   * Gating both on `targets.length > 1` meant that a mention with exactly one
+   * target — "reply to the comment", which is every mention made inside
+   * somebody's comment — got no picker at all, and Send failed asking for a
+   * choice the screen had never shown.
+   */
+  if (targets.length > 1) targetRow = el('div.targets');
+  commentRow = el('div.targets');
 
   /*
    * SEND IS A TWO-STEP ACTION, and the second step is the note.
@@ -2188,7 +2197,13 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
   ].filter(Boolean));
 
   /** Lets the caller hand in the comments this mention was tagged under. */
-  node.setTaggedComments = (list) => { taggedComments = list || []; redrawComments(); };
+  node.setTaggedComments = (list) => {
+    taggedComments = list || [];
+    /* One candidate is not a choice: it is preselected, and the row above
+       says "Under this comment" rather than asking which. */
+    if (taggedComments.length === 1) commentRefId = taggedComments[0].refId;
+    redrawComments();
+  };
 
   redrawTargets();
   redrawComments();
@@ -2322,7 +2337,7 @@ export function handAction(conversation, { canAssign = true, onChanged = () => {
     const ok = await confirmDialog({
       title: conversation.assignedTo
         ? `Hand over from ${conversation.assignedTo.name}`
-        : 'Give this thread to somebody',
+        : 'Give this conversation to somebody',
       body: [
         'Whoever holds it sees it under their own name on Workload. Nothing is sent to the customer.',
         picker,

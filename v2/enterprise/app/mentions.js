@@ -462,9 +462,35 @@ page(
                   'You can read this but not reply to it. Somebody with the reply permission '
                   + 'has to send it.'))
               : mention.withheld
-              ? el('div', { style: 'padding:12px 16px' }, note('warn',
-                  'Held back, and there is nothing useful to reply to. Hiding or deleting it is '
-                  + 'only possible where it sits on our own post.'))
+              /*
+               * TWO SITUATIONS, AND THE PANEL USED TO PRINT ONE SENTENCE FOR
+               * BOTH — which contradicted itself on the commonest of them.
+               *
+               * "Hiding or deleting it is only possible where it sits on our
+               * own post" was shown on a panel headed "On a post of yours",
+               * above a block already reading "This is our own post, so its
+               * comments are held in full" and a link to open that post. The
+               * condition was met, said twice, and then refused.
+               *
+               * On our own media the act is available and the screen it is
+               * on is one link away, so say that and point at it. On
+               * somebody else's it genuinely is not available anywhere, and
+               * the reason is Instagram's rather than ours — which is worth
+               * naming, because a limit with no owner reads as a gap in the
+               * product.
+               */
+              ? el('div', { style: 'padding:12px 16px' }, [
+                  note('warn', room?.ours
+                    ? 'Held back, and there is nothing useful to reply to. It sits on your own '
+                      + 'post, so it can be hidden or deleted there.'
+                    : 'Held back, and there is nothing useful to reply to. Instagram only lets '
+                      + 'an account moderate comments on its own posts, and this one is not '
+                      + 'yours — so there is nothing to do here but leave it.'),
+                  room?.ours && room.postRefId
+                    ? el('a.btn-link', { href: `/app/posts.html?p=${room.postRefId}` },
+                        'Hide or delete it under the post →')
+                    : null,
+                ].filter(Boolean))
               : composerFor(mention, reply, reload),
           ]),
         ],

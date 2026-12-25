@@ -1285,8 +1285,23 @@ function postContext(mention) {
  */
 function taggedCommentsFor(row) {
   if (!row.mediaRefId) return [];
+  /*
+   * THE COMMENT WE WERE TAGGED IN IS ONE OF THE COMMENTS WE CAN REPLY UNDER
+   * — usually the only one anybody means.
+   *
+   * This excluded `row` itself. For a caption mention that changes nothing,
+   * because a caption is not a comment and was never in the list. For a
+   * mention INSIDE a comment — which is most of them — it removed the one
+   * answer: the reply target for those is "reply to the comment", the comment
+   * is the mention, and the picker that was supposed to choose it was handed
+   * an empty list. The composer then asked for a choice it could not offer,
+   * and Send came back "Pick the comment to reply to."
+   *
+   * The `kind === 'comment'` filter is what keeps a caption mention out, so
+   * there is nothing left for a self-check to do.
+   */
   return state.mentions
-    .filter((m) => m.mediaRefId === row.mediaRefId && m.refId !== row.refId && m.kind === 'comment')
+    .filter((m) => m.mediaRefId === row.mediaRefId && m.kind === 'comment')
     .sort((a, b) => new Date(a.at) - new Date(b.at))
     .map((m) => ({
       refId: m.refId, handle: m.handle, at: m.at,
@@ -2289,7 +2304,17 @@ export const source = {
       if (!allowed.some((t) => t.key === chosen)) {
         throw new FixtureError('VALIDATION_FAILED', 'That reply cannot be sent from here.', 422);
       }
-      if (chosen === 'mention_comment_reply' && !commentRefId) {
+      /*
+       * ONE CANDIDATE IS NOT A CHOICE. When the mention IS the comment, the
+       * comment to reply under is that comment, and refusing to send until
+       * somebody confirms the only possibility is a question with one answer.
+       * It stays a hard refusal where it is genuinely ambiguous: tagged in a
+       * caption with three comments under it, nobody can guess which.
+       */
+      const underComment = chosen === 'mention_comment_reply'
+        ? (commentRefId || (row.kind === 'comment' ? row.refId : null))
+        : commentRefId;
+      if (chosen === 'mention_comment_reply' && !underComment) {
         throw new FixtureError('VALIDATION_FAILED', 'Pick the comment to reply to.', 422);
       }
 
@@ -2343,7 +2368,7 @@ export const source = {
         at: new Date().toISOString(),
         by: F.ME.enterprise.person.name,
         target: chosen,
-        commentRefId: commentRefId || null,
+        commentRefId: underComment || null,
         body: text,
       };
       /* The words are kept with the entry. "Alex replied" is a fact; what
