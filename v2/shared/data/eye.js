@@ -1311,7 +1311,13 @@ export const EYE_MESSAGES = {
   ],
   'cnv-0201': [
     { refId: 'msg-0201a', direction: 'inbound', body: 'the compostable liner actually works', sentAt: ago(44), authorName: 'Slow Brew Daily', deliveryStatus: null, attachments: [] },
-    { refId: 'msg-0201b', direction: 'outbound', body: 'Thank you — that means a lot. Enjoy it.', sentAt: ago(44), authorName: 'Jo Mara', deliveryStatus: 'sent', attachments: [] },
+    { refId: 'msg-0201b', direction: 'outbound', body: 'Thank you — that means a lot. Enjoy it.', sentAt: ago(44), authorName: 'Jo Mara', deliveryStatus: 'sent', attachments: [],
+      /* ONE SEEDED NOTE, so the mark on the bubble can be seen without
+       * sending anything. It is the note worth writing: not what the
+       * reply says, which is right there, but what the person who sent
+       * it knew and the next person will not. */
+      note: 'Standard thank-you, nothing owed. 184k followers and they post about us most weeks '
+        + '\u2014 worth a collaboration conversation next time rather than another thank-you.' },
   ],
   'cnv-0202': [
     { refId: 'msg-0202a', direction: 'inbound', body: null, sentAt: ago(130), authorName: 'The Bean Journal', deliveryStatus: null, attachments: [] },

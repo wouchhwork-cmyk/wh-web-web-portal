@@ -378,7 +378,22 @@ page(
           ]),
 
           el('div.postright', [
-            detailHead('Your reply', close),
+            /* The same menu as the card, for the same reason it is on the
+             * story mention panel: reading the thing is when you decide what
+             * to do with it, and until now that meant closing it first. The
+             * links differ because a tag in a post has no thread to open —
+             * what there is instead is everything else from that handle. */
+            detailHead('Your reply', close,
+              menuButton(handleActions(mention, {
+                people: people.items, canAssign, canHandle, vocab: filterSet,
+                after: async () => { await reload(); await draw(); },
+                links: [
+                  { label: `Everything from ${mention.handle}`, href: `/app/person.html?h=${encodeURIComponent(mention.handle)}` },
+                  mention.permalink
+                    ? { label: 'See it on Instagram', href: mention.permalink, external: true }
+                    : null,
+                ],
+              }), { drop: 'down' })),
             /*
              * THIS COLUMN NO LONGER DRAWS A DM THREAD, because a mention
              * does not have one.

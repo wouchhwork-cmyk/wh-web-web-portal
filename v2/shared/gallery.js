@@ -426,12 +426,22 @@ export function crumb(onPost, onclick) {
   return node;
 }
 
-/** The right-hand column's header, with the close control. */
-export function detailHead(text, close) {
+/**
+ * The right-hand column's header, with the close control.
+ *
+ * `extra` IS THE SAME OVERFLOW MENU THE CARD CARRIES, and it is passed in
+ * rather than built here because the actions belong to the screen's own
+ * vocabulary — a story mention can be sent to the inbox, a tag in a post
+ * cannot. What is shared is the PLACE: top right of the panel, left of the
+ * close, so somebody who opened a card does not have to shut it again to
+ * reach the thing they opened it to do.
+ */
+export function detailHead(text, close, extra = null) {
   return el('div.postright-head', [
     text,
+    extra,
     el('button.x', { type: 'button', text: '\u2715', 'aria-label': 'Close', onclick: close }),
-  ]);
+  ].filter(Boolean));
 }
 
 
@@ -524,6 +534,10 @@ export function chatThread(messages, { who = null, storyFor = null, onWithheld =
       el('div.chat-row', [
         outbound ? null : el('span.chat-face', starts && who
           ? avatar(who.handle, who.displayName) : null),
+        /* Ours sit on the right, so the mark goes in the gutter to the LEFT
+         * of the bubble, and on the far side of theirs. Outside the bubble
+         * either way, and never between the words that were published. */
+        outbound && m.note ? chatNote(m.note) : null,
         el('div.chat-stack', [
           story
             ? el('div.chat-story', [
@@ -535,6 +549,7 @@ export function chatThread(messages, { who = null, storyFor = null, onWithheld =
           ...(m.attachments || []).map((a) => el('div.chat-bubble.chat-attach',
             a.describedAs?.summary ? `[${a.kind}] ${a.describedAs.summary}` : `[${a.kind}]`)),
         ].filter(Boolean)),
+        !outbound && m.note ? chatNote(m.note) : null,
       ].filter(Boolean)),
       /* ONE TIMESTAMP PER GROUP, under it, quiet — the app's own habit and
        * the reason a long thread reads as a conversation rather than a log. */
@@ -552,6 +567,127 @@ export function chatThread(messages, { who = null, storyFor = null, onWithheld =
     return el('div.chat', el('p.chat-none', 'Nothing has been said in this thread yet.'));
   }
   return el('div.chat', rows);
+}
+
+/*
+ * THE NOTE THAT WAS KEPT WITH A REPLY, SHOWN ON THE REPLY.
+ *
+ * The note already had two homes and neither of them is where the question
+ * gets asked. It is on the history trail, which is a dialog somebody has to
+ * know to open, and in the account's Activity log, which is read by an owner
+ * and by nobody else. The person who actually needs it is the one scrolling
+ * this thread tomorrow, looking at a reply a colleague sent and wondering
+ * what they knew when they sent it.
+ *
+ * IT IS MARKED ON THE BUBBLE AND NOT PRINTED IN IT. Printing it inline would
+ * drop a sentence we wrote for ourselves into the run of what was actually
+ * published to the customer — in the one screen in this product where the
+ * difference between those two has to be readable at a glance and without
+ * thinking. So the mark sits OUTSIDE the bubble, in the gutter, wearing the
+ * same colour every internal note in this product already wears.
+ *
+ * AND IT CARRIES THE WORD, not a glyph on its own. An unexplained icon on a
+ * chat line is a thing to learn, and the one thing it must not be mistaken
+ * for is a delivery state.
+ *
+ * ON HOVER, ON FOCUS AND ON TAP. A tooltip that answers only to a mouse is
+ * unreachable for everybody on a phone and everybody on a keyboard. The text
+ * is also the button's accessible name, so a screen reader reads it without
+ * opening anything at all.
+ *
+ * IT IS A POPOVER IN THE TOP LAYER, which is not a flourish: the thread
+ * scrolls inside `.chatbody` and the whole detail sits inside `.postwrap`,
+ * and both of those clip their children. An absolutely positioned panel
+ * would have been cut in half on the first bubble on screen.
+ */
+let openChatNote = null;
+
+function chatNote(text) {
+  const pop = el('div.chatnote-pop', { popover: 'manual' }, [
+    el('span.chatnote-cap', 'Internal note'),
+    el('p.chatnote-said', text),
+    el('span.chatnote-foot', 'Kept with this reply, for the account. It was never sent.'),
+  ]);
+  const mark = el('button.chatnote-mark', {
+    type: 'button',
+    'aria-expanded': 'false',
+    'aria-label': `Internal note on this message: ${text}`,
+  }, [el('span.chatnote-glyph', '\u270e'), el('span', 'Note')]);
+
+  /* Where the browser has no top layer the note still has to be readable,
+   * and the native tooltip is the one fallback that costs nothing. It is set
+   * ONLY there, because showing both at once is two tooltips on one word. */
+  const supported = typeof pop.showPopover === 'function';
+  if (!supported) mark.setAttribute('title', text);
+  const isOpen = () => supported && pop.isConnected && pop.matches(':popover-open');
+
+  /* Measured after it is shown, because a closed popover has no size. Flips
+   * under the mark when there is no room above — the first message in a
+   * thread sits at the top of the pane. */
+  const place = () => {
+    const at = mark.getBoundingClientRect();
+    const wide = pop.offsetWidth;
+    const tall = pop.offsetHeight;
+    const left = Math.min(Math.max(8, at.left + at.width / 2 - wide / 2), window.innerWidth - wide - 8);
+    const above = at.top - tall - 8;
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(above < 8 ? at.bottom + 8 : above)}px`;
+  };
+
+  /*
+   * SCROLLING CLOSES IT. The top layer does not scroll with the thread, so a
+   * panel left open would float over a message it no longer belongs to —
+   * which is worse than no panel, because it would be read as that message's
+   * note.
+   */
+  const hide = () => {
+    window.removeEventListener('scroll', hide, true);
+    window.removeEventListener('resize', hide);
+    if (openChatNote === hide) openChatNote = null;
+    mark.setAttribute('aria-expanded', 'false');
+    if (isOpen()) pop.hidePopover();
+  };
+
+  const show = () => {
+    if (!supported || !pop.isConnected) return;
+    if (isOpen()) return place();
+    if (openChatNote && openChatNote !== hide) openChatNote();
+    openChatNote = hide;
+    pop.showPopover();
+    place();
+    mark.setAttribute('aria-expanded', 'true');
+    window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
+  };
+
+  /* Either opens it; it closes only once BOTH have let go, so clicking the
+   * mark and then moving the mouse off does not shut what the click opened,
+   * and hovering a mark that already has focus does not fight with it. */
+  const settle = () => {
+    if (mark.matches(':hover') || document.activeElement === mark) return;
+    hide();
+  };
+  mark.addEventListener('mouseenter', show);
+  mark.addEventListener('mouseleave', settle);
+  mark.addEventListener('focus', show);
+  mark.addEventListener('blur', settle);
+  /*
+   * ESCAPE CLOSES THE INNERMOST THING, and the stop is load-bearing.
+   *
+   * The detail panel listens for Escape on the document in order to shut
+   * itself. Without this the key went straight on past the note and up to
+   * it, so dismissing a tooltip threw away the whole screen behind it —
+   * found by the probe, which pressed Escape and then could not find the
+   * panel it had been reading a moment earlier.
+   */
+  mark.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (isOpen()) event.stopPropagation();
+    mark.blur();
+    hide();
+  });
+
+  return el('span.chatnote', [mark, pop]);
 }
 
 /*
@@ -883,12 +1019,20 @@ export function filterBar(options, groups, active, counts, onChange, {
  * navigational goes in the menu; what somebody does forty times a day stays
  * on the card.
  */
-export function menuButton(items) {
+/*
+ * `drop` EXISTS BECAUSE THE LIST OPENS UPWARDS BY DEFAULT, and that is not a
+ * preference. On a card the menu is the last thing in the tile, so a list
+ * dropping down would hang off the bottom of the grid. In a panel header it
+ * is the first thing, and the same list would open through the top of the
+ * modal — which clips it — and off the screen. One control, two homes, and
+ * the caller knows which one it is in.
+ */
+export function menuButton(items, { drop = 'up' } = {}) {
   const kept = items.filter(Boolean);
   if (!kept.length) return null;
 
   const list = el('div.menu-list', { role: 'menu' });
-  const node = el('div.menu', [
+  const node = el(`div.menu${drop === 'down' ? '.down' : ''}`, [
     el('button.menu-open', { type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', text: '\u22EF', title: 'More' }),
     list,
   ]);

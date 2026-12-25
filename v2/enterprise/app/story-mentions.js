@@ -202,7 +202,32 @@ page(
           ]),
 
           el('div.postright', [
-            detailHead(story.replied ? 'The conversation' : 'The conversation · not answered', close),
+            /*
+             * THE SAME MENU AS THE CARD, in the same words and the same
+             * order, because it is the same list of things you can do to
+             * this story. It was on the grid and not in here, so opening a
+             * card to read it took away the ability to hand it on, note it
+             * or close it — and the moment you most want those is after
+             * you have read the thing, not before.
+             *
+             * Nothing is dropped for being offered twice in the panel.
+             * History sits under the standing block and the reading can be
+             * corrected on the block itself; those are the fast paths to two
+             * of these. The menu is the complete list, and a complete list
+             * with a hole in it is worse than one with a repeat.
+             */
+            detailHead(story.replied ? 'The conversation' : 'The conversation · not answered', close,
+              menuButton(handleActions(story, {
+                people: people.items, canAssign, canHandle, vocab: filterSet,
+                /* Both, and in this order: the panel is redrawn in place so
+                 * the standing block agrees with what just happened, and the
+                 * grid behind it is redrawn so closing the panel does not
+                 * reveal a stale card. */
+                after: async () => { await reload(); await draw(); },
+                links: story.conversationRefId
+                  ? [{ label: 'Open the thread', href: `/app/inbox.html?c=${story.conversationRefId}` }]
+                  : [],
+              }), { drop: 'down' })),
             messages.length
               /*
                * THE SAME CHAT SCREEN AS THE INBOX, because it is the same

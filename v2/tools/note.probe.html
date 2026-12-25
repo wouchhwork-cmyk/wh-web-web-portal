@@ -1,0 +1,145 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe:RUN</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const f=document.createElement('iframe'); f.style.cssText='width:1500px;height:1100px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const wait=async(sel,n=70)=>{for(let i=0;i<n;i++){await sleep(120); if(D().querySelector(sel))return D().querySelector(sel);} return null;};
+const R=(n)=>n.getBoundingClientRect();
+const NOTE=/184k followers/;
+
+// ═══ THE STORY MENTION THREAD ════════════════════════════════════════════
+await go('/app/story-mentions.html','.gtile');
+const tile=[...D().querySelectorAll('.gtile')].find(t=>/slowbrewdaily/i.test(t.textContent));
+say(!!tile,'the story whose reply carries a note is on the grid');
+[...tile.querySelectorAll('button')].find(b=>/^Open/.test(b.textContent.trim())).click();
+say(!!await wait('.postback .chatbody'),'and it opens on the conversation');
+
+const outs=[...D().querySelectorAll('.postback .chat-line.out')];
+say(outs.length>0,'the panel draws the DM thread',outs.length+' of ours');
+const marked=outs.find(l=>l.querySelector('.chatnote-mark'));
+say(!!marked,'the reply that carries an internal note is marked');
+const ins=[...D().querySelectorAll('.postback .chat-line.in')];
+say(ins.length>0 && ins.every(l=>!l.querySelector('.chatnote-mark')),
+  'and nothing the customer sent is',ins.length+' of theirs, none marked');
+
+// ── the note is NOT in the words that were published ─────────────────────
+const bubble=marked.querySelector('.chat-bubble');
+say(!NOTE.test(bubble.textContent),'the note is not printed inside the bubble',
+  bubble.textContent.trim().slice(0,44));
+const mark=marked.querySelector('.chatnote-mark');
+say(NOTE.test(mark.getAttribute('aria-label')||''),'but a screen reader gets it without opening anything');
+say(/note/i.test(mark.textContent),'the mark carries the word, not a bare glyph',mark.textContent.trim());
+
+// ── geometry: outside the bubble, and big enough to hit ──────────────────
+const mr=R(mark), br=R(bubble);
+say(mr.width>26&&mr.height>14,'the mark is a real target',Math.round(mr.width)+'x'+Math.round(mr.height));
+say(mr.right<=br.left+1,'it sits in the gutter, outside the bubble',
+  Math.round(mr.right)+' <= '+Math.round(br.left));
+say(Math.abs(mr.bottom-br.bottom)<26,'bottom-aligned with the message it belongs to',
+  Math.round(mr.bottom)+' vs '+Math.round(br.bottom));
+
+// ── hover opens it ───────────────────────────────────────────────────────
+const pop=marked.querySelector('.chatnote-pop');
+say(!!pop && !pop.matches(':popover-open'),'the panel starts closed');
+mark.dispatchEvent(new (W().MouseEvent)('mouseenter'));
+await sleep(120);
+say(pop.matches(':popover-open'),'hovering the mark opens it');
+say(NOTE.test(pop.textContent),'carrying the whole note',
+  pop.querySelector('.chatnote-said')?.textContent.trim().slice(0,52));
+say(/internal/i.test(pop.textContent),'labelled internal in the panel itself');
+say(/never sent/i.test(pop.textContent),'and saying it never went to Instagram');
+
+const pr=R(pop);
+say(pr.width>180&&pr.height>44,'the panel has a readable size',Math.round(pr.width)+'x'+Math.round(pr.height));
+say(pr.left>=0&&pr.right<=W().innerWidth&&pr.top>=0&&pr.bottom<=W().innerHeight,
+  'and is wholly on screen',Math.round(pr.left)+','+Math.round(pr.top));
+say(Math.abs((pr.left+pr.width/2)-(mr.left+mr.width/2))<160,
+  'anchored to the mark, not centred in the window',
+  Math.round(pr.left+pr.width/2)+' vs '+Math.round(mr.left+mr.width/2));
+/* The thread scrolls inside .chatbody and the whole thing is inside
+   .postwrap, and both clip. Hit-testing the middle of the panel is the only
+   check that proves it escaped them rather than being drawn under them. */
+const hit=D().elementFromPoint(Math.round(pr.left+pr.width/2),Math.round(pr.top+pr.height/2));
+say(!!hit&&(hit===pop||pop.contains(hit)),'and nothing clips or covers it',
+  hit?(hit.className||hit.tagName):'nothing');
+
+mark.dispatchEvent(new (W().MouseEvent)('mouseleave'));
+await sleep(120);
+say(!pop.matches(':popover-open'),'moving away closes it');
+
+// ── and a keyboard can reach it ──────────────────────────────────────────
+mark.focus(); await sleep(140);
+say(pop.matches(':popover-open'),'focus opens it, so it is not mouse-only');
+mark.dispatchEvent(new (W().KeyboardEvent)('keydown',{key:'Escape',bubbles:true}));
+await sleep(140);
+say(!pop.matches(':popover-open'),'and Escape closes it');
+/* Escape must stop at the note. The panel behind it listens for the same key
+   on the document in order to shut itself, so a tooltip that let the key
+   through would cost somebody the screen they were reading. */
+say(!!D().querySelector('.postback'),'and closes only the note, not the panel behind it');
+
+// ═══ THE MENU THAT WAS ONLY ON THE CARD ══════════════════════════════════
+const head=D().querySelector('.postback .postright-head');
+const menu=head?.querySelector('.menu');
+say(!!menu,'the open panel carries the card\u2019s overflow menu');
+const toggle=menu.querySelector('.menu-open');
+const xbtn=head.querySelector('.x');
+say(R(toggle).right<=R(xbtn).left+1,'left of the close, not in place of it',
+  Math.round(R(toggle).right)+' <= '+Math.round(R(xbtn).left));
+toggle.click(); await sleep(160);
+say(menu.classList.contains('open'),'it opens');
+const list=menu.querySelector('.menu-list');
+const lr=R(list), tr=R(toggle), wrap=R(D().querySelector('.postwrap'));
+say(lr.height>0&&lr.width>0,'the list is drawn',Math.round(lr.width)+'x'+Math.round(lr.height));
+say(lr.top>=tr.bottom-1,'downwards, because it is at the TOP of the panel',
+  Math.round(tr.bottom)+' -> '+Math.round(lr.top));
+say(lr.bottom<=wrap.bottom+1&&lr.top>=wrap.top-1,'and inside the panel, which clips its children',
+  Math.round(wrap.top)+'..'+Math.round(wrap.bottom));
+const labels=[...list.querySelectorAll('.menu-item')].map(n=>n.textContent.trim());
+say(labels.includes('History'),'offering History');
+say(labels.some(l=>/^Add a note/.test(l)),'a note with no action attached');
+say(labels.some(l=>/^(Assign|Hand to)/.test(l)),'handing it to somebody');
+say(labels.some(l=>/^(Close|Reopen)/.test(l)),'and ending or reopening it');
+say(labels.some(l=>/^Open the thread/.test(l)),'plus the way out to the inbox',labels.join(' | '));
+say(labels.some(l=>/read as/.test(l)),'and overruling the reading');
+
+// ── the thread and the history tell the same story ───────────────────────
+[...list.querySelectorAll('.menu-item')].find(n=>n.textContent.trim()==='History').click();
+const trail=await wait('dialog.modal .trail');
+say(!!trail,'History opens from inside the panel');
+say(NOTE.test(trail.textContent),'and the trail carries the SAME note as the bubble');
+say(/Thank you/.test(trail.textContent),'quoting what was actually sent, beside it');
+say(/Jo Mara/.test(trail.textContent),'under the name of whoever sent it');
+const order=[...trail.querySelectorAll('.trail-row strong')].map(n=>n.textContent.trim());
+say(order.indexOf('Replied')<order.indexOf('Closed'),'replied before closed, in that order',order.join(' > '));
+[...D().querySelectorAll('dialog.modal button')].find(b=>/Close/.test(b.textContent)).click();
+await sleep(200);
+
+// ═══ THE SAME GAP ON MENTIONS ════════════════════════════════════════════
+await go('/app/mentions.html','.gtile');
+const mt=D().querySelector('.gtile');
+[...mt.querySelectorAll('button')].find(b=>/^Open/.test(b.textContent.trim())).click();
+say(!!await wait('.postback .postright-head'),'a mention opens too');
+const mmenu=D().querySelector('.postback .postright-head .menu');
+say(!!mmenu,'and its panel carries the menu as well');
+mmenu.querySelector('.menu-open').click(); await sleep(160);
+const mlabels=[...mmenu.querySelectorAll('.menu-item')].map(n=>n.textContent.trim());
+say(mlabels.some(l=>/^Everything from @/.test(l)),
+  'with the links this screen has instead of a thread',mlabels.join(' | '));
+say(!mlabels.some(l=>/^Open the thread/.test(l)),'and not one a tag in a post does not have');
+const ml=R(mmenu.querySelector('.menu-list'));
+say(ml.top>=R(mmenu.querySelector('.menu-open')).bottom-1,'dropping downwards here too');
+
+document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
+</script></body></html>

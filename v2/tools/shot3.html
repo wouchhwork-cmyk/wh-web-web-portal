@@ -1,0 +1,39 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>shot3</title>
+<style>html,body{margin:0;padding:0}iframe{display:block;border:0}</style></head><body>
+<script type="module">
+/* The two panels added here only exist after a card has been opened and a
+   second thing pointed at, which is one step further in than shot2 goes.
+   `show=note` hovers the note mark; `show=menu` opens the panel's own
+   overflow menu. */
+const q = new URL(location.href).searchParams;
+const show = q.get('show') || 'note';
+const page = q.get('page') || '/app/story-mentions.html';
+const pick = q.get('pick') || 'slowbrewdaily';
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const f=document.createElement('iframe');
+f.style.cssText=`width:${q.get('w')||1440}px;height:${q.get('h')||1000}px`;
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+f.contentWindow.location.href = page;
+await new Promise(r=>{f.onload=r});
+const D=()=>f.contentDocument;
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.gtile')) break;}
+const tile=[...D().querySelectorAll('.gtile')].find(t=>new RegExp(pick,'i').test(t.textContent)) || D().querySelector('.gtile');
+[...tile.querySelectorAll('button')].find(b=>/^Open/.test(b.textContent.trim())).click();
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postback .postright-head')) break;}
+await sleep(500);
+if (show === 'note') {
+  const mark = D().querySelector('.postback .chatnote-mark');
+  if (mark) mark.dispatchEvent(new (f.contentWindow.MouseEvent)('mouseenter'));
+} else if (show === 'menu') {
+  const t = D().querySelector('.postback .postright-head .menu-open');
+  if (t) t.click();
+}
+await sleep(700);
+document.title = 'shot3:ready';
+</script></body></html>

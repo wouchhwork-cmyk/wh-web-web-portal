@@ -747,16 +747,47 @@ function interactionCounts(rows, meRefId) {
  * second source of truth about an item's past: this list IS the past, and
  * the fields on the row are a cache of its last entry.
  */
-function seedHistory(row) {
+/** The last thing we sent in a thread, or nothing if we never did. */
+function lastOutbound(conversationRefId) {
+  if (!conversationRefId) return null;
+  const sent = (state.messages[conversationRefId] || []).filter((m) => m.direction === 'outbound');
+  return sent.length ? sent[sent.length - 1] : null;
+}
+
+function seedHistory(row, { repliedInDm = false } = {}) {
   const trail = [{ at: row.at, what: 'arrived', by: null }];
   if (row.assignedTo) {
     trail.push({ at: row.at, what: 'assigned', by: null, to: row.assignedTo.name });
   }
   if (row.replied ?? row.answered) {
+    /*
+     * WHAT WAS SAID, TAKEN FROM THE ONE PLACE IT ACTUALLY EXISTS.
+     *
+     * A reply sent through the product records its own words and its own
+     * note, because `remember` is handed both. A seeded one recorded
+     * neither, so a fixture thread could show a note on the bubble and an
+     * empty "Replied" line in the history of the same event — which is the
+     * precise failure deriving the trail from the row was meant to make
+     * impossible.
+     *
+     * WHO AND WHEN COME FROM THE MESSAGE TOO. `handledBy` is whoever closed
+     * the row, which is not always whoever answered it, and `handledAt` is
+     * when it was closed, which is never when it was sent.
+     *
+     * ONLY FOR A STORY MENTION, and the limit is the honest part of this: a
+     * story mention IS a direct message, so the last thing we sent in its
+     * thread is the reply to it. A tag in a post is answered with a comment
+     * and may ALSO have a DM thread with the same person about something
+     * else entirely; quoting one as the other would file a private message
+     * as a public reply, under somebody's name.
+     */
+    const said = repliedInDm ? lastOutbound(row.conversationRefId) : null;
     trail.push({
-      at: row.handledAt ?? row.at,
+      at: said?.sentAt ?? row.handledAt ?? row.at,
       what: 'replied',
-      by: row.answeredBy ?? row.handledBy ?? null,
+      by: said?.authorName ?? row.answeredBy ?? row.handledBy ?? null,
+      body: said?.body ?? null,
+      note: said?.note ?? null,
     });
   }
   if (CLOSED_STATES.includes(row.handled) || row.handled === 'reopened') {
@@ -1194,8 +1225,10 @@ function replyHandles(row) {
  * with each other — there is one place that decides what "closed by Jo Mara
  * at 04:00" implies about the past.
  */
-for (const row of [...state.storyMentions, ...state.mentions,
-  ...Object.values(state.postComments).flat()]) {
+for (const row of state.storyMentions) {
+  row.history = seedHistory(row, { repliedInDm: true });
+}
+for (const row of [...state.mentions, ...Object.values(state.postComments).flat()]) {
   row.history = seedHistory(row);
 }
 /* Placed below CLOSED_STATES and seedHistory rather than beside `state`:
@@ -2178,6 +2211,17 @@ export const source = {
           authorName: F.ME.enterprise.person.name,
           deliveryStatus: 'sent',
           attachments: [],
+          /*
+           * KEPT ON THE MESSAGE AS WELL AS IN THE HISTORY, and the second
+           * copy is not redundant. The history answers "how did this one get
+           * here" to somebody who opened a dialog to ask. The thread answers
+           * "why did we say that" to somebody scrolling it next week, who
+           * will never think to ask. Same string, one source, two readers.
+           *
+           * It is never sent. `body` goes to Instagram; this does not, and
+           * the two are kept in separate fields for exactly that reason.
+           */
+          note: why,
         };
         (state.messages[row.conversationRefId] ||= []).push(message);
         conversation.messageCount += 1;

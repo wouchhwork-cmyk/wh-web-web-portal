@@ -985,3 +985,88 @@ unstyled across fourteen modules. Today it finds five classes with no rule and
 all five are deliberate: `.failed` is a marker the probes read and is already
 styled as `.note.bad`, and `.emptypane`, `.relpost`, `.reading-none` and
 `.viewas-list` are wrappers whose children carry the styling.
+
+---
+
+## 29. The note on the bubble, and the menu that would not come inside
+
+Two complaints about the same panel, and both of them are about a thing
+existing somewhere other than where it is wanted.
+
+### The note was in two places, and neither is where the question is asked
+
+Sending a reply offers a note, and that note was already recorded twice: on
+the item's history trail, and in the account's Activity log. Both are right
+and neither is read by the person who needs it. The trail is a dialog you
+have to know to open. The Activity log is read by an owner, scanning what
+everybody has been doing, and by nobody else. The person who actually needs
+the note is the one scrolling the thread a week later, looking at a reply a
+colleague sent and wondering what they knew when they sent it.
+
+So the note is now **marked on the reply itself**, in the thread, wherever the
+thread is drawn — the story mention panel and the inbox both, because they are
+one function and one conversation.
+
+**Marked, not printed.** Printing the note inline would drop a sentence we
+wrote for ourselves into the run of what was actually published to a customer,
+in the one screen in this product where that difference has to be readable
+without thinking about it. The mark sits outside the bubble, in the gutter, in
+the amber every internal note in this product already wears — the note box,
+the trail entry, the strip on the card. And it carries the word *Note*, not a
+glyph on its own: an unexplained icon on a chat line is a thing to learn, and
+the one thing it must never be mistaken for is a delivery state.
+
+**Reachable three ways.** Hover, focus and tap. A tooltip that answers only to
+a mouse is unreachable for everybody on a phone and everybody on a keyboard;
+the note is also the button's accessible name, so a screen reader reads it
+without opening anything at all.
+
+**It is a popover in the top layer**, which is not a flourish. The thread
+scrolls inside `.chatbody` and the whole panel sits inside `.postwrap`, and
+both of those clip their children — an absolutely positioned panel would have
+been cut in half on the first bubble on screen. The probe hit-tests the middle
+of the open panel to prove it escaped them rather than being drawn under them.
+
+**Escape stops at the note.** The detail panel listens for Escape on the
+document so it can shut itself. The first version let the key through, so
+dismissing a tooltip threw away the whole screen behind it. The probe found
+that by pressing Escape and then failing to find the panel it had been reading
+a moment earlier.
+
+### A seeded reply now says what it said
+
+A reply sent through the product records its words and its note, because
+`remember` is handed both. A **seeded** one recorded neither, so a fixture
+thread could show a note on a bubble and an empty "Replied" line in the
+history of the same event — which is the precise failure that deriving the
+trail from the row was meant to make impossible. Who and when come from the
+message too: `handledBy` is whoever closed the row, which is not always
+whoever answered it, and `handledAt` is when it was closed, which is never
+when it was sent.
+
+**Only for a story mention**, and the limit is the honest part. A story
+mention *is* a direct message, so the last thing we sent in its thread is the
+reply to it. A tag in a post is answered with a comment and may also have a DM
+thread with the same person about something else entirely; quoting one as the
+other would file a private message as a public reply, under somebody's name.
+
+### The menu was on the card and not in the card
+
+Opening a story mention to read it took away the ability to hand it on, note
+it, or close it — and the moment you most want those is *after* you have read
+the thing, not before. The same overflow menu is now in the panel header, left
+of the close, on story mentions and on mentions alike.
+
+It is the **same list**, in the same words and the same order, not a subset.
+History sits under the standing block and the reading can be corrected on the
+block itself, so two of these have a faster path in the panel already; they
+stay in the menu anyway. A complete list with a hole in it is worse than one
+with a repeat. What differs between the two screens is only the links, and
+that difference is a fact about the platform: a story mention has a thread to
+open, and a tag in a post does not.
+
+The list drops **downwards** here. On a card the menu is the last thing in the
+tile, so a list opening down would hang off the grid; in a panel header it is
+the first, and the same list would open through the top of the modal, which
+clips it, and off the screen. One control, two homes, and the caller says
+which.

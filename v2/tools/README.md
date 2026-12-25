@@ -66,6 +66,14 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   is `c.customer.handle`: every other one passes, because `undefined` is also
   what an empty field gives you. Slower than the rest — give it a
   `--virtual-time-budget` of 120000.
+- `note.probe.html` — the internal note marked on a reply in the thread, and
+  the overflow menu inside an opened card. Hover, focus and Escape on the
+  note; the drop direction and the clipping box for the menu; and the trail
+  behind it saying the same thing as the bubble. It hit-tests the middle of
+  the open note panel, which is the only way to prove a popover escaped the
+  two `overflow` boxes it sits inside rather than being drawn under them.
+  **It found a bug on its first run**: Escape dismissed the note AND the whole
+  panel behind it, because the key went on up to the modal's own handler.
 - `public.probe.html` / `staff.probe.html` — the other two surfaces.
 
 `shot.html?to=/app/dashboard.html` signs in and navigates, so
@@ -74,6 +82,9 @@ can **press something** once it arrives — `?to=/app/workload.html&row=Sam
 Okafor&press=Manage&after=.picklist` — because the panels worth looking at are
 the ones behind a button. It keeps the page in an iframe rather than
 navigating, so the script outlives the navigation and can do the pressing.
+`shot3.html?show=note|menu` goes one step further in again: it opens a card
+on the grid and then points at something inside the panel, which is where the
+two newest controls live.
 
 ### Two traps, both of which cost real time
 
