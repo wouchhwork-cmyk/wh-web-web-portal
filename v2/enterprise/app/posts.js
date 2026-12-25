@@ -34,7 +34,7 @@ import {
 import {
   mediaTile, cardFoot, cardActions, when, openDetail, detailHead,
   filterBar, handleActions, kindStrip, workStrip,
-  composer, menuButton, placeHere, commentRow,
+  composer, menuButton, placeHere, commentSection,
 } from '/shared/gallery.js';
 
 /**
@@ -260,7 +260,8 @@ page(
              * reads as a consequence of the filter rather than as the truth
              * about the post.
              */
-            detailHead(`${count(stats.total)} ${stats.total === 1 ? 'comment' : 'comments'} since you connected`),
+            detailHead(`${count(stats.total)} of ${compact(post.commentCount)} `
+              + `${stats.total === 1 ? 'comment' : 'comments'} since you connected`),
             /*
              * ONE ROW OF CONTROLS, NOT FOUR STACKED BANDS.
              *
@@ -292,13 +293,70 @@ page(
                 : null,
             ].filter(Boolean)),
             comments.length
-              ? el('ul.comments', comments.map((comment) => commentHere(comment, reload)))
+              /*
+               * THE SAME SECTION THE MENTION PANEL DRAWS, from the same
+               * function. `shown` and `total` are passed so the head carries
+               * the caveat this screen states in words above it: the account
+               * reports 612 on a post where we hold five, because the rest
+               * arrived before it was connected.
+               */
+              ? commentSection({
+                  ours: true,
+                  comments,
+                  shown: stats.total,
+                  total: post.commentCount,
+                }, {
+                  meRefId: me.employeeRefId,
+                  acts: (comment) => actsFor(comment, reload),
+                  head: null,
+                })
               : el('div', { style: 'padding:16px' },
                   note('info', view.filters.length
                     ? 'Nothing under this post matches all of those at once.'
                     : 'Nothing has come in under this one since you connected the account.')),
           ]),
         ],
+      });
+    }
+
+    /**
+     * THE REPLY OPENS UNDER THE COMMENT IT ANSWERS, and nowhere else.
+     *
+     * A single composer at the foot of the column would make somebody scroll
+     * back up to check which comment they were answering, and the reply would
+     * publish under whichever one the code happened to hold. Opening it in
+     * place keeps the words being answered on screen beside the words being
+     * written.
+     *
+     * IT TOGGLES. A second press closes it, because the commonest thing after
+     * opening a reply box by accident is wanting it gone.
+     */
+    function openReply(comment, reload) {
+      const row = document.querySelector(`[data-comment="${comment.refId}"]`);
+      if (!row) return;
+      /* INSIDE THE ROW'S OWN COLUMN, so the box lines up under the words it
+       * answers rather than under the avatar beside them. */
+      const slot = row.querySelector('.igc-main') || row;
+      const existing = slot.querySelector('.composer');
+      if (existing) { existing.remove(); return; }
+      void data.interactions.replyTargets(comment.refId).then((reply) => {
+        const node = composer({
+          handles: reply.handles,
+          targets: reply.targets,
+          placeholder: `Reply to ${comment.handle}\u2026`,
+          onSend: async ({ body, target, commentRefId, note }) => {
+            try {
+              await data.interactions.reply(comment.refId, { body, target, commentRefId, note });
+              toast('Published under their comment.');
+              await reload();
+              await draw();
+            } catch (error) {
+              toast(error.message, 'bad');
+            }
+          },
+        });
+        slot.append(node);
+        node.querySelector('.composer-input')?.focus();
       });
     }
 
@@ -310,7 +368,7 @@ page(
      * DO with one: the menu and the Reply, which the panel deliberately
      * does not offer because the reply is already being written beside it.
      */
-    function commentHere(comment, reload) {
+    function actsFor(comment, reload) {
       /*
        * The same three acts as every other grid, from the same module, AND
        * THROUGH THE SAME CONTROL. They were spread straight into the row as
@@ -326,20 +384,19 @@ page(
        * the conversations and stories, because it is the same kind of claim
        * on the same person's day.
        */
-      const menu = el('span.comment-menu', menuButton(handleActions(comment, {
+      const menu = menuButton(handleActions(comment, {
         people: people.items,
         canAssign,
         canHandle,
         vocab: filterSet,
         after: async () => { await reload(); await draw(); },
-      }), { drop: 'down' }));
-      return commentRow(comment, {
-        meRefId: me.employeeRefId,
+      }), { drop: 'down' });
+      return {
         menu,
         onReply: !comment.withheld && canReply
           ? () => openReply(comment, reload)
           : null,
-      });
+      };
     }
 
     function hero(value, unit, why) {

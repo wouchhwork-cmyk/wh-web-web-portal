@@ -16,6 +16,7 @@ const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r
   for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
 const vis=(n)=>{const r=n.getBoundingClientRect(); return r.width>1&&r.height>1;};
 const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const R=(n)=>n.getBoundingClientRect();
 
 /* ════════════════════════════════════════════════════════════════════════
    A TAG LEFT UNDER OUR OWN POST SHOWS THE COMMENT SECTION IT SITS IN.
@@ -31,21 +32,21 @@ for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postleft .igc')) 
 const sec=D().querySelector('.postleft .igc-ours');
 say(!!sec,'our own post draws a comment section in the panel');
 say(!!sec && vis(sec),'and it is visible, not a zero-height block');
-say(!D().querySelector('.igc-note'),'no sentence standing in for the section it replaced');
+say(!D().querySelector('.igc-ours .igc-note'),'no sentence standing in for the section it replaced');
 
-const rows=[...D().querySelectorAll('.igc-ours .comments li')];
+const rows=[...D().querySelectorAll('.igc-ours .igc-list li')];
 say(rows.length>1,'more than the opened comment is shown', rows.length+' rows');
-say(rows.every(r=>r.querySelector('.comment-body')),'every row has the words that were said');
-say(rows.some(r=>r.querySelector('.reading')),'and what we read into them');
+say(rows.every(r=>r.querySelector('.igc-text')),'every row has the words that were said');
+say(rows.some(r=>r.querySelector('.igc-read')),'and what we read into them');
 
-const here=D().querySelector('.igc-ours .comments li.here');
+const here=D().querySelector('.igc-ours .igc-list li.here');
 say(!!here,'the comment you opened is marked in place');
 say(/slowbrewdaily/.test(txt(here)),'and it is the right one', txt(here).slice(0,46));
-say(/the one you opened/i.test(txt(here.querySelector('.comment-flag'))),'the mark says so in words, not only in colour');
+say(/the one you opened/i.test(txt(here.querySelector('.igc-flag'))),'the mark says so in words, not only in colour');
 /* The tint alone did not carry it: a comment assigned to whoever is reading
    wears the same wash, and on this very post the two sat one above the
    other. The bar is what separates them. */
-const mine=D().querySelector('.igc-ours .comments li.mine:not(.here)');
+const mine=D().querySelector('.igc-ours .igc-list li.mine:not(.here)');
 say(!!mine,'a comment assigned to me is also on this post', txt(mine).slice(0,40));
 if(mine){
   const a=getComputedStyle(here).borderLeftWidth, b=getComputedStyle(mine).borderLeftWidth;
@@ -55,7 +56,7 @@ if(mine){
 /* ONE SCROLLER, NOT TWO. `.comments` carries overflow:auto on Our posts,
    where it is a column of its own. Inside the panel's left column that
    would open a second scroller and strand the section in a short window. */
-const ul=D().querySelector('.igc-ours .comments');
+const ul=D().querySelector('.igc-ours .igc-list');
 say(getComputedStyle(ul).overflowY!=='auto','the list does not open a scroller inside a scroller',
   getComputedStyle(ul).overflowY);
 say(ul.scrollHeight<=ul.clientHeight+2,'and nothing is hidden inside it');
@@ -67,9 +68,41 @@ say(!!door && /posts\.html\?p=/.test(door.getAttribute('href')),'the way to the 
 say(!!door && sec.lastElementChild===door,'and it is under the section rather than instead of it');
 
 /* ════════════════════════════════════════════════════════════════════════
+   AND IT IS THE SHAPE THE APP USES, not the product's work-item row.
+
+   The row used to be avatar + handle + time + likes on a head row with the
+   words on a line of their own below, and a grey READ AS card inside every
+   comment. Same data, same job, but it read as a ticket queue. Everything
+   here is the app's anatomy: handle running on with the words in one
+   paragraph, one grey line under them, our layer below that.
+   ════════════════════════════════════════════════════════════════════════ */
+const one=here;
+const para=one.querySelector('.igc-text');
+say(!!para && para.tagName==='P','the comment is one paragraph');
+say(!!para.querySelector('.igc-who'),'with the handle inside it');
+say(/^@slowbrewdaily what time/.test(txt(para)),'the words run on from the name, not under it', txt(para).slice(0,42));
+say(!one.querySelector('.comment-head'),'no head row above the words');
+say(!one.querySelector('.comment-body'),'and no separate body block');
+const metaEl=one.querySelector('.igc-meta');
+say(!!metaEl,'there is one grey meta line');
+say(R(metaEl).top > R(para).top,'and it sits under the words, not above them',
+  Math.round(R(para).top)+' \u2192 '+Math.round(R(metaEl).top));
+say(/likes/.test(txt(metaEl)) && /ago/.test(txt(metaEl)),'carrying the time and the likes', txt(metaEl).slice(0,40));
+say(/has it|Nobody has it|No reply yet|Replied/.test(txt(metaEl)),'and the state, as words rather than chips');
+/* The reading is one line now. The card it replaces was 64px of chrome
+   inside every comment, which on a four-comment post was more of the column
+   than the comments were. */
+const read=one.querySelector('.igc-read');
+say(!!read,'what we read into it is one line under the meta');
+say(!one.querySelector('.reading'),'and not the boxed READ AS card');
+say(!!read.querySelector('.igc-cat'),'the category leads it', txt(read).slice(0,38));
+say(R(read).height < 48,'and it stays short', Math.round(R(read).height)+'px');
+say(rows.every(r=>r.classList.contains('igc-row')),'every row is the same component');
+
+/* ════════════════════════════════════════════════════════════════════════
    AND THE REPLY LANDS WHERE THE COMMENT IS.
    ════════════════════════════════════════════════════════════════════════ */
-const before=D().querySelectorAll('.igc-ours .creply').length;
+const before=D().querySelectorAll('.igc-ours .igc-reply').length;
 const box=D().querySelector('.postright .composer-input');
 say(!!box,'there is somewhere to write the reply');
 box.value='We open at 8 on the 26th.';
@@ -84,9 +117,9 @@ if(note){ note.value='Checked the rota.'; note.dispatchEvent(new f.contentWindow
 const confirm=dlg?[...dlg.querySelectorAll('button')].find(b=>/send|publish|post/i.test(b.textContent)):null;
 say(!!confirm,'sending asks before it publishes', confirm?txt(confirm):'no dialog');
 if(confirm) confirm.click();
-for(let i=0;i<70;i++){await sleep(150); if(D().querySelectorAll('.igc-ours .creply').length>before) break;}
+for(let i=0;i<70;i++){await sleep(150); if(D().querySelectorAll('.igc-ours .igc-reply').length>before) break;}
 
-const replies=[...D().querySelectorAll('.igc-ours .creply')];
+const replies=[...D().querySelectorAll('.igc-ours .igc-reply')];
 say(replies.length>before,'the reply appears in the comment section', before+' \u2192 '+replies.length);
 const mounted=replies.find(r=>/We open at 8/.test(txt(r)));
 say(!!mounted,'and it is the words that were just sent');
@@ -105,24 +138,37 @@ say(!/creply-none/.test(D().querySelector('.igc-ours li.here').innerHTML),
    here is the thing only a rendered page can answer: that the same markup
    wears a menu and a Reply on Our posts and neither in the panel.
    ════════════════════════════════════════════════════════════════════════ */
-await go('/app/posts.html?p=pst-0003','.comments li');
-for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postback .comments li')) break;}
-const twin=[...D().querySelectorAll('.postback .comments li')].find(l=>/slowbrewdaily/.test(txt(l)));
+await go('/app/posts.html?p=pst-0003','.igc-list li');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postback .igc-list li')) break;}
+const twin=[...D().querySelectorAll('.postback .igc-list li')].find(l=>/slowbrewdaily/.test(txt(l)));
 say(!!twin,'Our posts shows the same comment');
-say(!!twin && !!twin.querySelector('.comment-menu'),'and keeps the acts the panel does not offer');
-say(!!twin && !!twin.querySelector('.comment-acts button'),'including a reply button');
-say(!!twin && !!twin.querySelector('.comment-body'),'drawn by the same component, so the words sit in the same place');
+say(!!twin && !!twin.querySelector('.igc-menu'),'and keeps the acts the panel does not offer');
+const rbtn=twin && [...twin.querySelectorAll('.igc-open')].find(b=>/Reply/.test(b.textContent));
+say(!!rbtn,'including a reply button');
+/* IT HAS TO ACTUALLY OPEN. Lifting the row into the gallery took the
+   handler out of this file with it, and nothing noticed: a missing local
+   function is a runtime error on click, which no import check and no parse
+   check can see. */
+rbtn.click();
+await sleep(600);
+const inline=twin.querySelector('.composer');
+say(!!inline,'and pressing it opens a composer in the row');
+say(!!inline && !!inline.closest('.igc-main'),'under the words it answers, not beside the avatar');
+rbtn.click();
+await sleep(300);
+say(!twin.querySelector('.composer'),'and pressing it again closes it');
+say(!!twin && !!twin.querySelector('.igc-text'),'drawn by the same component, so the words sit in the same place');
 await go('/app/mentions.html?i=mnt-0004','.postwrap');
 for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postleft .igc-ours')) break;}
-say(!D().querySelector('.igc-ours .comment-menu'),'the panel offers no per-row menu beside its own composer');
-say(!D().querySelector('.igc-ours .comment-acts button'),'and no second reply button');
+say(!D().querySelector('.igc-ours .igc-menu'),'the panel offers no per-row menu beside its own composer');
+say(!D().querySelector('.igc-ours .igc-open'),'and no second reply button');
 
 /* ════════════════════════════════════════════════════════════════════════
    SOMEBODY ELSE'S POST IS UNCHANGED — it still gets the stripped section.
    ════════════════════════════════════════════════════════════════════════ */
 await go('/app/mentions.html?i=mnt-0001','.postwrap');
 for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postleft .igc')) break;}
-say(!!D().querySelector('.igc-list'),'a tag on their post still draws the anonymous section');
+say(!!D().querySelector('.igc .igc-anon'),'a tag on their post still draws the unattributed rows');
 say(!D().querySelector('.igc-ours'),'and not ours');
 }catch(e){ out.textContent+='THREW '+(e&&e.message)+'\n'; window.__f=(window.__f||0)+1; }
 out.textContent+='RESULT: '+(window.__f||0)+' fails\n';

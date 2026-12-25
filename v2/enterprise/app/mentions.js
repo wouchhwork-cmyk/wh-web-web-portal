@@ -43,7 +43,7 @@ import {
 } from '/shared/ui.js';
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
-  filterBar, handledChips, noteStrip, handleActions, composer, igComments, ourComments, menuButton,
+  filterBar, handledChips, noteStrip, handleActions, composer, commentSection, menuButton,
   wayUp, placeHere,
   standingPanel, showHistory,
   correctReadingDialog,
@@ -263,13 +263,20 @@ page(
                   ? el('span', `${compact((caption || subject).commentCount)} comments`) : null,
               ].filter(Boolean)),
             ].filter(Boolean)),
-            room?.ours
-              ? ourComments(room, {
-                  meRefId: me.employeeRefId,
-                  onOpen: (ref) => { close(); open(ref); },
-                  postHref: room.postRefId ? `/app/posts.html?p=${room.postRefId}` : null,
-                })
-              : igComments(room, { onOpen: (ref) => { close(); open(ref); } }),
+            commentSection(room, {
+              meRefId: me.employeeRefId,
+              /*
+               * READ-ONLY, BESIDE A COMPOSER. The reply to the tag that was
+               * opened is already being written in the column to the right;
+               * a Reply on every row here would be a second answer to the
+               * same question. What a row may offer is the way to itself,
+               * and only when it is a tag in its own right.
+               */
+              acts: (c) => (c.mentionRefId && !c.here
+                ? { onOpen: () => { close(); open(c.mentionRefId); } }
+                : {}),
+              postHref: room?.postRefId ? `/app/posts.html?p=${room.postRefId}` : null,
+            }),
           ]),
 
           el('div.postright', [
@@ -406,13 +413,20 @@ page(
              * The door stays, under the section, for the moderating and
              * filtering this panel does not do.
              */
-            room?.ours
-              ? ourComments(room, {
-                  meRefId: me.employeeRefId,
-                  onOpen: (ref) => { close(); open(ref); },
-                  postHref: room.postRefId ? `/app/posts.html?p=${room.postRefId}` : null,
-                })
-              : igComments(room, { onOpen: (ref) => { close(); open(ref); } }),
+            commentSection(room, {
+              meRefId: me.employeeRefId,
+              /*
+               * READ-ONLY, BESIDE A COMPOSER. The reply to the tag that was
+               * opened is already being written in the column to the right;
+               * a Reply on every row here would be a second answer to the
+               * same question. What a row may offer is the way to itself,
+               * and only when it is a tag in its own right.
+               */
+              acts: (c) => (c.mentionRefId && !c.here
+                ? { onOpen: () => { close(); open(c.mentionRefId); } }
+                : {}),
+              postHref: room?.postRefId ? `/app/posts.html?p=${room.postRefId}` : null,
+            }),
           ]),
 
           el('div.postright', [

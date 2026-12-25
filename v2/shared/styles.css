@@ -652,16 +652,12 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
  * by a hairline, and its numbers do not carry mood's colours.
  */
 /* Divides the two censuses that share one line. */
-/* ─── What we said back, under a comment ─────────────────────────
-   Indented and ruled, the way a reply is nested everywhere else, so it reads
-   as an answer to the words above it rather than as another comment. */
-.creplies { margin: 8px 0 0 10px; padding-left: 11px;
-  border-left: 2px solid var(--accent-soft);
-  display: flex; flex-direction: column; gap: 8px; }
-.creply-head { display: flex; align-items: baseline; gap: 6px; font-size: 11.5px;
-  color: var(--ink-faint); }
-.creply-mark { font-weight: 600; color: var(--accent); }
-.creply-said { margin: 3px 0 0; font-size: 13px; color: var(--ink); }
+/* ─── What we said back, under a comment ─────────────────
+   `.creplies` and its parts are gone. A reply read "Replied · Jo Mara · 44m
+   ago" above the words in quotation marks, which is a receipt for an action
+   rather than the thing sitting under that comment in public. It is drawn as
+   another comment now — see `.igc-replies`. This line stays, for the case
+   where we know a reply exists and hold none of it. */
 .creply-none { margin: 8px 0 0; font-size: 12px; color: var(--ink-faint); }
 
 .tallies-split { flex: none; width: 1px; align-self: stretch; margin: 0 2px;
@@ -729,7 +725,6 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   font-size: 12px; color: var(--ink-soft); border-radius: 999px; }
 .reopenwhy { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
   font: inherit; font-size: 13px; resize: vertical; }
-.comments li.mine { background: var(--accent-soft); }
 .gtile-av.sm { width: 22px; height: 22px; font-size: 9px; }
 
 /* The composer. The mirror and the textarea must share every property that
@@ -881,18 +876,19 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
    panel rather than to this column. The menu takes the free space. */
 .postright-head .menu { margin-left: auto; }
 .postright-head .menu-open { font-weight: 400; }
-.comments { list-style: none; margin: 0; padding: 4px 0; overflow: auto; }
-.comments li { padding: 10px 16px; border-bottom: 1px solid var(--line); }
-.comments li:last-child { border-bottom: 0; }
-.comment-head { display: flex; align-items: center; gap: 8px; font-size: 12px;
-  color: var(--ink-faint); }
-.comment-head strong { font-size: 13px; color: var(--ink); }
-/* Level with the handle, at the end of the one line every comment has. It
-   used to be a bare "⋯" alone on the last row, at a different distance
-   from the top of every comment. */
-.comment-menu { margin-left: auto; flex: 0 0 auto; }
-.comment-body { margin: 4px 0 0; font-size: 13px; }
-.comment-acts { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+/*
+ * THE COMMENT ROW IS `.igc-row` EVERYWHERE NOW, and the work-item row it
+ * used to be on this screen is gone. `.comments`, `.comment-head`,
+ * `.comment-body`, `.comment-menu` and `.comment-acts` went with it: avatar,
+ * handle, time and likes on a head row with the words on a line of their own
+ * below is the shape of a ticket, not of a comment section, and this screen
+ * was the only place in the product still drawing one.
+ *
+ * The post's comments are the scroller in this column, so the section is the
+ * flex child that grows and the list inside it is what moves.
+ */
+.postright > .igc { flex: 1 1 auto; min-height: 0; overflow: auto;
+  margin-top: 0; padding: 0 16px 10px; border-top: 0; }
 @media (max-width: 860px) {
   .postwrap { grid-template-columns: 1fr; }
   .postleft { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -2533,11 +2529,19 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 
 .igc-row { display: flex; gap: 10px; padding: 8px 10px 8px 0; }
 .igc-row + .igc-row { border-top: 1px solid var(--bg); }
-/* The ones that tagged us: lifted out of the stream without being removed
-   from it, because their place in the order is part of what is being shown. */
-.igc-row.tagged { background: var(--surface); border-left: 2px solid var(--accent);
-  padding-left: 10px; border-radius: 0 6px 6px 0; }
-.igc-row.here { background: var(--accent-soft); }
+/* ON SOMEBODY ELSE'S POST, the ones that tagged us: lifted out of the stream
+   without being removed from it, because their place in the order is part of
+   what is being shown. On OUR OWN post every row is named, so the same mark
+   would be the whole section shouting — which is why this is scoped. */
+.igc:not(.igc-ours) .igc-row.named { background: var(--surface);
+  border-left: 2px solid var(--accent); padding-left: 10px;
+  border-radius: 0 6px 6px 0; }
+/* The one that was opened. A bar as well as a tint, because the tint alone
+   is also what a comment assigned to whoever is reading wears, and on the
+   first post this was tried the two sat directly above each other. */
+.igc-row.here { background: var(--accent-soft);
+  border-left: 2px solid var(--accent); padding-left: 10px; padding-right: 8px;
+  border-radius: 0 6px 6px 0; }
 
 .igc-ava { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
@@ -2560,30 +2564,40 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .igc-read { margin: 4px 0 0; font-size: 11px; line-height: 1.45; color: var(--ink-soft); }
 
 /*
- * OUR OWN POST'S COMMENTS, READ INSIDE A PANEL.
- *
- * The rows are `.comments` — the same markup the Our posts screen uses,
- * drawn by the same function — and only their frame changes. Two things have
- * to be undone for that markup to live in a scrolling column rather than in
- * a column of its own: the 16px side padding, which would indent the rows
- * away from the heading above them, and `overflow: auto`, which would open
- * a second scroller inside the one the panel already has and strand half the
- * section inside a 200px window.
+ * WHAT WE SAID BACK, DRAWN AS WHAT IT IS: another comment, indented under
+ * the one it answers. It used to be a labelled box — "Replied · Jo Mara ·
+ * 44m ago" above the words in quotation marks — which is a receipt for an
+ * action rather than the thing sitting under that comment in public.
  */
-.igc-ours .comments { padding: 0; overflow: visible; }
-.igc-ours .comments li { padding: 10px 0; border-bottom: 1px solid var(--bg); }
-.igc-ours .comments li.mine { padding-left: 8px; padding-right: 8px;
-  border-radius: 6px; }
-/* The one that was opened. The same bar and tint as `.igc-row.tagged` on
-   somebody else's post, because it is the same claim — this row is why you
-   are on this screen. The tint alone would not carry it: a comment assigned
-   to whoever is reading wears the same wash, and on the first post tried
-   the two sat one above the other. */
-.igc-ours .comments li.here { background: var(--accent-soft);
-  border-left: 2px solid var(--accent); padding-left: 10px; padding-right: 8px;
-  border-radius: 0 6px 6px 0; }
-.comment-flag { display: inline-block; margin-bottom: 2px; font-size: 10px;
-  letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+.igc-replies { margin: 8px 0 0 0; padding-left: 14px;
+  border-left: 1px solid var(--line); }
+.igc-reply { display: flex; gap: 8px; padding: 4px 0; }
+.igc-reply + .igc-reply { border-top: 1px solid var(--bg); }
+.igc-ava.sm { width: 22px; height: 22px; font-size: 9px; }
+.igc-reply .igc-text { font-size: 12.5px; }
+.igc-reply .trail-note { margin-top: 4px; }
+
+/* What we made of it, on one line: the category, then the sentence. The
+   grey READ AS card this replaces was 64px of chrome inside every comment,
+   which on a four-comment post was more of the column than the comments. */
+.igc-cat { font-weight: 600; color: var(--ink-soft); margin-right: 5px; }
+/* The dash only where something follows it. A category with no reading behind
+   it printed "Enquiry \2014" and stopped, which reads as a sentence that failed
+   to load rather than as a row we have nothing to say about. */
+.igc-cat.leads::after { content: ' \2014'; font-weight: 400; color: var(--ink-faint); }
+.igc-cat.is-good { color: var(--good); }
+.igc-cat.is-bad { color: var(--bad); }
+.igc-cat.is-warn { color: var(--warn); }
+.igc-cat.is-accent { color: var(--accent); }
+
+/* Where the app puts the heart: top right of the row, level with the handle. */
+.igc-menu { flex: 0 0 auto; margin-left: 2px; }
+
+/* A comment that is on whoever is reading. The tint is the same wash the
+   grids use for the same claim; it is NOT enough on its own for the one you
+   opened — see `.igc-row.here`. */
+.igc-ours .igc-row.mine { background: var(--accent-soft);
+  padding-left: 8px; padding-right: 8px; border-radius: 6px; }
 /* The door to the full screen, under the section rather than instead of it. */
 .igc-ours > .btn-link { display: inline-block; margin: 12px 0 4px; }
 

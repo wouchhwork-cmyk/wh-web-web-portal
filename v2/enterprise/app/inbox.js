@@ -35,7 +35,7 @@ import {
    of verbs for the whole product — the person page mounts the same three.
    See the block at the foot of gallery.js for why they are shared. */
 import {
-  chatThread, atBottom, noteBox, showThreadHistory,
+  chatThread, conversationWord, atBottom, noteBox, showThreadHistory,
   replyBox, resolveAction, handAction,
 } from '/shared/gallery.js';
 
@@ -287,7 +287,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
             /* On the row rather than only in the thread, because the decision
              * it changes — open this one next — is made in the list. */
             windowChip(c.window),
-            el('span.hint', label(c.conversationKind)),
+            el('span.hint', conversationWord(c)),
             c.assignedTo
               ? el('span.hint', `→ ${c.assignedTo.name}`)
               : el('span.hint.unassigned', 'nobody'),
@@ -670,7 +670,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                         title: 'Everything they have sent you',
                       }, el('strong', customer.handle))
                     : el('strong', customer.displayName || 'Unnamed customer'),
-                  el('span.hint', `${label(c.conversationKind)} on ${label(c.platform)}`),
+                  el('span.hint', `${conversationWord(c)} on ${label(c.platform)}`),
                 ]),
                 el('div.chathead-acts', [
                   /*
@@ -707,7 +707,16 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
 
             /* Warnings sit ABOVE the conversation, never inside it. A note
              * rendered between two bubbles reads as something somebody said. */
-            (flagged?.needsPerson || c.mentionContext?.post || c.mentionContext?.note
+            /*
+             * NO POST-MENTION CHROME IN HERE. This block tested for
+             * `mentionContext.post` and drew "Mentioned under someone's
+             * post: …" above the bubbles. The inbox has not been able to
+             * hold a post mention since comment threads and tags were taken
+             * out of it — a tag in a post is readable under that post and
+             * nowhere else — so the branch could not fire, and if it ever
+             * had it would have put a public tag inside a private thread.
+             */
+            (flagged?.needsPerson || c.mentionContext?.note
               || (c.handover || []).some((h) => h.note))
               ? el('div.chatnotes', [
                   /*
@@ -727,14 +736,6 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                     ? note('warn', `Put in front of a person: ${flagged.reason || 'no reason recorded'}`
                         + (flagged.seenBefore ? ` — and "${flagged.seenBefore.subject}" came up before, worth reading first.` : ''))
                     : null,
-                  c.mentionContext?.post
-                    /* No trailing explanation of why there is no permalink.
-                     * Whether the Graph API lets us resolve one is our problem,
-                     * not a fact about this customer's business, and there is
-                     * nothing they can do with it. */
-                    ? note('good', `Mentioned under ${c.mentionContext.post.authorName || 'someone'}'s post: "${c.mentionContext.post.caption || 'no caption'}"`
-                        + (c.mentionContext.post.permalink ? '' : ' — no link to it.'))
-                    : null,
                   c.mentionContext?.note ? note('info', c.mentionContext.note) : null,
                 ].filter(Boolean))
               : null,
@@ -744,7 +745,19 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
              * A thread that opens at its oldest line makes the reader
              * scroll before they can see what they are answering.
              */
-            atBottom(el('div.chatbody', chatThread(thread.messages, { who: customer }))),
+            /*
+             * THE STORY IS IN THE THREAD, not in a banner above it. A story
+             * tag's message carries no text — the story IS the message — so
+             * the thread opened on an empty bubble with a timestamp under
+             * it, which reads as a message that failed to load. The app
+             * shows the story thumbnail in the DM; so does this.
+             */
+            atBottom(el('div.chatbody', chatThread(thread.messages, {
+              who: customer,
+              storyFor: (m) => (thread.story && m.direction === 'inbound'
+                && m === thread.messages.find((x) => x.direction === 'inbound')
+                ? thread.story : null),
+            }))),
 
             el('div.chatfoot', replyBox(c, { who: customer, onSent: refresh })),
           ].filter(Boolean)),

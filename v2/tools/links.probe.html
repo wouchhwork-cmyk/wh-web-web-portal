@@ -20,10 +20,10 @@ const R=(n)=>n.getBoundingClientRect();
 // ═══ A COMMENT UNDER A POST CAN BE ACTED ON AGAIN ════════════════════════
 await go('/app/posts.html','.gtile');
 btn(D().querySelector('.gtile'),/^Open$/).click();
-say(!!await wait('.postback .comments li'),'a post opens on its comments');
+say(!!await wait('.postback .igc-list li'),'a post opens on its comments');
 const litter=(D().body.textContent.match(/\[object [A-Za-z]+\]/g)||[]).length;
 say(litter===0,'and no row prints an action object as text',litter+' found');
-const crow=D().querySelector('.postback .comments li');
+const crow=D().querySelector('.postback .igc-list li');
 const cmenu=crow.querySelector('.menu');
 say(!!cmenu,'each comment carries the overflow menu the other grids have');
 cmenu.querySelector('.menu-open').click(); await sleep(180);
@@ -38,8 +38,8 @@ D().body.click(); await sleep(150);
 // ═══ THE PANEL PUTS THE COMMENTS FIRST ══════════════════════════
 // Two census strips, a boxed chip card and a segmented sort control used to
 // stack above the first comment on a post that usually has three.
-say(!!cmenu.closest('.comment-head'),'the comment menu is level with the handle');
-const headR=R(crow.querySelector('.comment-head')), menuR=R(cmenu);
+say(!!cmenu.closest('.igc-row'),'the comment menu sits in the comment row');
+const headR=R(crow.querySelector('.igc-text')), menuR=R(cmenu);
 say(Math.abs(menuR.y-headR.y)<14,'at the top of the comment, not at the foot of it',
   Math.round(menuR.y-headR.y)+'px down');
 say(menuR.x+menuR.width > headR.x+headR.width-24,'and at its right end');
@@ -50,7 +50,7 @@ const sortSel=D().querySelector('.postcontrols select');
 say(!!sortSel,'replaced by the ordering control this product uses everywhere',
   sortSel?[...sortSel.options].map(o=>o.text).join(' | '):'');
 say(!!D().querySelector('.postcontrols .facets.folded'),'and the chips start folded on a short list');
-const ctl=D().querySelector('.postcontrols'), firstC=D().querySelector('.comments li');
+const ctl=D().querySelector('.postcontrols'), firstC=D().querySelector('.igc-list li');
 if(ctl&&firstC){const rc=R(ctl);
   say(rc.height<70,'the whole control strip is one row',Math.round(rc.height)+'px tall');}
 // folded is not hidden: More filters opens every facet
@@ -87,7 +87,7 @@ if (cmt) {
   const u2=new URL(W().location.href);
   say(u2.pathname.includes('posts.html')&&!!u2.searchParams.get('p'),
     'a comment of theirs names the post it sits under',u2.search);
-  say(!!await wait('.postback .comments'),'and that post opens, rather than the grid of all of them');
+  say(!!await wait('.postback .igc-list'),'and that post opens, rather than the grid of all of them');
 } else say(true,'(no comment tile on this person \u2014 untested)');
 
 // ═══ THE THREADS BEHIND A SIGNAL ═════════════════════════════════════════

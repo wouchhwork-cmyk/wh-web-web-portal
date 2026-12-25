@@ -23,7 +23,8 @@ import {
 /* `replyBox`, `resolveAction` and `handAction` are the Inbox's own three,
    shared rather than copied. See the block at the foot of gallery.js. */
 import {
-  mediaTile, readingBlock, handledChips, cardFoot, when, noteBox, historyTrail, chatThread,
+  mediaTile, readingBlock, handledChips, noteStrip, cardFoot, cardActions, when, noteBox,
+  historyTrail, chatThread, handleActions, menuButton,
   atBottom, replyBox, resolveAction, handAction,
 } from '/shared/gallery.js';
 
@@ -51,6 +52,20 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
   }
 
   const canAssign = me.permissions.includes('conversations.assign');
+  /* Replying is a write and so is closing. A role granted `conversations.view`
+   * alone is here to read, and must not be shown controls that change what
+   * everybody else on the account sees. */
+  const canReply = me.permissions.includes('conversations.reply');
+  const canHandle = canReply || canAssign;
+  /*
+   * WHAT THE CARDS NEED TO BE ACTED ON. The grid screens load both of these
+   * for exactly the same reason: `handleActions` hands work to a colleague
+   * by name and closes it with the account's own vocabulary, and neither is
+   * derivable from the person being looked at.
+   */
+  const [people, filterSet] = await Promise.all([
+    data.team.employees({}), data.interactions.filters(),
+  ]);
 
   /*
    * REDRAW WITHOUT THROWING THE READER TO THE TOP.
@@ -72,6 +87,16 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
     const was = box ? box.scrollTop : 0;
     await draw();
     if (box) box.scrollTop = was;
+  };
+
+  /*
+   * THE SAME THREE ACTS AS EVERY GRID, from the same module. A tag read on
+   * this page is the same tag as on Mentions and the same work on the same
+   * person's day; being able to see it and not hand it on meant leaving the
+   * page to do the thing the page had just told you needed doing.
+   */
+  const acts = {
+    people, canAssign, canHandle, canReply, vocab: filterSet, after: () => redraw(),
   };
 
   const draw = () => loading(host, () => data.people.profile({ refId, handle }), (person) => {
@@ -352,7 +377,7 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
          */
         inPublic(person),
         person.touches.length
-          ? el('div.grid-gallery', person.touches.map(touchTile))
+          ? el('div.grid-gallery', person.touches.map((t) => touchTile(t, acts)))
           : el('p.hint', { style: 'margin:0' }, 'Nothing from them on any post or story yet.'))),
 
       /*
@@ -375,7 +400,7 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
             person.taggedIn.length === 1
               ? 'One, by somebody else.'
               : `${person.taggedIn.length}, by other people.`,
-            el('div.grid-gallery', person.taggedIn.map(taggedTile)))
+            el('div.grid-gallery', person.taggedIn.map((t) => taggedTile(t, acts))))
         : null,
 
       /*
@@ -555,7 +580,7 @@ const CATEGORY_WORD = {
  * from a mention card should recognise what they are looking at, and the
  * reading, the state and the metrics are the reason to look.
  */
-function touchTile(item) {
+function touchTile(item, acts = null) {
   const ref = String(item.refId);
   /*
    * THE TILE POINTS AT THE THING ON IT, not at the screen it lives on.
@@ -576,12 +601,48 @@ function touchTile(item) {
       ? el('p.gtile-cap', el('span.hint', `Held back — ${item.withheld}.`))
       : ((item.caption || item.body) ? el('p.gtile-cap', `“${item.caption || item.body}”`) : null),
     readingBlock(item, { compactLine: true }),
+    /* What a colleague said about it, without having to open anything — the
+     * same strip the grids carry, for the same reason. */
+    noteStrip(item),
     el('div.gtile-state', handledChips(item)),
     cardFoot([
       when(item.at),
       item.likeCount ? el('span', `${compact(item.likeCount)} likes`) : null,
       item.commentCount ? el('span', `${compact(item.commentCount)} comments`) : null,
     ].filter(Boolean)),
+    /*
+     * AND THE ACTS, which this page used to be the one place without.
+     *
+     * Every one of these tiles is a mention, a story tag or a comment that
+     * also appears on a grid where it can be answered, assigned, noted,
+     * closed and read back. Here it was a picture with a caption. Somebody
+     * looking at one person's history is in the best position in the
+     * product to decide what to do about any of it — and had to go and find
+     * the same card on another screen to do it.
+     *
+     * One button and one menu, the same split as the grids: what somebody
+     * does forty times a day is on the card, everything rare or
+     * navigational is behind the ⋯.
+     */
+    acts
+      ? cardActions([
+          button(acts.canReply ? 'Open and reply' : 'Open',
+            () => { location.href = where; }, 'quiet'),
+          menuButton(handleActions(item, {
+            people: acts.people.items,
+            canAssign: acts.canAssign,
+            canHandle: acts.canHandle,
+            vocab: acts.vocab,
+            after: acts.after,
+            links: [
+              { label: 'Open where it sits', href: where },
+              item.permalink
+                ? { label: 'See it on Instagram', href: item.permalink, external: true }
+                : null,
+            ],
+          })),
+        ])
+      : null,
   ].filter(Boolean));
 }
 
@@ -593,8 +654,8 @@ function touchTile(item) {
  * it and the tile reads as something this account did, which is the exact
  * confusion this section exists to prevent.
  */
-function taggedTile(item) {
-  const tile = touchTile(item);
+function taggedTile(item, acts = null) {
+  const tile = touchTile(item, acts);
   tile.prepend(el('p.gtile-by', [
     'Tagged by ',
     el('a.wholink', { href: `/app/person.html?h=${encodeURIComponent(item.handle)}` }, item.handle),
@@ -731,11 +792,27 @@ function messagePane(person, { canAssign, onChanged }) {
       }))
     : null;
 
+  /*
+   * STORY TAGS ARE IN HERE, and the subtitle says so when any are.
+   *
+   * They belong here — Instagram delivers a story tag as a message in this
+   * thread and it lands in the direct inbox like anything else they send.
+   * But the breakdown under the header counts a story tag in its own cell,
+   * so somebody can be reading "0 direct messages" eight inches above a
+   * card headed Direct messages with a conversation in it. Both are true;
+   * only one of them is obvious. The line that costs nothing is this one.
+   */
+  const stories = threads.filter((c) => c.conversationKind !== 'direct_message').length;
+  const alsoStories = stories
+    ? ` Story tags arrive here too — ${stories === 1 ? 'one of these is' : `${stories} of these are`} a story they tagged you in.`
+    : '';
+
   return el('aside.personsplit-side', anchored('dms', card('Direct messages',
-    threads.length === 1
+    (threads.length === 1
       ? 'Everything they have sent you by message.'
       : `Everything they have sent you by message, oldest first. ${threads.length} `
-        + `pieces of work run through it${open.length ? `, ${open.length} still open` : ''}.`,
+        + `pieces of work run through it${open.length ? `, ${open.length} still open` : ''}.`)
+      + alsoStories,
     [
       jumper,
       atBottom(el('div.dmscroll', threads.flatMap((c) => [
@@ -758,7 +835,14 @@ function messagePane(person, { canAssign, onChanged }) {
             handAction(c, { canAssign, onChanged }),
           ].filter(Boolean)),
         ]),
-        chatThread(c.messages, { who: person }),
+        /* The story a story tag arrived as, inside the thread where the app
+         * puts it. Its message carries no text, so without this the pane
+         * drew an empty bubble with a timestamp under it. */
+        chatThread(c.messages, {
+          who: person,
+          storyFor: (m) => (c.story && m === c.messages.find((x) => x.direction === 'inbound')
+            ? c.story : null),
+        }),
       ]))),
       threads.length > 1
         ? el('p.dmsending', [

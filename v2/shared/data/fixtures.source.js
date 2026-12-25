@@ -1016,6 +1016,32 @@ function remember(row, entry) {
   });
 }
 
+/**
+ * WHAT ARRIVES AS A DIRECT MESSAGE.
+ *
+ * A story mention IS one. The story owner tags us, Instagram delivers that
+ * tag as a message in the DM thread with them, and the notification lands in
+ * the direct inbox beside everything else they have sent. There is no second
+ * place it exists. `conversationKind` records how the work was opened, not
+ * how it arrived, so it says `mention` — and reading that field alone is how
+ * a story tag ends up filed as something other than a message.
+ *
+ * A COMMENT THREAD IS NOT ONE, and that is the line this draws. A comment on
+ * our post is public, readable under that post and nowhere else, and putting
+ * it in a direct-message list is the exact conflation taking comment threads
+ * out of the inbox was meant to end.
+ *
+ * The inbox has used this rule since comment threads left it. The person
+ * page used a narrower one — `direct_message` only — so a story tag showed
+ * on the public half of that page and nowhere in the message pane, while the
+ * inbox listed it. Same person, same event, two answers. One predicate now.
+ */
+function isDirectMessage(conversation) {
+  return conversation.conversationKind === 'direct_message'
+    || (conversation.conversationKind === 'mention'
+      && conversation.mentionContext?.kind === 'story');
+}
+
 function findInteraction(refId) {
   const ref = String(refId);
   if (ref.startsWith('stm-')) {
@@ -1188,6 +1214,11 @@ function commentThreadOf(row) {
  * read anywhere other than under the comment it answers is a reply somebody
  * has to match up by hand.
  */
+/** The Instagram account our replies go out as. Never a literal. */
+function ourHandle() {
+  return F.CHANNELS.find((c) => c.platform === 'instagram')?.handle ?? null;
+}
+
 function commentsWithReplies(postRefId) {
   return (state.postComments[postRefId] || []).map((row) => ({
     ...row,
@@ -1196,6 +1227,12 @@ function commentsWithReplies(postRefId) {
       .map((m) => ({
         refId: m.refId, at: m.sentAt, by: m.authorName || null,
         body: m.body || null, note: m.note || null,
+        /* WHO IT WENT OUT AS. The section draws a reply as what it is —
+         * another comment, published by the business account — and the
+         * employee's name stays in the grey line beside the time. The
+         * account published it; a person wrote it; both are true and the
+         * second is the half Instagram cannot show. */
+        as: ourHandle(),
       })),
   }));
 }
@@ -1290,7 +1327,7 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
     /* Text is optional on this edge and no field combination recovers it.
      * Dropped rather than drawn as an empty bubble, and counted. */
     .filter((c) => typeof c.text === 'string' && c.text.trim())
-    .map((c) => ({ ...c, anonymous: true, mine: false }));
+    .map((c) => ({ ...c, body: c.text, anonymous: true, mine: false }));
 
   const ours = state.mentions
     /*
@@ -1300,9 +1337,15 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
      * Instagram puts it and where this screen already draws it.
      */
     .filter((m) => m.mediaRefId === mention.mediaRefId && m.kind === 'comment')
+    /*
+     * THE SAME FIELD NAMES AS A COMMENT ON OUR OWN POST, because one
+     * component draws both and a row that calls its words `text` here and
+     * `body` there is a row that needs two renderers. The two sections
+     * differ in what the platform GIVES us, never in what a row is called.
+     */
     .map((m) => ({
       refId: m.refId,
-      text: m.withheld ? null : m.caption,
+      body: m.withheld ? null : m.caption,
       withheld: m.withheld ?? null,
       at: m.at,
       likeCount: m.likeCount,
@@ -1314,13 +1357,40 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
        * of what the section is showing. Null at post level, where none of
        * them is "the one you came in through". */
       here: here !== null && m.refId === here,
+      /* It is a tag in its own right, so the section can step to it. */
+      mentionRefId: m.refId,
       kind: m.kind,
       mood: m.mood,
       category: m.category,
-      replied: Boolean(m.replied),
+      /* What we made of it, which the section draws on one line. It was left
+       * off this map while `category` was copied across, so a tagged row on
+       * somebody else's post showed the category with nothing after it. */
+      reading: m.reading ?? null,
+      correction: m.correction ?? null,
+      answered: Boolean(m.replied),
+      answeredBy: m.lastReply?.by ?? null,
       handled: m.handled,
       handledBy: m.handledBy,
       assignedTo: m.assignedTo ?? null,
+      /*
+       * WHAT WE SAID BACK, HERE TOO. A tag on somebody else's post has no
+       * comment thread of ours to read replies out of — the reply is
+       * published on their media and all we hold is the record of sending
+       * it. That record is enough to draw it under the comment, which is
+       * where it is, and leaving it off would have made the one section
+       * that CAN show what we said and the one that cannot look like two
+       * different designs again.
+       */
+      replies: m.lastReply?.body
+        ? [{
+            refId: `${m.refId}-reply`,
+            at: m.lastReply.at,
+            by: m.lastReply.by ?? null,
+            body: m.lastReply.body,
+            note: m.lastReply.note ?? null,
+            as: ourHandle(),
+          }]
+        : [],
     }));
 
   /*
@@ -2473,6 +2543,11 @@ export const source = {
         target: chosen,
         commentRefId: underComment || null,
         body: text,
+        /* Kept here as well as in the trail. On somebody else's post this is
+         * the only record there is, and the section draws the note beside
+         * the words it explains. Never published — separate field, never
+         * concatenated with `body`. */
+        note: why,
       };
       /* The words are kept with the entry. "Alex replied" is a fact; what
        * Alex actually said is the thing anybody reading this back wants. */
@@ -3253,7 +3328,16 @@ export const source = {
        */
       const everyThread = (person.refId
         ? state.eyeConversations.filter((c) => c.customer.refId === person.refId)
-        : []).map((c) => ({ ...c, messages: state.messages[c.refId] || [] }));
+        : []).map((c) => ({
+          ...c,
+          messages: state.messages[c.refId] || [],
+          /* The story a story tag arrived as. Its message carries no text —
+           * the story is the message — so without this the pane drew an
+           * empty bubble with a timestamp under it. */
+          story: c.mentionContext?.storyMentionRefId
+            ? state.storyMentions.find((m) => m.refId === c.mentionContext.storyMentionRefId) ?? null
+            : null,
+        }));
       /*
        * AND ONLY THE ONES THAT REALLY ARE MESSAGES.
        *
@@ -3273,7 +3357,23 @@ export const source = {
        * `everyThread` keeps all of them, because the pooled history below
        * is about everything we did and must not lose two thirds of it.
        */
-      const conversations = everyThread.filter((c) => c.conversationKind === 'direct_message');
+      /*
+       * WHAT THE MESSAGE PANE SHOWS: everything that reaches this person's
+       * direct inbox, which is DMs and the story tags delivered into them.
+       * This used to be `direct_message` only, so a story tag sat on the
+       * public half of the page and nowhere in the pane — while the inbox,
+       * two clicks away, listed it as a conversation. See `isDirectMessage`.
+       */
+      const conversations = everyThread.filter(isDirectMessage);
+      /*
+       * WHAT THE BREAKDOWN COUNTS, which is not the same list and must not
+       * be. A story tag is already a row in `everything`, and the cells
+       * under the header read "N mentions · N story tags · N comments · N
+       * direct messages" — four cells that only mean anything if they do not
+       * overlap. Counting the story tag twice would make the figures on this
+       * page disagree with the rows underneath them.
+       */
+      const messageThreads = everyThread.filter((c) => c.conversationKind === 'direct_message');
 
       /*
        * THEIR POSTS WE WERE NAMED ON, BY SOMEBODY ELSE.
@@ -3333,7 +3433,7 @@ export const source = {
         ...everyThread.map((c) => c.lastMessageAt),
       ].map((at) => new Date(at)).filter((d) => !Number.isNaN(+d));
       const open = everything.filter((row) => isOpenInteraction(row));
-      const openThreads = conversations.filter((c) => c.status === 'open');
+      const openThreads = messageThreads.filter((c) => c.status === 'open');
 
       return clone({
         ...person,
@@ -3366,11 +3466,11 @@ export const source = {
         platformProfile: person.conversationCount > 0 ? 'full' : 'observed-only',
         conversations,
         interactions: {
-          total: everything.length + conversations.length,
+          total: everything.length + messageThreads.length,
           mentions: mentions.length,
           stories: stories.length,
           comments: comments.length,
-          threads: conversations.length,
+          threads: messageThreads.length,
           open: open.length + openThreads.length,
           /* Observed, as everywhere else: a reply that went out through this
            * product. A thread we have never sent into counts, which is the
@@ -3518,9 +3618,7 @@ export const source = {
        * real DM inbox, so it is here, and Story mentions is a second view of
        * the same thing rather than a different place.
        */
-      let rows = [...state.eyeConversations, ...state.conversations]
-        .filter((c) => c.conversationKind === 'direct_message'
-          || (c.conversationKind === 'mention' && c.mentionContext?.kind === 'story'));
+      let rows = [...state.eyeConversations, ...state.conversations].filter(isDirectMessage);
 
       /*
        * THE THREADS BEHIND ONE SIGNAL, which Signals and the Dashboard have
@@ -3662,9 +3760,23 @@ export const source = {
         ?? state.eyeConversations.find((c) => c.refId === refId);
       if (!conversation) throw notFound('CONVERSATION');
       const messages = state.messages[refId] || [];
+      /*
+       * THE STORY, WHERE THE THREAD STARTED WITH ONE.
+       *
+       * A story tag is delivered as a message in this thread — and the
+       * message the platform sends carries no text, because the story IS the
+       * message. Without the story itself the thread opened on an empty
+       * bubble with a timestamp under it, which reads as a message that
+       * failed to load. Instagram shows the story thumbnail in the DM; so
+       * does this, and the thread stays a thread.
+       */
+      const story = conversation.mentionContext?.storyMentionRefId
+        ? state.storyMentions.find((m) => m.refId === conversation.mentionContext.storyMentionRefId) ?? null
+        : null;
       return {
         conversation: clone(conversation),
         messages: clone(messages),
+        story: clone(story),
         pagination: { limit: PAGE, nextCursor: null, hasMore: false },
       };
     },

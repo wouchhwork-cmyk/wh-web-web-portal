@@ -135,19 +135,31 @@ say(!!D().querySelector('.personsplit-side .chatbox textarea'),
 say(!/cannot reply here/i.test(D().querySelector('.personsplit-side').textContent),
   'and nothing claims the platform refused it');
 
-// ── only direct messages are called direct messages ────────────────
+// ── what reaches the direct inbox is what the pane holds ──────────────
 // A conversation record opens for a mention and for a comment on our post as
-// readily as for a DM. All three used to be listed here under "Direct
-// messages" and counted in the breakdown cell that says so.
+// readily as for a DM, and all three were once listed here under "Direct
+// messages". Two of them do not belong: a comment on our post is public and
+// is read under that post. A STORY TAG DOES — Instagram delivers it as a
+// message in this very thread, and the inbox has always listed it. The pane
+// used the narrower rule, so it sat on the public half of the page and
+// nowhere here, while the inbox two clicks away called it a conversation.
 await go('/app/person.html?h=%40benj_makes','.personsplit-side');
 const side=D().querySelector('.personsplit-side').textContent;
-say(!/A story we were tagged in/.test(side),'a mention is not listed as a direct message');
-say(!/The new packaging/.test(side),'nor is a comment on one of our posts');
-say(D().querySelectorAll('.dmmark').length===1,'one real message, one marker',
+say(!/The new packaging/.test(side),'a comment on one of our posts is not a direct message');
+say(/stor(y|ies)/i.test(side),'a story tag is — it arrives in this thread', side.match(/[^.]*stor[^.]*\./i)?.[0]?.trim().slice(0,70));
+say(D().querySelectorAll('.dmmark').length===2,'the message and the story tag, two markers',
   String(D().querySelectorAll('.dmmark').length));
+const storyMark=[...D().querySelectorAll('.dmmark')].some(n=>/stor/i.test(n.textContent));
+say(storyMark,'and the story one names itself where it starts');
+// The breakdown cells have to stay mutually exclusive: the story tag has its
+// own cell, so counting it as a direct message too would put the figures at
+// odds with the rows underneath them.
 const dmCell=[...D().querySelectorAll('.breakdown-cell')].find(n=>/direct message/.test(n.textContent));
-say(/^1\b/.test(dmCell?.textContent.trim()||''),'and the breakdown counts one, not three',
+say(/^1\b/.test(dmCell?.textContent.trim()||''),'the breakdown still counts one direct message',
   dmCell?.textContent.trim());
+const stCell=[...D().querySelectorAll('.breakdown-cell')].find(n=>/story tag/.test(n.textContent));
+say(/^1\b/.test(stCell?.textContent.trim()||''),'and the story tag once, in its own cell',
+  stCell?.textContent.trim());
 
 // ── the owner of a post somebody ELSE tagged us under ────────────────────
 // Not a customer: they have never addressed this business at all. We know

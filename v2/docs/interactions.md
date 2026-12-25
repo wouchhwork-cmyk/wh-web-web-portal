@@ -1827,3 +1827,123 @@ both numbers, runs oldest first, marks exactly one row, and answering the
 mention answers the comment row too — with the comment thread still absent
 from the DM inbox. `interactions2` 51, `person` 75, `links` 54, `move` 67 all
 unchanged.
+
+### 38. One comment section, in the shape the app uses
+
+§37 put the comment section into the mention panel by reusing the row Our
+posts already drew. That was the wrong row.
+
+Instagram's anatomy is: round avatar left, **handle** and the comment text
+running on in the *same paragraph*, one small grey line underneath carrying
+the time, the likes and `Reply`, replies indented under their parent. Nothing
+sits above the words.
+
+`igComments` — somebody else's post — already copied that, and said so in its
+own header comment. `commentRow` — our own post — did the opposite: avatar,
+handle, time and likes on a *head* row, the words on a line of their own
+below, then a 64px grey **READ AS** card inside every comment. On a
+four-comment post that card was more of the column than the comments were.
+
+Same data, same job, two designs — and the one on **our own** posts was the
+one that did not look like a comment section. It read as a ticket queue,
+which is what it had been built out of.
+
+**One row now, one section.** `commentRow` and `commentSection` in the
+gallery; the data layer hands both posts the same field names, so a row does
+not call its words `body` here and `text` there. What differs between the
+contexts is only what you can *do*:
+
+| | our own post | somebody else's | mention panel |
+|---|---|---|---|
+| names | all | only the ones that tagged us | as the post allows |
+| acts | ⋯ menu + Reply | Open, on tagged rows | none — the composer is beside it |
+
+**The state became words.** `handledChips` drew *Answered*, *yours*, *→ Sam
+Okafor* as chips under the comment. In the app's shape they belong in the
+grey line with the time, which is where `igComments` had been putting them
+all along: `4h · 7 likes · No reply yet · Sam Okafor has it · Reply`. One
+vocabulary — the section used to say *"closed by Sam Okafor"* while every
+chip in the product said *"dealt with · Sam Okafor"* for the same fact.
+
+**Our reply became a comment.** It was a labelled box — *"Replied · Jo Mara ·
+44m ago"* over the words in quotation marks — which is a receipt for an
+action, not the thing sitting under that comment in public. It is now drawn
+as what it is: another comment, indented under its parent, published by
+`@brewandbloom`, with the employee's name in the grey line beside the time.
+The account published it; a person wrote it; attribution is the product, and
+dropping the name to look more like the app would throw away the half the app
+cannot do. The internal note keeps its mark, because it is the one part that
+never went out.
+
+**`.tagged` became `.named`.** The accent bar meant "this one tagged us",
+which is only special on somebody else's post. On ours every row is named, so
+the unscoped class would have been the whole section shouting.
+
+**Three bugs fell out of the move.**
+
+- **`openReply` was deleted.** Lifting the row into the gallery took the
+  local handler with it, so **Reply** on Our posts was a dead click. No
+  import check and no parse check can see a missing local function — it is a
+  `ReferenceError` on click and nothing else. The probe clicks it now.
+- A category with no reading printed `Enquiry —` and stopped, which reads as
+  a sentence that failed to load. The dash is conditional.
+- `reading` was never copied onto tagged rows on somebody else's post, while
+  `category` was — so those rows had a category and nothing after it.
+
+### 39. A story tag is a direct message
+
+Instagram delivers a story tag as a message in the DM thread; the story owner
+is the sender; the notification lands in the direct inbox. There is no second
+place it exists.
+
+`conversationKind` records how the unit of **work** was opened, not how the
+thing **arrived**, so it reads `mention` — and reading that field alone is
+how a story tag ends up filed as something other than a message. Three
+screens disagreed about the same conversation:
+
+- the **inbox list** held it (correctly) but labelled the row *Mention*, and
+  headed its chat *Mention on Instagram*;
+- the **person page** used `direct_message` only, so the tag sat on the
+  public half of the page and nowhere in the message pane — while the inbox,
+  two clicks away, called it a conversation;
+- the **thread itself** opened on an empty bubble with a timestamp under it,
+  because a story tag's message carries no text. The story *is* the message.
+
+One predicate, `isDirectMessage`, used by both. Every row in the inbox is a
+direct message by construction — post mentions are read under the post and
+comment threads under the comment — so that is what it says. The story is
+drawn **inside** the thread as a story, where the app puts it.
+
+**The counts stayed mutually exclusive.** The breakdown under the person
+header reads `N mentions · N story tags · N comments · N direct messages`,
+and those four cells only mean anything if they do not overlap. The pane
+shows what reaches the direct inbox; the cells count what each thing *is*.
+Both are true and only one is obvious, so the pane says which of its
+conversations is a story tag.
+
+**And the dead branch went.** The inbox chat pane tested `mentionContext.post`
+and drew *"Mentioned under someone's post: …"* above the bubbles. The inbox
+has not been able to hold a post mention since tags and comment threads were
+taken out of it, so it could not fire — and if it ever had, it would have put
+a public tag inside a private thread.
+
+### 39a. The person page could see work it could not do
+
+Every tile under **Everything they have sent you** is a mention, a story tag
+or a comment that also appears on a grid where it can be answered, assigned,
+noted, closed and read back. Here it was a picture with a caption.
+
+Somebody looking at one person's whole history is in the best position in the
+product to decide what to do about any of it, and had to go and find the same
+card on another screen to do it. The tiles carry the grids' own split now:
+**Open and reply** on the card, everything rare or navigational behind the ⋯.
+
+**Checks.** 15 probes, 0 fails. `ourcomments` 48 (was 31): the app's anatomy
+asserted directly — one paragraph, handle inside it, meta line *below* the
+words, the reading short and one line, no head row, no boxed card — plus the
+Reply button actually opening a composer inside the row and closing on a
+second press. `person` 77 (was 75): a story tag is in the pane with its own
+marker, a comment on our post is not, and the breakdown still counts one
+direct message and one story tag. `interactions2` 51: the section on somebody
+else's post is unchanged and says who holds a row in the words every chip
+uses.

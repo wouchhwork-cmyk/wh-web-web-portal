@@ -788,121 +788,295 @@ function dayWord(at) {
    ══════════════════════════════════════════════════════════════════════════ */
 
 /**
- * WHAT WAS SAID UNDER THE POST, including the other people who tagged us.
+ * THE COMMENT SECTION — one shape, every post, whoever owns it.
  *
- * WHY IT IS HERE. A mention on its own is a sentence with no room around it.
- * The same tag under a post full of agreement and under a post where nine
- * other people are saying their order arrived broken are two different jobs,
- * and only one of them can be answered with a thank-you. Instagram gives us
- * up to fifty of these per mention and we were keeping them and showing none.
+ * ──────────────────────────────────────────────────────────────────────────
+ * WHY IT LOOKS LIKE INSTAGRAM. Deliberately, closely: round avatar, bold
+ * handle with the text RUNNING ON from it in the same paragraph, one small
+ * grey line underneath carrying the time, the likes and the acts. This is
+ * the one surface in the product that is a copy of something the customer
+ * already knows by heart, and every departure from that shape is a thing to
+ * learn for no gain.
  *
- * WHY IT LOOKS LIKE INSTAGRAM. Deliberately, closely: avatar, bold handle,
- * the text running on in the same line, the time-and-likes row under it. This
- * is the one surface in the product that is a copy of something the customer
- * already knows by heart, and every departure from that shape would be a
- * thing to learn for no gain. The reading, the state and the ownership are
- * ours and sit around it — the comment itself is drawn as the app draws it.
+ * The name never sits on its own line above its own sentence. That is the
+ * shape of a chat message and this is not one — a comment section is scanned
+ * down its left edge, and the handle sitting inline is what makes that work.
  *
- * WHAT INSTAGRAM WILL NOT GIVE US, and how that is handled rather than
- * apologised for (platform-limitations §1.4):
+ * ──────────────────────────────────────────────────────────────────────────
+ * THERE USED TO BE TWO OF THESE AND THEY LOOKED NOTHING ALIKE.
+ *
+ * Somebody else's post got this shape. Our own post got the product's
+ * work-item row instead — avatar, handle, time and likes on a head row, the
+ * words on a line of their own below it, and a grey READ AS card inside
+ * every comment. Same data, same job, two designs, and the one on OUR posts
+ * was the one that did not look like a comment section. It read as a ticket
+ * queue, which is what it was built out of.
+ *
+ * One row function now, one section function, and what differs between the
+ * two contexts is only what you can DO:
+ *
+ *   on our own post      the ⋯ menu and Reply, because we hold the comment
+ *   on somebody else's   Open, and only on the rows that tagged us, because
+ *                        only those are ours to act on
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * WHAT INSTAGRAM WILL NOT GIVE US on somebody else's post, and how that is
+ * handled rather than apologised for (platform-limitations §1.4):
  *
  *   - AUTHORSHIP, for every comment except the ones that tagged us. The
  *     username field comes back absent, not empty. So anonymous rows get a
  *     neutral avatar and are plainly unattributed, said ONCE at the top of
- *     the list instead of on every row. The rows that DID tag us are mentions
- *     in their own right, so they carry their handle, their reading, their
- *     owner and their ending — which is the contrast the section is for.
+ *     the list instead of on every row.
  *
  *   - A REPLY, to anything that did not tag us. Only the tagged ones get the
  *     action, because only they can have one.
+ *
+ * OUR LAYER HANGS BELOW THEIR WORDS, never above and never between: the
+ * reading on one line, then anything a colleague wrote, then what we said
+ * back. Above the meta line is theirs; below it is ours.
  */
-export function igComments(room, { meRefId = null, onOpen = null, here = null } = {}) {
-  if (!room || room.ours || !room.comments?.length) return null;
 
-  const anonymous = room.comments.filter((c) => c.anonymous).length;
+/**
+ * WHAT TO CALL A CONVERSATION IN THE INBOX.
+ *
+ * `conversationKind` records how the unit of WORK was opened, not how the
+ * thing arrived, and the inbox was printing it raw — so a story tag, which
+ * reaches us as a message in a DM thread and exists nowhere else, was
+ * labelled "Mention" in the list and "Mention on Instagram" over the chat.
+ * The inbox holds direct messages and nothing else by construction: post
+ * mentions are read under the post and comment threads under the comment.
+ * So every row in it is a direct message and that is what it says.
+ *
+ * WHICH STORY IT STARTED FROM IS NOT LOST — it is in the thread, as the
+ * story, where Instagram puts it, and on the Story mentions screen, which is
+ * a second view of the same conversation rather than a different place.
+ */
+export function conversationWord(conversation) {
+  return conversation?.conversationKind === 'comment_thread'
+    ? 'Comment thread'
+    : 'Direct message';
+}
 
-  const row = (comment) => {
-    const mine = !comment.anonymous;
-    const marked = comment.here || comment.refId === here;
-    const initials = mine
-      ? (comment.handle || '?').replace('@', '').slice(0, 2).toUpperCase()
-      : '';
+/** The state of a comment, as words in the meta line rather than as chips. */
+function commentState(comment) {
+  const parts = [];
+  /* Only where there IS a state. An anonymous comment has no owner and no
+   * ending, and drawing an empty state against it would imply there is work
+   * there that nobody has picked up. */
+  if (comment.anonymous) return parts;
+  const closed = CLOSED.includes(comment.handled);
+  const answered = comment.replied ?? comment.answered;
+  parts.push(answered
+    ? el('span.igc-done', comment.answeredBy ? `Replied by ${comment.answeredBy}` : 'Replied')
+    : el('span.igc-todo', 'No reply yet'));
+  if (closed) {
+    const how = { done: 'dealt with', no_action: 'nothing needed', not_valid: 'not valid' }[comment.handled];
+    parts.push(el('span', comment.handledBy ? `${how} \u00b7 ${comment.handledBy}` : how));
+  } else if (comment.handled === 'reopened') {
+    parts.push(el('span.igc-todo', 'reopened'));
+  }
+  /*
+   * THE OWNER IS NOT REPEATED WHEN THEY ARE ALSO THE CLOSER. "Dealt with ·
+   * Jo Mara · Jo Mara has it" is the same fact twice, and the second copy
+   * makes it look as though something is still on her.
+   */
+  const ownerSaidAlready = closed && comment.assignedTo?.name === comment.handledBy;
+  if (!ownerSaidAlready) {
+    if (comment.assignedTo) parts.push(el('span', `${comment.assignedTo.name} has it`));
+    else if (!closed) parts.push(el('span.igc-todo', 'Nobody has it'));
+  }
+  return parts;
+}
 
-    /*
-     * THE TEXT RUNS ON FROM THE NAME, in one paragraph, the way the app sets
-     * it. Two lines — a name above its own sentence — is the shape of a chat
-     * message and this is not one; a comment section read at speed is scanned
-     * down the left edge, and the handle sitting inline is what makes that
-     * work.
-     */
-    const body = el('p.igc-text', [
-      mine
-        ? el('a.igc-who', { href: `/app/person.html?h=${encodeURIComponent(comment.handle)}` },
-            comment.handle)
-        : el('span.igc-anon', 'Instagram hides this name'),
-      ' ',
-      comment.withheld
-        ? el('span.hint', `Held back \u2014 ${comment.withheld}.`)
-        : comment.text,
-    ]);
+/** One line for what we made of it: the category, then the sentence. */
+function readingLine(comment) {
+  if (comment.anonymous) return null;
+  if (!comment.category && !comment.reading) return null;
+  const fixed = comment.correction || null;
+  return el('p.igc-read', [
+    comment.category
+      ? el(`span.igc-cat${comment.reading ? '.leads' : ''}`
+          + `${CATEGORY_TONE[comment.category] ? `.is-${CATEGORY_TONE[comment.category]}` : ''}`,
+          CATEGORY_LABEL[comment.category] || comment.category)
+      : null,
+    comment.reading ? el('span', comment.reading) : null,
+    /* A reading somebody overruled says so here rather than in a second
+     * block. The claim is small and the correction is smaller. */
+    fixed ? el('span.hint', ` \u2014 changed by ${fixed.by}`) : null,
+  ].filter(Boolean));
+}
 
-    const meta = [
-      time(comment.at),
-      comment.likeCount ? el('span', `${compact(comment.likeCount)} ${comment.likeCount === 1 ? 'like' : 'likes'}`) : null,
-    ].filter(Boolean);
+/**
+ * WHAT WE SAID BACK, DRAWN AS WHAT IT IS: another comment, indented under
+ * the one it answers, published by the business account.
+ *
+ * It used to be a labelled box reading "Replied · Jo Mara · 44m ago" above
+ * the words in quotation marks — a receipt for an action rather than the
+ * thing that is sitting under that comment in public right now. Instagram
+ * indents a reply under its parent and nothing about ours is different, so
+ * it is drawn the same way, with the account's own handle on it.
+ *
+ * THE EMPLOYEE'S NAME STAYS, in the grey line where the time is. The account
+ * published it; a person wrote it; attribution is the product, and dropping
+ * the name to look more like the app would throw away the half the app
+ * cannot do.
+ */
+function replyRow(reply) {
+  const who = reply.as || 'Us';
+  return el('div.igc-reply', [
+    el('span.igc-ava.sm', { style: `background:${wash(who)}` },
+      who.replace('@', '').slice(0, 2).toUpperCase()),
+    el('div.igc-main', [
+      el('p.igc-text', [
+        el('span.igc-who', who),
+        ' ',
+        reply.body || '',
+      ]),
+      el('div.igc-meta', [
+        time(reply.at),
+        reply.by ? el('span', reply.by) : null,
+      ].filter(Boolean).flatMap((part, i) => (i ? [' \u00b7 ', part] : [part]))),
+      /* NEVER PUBLISHED, and it has to look it. Same mark as everywhere else
+       * a colleague-only line sits beside something that went out. */
+      reply.note ? el('p.trail-note', [el('span.trail-only', 'Internal'), reply.note]) : null,
+    ].filter(Boolean)),
+  ]);
+}
 
-    /*
-     * THE STATE, ONLY WHERE THERE IS ONE. An anonymous comment has no owner
-     * and no ending, and drawing an empty state row against it would imply
-     * there is work there that nobody has picked up.
-     */
-    if (mine) {
-      meta.push(comment.replied
-        ? el('span.igc-done', 'Replied')
-        : el('span.igc-todo', 'No reply yet'));
-      if (comment.assignedTo) meta.push(el('span', `${comment.assignedTo.name} has it`));
-      else if (!CLOSED.includes(comment.handled)) meta.push(el('span.igc-todo', 'Nobody has it'));
-      if (CLOSED.includes(comment.handled) && comment.handledBy) {
-        meta.push(el('span', `closed by ${comment.handledBy}`));
-      }
-    }
+/**
+ * ONE COMMENT, in the shape the app draws it.
+ *
+ * `menu`, `onReply` and `onOpen` are what the surrounding screen is willing
+ * to let somebody do with this row. None of them changes how it looks.
+ */
+export function commentRow(comment, {
+  meRefId = null,
+  menu = null,
+  onReply = null,
+  onOpen = null,
+} = {}) {
+  const named = !comment.anonymous;
+  const mine = Boolean(meRefId) && comment.assignedTo?.refId === meRefId;
+  /*
+   * THE ONE YOU OPENED, MARKED IN PLACE rather than lifted out of the list.
+   * Where it sits in the order is half of what the section is showing — a
+   * complaint with three more underneath it is a different thing from the
+   * same complaint with three apologies above it.
+   *
+   * It takes a bar as well as a tint, because the tint alone is also what a
+   * comment assigned to whoever is reading wears, and on the first post this
+   * was tried the two sat directly above each other.
+   */
+  const here = Boolean(comment.here);
+  const initials = named ? (comment.handle || '?').replace('@', '').slice(0, 2).toUpperCase() : '';
 
-    const metaRow = el('div.igc-meta', meta.flatMap((part, i) => (i ? [' \u00b7 ', part] : [part])));
+  const meta = [
+    when(comment.at),
+    comment.likeCount
+      ? el('span', `${compact(comment.likeCount)} ${comment.likeCount === 1 ? 'like' : 'likes'}`)
+      : null,
+    ...commentState(comment),
+  ].filter(Boolean);
 
-    if (mine && !marked && onOpen) {
-      const go = el('button.igc-open', { type: 'button' }, 'Open');
-      go.onclick = () => onOpen(comment.refId);
-      metaRow.append(' \u00b7 ', go);
-    }
+  const acts = [];
+  if (onReply) {
+    const node = el('button.igc-open', { type: 'button' },
+      (comment.replied ?? comment.answered) ? 'Reply again' : 'Reply');
+    node.onclick = onReply;
+    acts.push(node);
+  }
+  if (onOpen) {
+    const node = el('button.igc-open', { type: 'button' }, 'Open');
+    node.onclick = onOpen;
+    acts.push(node);
+  }
 
-    return el(`li.igc-row${mine ? '.tagged' : ''}${marked ? '.here' : ''}`, [
-      el(`span.igc-ava${mine ? '' : '.anon'}`,
-        mine ? { style: `background:${wash(comment.handle || comment.refId)}` } : {},
+  return el(
+    `li.igc-row${named ? '.named' : '.anon'}${mine ? '.mine' : ''}${here ? '.here' : ''}`,
+    { 'data-comment': comment.refId },
+    [
+      el(`span.igc-ava${named ? '' : '.anon'}`,
+        named ? { style: `background:${wash(comment.handle || comment.refId)}` } : {},
         initials),
       el('div.igc-main', [
-        marked ? el('span.igc-flag', 'the one you opened') : null,
-        body,
-        metaRow,
-        mine && comment.reading ? el('p.igc-read', [el('span.hint', 'Read as: '), comment.reading]) : null,
+        here ? el('span.igc-flag', 'the one you opened') : null,
+        /*
+         * THE TEXT RUNS ON FROM THE NAME, in one paragraph, the way the app
+         * sets it.
+         */
+        el('p.igc-text', [
+          named
+            ? el('a.igc-who', { href: `/app/person.html?h=${encodeURIComponent(comment.handle)}` },
+                comment.handle)
+            : el('span.igc-anon', 'Instagram hides this name'),
+          ' ',
+          comment.withheld
+            ? el('span.hint', `Held back \u2014 ${comment.withheld}.`)
+            : (comment.body || comment.text || ''),
+        ]),
+        el('div.igc-meta', [
+          ...meta.flatMap((part, i) => (i ? [' \u00b7 ', part] : [part])),
+          ...acts.flatMap((part) => [' \u00b7 ', part]),
+        ]),
+        readingLine(comment),
+        noteStrip(comment),
+        reopenNote(comment),
+        /*
+         * AND WHERE WE SAY IT WAS ANSWERED BUT HOLD NOTHING, SAY THAT.
+         * Three of the five answered comments in this account were answered
+         * in the Instagram app, which is the gap the "comments left
+         * unanswered" caveat on Our posts already warns about. Showing
+         * "Replied" and then nothing underneath reads as a reply that failed
+         * to load.
+         */
+        !comment.replies?.length && (comment.replied ?? comment.answered) && named
+          ? el('p.creply-none', 'Answered, but not from here \u2014 so we do not hold what was said.')
+          : null,
+        comment.replies?.length
+          ? el('div.igc-replies', comment.replies.map(replyRow))
+          : null,
       ].filter(Boolean)),
-    ].filter(Boolean));
-  };
+      /* Where the app puts the heart: top right of the row it acts on, level
+         with the handle, which is the one line every comment has. */
+      menu ? el('span.igc-menu', menu) : null,
+    ].filter(Boolean),
+  );
+}
 
-  /*
-   * BOTH NUMBERS, because they are rarely the same and the gap is the caveat.
-   * "9 of 18" is honest about a post we have all of; "9 of 221" is the fact
-   * somebody needs before reading the mood of a comment section off nine
-   * comments.
-   */
+/**
+ * THE WHOLE SECTION UNDER ONE POST, headed and counted.
+ *
+ * BOTH NUMBERS, because they are rarely the same and the gap is the caveat.
+ * "9 of 18" is honest about a post we have all of; "9 of 221" is the fact
+ * somebody needs before reading the mood of a comment section off nine
+ * comments. On our own post it is the same caveat in the same words: the
+ * account reports 612 and we hold five, because the rest arrived before it
+ * was connected.
+ *
+ * `acts` is asked for each row and returns what that screen will let
+ * somebody do with it. Returning nothing is a read-only section, which is
+ * what the mention panel wants beside its own composer.
+ */
+export function commentSection(room, {
+  meRefId = null,
+  acts = () => ({}),
+  postHref = null,
+  head = 'Comments',
+} = {}) {
+  if (!room || !room.comments?.length) return null;
+  const anonymous = room.comments.filter((c) => c.anonymous).length;
   const counted = room.total && room.total !== room.shown
     ? `${room.shown} of ${compact(room.total)}`
-    : `${room.shown}`;
+    : `${room.shown ?? room.comments.length}`;
 
-  return el('div.igc', [
-    el('div.igc-head', [
-      el('strong', 'Comments'),
+  return el(`div.igc${room.ours ? '.igc-ours' : ''}`, [
+    /* `head: null` where the column already has one. Our posts heads this
+       column with the same two numbers and the section's own bar under it
+       was the same fact, in a second typeface, twenty pixels down. */
+    head ? el('div.igc-head', [
+      el('strong', head),
       el('span.hint', counted),
-    ]),
+    ]) : null,
     /*
      * SAID ONCE, AT THE TOP. Instagram withholds the author of every comment
      * on somebody else's post except the ones that named us. That is a
@@ -914,184 +1088,18 @@ export function igComments(room, { meRefId = null, onOpen = null, here = null } 
           ? `Instagram only tells us who wrote the ${room.tagged === 1 ? 'comment' : 'comments'} that tagged you. The rest of this section is unattributed.`
           : 'Instagram does not tell us who wrote these.')
       : null,
-    el('ul.igc-list', room.comments.map(row)),
+    el('ul.igc-list', room.comments.map((c) => commentRow(c, { meRefId, ...acts(c) }))),
     room.truncated
       ? el('p.igc-note', `Instagram gives us the most recent ${compact(room.kept)}. There are ${compact(room.total)} in total.`)
       : null,
-  ].filter(Boolean));
-}
-
-/* ══════════════════════════════════════════════════════════════════════════
-   OUR OWN COMMENT SECTION — one shape, wherever it is read.
-   ══════════════════════════════════════════════════════════════════════════ */
-
-/**
- * ONE COMMENT, SHAPED THE WAY THE APP SHAPES IT — avatar, handle, the words,
- * then the small print — because the person reading this is matching it
- * against something they scrolled past on their phone.
- *
- * EVERYTHING WE ADD SITS BELOW THEIR WORDS: the reading, who has it, what was
- * said back, what can be done. Above the words is theirs; below it is ours.
- *
- * ──────────────────────────────────────────────────────────────────────────
- * IT LIVES HERE BECAUSE TWO SCREENS DRAW IT.
- *
- * Our posts opens a post and reads everything under it. The mention panel
- * opens one tag that was left under one of our posts, and the rest of that
- * comment section is the context for every decision somebody is about to
- * make there. Both are the same comments on the same posts out of the same
- * rows, so they are the same component — a second copy is how the mood
- * badge ends up on one screen and not the other, six weeks apart, with
- * nobody able to say which one is the design.
- *
- * WHAT DIFFERS BETWEEN THEM IS WHAT YOU CAN DO, not what it looks like, so
- * the acts are passed in: Our posts hands it a menu and a Reply, the mention
- * panel hands it neither, because there the reply is already being written in
- * the column beside it and a second composer would be a second answer to the
- * same question.
- */
-export function commentRow(comment, {
-  meRefId = null,
-  menu = null,
-  onReply = null,
-  onOpen = null,
-} = {}) {
-  const mine = comment.assignedTo?.refId === meRefId;
-  /*
-   * THE ONE YOU OPENED, MARKED IN PLACE rather than lifted out of the list.
-   * Where it sits in the order is half of what the section is showing — a
-   * complaint with three more underneath it is a different thing from the
-   * same complaint with three apologies above it.
-   */
-  const here = Boolean(comment.here);
-  return el(`li${mine ? '.mine' : ''}${here ? '.here' : ''}`, { 'data-comment': comment.refId }, [
-    here ? el('span.comment-flag', 'the one you opened') : null,
-    el('div.comment-head', [
-      el('span.gtile-av.sm', (comment.handle || '?').replace('@', '').slice(0, 2).toUpperCase()),
-      el('strong', comment.handle),
-      when(comment.at),
-      comment.likeCount ? el('span', `${count(comment.likeCount)} likes`) : null,
-      comment.mood && MOOD_TONE[comment.mood] ? badge(comment.mood, MOOD_TONE[comment.mood]) : null,
-      comment.answered
-        ? badge(comment.answeredBy ? `answered by ${comment.answeredBy}` : 'answered', 'good')
-        : null,
-      /* The "yours" badge lives with the other state chips below, and the
-       * row's own tint is what makes it findable at a glance — saying it
-       * here as well printed it twice on the same comment. */
-      /*
-       * THE MENU AT THE TOP RIGHT OF THE THING IT ACTS ON.
-       *
-       * It used to sit at the bottom of the comment, after the reading, the
-       * chips, the reopen line and any replies — a bare "⋯" alone on its own
-       * row, at a different distance from the handle on every comment
-       * depending on how much we had written underneath. A control whose
-       * position is a function of the content above it is a control you hunt
-       * for. Top right is where every card, panel and post in this product
-       * keeps it, and it is level with the handle, which is the one line
-       * every comment has.
-       */
-      menu,
-    ].filter(Boolean)),
-    comment.withheld
-      ? el('p.comment-body', el('span.hint', `Held back — ${comment.withheld}.`))
-      : el('p.comment-body', comment.body),
-    readingBlock(comment, { compactLine: true }),
-    noteStrip(comment),
-    el('div.gtile-state', handledChips(comment, meRefId)),
-    reopenNote(comment),
     /*
-     * WHAT WE SAID BACK, UNDER WHAT WE SAID IT TO.
-     *
-     * This row used to carry "Open the thread →", pointing at
-     * `/app/inbox.html?c=…`. The inbox has held direct messages and story
-     * mentions ONLY since comment threads were taken out of it, so the list
-     * there would not contain the thread while the pane beside it opened it
-     * regardless — a public reply read in the private inbox, which is the one
-     * thing that separation exists to prevent. The door was pointing back
-     * through the wall.
-     *
-     * A reply under a post is published where the comment is, so it is read
-     * where the comment is. Nothing to open, nowhere to go.
-     */
-    /*
-     * AND WHERE WE SAY IT WAS ANSWERED BUT HOLD NOTHING, SAY THAT.
-     *
-     * Three of the five answered comments in this account have no thread
-     * behind them at all — answered in the Instagram app, which is the gap
-     * the "comments left unanswered" caveat on Our posts already warns about.
-     * Showing the "Answered" chip and then nothing underneath reads as a
-     * reply that failed to load.
-     */
-    !comment.replies?.length && comment.answered
-      ? el('p.creply-none', 'Answered, but not from here — so we do not hold what was said.')
-      : null,
-    comment.replies?.length
-      ? el('div.creplies', comment.replies.map((reply) => el('div.creply', [
-          el('div.creply-head', [
-            el('span.creply-mark', 'Replied'),
-            reply.by ? el('span.hint', reply.by) : null,
-            el('span.hint', ['· ', time(reply.at)]),
-          ].filter(Boolean)),
-          reply.body ? el('p.creply-said', `“${reply.body}”`) : null,
-          reply.note ? el('p.trail-note', [
-            el('span.trail-only', 'Internal'), reply.note,
-          ]) : null,
-        ].filter(Boolean))))
-      : null,
-    /*
-     * ONE ACT ON THE ROW, and it is the one somebody does forty times a day.
-     * Everything rarer is in the menu at the top.
-     */
-    onReply || onOpen
-      ? el('div.comment-acts', [
-          onReply
-            ? button(comment.answered ? 'Reply again' : 'Reply', onReply, 'quiet')
-            : null,
-          /* Only on a row that is a tag of ours in its own right. The panel
-           * this appears in is one tag opened; stepping to a sibling is the
-           * move it exists to make possible. */
-          onOpen ? button('Open this one', onOpen, 'quiet') : null,
-        ].filter(Boolean))
-      : null,
-  ].filter(Boolean));
-}
-
-/**
- * THE WHOLE SECTION UNDER ONE OF OUR POSTS, headed and counted.
- *
- * BOTH NUMBERS, because they are rarely the same and the gap is the caveat.
- * Instagram reports 612 on a post where we hold five: the rest arrived before
- * the account was connected, and the one number on the screen nobody can
- * check must not also be the one that is wrong.
- */
-export function ourComments(room, { meRefId = null, onOpen = null, postHref = null } = {}) {
-  if (!room?.ours) return null;
-  const rows = room.comments || [];
-  const counted = room.total && room.total !== room.shown
-    ? `${room.shown} of ${compact(room.total)}`
-    : `${room.shown ?? rows.length}`;
-
-  return el('div.igc.igc-ours', [
-    el('div.igc-head', [
-      el('strong', 'Comments'),
-      el('span.hint', counted),
-    ]),
-    rows.length
-      ? el('ul.comments.comments-inset', rows.map((row) => commentRow(row, {
-          meRefId,
-          onOpen: !row.here && row.mentionRefId && onOpen
-            ? () => onOpen(row.mentionRefId)
-            : null,
-        })))
-      : el('p.igc-note', 'Nothing has come in under this one since you connected the account.'),
-    /*
-     * THE WAY TO THE FULL SCREEN STAYS, and it is no longer a substitute for
-     * the section. Hiding, deleting, assigning a comment that is not this one
-     * and filtering four hundred of them are what Our posts is for; reading
-     * the room you are replying into is what this is for.
+     * THE WAY TO THE FULL SCREEN, under the section rather than instead of
+     * it. Hiding, deleting, assigning a comment that is not this one and
+     * filtering four hundred of them are what Our posts is for; reading the
+     * room you are replying into is what this is for.
      */
     postHref
-      ? el('a.btn-link', { href: postHref }, 'Open the post to moderate or filter →')
+      ? el('a.btn-link', { href: postHref }, 'Open the post to moderate or filter \u2192')
       : null,
   ].filter(Boolean));
 }
