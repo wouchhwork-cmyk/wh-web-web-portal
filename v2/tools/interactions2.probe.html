@@ -61,7 +61,7 @@ say(/unattributed|does not tell us/.test(igc.querySelector('.igc-note')?.textCon
 const tagged=[...igc.querySelectorAll('.igc-row.named')];
 say(tagged.some(r=>/Replied/.test(r.textContent)), 'an answered one says so');
 say(tagged.some(r=>/has it|dealt with \u00b7 |nothing needed \u00b7 |not valid \u00b7 /.test(r.textContent)), 'and says who did it, in the words every chip uses');
-say(tagged.some(r=>/No reply yet/.test(r.textContent) && /Nobody has it/.test(r.textContent)), 'an unanswered one says that too');
+say(tagged.some(r=>/Needs a reply/.test(r.textContent) && /nobody has it/i.test(r.textContent)), 'an unanswered one says that too, in the section\u2019s own words');
 say(tagged.every(r=>r.querySelector('.igc-open')), 'each is openable in its own right');
 say(/of 18/.test(igc.querySelector('.igc-head').textContent), 'header says both numbers', igc.querySelector('.igc-head').textContent);
 

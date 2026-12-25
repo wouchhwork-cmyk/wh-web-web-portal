@@ -2712,6 +2712,12 @@ export const MENTIONS = [
     category: 'abuse', reading: 'Abuse aimed at the sourcing post. Same wording as five other accounts.',
     assignedTo: null, handled: 'open', handledBy: null, handledAt: null,
     reopenedAt: null, reopenedBy: null, reopenReason: null,
+    /* THE SAME EVENT'S OTHER ROW, in the same state. This tag is `cmt-2002`
+     * down the comments edge, and that row is hidden; a mentions screen
+     * still showing it as live would be the two edges disagreeing about
+     * what the public can see. `moderate()` keeps them in step from here
+     * on — the fixtures have to start in step. */
+    hidden: true, hiddenAt: days(2), hiddenBy: 'Jo Mara',
   },
 ];
 
@@ -2856,8 +2862,8 @@ export const POST_COMMENTS = {
     { refId: 'cmt-1005', handle: '@kettle.and.co', at: days(1), likeCount: 5, body: 'do you do this for wholesale orders too?', mood: 'neutral', answered: false, category: 'enquiry', reading: 'Asked whether the packaging comes on wholesale orders too.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'open', handledBy: null, handledAt: null },
   ],
   'pst-0002': [
-    { refId: 'cmt-2001', conversationRefId: 'cnv-0123', handle: '@real_truth_2026', at: days(2), likeCount: 0, body: null, withheld: 'coordinated, same wording as six others', mood: 'unhappy', answered: false, category: 'abuse', reading: 'Copied wording, posted by six accounts within a minute.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'not_valid', handledBy: 'Alex Mehta', handledAt: days(2) },
-    { refId: 'cmt-2002', conversationRefId: 'cnv-0107', handle: '@greenwash_watch_', at: days(2), likeCount: 0, body: null, withheld: 'abusive language', mood: 'unhappy', answered: false, category: 'abuse', reading: 'Abuse aimed at the sourcing report.', assignedTo: null, handled: 'open', handledBy: null, handledAt: null },
+    { refId: 'cmt-2001', conversationRefId: 'cnv-0123', handle: '@real_truth_2026', at: days(2), likeCount: 0, body: null, withheld: 'coordinated, same wording as six others', mood: 'unhappy', answered: false, category: 'abuse', reading: 'Copied wording, posted by six accounts within a minute.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'not_valid', handledBy: 'Alex Mehta', handledAt: days(2), deleted: true, deletedAt: days(2), deletedBy: 'Alex Mehta' },
+    { refId: 'cmt-2002', conversationRefId: 'cnv-0107', handle: '@greenwash_watch_', at: days(2), likeCount: 0, body: null, withheld: 'abusive language', mood: 'unhappy', answered: false, category: 'abuse', reading: 'Abuse aimed at the sourcing report.', assignedTo: null, handled: 'open', handledBy: null, handledAt: null, hidden: true, hiddenAt: days(2), hiddenBy: 'Jo Mara' },
     { refId: 'cmt-2003', handle: '@thebeanjournal', at: days(2), likeCount: 44, body: 'appreciate that you published the whole thing rather than a summary', mood: 'happy', answered: true, answeredBy: 'Alex Mehta', category: 'praise', reading: 'Credited us for publishing the report in full rather than a summary.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'done', handledBy: 'Alex Mehta', handledAt: days(2) },
   ],
   'pst-0003': [

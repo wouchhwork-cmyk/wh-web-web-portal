@@ -375,6 +375,26 @@ function authenticated(account, enterpriseRefId) {
 }
 
 /* Mutable copies, so writes in one screen are visible in the next. */
+/*
+ * THE MODERATION SHAPE, DECLARED ON EVERY ROW THAT CAN CARRY IT.
+ *
+ * Hiding and deleting are written by an action and by nothing else, so for a
+ * long time no fixture carried either field and the screens read them off
+ * rows that had never heard of them. That works — `undefined` is falsy — and
+ * it is still wrong: a field the UI BRANCHES ON must not be sometimes-absent,
+ * because absent and false stop being distinguishable and a typo in the name
+ * reads exactly like "nobody has hidden this one".
+ *
+ * So the shape is stated once, here, and the fixtures override it where
+ * something actually happened. The spread order matters: a fixture's own
+ * value wins.
+ */
+const moderatable = (row) => ({
+  hidden: false, hiddenAt: null, hiddenBy: null,
+  deleted: false, deletedAt: null, deletedBy: null,
+  ...row,
+});
+
 const state = {
   conversations: clone(F.CONVERSATIONS),
   employees: clone(F.EMPLOYEES),
@@ -400,8 +420,10 @@ const state = {
   audit: clone(F.AUDIT),
   moderationLog: clone(F.MODERATION_LOG),
   storyMentions: clone(F.STORY_MENTIONS),
-  mentions: clone(F.MENTIONS),
-  postComments: clone(F.POST_COMMENTS),
+  mentions: clone(F.MENTIONS).map(moderatable),
+  postComments: Object.fromEntries(
+    Object.entries(clone(F.POST_COMMENTS)).map(([k, v]) => [k, v.map(moderatable)]),
+  ),
   /*
    * WHAT COLLEAGUES HAVE SAID ABOUT A PERSON, keyed by handle.
    *
@@ -630,7 +652,14 @@ export const OUTCOME_LABEL = {
   not_valid: 'Not valid',
 };
 
-const isClosedInteraction = (row) => CLOSED_STATES.includes(row.handled);
+/*
+ * AND A DELETED COMMENT IS NOT OPEN WORK. It is gone from Instagram, nobody
+ * can read it and nobody is waiting on a reply to it — leaving it in the
+ * open count would put a row nobody can act on at the top of somebody's
+ * lane every morning. The row itself stays: we hold what was said, and who
+ * deleted it, which is the half Instagram does not keep.
+ */
+const isClosedInteraction = (row) => CLOSED_STATES.includes(row.handled) || Boolean(row.deleted);
 
 /** Open means not closed. A reopened thing is open again — that is the word. */
 const isOpenInteraction = (row) => !isClosedInteraction(row);
@@ -852,6 +881,9 @@ const AUDIT_WORDS = {
   replied: 'Replied to a mention',
   closed: 'Closed a mention',
   reopened: 'Reopened a mention',
+  hidden: 'Hid a comment',
+  shown: 'Unhid a comment',
+  deleted: 'Deleted a comment',
 };
 
 /**
@@ -1329,6 +1361,72 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
     .filter((c) => typeof c.text === 'string' && c.text.trim())
     .map((c) => ({ ...c, body: c.text, anonymous: true, mine: false }));
 
+  /*
+   * AND WHAT WE PUBLISHED UNDER THIS POST, DRAWN AS WHAT IT IS.
+   *
+   * Replying to a tag on somebody else's post does not send a message and
+   * does not open a thread. It publishes A COMMENT — either a new one at the
+   * top level, addressed to everybody reading the post, or one sitting under
+   * the comment that tagged us. Two different places in the same section,
+   * and until now neither of them was drawn there.
+   *
+   * What was drawn instead came from reading `lastReply` off the row that
+   * sent it and indenting it under that row, whatever had actually been
+   * chosen. So a top-level comment — a public statement under a post with
+   * 2.1M readers — appeared as a private-looking indent under somebody
+   * else's words, and a tag in a CAPTION, which has no row in this section
+   * at all, had its reply appear nowhere.
+   *
+   * These two lists put each reply where it really is. The target chosen in
+   * the composer is the only thing that decides, because it is the only
+   * thing that decided on Instagram.
+   */
+  const published = state.mentions
+    .filter((m) => m.mediaRefId === mention.mediaRefId)
+    .filter((m) => m.lastReply?.body && m.lastReply.target !== 'dm')
+    .map((m) => ({ ...m.lastReply, from: m.refId }));
+
+  /* Under the comment it answers, wherever it was sent from. A caption tag
+   * and a comment tag on the same post can both reply under the same
+   * comment, and the thread is the thread. */
+  const nestedUnder = (commentRefId) => published
+    .filter((r) => r.target === 'mention_comment_reply' && r.commentRefId === commentRefId)
+    .map((r) => ({
+      refId: `${r.from}-reply`,
+      at: r.at,
+      by: r.by ?? null,
+      body: r.body,
+      note: r.note ?? null,
+      as: ourHandle(),
+    }))
+    .sort((a, b) => new Date(a.at) - new Date(b.at));
+
+  /*
+   * AND IN THE STREAM, LEVEL WITH EVERYBODY ELSE'S. A comment of ours under
+   * their post is a comment: same width, same place in the order, our own
+   * handle on it. The person who wrote it is named in the grey line, because
+   * the account published it and a colleague composed it, and that second
+   * half is the half Instagram does not keep.
+   *
+   * No like count. We have one for the comments the platform handed us and
+   * none for one we just sent, and a confident `0` is a claim rather than a
+   * gap.
+   */
+  const said = published
+    .filter((r) => r.target === 'mention_media_comment')
+    .map((r) => ({
+      refId: `${r.from}-comment`,
+      body: r.body,
+      at: r.at,
+      handle: ourHandle(),
+      displayName: F.ME.enterprise.enterprise?.name ?? null,
+      anonymous: false,
+      us: true,
+      by: r.by ?? null,
+      note: r.note ?? null,
+      likeCount: null,
+    }));
+
   const ours = state.mentions
     /*
      * COMMENTS ONLY. A caption mention is the POST, not a comment under it —
@@ -1381,16 +1479,14 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
        * that CAN show what we said and the one that cannot look like two
        * different designs again.
        */
-      replies: m.lastReply?.body
-        ? [{
-            refId: `${m.refId}-reply`,
-            at: m.lastReply.at,
-            by: m.lastReply.by ?? null,
-            body: m.lastReply.body,
-            note: m.lastReply.note ?? null,
-            as: ourHandle(),
-          }]
-        : [],
+      replies: nestedUnder(m.refId),
+      /*
+       * WHERE OUR REPLY WENT, when it did not go under this comment. A
+       * top-level comment is in the stream below rather than indented here,
+       * so this row must not also print "answered, but we hold nothing" —
+       * we hold it, a few rows down, which is where it is.
+       */
+      repliedAtTopLevel: m.lastReply?.target === 'mention_media_comment',
     }));
 
   /*
@@ -1401,7 +1497,7 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
    * asked. It is also the order the app itself uses, and this list is meant to
    * be recognised rather than learned.
    */
-  const comments = [...anonymous, ...ours]
+  const comments = [...anonymous, ...ours, ...said]
     .sort((a, b) => new Date(a.at) - new Date(b.at));
 
   return {
@@ -2608,6 +2704,92 @@ export const source = {
         twin.lastReply = { ...row.lastReply };
       }
       return clone({ row, target: chosen });
+    },
+
+    /**
+     * HIDE AND DELETE — the two verbs Instagram gives us, and only where it
+     * gives them.
+     *
+     * An account can moderate the comments on ITS OWN media and nothing
+     * else. That is the platform's rule, not ours, and it is the whole
+     * reason this is refused on a tag under somebody else's post: there is
+     * no endpoint, and a fixture that accepted the verb anyway would hide
+     * the one case the screen has to handle.
+     *
+     * HIDE IS REVERSIBLE AND SAYS SO. The comment stays readable to us — we
+     * hold it — and Instagram shows it to nobody but its author, who is not
+     * told. `show` is the undo, which is why it is accepted here and is not
+     * one of the two advertised actions.
+     *
+     * DELETE IS NOT REVERSIBLE, and what is kept afterwards matters. The
+     * comment goes from Instagram; the row does not go from here. Who
+     * deleted it, when, why, and what it said are exactly what somebody will
+     * need in three months when the account that wrote it complains, and
+     * they are the half the platform does not keep for us. A deleted
+     * comment that simply vanished would also move every count on the post
+     * with nothing on screen to explain it.
+     */
+    async moderate(refId, action, { note = null } = {}) {
+      await wait();
+      if (!['hide', 'show', 'delete'].includes(action)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a moderation action.', 422);
+      }
+      const { row } = findInteraction(refId);
+      if (!row) throw notFound('INTERACTION');
+
+      /*
+       * OURS TO MODERATE? A `cmt-` row is a comment on our own post by
+       * construction — it is in that post's list. A `mnt-` row is a tag,
+       * and only the ones on our own media can be touched.
+       */
+      const onOurPost = String(row.refId).startsWith('cmt-') || Boolean(row.ours);
+      if (!onOurPost) {
+        throw new FixtureError(
+          'NOT_OUR_MEDIA',
+          'Instagram only lets an account moderate comments on its own posts, and this '
+          + 'one is not yours.',
+          409,
+        );
+      }
+      if (row.deleted) {
+        throw new FixtureError('ALREADY_DELETED', 'That comment has already been deleted.', 409);
+      }
+
+      const why = cleanNote(note);
+      const now = new Date().toISOString();
+      const by = F.ME.enterprise.person.name;
+
+      if (action === 'delete') {
+        row.deleted = true;
+        row.deletedAt = now;
+        row.deletedBy = by;
+        /* Hidden and deleted at once is a state nobody can read. Deleting
+         * supersedes it, so the row does not claim both. */
+        row.hidden = false;
+        remember(row, { what: 'deleted', reason: why });
+      } else {
+        row.hidden = action === 'hide';
+        row.hiddenAt = row.hidden ? now : null;
+        row.hiddenBy = row.hidden ? by : null;
+        remember(row, { what: row.hidden ? 'hidden' : 'shown', reason: why });
+      }
+
+      /*
+       * AND THE SAME EVENT'S OTHER ROW. A tag under our own post is a
+       * mention row and a comment row; hiding it from one screen and leaving
+       * the other showing it as live is the same disagreement replying
+       * already had to fix.
+       */
+      const twin = twinOf(row);
+      if (twin) {
+        twin.deleted = row.deleted ?? false;
+        twin.deletedAt = row.deletedAt ?? null;
+        twin.deletedBy = row.deletedBy ?? null;
+        twin.hidden = row.hidden ?? false;
+        twin.hiddenAt = row.hiddenAt ?? null;
+        twin.hiddenBy = row.hiddenBy ?? null;
+      }
+      return clone(row);
     },
 
     /** Everything that has happened to one item, oldest first. */

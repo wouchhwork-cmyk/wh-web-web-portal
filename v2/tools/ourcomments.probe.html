@@ -164,6 +164,207 @@ say(!D().querySelector('.igc-ours .igc-menu'),'the panel offers no per-row menu 
 say(!D().querySelector('.igc-ours .igc-open'),'and no second reply button');
 
 /* ════════════════════════════════════════════════════════════════════════
+   THE STATE OF A COMMENT IS FINDABLE, not merely present.
+
+   The first version of the meta line set the state in the same 11px grey as
+   the time and the likes and strung all five through the same middots.
+   Everything was there and nothing was findable: picking the rows still
+   needing a reply out of a column of forty meant reading forty lines. These
+   claims are about position, shape and contrast, which is the whole of it —
+   "the word is in the DOM" was already true when the complaint was made.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/posts.html?p=pst-0003','.postback .igc-list li');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postback .igc-list li .igc-meta')) break;}
+let prows=[...D().querySelectorAll('.postback .igc-list li')];
+say(prows.length>2,'the post screen draws its comments', prows.length+' rows');
+
+const named=prows.filter(r=>r.classList.contains('named'));
+say(named.length>0 && named.every(r=>r.querySelector('.igc-state')),
+  'every named comment carries a state');
+const st=named[0].querySelector('.igc-state');
+say(st.parentElement.firstElementChild===st,'and it is the first thing in the grey line');
+/* SAME LEFT EDGE DOWN THE COLUMN. Constant position is what makes a column
+   scannable; a state that floats to wherever the sentence ended is not. */
+const lefts=named.map(r=>Math.round(R(r.querySelector('.igc-state')).left - R(r.querySelector('.igc-main')).left));
+say(new Set(lefts).size===1,'at the same offset in every row', lefts.join(','));
+const meta0=named[0].querySelector('.igc-meta');
+say(getComputedStyle(st).color!==getComputedStyle(meta0).color,
+  'and it is not the same grey as the rest of the line',
+  getComputedStyle(st).color+' vs '+getComputedStyle(meta0).color);
+say(getComputedStyle(st).backgroundColor!==getComputedStyle(meta0).backgroundColor,
+  'it has a shape of its own, so it is not colour alone');
+say(parseInt(getComputedStyle(st).fontWeight,10)>=600,'and it is set heavier than the facts beside it',
+  getComputedStyle(st).fontWeight);
+const words=[...new Set(named.map(r=>txt(r.querySelector('.igc-state'))))];
+say(words.length>1,'different comments say different things', words.join(' | '));
+say(words.every(w=>/Needs a reply|Replied|Closed|Reopened|Hidden|Deleted/.test(w)),
+  'and every one of them is a word, not a colour', words.join(' | '));
+/* The owner must not be said twice. "Dealt with · Jo Mara · Jo Mara has it"
+   reads as something still sitting on her. */
+const dup=named.map(r=>txt(r.querySelector('.igc-meta'))).find(t=>{
+  const m=t.match(/dealt with \u00b7 ([A-Z][a-z]+ [A-Z][a-z]+)/); return m && t.includes(m[1]+' has it');});
+say(!dup,'the person who closed it is not also listed as holding it', dup||'');
+
+/* ════════════════════════════════════════════════════════════════════════
+   HIDE AND DELETE EXIST, AND ONLY WHERE INSTAGRAM GIVES THEM.
+   ════════════════════════════════════════════════════════════════════════ */
+const target=prows.find(r=>r.classList.contains('named') && !r.classList.contains('hushed') && !r.classList.contains('gone'));
+const openMenu=(li)=>{const t=li.querySelector('.igc-menu .menu-open'); t.click(); return [...li.querySelectorAll('.igc-menu .menu-item')];};
+let items=openMenu(target);
+say(items.some(b=>/^Hide it/.test(txt(b))),'the menu on our own post offers Hide', items.map(txt).join(' | ').slice(0,120));
+say(items.some(b=>/^Delete it/.test(txt(b))),'and Delete');
+say(!!target.querySelector('.igc-menu .menu-rule'),'under a rule, apart from the acts that only change our own record');
+const del=items.find(b=>/^Delete it/.test(txt(b)));
+say(!!del && /danger/.test(del.className),'and Delete is marked as the one that does not come back', del?del.className:'');
+
+/* HIDE IT, FOR REAL, and read the row back. */
+const hid=items.find(b=>/^Hide it/.test(txt(b)));
+const hidRef=target.getAttribute('data-comment');
+hid.click();
+await sleep(400);
+let dlg2=D().querySelector('dialog[open], .dialog');
+say(!!dlg2,'hiding asks first');
+const nb2=dlg2&&dlg2.querySelector('.notebox, textarea');
+if(nb2){nb2.value='Repeat of the same complaint.'; nb2.dispatchEvent(new f.contentWindow.Event('input',{bubbles:true}));}
+const yes=dlg2?[...dlg2.querySelectorAll('button')].find(b=>/^Hide it$/.test(txt(b))):null;
+say(!!yes,'and the confirm says what it does', yes?txt(yes):'');
+yes.click();
+for(let i=0;i<70;i++){await sleep(150); if(D().querySelector(`[data-comment="${hidRef}"].hushed`)) break;}
+const hushed=D().querySelector(`[data-comment="${hidRef}"]`);
+say(!!hushed && hushed.classList.contains('hushed'),'the row comes back marked hidden');
+say(!!hushed && /Hidden/.test(txt(hushed.querySelector('.igc-state'))),'and says so in a word',
+  txt(hushed&&hushed.querySelector('.igc-state')));
+say(!!hushed && /hidden by/i.test(txt(hushed.querySelector('.igc-meta'))),'with who did it',
+  txt(hushed&&hushed.querySelector('.igc-meta')).slice(0,70));
+say(!!hushed && vis(hushed),'and it is still on screen, not removed from the list');
+const undo=openMenu(hushed);
+say(undo.some(b=>/^Unhide it$/.test(txt(b))),'the menu now offers to put it back', undo.map(txt).join(' | ').slice(0,110));
+D().body.click();
+
+/* DELETE A DIFFERENT ONE. */
+prows=[...D().querySelectorAll('.postback .igc-list li')];
+const victim=prows.find(r=>r.classList.contains('named') && r.getAttribute('data-comment')!==hidRef
+  && !r.classList.contains('gone'));
+const vref=victim.getAttribute('data-comment');
+const dItems=openMenu(victim);
+dItems.find(b=>/^Delete it/.test(txt(b))).click();
+await sleep(400);
+let dlg3=D().querySelector('dialog[open], .dialog');
+const nb3=dlg3&&dlg3.querySelector('.notebox, textarea');
+if(nb3){nb3.value='Abusive, reported.'; nb3.dispatchEvent(new f.contentWindow.Event('input',{bubbles:true}));}
+say(!!dlg3 && /does not come back/i.test(txt(dlg3)),'deleting says it is final before it happens');
+say(!!dlg3 && /keep what it said/i.test(txt(dlg3)),'and that the record is kept here');
+const yes3=dlg3?[...dlg3.querySelectorAll('button')].find(b=>/^Delete it$/.test(txt(b))):null;
+yes3.click();
+for(let i=0;i<70;i++){await sleep(150); if(D().querySelector(`[data-comment="${vref}"].gone`)) break;}
+const gone=D().querySelector(`[data-comment="${vref}"]`);
+say(!!gone,'the deleted comment is still on the screen');
+say(!!gone && gone.classList.contains('gone'),'marked as gone');
+say(!!gone && /Deleted/.test(txt(gone.querySelector('.igc-state'))),'the state reads Deleted',
+  txt(gone&&gone.querySelector('.igc-state')));
+const mark=gone&&gone.querySelector('.igc-gone');
+say(!!mark && /Deleted from Instagram/.test(txt(mark)),'with who removed it and when', txt(mark));
+say(/Alex Mehta/.test(txt(mark)),'named, because the platform does not keep that for us');
+say(getComputedStyle(gone.querySelector('.igc-text')).textDecorationLine.includes('line-through'),
+  'and the words are struck through, not merely greyed');
+say(![...gone.querySelectorAll('.igc-open')].some(b=>/Reply/.test(b.textContent)),
+  'no reply button on something nobody can read');
+const after3=openMenu(gone);
+say(!after3.some(b=>/^Delete it/.test(txt(b))),'and the menu does not offer to delete it twice',
+  after3.map(txt).join(' | ').slice(0,110));
+D().body.click();
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND NOT ON SOMEBODY ELSE'S POST, where there is no endpoint at all.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/mentions.html?i=mnt-0001','.postwrap');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postright .menu')) break;}
+const theirMenu=[...D().querySelectorAll('.postright .menu-item')].map(txt);
+say(theirMenu.length>0,'the panel on their post has a menu', theirMenu.join(' | ').slice(0,100));
+say(!theirMenu.some(t=>/^Hide it|^Delete it/.test(t)),
+  'and it offers neither hide nor delete', theirMenu.join(' | ').slice(0,110));
+
+await go('/app/mentions.html?i=mnt-0004','.postwrap');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postright .menu')) break;}
+const ourMenu=[...D().querySelectorAll('.postright .menu-item')].map(txt);
+say(ourMenu.some(t=>/^Hide it/.test(t)) && ourMenu.some(t=>/^Delete it/.test(t)),
+  'on our own post the same panel offers both', ourMenu.join(' | ').slice(0,110));
+
+/* ════════════════════════════════════════════════════════════════════════
+   A REPLY TO A TAG ON SOMEBODY ELSE'S POST IS A COMMENT, AND IS DRAWN AS ONE.
+
+   Tagged in a caption, we have two places to answer: a new comment at the
+   top level, read by everybody, or one under the comment that tagged us.
+   Both are comments. Neither used to appear in the section at all — the
+   caption tag has no row of its own there, so the reply went to the trail
+   and nowhere else, and the screen that had just published a public comment
+   showed no sign of it.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/mentions.html?i=mnt-0003','.postwrap');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postleft .igc-list li')) break;}
+say(/tagged in the caption/i.test(txt(D().querySelector('.postwrap'))),'mnt-0003 is a tag in a caption',
+  txt(D().querySelector('.postwrap')).slice(0,46));
+const was=D().querySelectorAll('.postleft .igc-list li').length;
+say(was>0,'their post draws the comments the platform kept', was+' rows');
+say(!D().querySelector('.postleft .igc-row.us'),'and none of them is ours yet');
+
+const box3=D().querySelector('.postright .composer-input');
+say(!!box3,'there is somewhere to write');
+box3.value='Thank you! Lovely to be in that list.';
+box3.dispatchEvent(new f.contentWindow.Event('input',{bubbles:true}));
+/*
+   WHERE IT WILL GO, SAID BEFORE IT GOES. Nobody is tagged in a comment under
+   this post, so a reply has exactly one destination: a new public comment
+   under a post with 2.1M readers. One option is not a question — but silence
+   is worse, and somebody who thinks they are answering one person is about
+   to make a public statement.
+*/
+const picks3=[...D().querySelectorAll('.postright .targetpick')];
+const only3=D().querySelector('.postright .targets-one');
+say(picks3.length>1 || !!only3,'the reply says who will read it');
+if(picks3.length>1){
+  const pick=picks3.find(b=>/Everybody reading the post/.test(txt(b)));
+  say(!!pick,'and offers the public one', picks3.map(txt).join(' | ').slice(0,90));
+  if(pick) pick.click();
+} else {
+  say(/Everybody reading the post/.test(txt(only3)),
+    'and with one destination it states it rather than asking', txt(only3).slice(0,80));
+  say(/public/i.test(txt(only3)) && /top level/i.test(txt(only3)),
+    'naming it as a new comment in public under their post', txt(only3).slice(0,110));
+}
+await sleep(150);
+const send3=[...D().querySelectorAll('.postright .composer button')].find(b=>/send/i.test(b.textContent));
+send3.click();
+await sleep(400);
+let dlg4=D().querySelector('dialog[open], .dialog');
+const nb4=dlg4&&dlg4.querySelector('.notebox, textarea');
+if(nb4){nb4.value='Worth a repost later.'; nb4.dispatchEvent(new f.contentWindow.Event('input',{bubbles:true}));}
+const ok4=dlg4?[...dlg4.querySelectorAll('button')].find(b=>/send|publish|post/i.test(b.textContent)):null;
+if(ok4) ok4.click();
+for(let i=0;i<80;i++){await sleep(150); if(D().querySelector('.postleft .igc-row.us')) break;}
+
+const usRow=D().querySelector('.postleft .igc-row.us');
+say(!!usRow,'what we published appears in the comment section');
+say(!!usRow && /Thank you! Lovely/.test(txt(usRow)),'and it is the words that were just sent',
+  txt(usRow).slice(0,60));
+say(!!usRow && usRow.tagName==='LI','drawn as a comment in the list, not as a receipt beside it');
+say(!!usRow && !usRow.closest('.igc-replies'),'at the top level, because that is where it was sent');
+say(!!usRow && /brewandbloom/.test(txt(usRow.querySelector('.igc-who'))),'under our own handle',
+  txt(usRow&&usRow.querySelector('.igc-who')));
+say(!!usRow && usRow.querySelector('.igc-who').tagName!=='A',
+  'which is not a link to a history page about ourselves');
+say(!!usRow && /Alex Mehta/.test(txt(usRow.querySelector('.igc-meta'))),'with the colleague who wrote it named',
+  txt(usRow&&usRow.querySelector('.igc-meta')).slice(0,60));
+say(!!usRow && /you, under their post/i.test(txt(usRow.querySelector('.igc-us'))),
+  'and said to be ours in a word, not only in colour');
+say(!!usRow && /Internal/.test(txt(usRow)),'the note that was never published stays beside it, marked');
+say(!usRow.querySelector('.igc-state'),'no state chip on our own comment \u2014 it is not work waiting on anybody');
+const widths=[...D().querySelectorAll('.postleft .igc-list > li')].map(l=>Math.round(R(l).width));
+say(Math.max(...widths)-Math.min(...widths)<=2,'full width, level with everybody else\u2019s', widths.join(','));
+const order=[...D().querySelectorAll('.postleft .igc-list > li')];
+say(order.indexOf(usRow)===order.length-1,'and last, because it is the newest thing under the post');
+
+/* ════════════════════════════════════════════════════════════════════════
    SOMEBODY ELSE'S POST IS UNCHANGED — it still gets the stripped section.
    ════════════════════════════════════════════════════════════════════════ */
 await go('/app/mentions.html?i=mnt-0001','.postwrap');

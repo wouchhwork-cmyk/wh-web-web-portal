@@ -612,6 +612,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border-radius: 5px; cursor: pointer; }
 .menu-item:hover { background: var(--bg); }
 .menu-item.danger { color: var(--bad); }
+/* Above it, things that change what our own staff see; below it, the two
+   that change what the public sees. Eight items in one undifferentiated run
+   made those read as equivalent. */
+.menu-rule { height: 1px; margin: 4px 0; background: var(--line); }
 
 /* The trail. One column of what happened, oldest first. */
 .trail { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; }
@@ -759,6 +763,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
    decision. See gallery.js. */
 .targets { margin-bottom: 10px; }
 .targets:empty { display: none; }
+/* Where it goes, when there is only one answer and therefore nothing to
+   ask. Quiet — it is a statement, not a control — but present, because a
+   reply that will be read by everybody under somebody else's post is not
+   something to discover afterwards. */
+.targets.one { padding: 2px 0 0; }
+.targets-one { margin: 0; font-size: 11px; line-height: 1.5; color: var(--ink-faint); }
+.targets-one strong { display: block; font-size: 11.5px; color: var(--ink-soft); }
 .targets-ask { margin: 0 0 6px; font-size: 11px; letter-spacing: .04em;
   text-transform: uppercase; color: var(--ink-faint); }
 .targets-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -2533,7 +2544,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
    without being removed from it, because their place in the order is part of
    what is being shown. On OUR OWN post every row is named, so the same mark
    would be the whole section shouting — which is why this is scoped. */
-.igc:not(.igc-ours) .igc-row.named { background: var(--surface);
+.igc:not(.igc-ours) .igc-row.named:not(.us) { background: var(--surface);
   border-left: 2px solid var(--accent); padding-left: 10px;
   border-radius: 0 6px 6px 0; }
 /* The one that was opened. A bar as well as a tint, because the tint alone
@@ -2556,9 +2567,34 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .igc-text { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .igc-who { font-weight: 600; margin-right: 2px; }
 .igc-anon { color: var(--ink-faint); font-style: italic; margin-right: 2px; }
-.igc-meta { margin-top: 3px; font-size: 11px; color: var(--ink-faint); }
-.igc-done { color: var(--good); }
-.igc-todo { color: var(--warn); }
+.igc-meta { margin-top: 3px; font-size: 11px; color: var(--ink-faint);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   THE STATE, AS THE ONE THING YOU CAN FIND.
+
+   Moving the chips into the meta line was right — a comment section does not
+   wear a row of pills — but the first attempt set the state in the same 11px
+   grey as the time and the likes and strung all five through the same
+   middots. Everything was there and nothing was findable: picking the ones
+   still needing a reply out of a column of forty meant READING forty lines.
+
+   So it is one quiet chip, always first, always the same shape, and the only
+   coloured thing in the line. Constant position is what makes a column
+   scannable; the word settles it; the colour is the third, redundant signal.
+
+   AMBER IS SHARED by "Needs a reply", "Hidden" and "Reopened" on purpose.
+   They are three different words for the same instruction — somebody should
+   look at this — and splitting them across two hues would say they are
+   different kinds of thing.
+   ───────────────────────────────────────────────────────────────────────── */
+.igc-state { flex: 0 0 auto; margin-right: 5px; padding: 1px 7px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 600; letter-spacing: .01em;
+  background: var(--bg); color: var(--ink-soft); }
+.igc-state.is-todo, .igc-state.is-warn { background: var(--warn-soft); color: var(--warn); }
+.igc-state.is-good { background: var(--good-soft); color: var(--good); }
+.igc-state.is-gone { background: var(--bad-soft); color: var(--bad); }
+.igc-state.is-done { background: var(--bg); color: var(--ink-soft); }
 .igc-open { padding: 0; border: 0; background: none; font: inherit; font-size: 11px;
   color: var(--accent); cursor: pointer; text-decoration: underline; }
 .igc-read { margin: 4px 0 0; font-size: 11px; line-height: 1.45; color: var(--ink-soft); }
@@ -2592,6 +2628,53 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 
 /* Where the app puts the heart: top right of the row, level with the handle. */
 .igc-menu { flex: 0 0 auto; margin-left: 2px; }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   HIDDEN, AND DELETED.
+
+   Both rows stay in the list. A hidden comment is still ours to read and can
+   be put back; a deleted one is gone from Instagram and kept here, because
+   who removed it, when and why is the half the platform does not keep and
+   the half somebody wants three months later.
+
+   Neither is allowed to look like an ordinary row, and neither is allowed to
+   disappear — a row that simply vanished would move every count on the post
+   with nothing on screen to explain it.
+   ───────────────────────────────────────────────────────────────────────── */
+.igc-row.hushed { border-left: 2px dashed var(--warn); padding-left: 10px;
+  border-radius: 0 6px 6px 0; }
+.igc-row.hushed .igc-text { color: var(--ink-soft); }
+.igc-row.gone { border-left: 2px solid var(--bad); padding-left: 10px;
+  border-radius: 0 6px 6px 0; }
+/* Struck through, because that is what "these words are no longer under the
+   post" looks like without a sentence. The grey alone reads as quiet. */
+.igc-row.gone .igc-text { color: var(--ink-faint); text-decoration: line-through;
+  text-decoration-color: var(--ink-faint); }
+/* NOT THE WITHHELD NOTICE. "Held back — coordinated, same wording as six
+   others" is our own sentence about the comment, not the comment; striking
+   it through says we deleted our own explanation. */
+.igc-row.gone .igc-text .hint { text-decoration: none; }
+.igc-row.gone .igc-who { color: var(--ink-faint); text-decoration: none; }
+.igc-gone { display: block; margin-bottom: 3px; font-size: 10px;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--bad); }
+
+/* ─────────────────────────────────────────────────────────────────────────
+   OUR OWN COMMENT, IN THE STREAM.
+
+   Replying to a tag on somebody else's post publishes a comment under that
+   post — either at the top level or under the comment that tagged us. It is
+   a comment, so it is drawn as one, at full width and in its place in the
+   order, rather than as a receipt or as an indent under a row it is not
+   actually under.
+
+   It is still ours, and on a staff screen that has to be findable. The word
+   does that; the bar is the redundant signal beside it.
+   ───────────────────────────────────────────────────────────────────────── */
+.igc-row.us { border-left: 2px solid var(--good); padding-left: 10px;
+  border-radius: 0 6px 6px 0; }
+.igc-us { display: block; margin-bottom: 3px; font-size: 10px;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--good); }
+.igc-row.us .trail-note { margin-top: 4px; }
 
 /* A comment that is on whoever is reading. The tint is the same wash the
    grids use for the same claim; it is NOT enough on its own for the one you

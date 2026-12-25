@@ -857,35 +857,69 @@ export function conversationWord(conversation) {
     : 'Direct message';
 }
 
-/** The state of a comment, as words in the meta line rather than as chips. */
-function commentState(comment) {
-  const parts = [];
+/**
+ * THE STATE OF A COMMENT, AS ONE THING YOU CAN FIND.
+ *
+ * Moving the chips into the meta line was right — a comment section does not
+ * wear a row of pills — but the first version set the state in the same 11px
+ * grey as the time and the likes and strung all five through the same
+ * middots. Everything was there and nothing was findable: scanning a column
+ * of forty for the ones still needing a reply meant READING forty lines.
+ *
+ * So the state leads the line and is the only coloured thing in it. The word
+ * settles it, the position makes it scannable, and the colour is the third,
+ * redundant signal. The app's own facts — time, likes — follow in grey
+ * where they always were.
+ */
+function commentStatus(comment) {
   /* Only where there IS a state. An anonymous comment has no owner and no
    * ending, and drawing an empty state against it would imply there is work
    * there that nobody has picked up. */
-  if (comment.anonymous) return parts;
+  if (comment.anonymous) return null;
+  /* NOR ON OURS. A comment we published is not work waiting on anybody, and
+   * "Needs a reply" against our own words is the product reading its own
+   * output back as somebody else's problem. */
+  if (comment.us) return null;
+
+  /*
+   * GONE, AND THAT OUTRANKS EVERYTHING ELSE ON THE ROW. "Needs a reply" on a
+   * comment nobody can read any more is work nobody can do.
+   */
+  if (comment.deleted) {
+    return { tone: 'gone', word: 'Deleted', after: [] };
+  }
+
   const closed = CLOSED.includes(comment.handled);
   const answered = comment.replied ?? comment.answered;
-  parts.push(answered
-    ? el('span.igc-done', comment.answeredBy ? `Replied by ${comment.answeredBy}` : 'Replied')
-    : el('span.igc-todo', 'No reply yet'));
+  const after = [];
+  if (comment.hidden) after.push(comment.hiddenBy ? `hidden by ${comment.hiddenBy}` : 'hidden');
   if (closed) {
     const how = { done: 'dealt with', no_action: 'nothing needed', not_valid: 'not valid' }[comment.handled];
-    parts.push(el('span', comment.handledBy ? `${how} \u00b7 ${comment.handledBy}` : how));
-  } else if (comment.handled === 'reopened') {
-    parts.push(el('span.igc-todo', 'reopened'));
+    after.push(comment.handledBy ? `${how} \u00b7 ${comment.handledBy}` : how);
   }
   /*
-   * THE OWNER IS NOT REPEATED WHEN THEY ARE ALSO THE CLOSER. "Dealt with ·
-   * Jo Mara · Jo Mara has it" is the same fact twice, and the second copy
+   * THE OWNER IS NOT REPEATED WHEN THEY ARE ALSO THE CLOSER. "Dealt with \u00b7
+   * Jo Mara \u00b7 Jo Mara has it" is the same fact twice, and the second copy
    * makes it look as though something is still on her.
    */
-  const ownerSaidAlready = closed && comment.assignedTo?.name === comment.handledBy;
-  if (!ownerSaidAlready) {
-    if (comment.assignedTo) parts.push(el('span', `${comment.assignedTo.name} has it`));
-    else if (!closed) parts.push(el('span.igc-todo', 'Nobody has it'));
+  if (!(closed && comment.assignedTo?.name === comment.handledBy)) {
+    if (comment.assignedTo) after.push(`${comment.assignedTo.name} has it`);
+    else if (!closed) after.push('nobody has it');
   }
-  return parts;
+
+  /* The leading word is the one decision this row still needs from a person:
+   * has it been answered, and is it still open. */
+  if (comment.hidden && !answered) return { tone: 'warn', word: 'Hidden', after };
+  if (answered) {
+    return {
+      tone: 'good',
+      word: comment.answeredBy ? `Replied by ${comment.answeredBy}` : 'Replied',
+      after,
+    };
+  }
+  if (comment.handled === 'reopened') return { tone: 'warn', word: 'Reopened', after };
+  if (closed) return { tone: 'done', word: 'Closed', after };
+  return { tone: 'todo', word: 'Needs a reply', after };
 }
 
 /** One line for what we made of it: the category, then the sentence. */
@@ -970,16 +1004,26 @@ export function commentRow(comment, {
   const here = Boolean(comment.here);
   const initials = named ? (comment.handle || '?').replace('@', '').slice(0, 2).toUpperCase() : '';
 
+  const status = commentStatus(comment);
   const meta = [
     when(comment.at),
+    /* THE PERSON BEHIND THE ACCOUNT. The business published it; a colleague
+     * composed it, and that second half is what Instagram does not keep and
+     * what anybody reading this back in three months will want. */
+    comment.us && comment.by ? el('span', comment.by) : null,
     comment.likeCount
       ? el('span', `${compact(comment.likeCount)} ${comment.likeCount === 1 ? 'like' : 'likes'}`)
       : null,
-    ...commentState(comment),
+    ...(status?.after || []).map((part) => el('span', part)),
   ].filter(Boolean);
 
   const acts = [];
-  if (onReply) {
+  /*
+   * NO REPLY BUTTON ON SOMETHING THAT IS GONE. A reply to a deleted comment
+   * is published under a parent nobody can see, and offering the button is
+   * offering work that cannot land.
+   */
+  if (onReply && !comment.deleted) {
     const node = el('button.igc-open', { type: 'button' },
       (comment.replied ?? comment.answered) ? 'Reply again' : 'Reply');
     node.onclick = onReply;
@@ -992,7 +1036,9 @@ export function commentRow(comment, {
   }
 
   return el(
-    `li.igc-row${named ? '.named' : '.anon'}${mine ? '.mine' : ''}${here ? '.here' : ''}`,
+    `li.igc-row${named ? '.named' : '.anon'}${mine ? '.mine' : ''}${here ? '.here' : ''}`
+      + `${comment.deleted ? '.gone' : ''}${comment.hidden ? '.hushed' : ''}`
+      + `${comment.us ? '.us' : ''}`,
     { 'data-comment': comment.refId },
     [
       el(`span.igc-ava${named ? '' : '.anon'}`,
@@ -1001,23 +1047,64 @@ export function commentRow(comment, {
       el('div.igc-main', [
         here ? el('span.igc-flag', 'the one you opened') : null,
         /*
+         * WHAT HAPPENED TO IT, ABOVE THE WORDS IT HAPPENED TO. A deleted
+         * comment is gone from Instagram and kept here — who did it and
+         * when is the half the platform does not keep, and the half
+         * somebody will want in three months.
+         */
+        /*
+         * AND OURS, SAID IN A WORD. The green bar down the side is the third
+         * signal, never the first: somebody who cannot see it still has to
+         * be able to tell our own comment from a stranger's in a column of
+         * forty, and the handle alone does not do it on an account whose
+         * name they joined last week.
+         */
+        comment.us ? el('span.igc-us', 'you, under their post') : null,
+        comment.deleted
+          ? el('span.igc-gone', [
+              `Deleted from Instagram${comment.deletedBy ? ` by ${comment.deletedBy}` : ''}`,
+              comment.deletedAt ? el('span', [' \u00b7 ', time(comment.deletedAt)]) : null,
+            ].filter(Boolean))
+          : null,
+        /*
          * THE TEXT RUNS ON FROM THE NAME, in one paragraph, the way the app
          * sets it.
          */
         el('p.igc-text', [
-          named
-            ? el('a.igc-who', { href: `/app/person.html?h=${encodeURIComponent(comment.handle)}` },
-                comment.handle)
-            : el('span.igc-anon', 'Instagram hides this name'),
+          /*
+           * OUR OWN HANDLE IS NOT A LINK. `person.html` is the history of
+           * somebody who has talked TO this business, and pointing our own
+           * account at it would promise a page about ourselves that does not
+           * and should not exist.
+           */
+          comment.us
+            ? el('span.igc-who', comment.handle)
+            : named
+              ? el('a.igc-who', { href: `/app/person.html?h=${encodeURIComponent(comment.handle)}` },
+                  comment.handle)
+              : el('span.igc-anon', 'Instagram hides this name'),
           ' ',
           comment.withheld
             ? el('span.hint', `Held back \u2014 ${comment.withheld}.`)
             : (comment.body || comment.text || ''),
         ]),
+        /*
+         * THE STATE LEADS THE LINE, and it is the only coloured thing in it.
+         * Everything after it is the app's own grey: when, likes, who holds
+         * it, and what this screen lets you do.
+         */
         el('div.igc-meta', [
-          ...meta.flatMap((part, i) => (i ? [' \u00b7 ', part] : [part])),
-          ...acts.flatMap((part) => [' \u00b7 ', part]),
-        ]),
+          status ? el(`span.igc-state.is-${status.tone}`, status.word) : null,
+          /*
+           * NO MID\u00b7 AFTER THE STATE. With one, "Deleted \u00b7 2d ago" reads as
+           * the time it was deleted, when it is the time the comment was
+           * WRITTEN — and on a row deleted an hour after it arrived those
+           * are different facts and the wrong one is the alarming one. A gap
+           * instead of a dot keeps the chip a chip and leaves the middots
+           * joining the facts that actually belong to each other.
+           */
+          ...[...meta, ...acts].flatMap((part, i) => (i ? [' \u00b7 ', part] : [part])),
+        ].filter(Boolean)),
         readingLine(comment),
         noteStrip(comment),
         reopenNote(comment),
@@ -1029,7 +1116,13 @@ export function commentRow(comment, {
          * "Replied" and then nothing underneath reads as a reply that failed
          * to load.
          */
+        /* Never published — the same mark as every other colleague-only
+         * line sitting beside something that went out. */
+        comment.us && comment.note
+          ? el('p.trail-note', [el('span.trail-only', 'Internal'), comment.note])
+          : null,
         !comment.replies?.length && (comment.replied ?? comment.answered) && named
+          && !comment.us && !comment.repliedAtTopLevel
           ? el('p.creply-none', 'Answered, but not from here \u2014 so we do not hold what was said.')
           : null,
         comment.replies?.length
@@ -1318,6 +1411,13 @@ export function menuButton(items, { drop = 'up' } = {}) {
   const esc = (event) => { if (event.key === 'Escape') { close(); toggle.focus(); } };
 
   mount(list, kept.map((item) => {
+    /*
+     * A RULE, NOT AN ITEM. What is under it does something to the comment on
+     * Instagram; what is above it does something to our record of it. Those
+     * are different enough that the menu should not read as one list of
+     * eight equivalent things.
+     */
+    if (item.separator) return el('div.menu-rule', { role: 'separator' });
     if (item.href) {
       return el('a.menu-item', { href: item.href, target: item.external ? '_blank' : null,
         rel: item.external ? 'noreferrer' : null, role: 'menuitem' }, item.label);
@@ -1825,7 +1925,9 @@ export function sendDialog({ body, option, comment, diagram }) {
   }).then((ok) => ({ ok, note: ok ? why.value : null }));
 }
 
-export function handleActions(item, { people, canAssign, canHandle = true, after, links = [], vocab = null }) {
+export function handleActions(item, {
+  people, canAssign, canHandle = true, after, links = [], vocab = null, moderate = false,
+}) {
   const actions = [];
 
   /*
@@ -1997,6 +2099,78 @@ export function handleActions(item, { people, canAssign, canHandle = true, after
         toast(error.message, 'bad');
       }
     }));
+  }
+
+  /*
+   * HIDE AND DELETE — LAST, AND ONLY WHERE THEY EXIST.
+   *
+   * These are the two things we can do to the comment ITSELF rather than to
+   * our record of it, and Instagram gives them to an account only on its own
+   * media. So the screen that draws a comment section under one of our posts
+   * passes `moderate: true`, and the one drawing a tag under somebody else's
+   * post does not. There is no endpoint there; a greyed-out Delete would be
+   * us telling the customer that something is unavailable when the truth is
+   * that it does not exist.
+   *
+   * THEY SIT AT THE BOTTOM, under a rule, because everything above changes
+   * what our staff see and these two change what the public sees.
+   */
+  if (moderate) {
+    actions.push({ separator: true });
+
+    actions.push(menuAction(item.hidden ? 'Unhide it' : 'Hide it\u2026', async () => {
+      const why = noteBox({ placeholder: item.hidden ? 'Why is it going back up?' : 'Why is it coming down?' });
+      const ok = await confirmDialog({
+        title: item.hidden ? 'Show this comment again' : 'Hide this comment',
+        body: [
+          item.hidden
+            ? 'Everybody will be able to see it under the post again.'
+            : 'It stays visible to whoever wrote it and to nobody else. They are not told, '
+              + 'and you can put it back.',
+          why,
+        ],
+        confirmText: item.hidden ? 'Show it' : 'Hide it',
+        tone: item.hidden ? '' : 'danger',
+      });
+      if (!ok) return;
+      try {
+        await data.interactions.moderate(item.refId, item.hidden ? 'show' : 'hide', { note: why.value });
+        toast(item.hidden ? 'Back up.' : 'Hidden.');
+        await after();
+      } catch (error) {
+        toast(error.message, 'bad');
+      }
+    }));
+
+    /*
+     * DELETE IS NOT OFFERED TWICE. The row stays on screen after it is
+     * deleted — that is the point of keeping it — so without this the menu
+     * on a deleted comment still reads "Delete it", and pressing it gets a
+     * refusal from the data layer that reads like a bug.
+     */
+    if (!item.deleted) {
+      actions.push(menuAction('Delete it\u2026', async () => {
+        const why = noteBox({ placeholder: 'Why is it being deleted? This is the record.' });
+        const ok = await confirmDialog({
+          title: 'Delete this comment',
+          body: [
+            'It goes from Instagram and does not come back. We keep what it said, who '
+            + 'deleted it and when, so this is answerable later.',
+            why,
+          ],
+          confirmText: 'Delete it',
+          tone: 'danger',
+        });
+        if (!ok) return;
+        try {
+          await data.interactions.moderate(item.refId, 'delete', { note: why.value });
+          toast('Deleted from Instagram.');
+          await after();
+        } catch (error) {
+          toast(error.message, 'bad');
+        }
+      }, 'danger'));
+    }
   }
 
   return actions;
@@ -2257,6 +2431,27 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
 
   const redrawTargets = () => {
     if (!targetRow) return;
+    /*
+     * ONE DESTINATION IS STATED, NOT ASKED.
+     *
+     * A picker with a single option is a decision dressed as a question, so
+     * there is no picker — but saying nothing is the other mistake, and it
+     * is the worse one. Tagged in the caption of a post with 2.1M readers,
+     * the only place a reply can go is a NEW PUBLIC COMMENT under that post,
+     * and somebody who thinks they are answering one person is about to make
+     * a public statement. The screen owes them that sentence whether or not
+     * it has anything to ask them.
+     */
+    if (targets.length === 1) {
+      const only = targets[0];
+      mount(targetRow, [
+        el('p.targets-one', [
+          el('strong', only.audience || only.label),
+          el('span.hint', only.line),
+        ]),
+      ]);
+      return;
+    }
     mount(targetRow, [
       el('p.targets-ask', 'Who should see this?'),
       el('div.targets-row', { role: 'radiogroup', 'aria-label': 'Who should see this' },
@@ -2325,7 +2520,7 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
    * somebody's comment — got no picker at all, and Send failed asking for a
    * choice the screen had never shown.
    */
-  if (targets.length > 1) targetRow = el('div.targets');
+  if (targets.length) targetRow = el(`div.targets${targets.length === 1 ? '.one' : ''}`);
   commentRow = el('div.targets');
 
   /*

@@ -198,6 +198,10 @@ page(
           button(canReply ? 'Open and reply' : 'Open', () => open(item.refId), 'quiet'),
           menuButton(handleActions(item, {
             people: people.items, canAssign, canHandle, after: draw, vocab: filterSet,
+            /* ONLY ON OUR OWN MEDIA. On somebody else's post Instagram gives
+             * us no endpoint at all, and an act that is going to be refused
+             * does not belong in a menu. */
+            moderate: item.ours === true,
             links: [
               /* NOT "Open the thread". A tag in a post has no thread — it is
                * readable under that post and nowhere else, and it is not in
@@ -438,6 +442,7 @@ page(
             detailHead('Your reply',
               menuButton(handleActions(mention, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
+                moderate: mention.ours === true,
                 after: async () => { await reload(); await draw(); },
                 links: [
                   { label: `Everything from ${mention.handle}`, href: `/app/person.html?h=${encodeURIComponent(mention.handle)}` },
@@ -504,13 +509,18 @@ page(
               ? el('div', { style: 'padding:12px 16px' }, [
                   note('warn', room?.ours
                     ? 'Held back, and there is nothing useful to reply to. It sits on your own '
-                      + 'post, so it can be hidden or deleted there.'
+                      + 'post, so you can hide or delete it — both are in the menu above.'
                     : 'Held back, and there is nothing useful to reply to. Instagram only lets '
                       + 'an account moderate comments on its own posts, and this one is not '
                       + 'yours — so there is nothing to do here but leave it.'),
+                  /* STILL A WAY THROUGH TO THE POST, because seeing what else
+                   * is under it is most of how somebody decides whether one
+                   * withheld comment is a person having a bad day or the
+                   * twentieth of its kind within an hour. It is no longer
+                   * where the act lives, so it no longer claims to be. */
                   room?.ours && room.postRefId
                     ? el('a.btn-link', { href: `/app/posts.html?p=${room.postRefId}` },
-                        'Hide or delete it under the post →')
+                        'See the rest of this post →')
                     : null,
                 ].filter(Boolean))
               : composerFor(mention, reply, reload),

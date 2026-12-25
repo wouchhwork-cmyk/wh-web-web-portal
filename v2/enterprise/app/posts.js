@@ -389,6 +389,15 @@ page(
         canAssign,
         canHandle,
         vocab: filterSet,
+        /*
+         * AND THE TWO ACTS THAT ONLY EXIST HERE. This is our own post, so
+         * Instagram will let us hide and delete what is under it — the one
+         * screen in the product where that is true. Everything else about
+         * this row is identical to a tag under somebody else's post, which
+         * is exactly why the difference has to be in the menu and not in a
+         * sentence somewhere explaining it.
+         */
+        moderate: true,
         after: async () => { await reload(); await draw(); },
       }), { drop: 'down' });
       return {
