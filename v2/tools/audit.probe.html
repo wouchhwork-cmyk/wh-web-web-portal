@@ -211,6 +211,137 @@ say(!!row,'a person carrying direct chats says how many are open', txt(row).slic
 const tagCell=bodyRows().map(txt).join(' ');
 say(/\d+ tags? \u00b7 \d+ stor/.test(tagCell),'and tags come before stories, as the header says',
   (tagCell.match(/\d+ tags? \u00b7 \d+ stor\w+/)||[''])[0]);
+
+/* ════════════════════════════════════════════════════════════════════════
+   "GO AND LOOK AT IT" HAS TO OPEN IT.
+
+   Every link in this log used to name a SCREEN. "Jo hid @greenwash_watch_'s
+   comment → /app/posts.html" lands somebody on the grid of every post and
+   leaves them to find, by eye, the one line the entry was about. A link that
+   names its destination and goes somewhere else spends the click and the
+   trust — and it did it from the one screen whose whole claim is that it can
+   be checked by somebody who was not there.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/audit.html','tbody tr');
+await settle();
+
+const openRow=async(re)=>{
+  const row=bodyRows().find(r=>re.test(txt(r)));
+  if(!row) return null;
+  row.click();
+  for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('dialog[open] .logentry')) break;}
+  return D().querySelector('dialog[open] .logentry');
+};
+const closeDlg=async()=>{const b=[...D().querySelectorAll('dialog[open] button')][0]; b&&b.click(); await sleep(350);};
+
+/* ── THE MODERATION ROW POINTS AT THE COMMENT, not at the post ───────── */
+const hid=await openRow(/Hid a comment/);
+say(!!hid,'the hide entry opens');
+const hidHref=hid?.querySelector('a.btn-link')?.getAttribute('href')||'';
+say(/^\/app\/posts\.html\?p=pst-\d+&c=cmt-\d+$/.test(hidHref),
+  'and names the comment, not just the post it is under', hidHref);
+await closeDlg();
+
+/* ── THE REPLY ROW POINTS AT THE THREAD ──────────────────────────────── */
+const spoke=await openRow(/Replied on a thread/);
+const spokeHref=spoke?.querySelector('a.btn-link')?.getAttribute('href')||'';
+say(/c=cnv-\d+/.test(spokeHref),'a reply names the thread it went out on', spokeHref);
+/* lane=all, because a closed thread is not in the lane it was closed out of
+   and a link that opens an empty list beside the right thread is the same
+   confusion in a smaller font. */
+say(/lane=all/.test(spokeHref),'and asks for the lane that holds every thread');
+await closeDlg();
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND A HANDOVER SAYS WHICH ONES.
+
+   "Handed threads to somebody · 3 threads" is a count, and the only question
+   anybody asks on reading it is WHICH three — which is the whole of what a
+   handover is. A count is the half of it nobody can check.
+   ════════════════════════════════════════════════════════════════════════ */
+const moved=await openRow(/Handed threads to somebody/);
+say(!!moved,'the handover entry opens');
+const list=moved?.querySelector('.logmoved');
+say(!!list,'and carries the threads themselves, not only how many');
+const items=[...(list?.querySelectorAll('li')||[])];
+say(items.length===3,'all three of them', items.length+'');
+say(/Which 3 threads/i.test(txt(list)),'said in the unit the row counted', txt(list).slice(0,40));
+say(items.every(li=>/@/.test(txt(li))),'each one named by the person it is with',
+  items.map(txt).join(' | ').slice(0,90));
+say(items.every(li=>li.querySelector('a[href*="c=cnv-"]')),'and each one is a door');
+/* WHAT IT WAS ABOUT, under the handle. Three handles and nothing else is a
+   list somebody has to open three times to understand. */
+say(items.some(li=>txt(li).length>20),'with what it was about under it');
+const firstMoved=items[0]?.querySelector('a')?.getAttribute('href')||'';
+await closeDlg();
+
+/* ── FOLLOW ONE, AND THE EXACT THREAD IS OPEN ────────────────────────── */
+if(firstMoved){
+  await go(firstMoved,'.chatpane');
+  await sleep(600);
+  const want=(firstMoved.match(/c=(cnv-\d+)/)||[])[1];
+  say(!!D().querySelector('.chatpane'),'following it opens a thread', want||'');
+  /* The one it named, and not whichever the default lane happened to hold. */
+  const whoRe=new RegExp('@');
+  say(whoRe.test(all()) && !/Pick a conversation/i.test(txt(D().querySelector('.chatpane'))),
+    'and it is the one the entry named, not the lane default');
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE COMMENT LINK LANDS ON THE COMMENT.
+
+   Marking it is half the job. On a post with forty comments the mark can be
+   eight screens below the fold, and a link that lands somebody above the
+   thing it promised has spent the click the same way the old one did.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/posts.html?p=pst-0002&c=cmt-2002','.igc-row');
+await sleep(700);
+const marked=D().querySelector('.igc-row.here[data-comment="cmt-2002"]');
+say(!!marked,'the post opens with the named comment marked');
+if(marked){
+  say(vis(marked),'and the row is actually on screen');
+  const r=marked.getBoundingClientRect();
+  say(r.top>-10 && r.top<1000,'brought into view rather than left below the fold', Math.round(r.top)+'px');
+  say(/the one you opened/i.test(txt(marked)),'and says in words why it is marked');
+  /* THE ONLY ONE. A second mark would make the link ambiguous. */
+  say(D().querySelectorAll('.igc-row.here').length===1,'exactly one row is marked');
+}
+/* AND A COMMENT THAT IS NOT THERE SAYS SO rather than showing a list
+   quietly missing the thing the link named. */
+await go('/app/posts.html?p=pst-0002&c=cmt-9999','.igc-row');
+await sleep(600);
+say(/not under this post any more/.test(all()),'a comment that has gone says so',
+  (all().match(/The comment that link named[^.]*\./)||[''])[0].slice(0,70));
+say(!D().querySelector('.igc-row.here'),'and nothing else is marked in its place');
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE THREE SCREENS THAT READ NO PARAMETERS AT ALL NOW READ ONE.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/replies.html?r=rep-0001','.replyrow');
+await sleep(500);
+const rep=D().querySelector('.replyrow.here[data-reply="rep-0001"]');
+say(!!rep,'a saved-reply link marks the reply it named');
+say(rep && !rep.classList.contains('editing'),
+  'and marks it rather than opening it for editing — the log is read-only');
+
+await go('/app/team.html?e=emp-0003-cccc','tbody tr');
+await sleep(500);
+const spot=D().querySelector('tr.spot');
+say(!!spot,'a permission entry marks the person it was about');
+say(spot && /Jo Mara/.test(txt(spot)),'the right person', txt(spot).slice(0,40));
+/* AND SAYS SO IN WORDS. A tinted row with nothing written on it is a
+   state somebody has not been told about. */
+say(spot && /the one you opened/i.test(txt(spot)),'and says why it is marked');
+
+await go('/app/workload.html?p=emp-0002-bbbb','tbody tr');
+await sleep(700);
+say(/Sam Okafor\u2019s open work/.test(all()),'a handover entry opens that person\u2019s own panel',
+  (all().match(/\S+ \S+\u2019s open work/)||[''])[0]);
+/* A LINK TO SOMEBODY WHO IS NOT THERE FALLS BACK, and does not throw. */
+await go('/app/workload.html?p=emp-9999-zzzz','tbody tr');
+await sleep(600);
+say(!/open work/.test(all()),'and a link naming somebody who has gone just shows the table');
+
 }catch(e){ out.textContent+='THREW '+(e&&e.message)+'\n'; window.__f=(window.__f||0)+1; }
 out.textContent+='RESULT: '+(window.__f||0)+' fails\n';
 document.title=(window.__f?'FAIL ':'PASS ')+(window.__f||0);

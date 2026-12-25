@@ -91,8 +91,14 @@ page(
      * that names its destination and does not go there is worse than no
      * link: it spends the click and the trust.
      */
+    /*
+     * AND WHICH COMMENT, where the link knows. The activity log points at a
+     * comment, not at the post it is under \u2014 "Jo hid @greenwash_watch_'s" is
+     * about one line in a column of forty, and opening the column was as far
+     * as this screen could be told to go.
+     */
     const wanted = param('p');
-    if (wanted) openPost(wanted);
+    if (wanted) openPost(wanted, param('c'));
 
     async function draw() {
       await loading(body, () => data.interactions.ourPosts(), (result) => {
@@ -179,7 +185,7 @@ page(
      * comments their own scrolling column means a post with four hundred of
      * them is still usable, which a single stacked page is not.
      */
-    function openPost(refId) {
+    function openPost(refId, here = null) {
       /*
        * THE FILTERS LIVE WITH THE OPEN POST, not with the screen. Somebody
        * narrowing to "complaints, nobody has them" under one post is asking
@@ -187,135 +193,171 @@ page(
        * would quietly answer a question they did not ask, and most often
        * answer it with an empty list.
        */
-      const view = { filters: [], sort: 'newest', moreFilters: false };
+      const view = { filters: [], sort: 'newest', moreFilters: false, here };
+      /* Once. A filter change redraws the column, and dragging somebody back
+       * to the marked row every time they narrow it is the panel arguing
+       * with them. */
+      let brought = false;
       openDetail({
-        load: () => data.interactions.post(refId, { filters: view.filters, sort: view.sort }),
+        load: () => data.interactions.post(refId, { filters: view.filters, sort: view.sort, here: view.here }),
         /* Names the place. There is no level above our own post. */
         bar: ({ post }) => placeHere('A post of yours',
           post.publishedAt ? stamp(post.publishedAt) : null),
-        render: ({ post, comments, stats, hiddenByFilter }, close, reload) => [
-          /* `.own` because NOTHING SITS UNDER THE PICTURE HERE. The 26vh
-           * cap on `.postleft .gtile-media` exists for the mention panel,
-           * where the comment section is below the image and a 390px photo
-           * put every comment under the fold. In this panel the comments
-           * are in the column to the right, so the cap was buying nothing
-           * and costing 400px of empty column under a stamp-sized post. */
-          el('div.postleft.own', [
-            mediaTile(post),
-            el('div.postmeta', [
-              el('p', post.caption),
-              cardFoot([
-                when(post.publishedAt),
-                el('span', `${compact(post.likeCount)} likes`),
-                el('span', `${compact(post.commentCount)} comments`),
-              ]),
-              /*
-               * WHAT THIS POST CAUSED, BESIDE THE POST THAT CAUSED IT.
-               *
-               * Both censuses used to sit at the top of the right-hand
-               * column, stacked above the filter card and the sort control,
-               * so a post with three comments opened with roughly 380px of
-               * apparatus before the first thing anybody came to read. They
-               * are not controls for the list and they do not change with
-               * the chips — they are facts about the POST, which is what
-               * this column is — and the column had 400px of nothing in it.
-               *
-               * Two problems, one move. The right-hand column is now the
-               * comments and the work on them; this one is the post and what
-               * it produced.
-               */
-              el('div.postwhat', [
-                kindStrip(stats, 'What came in'),
-                workStrip(stats, 'Where it stands'),
-              ]),
-              post.permalink || post.momentRefId
-                ? el('div.postlinks', [
-                    post.permalink
-                      ? el('a.btn-link', { href: post.permalink, target: '_blank', rel: 'noreferrer' },
-                          'See it on Instagram \u2192')
-                      : null,
-                    post.momentRefId
-                      ? el('a.btn-link', { href: `/app/moment.html?m=${post.momentRefId}` },
-                          'Why this one spiked \u2192')
-                      : null,
-                  ].filter(Boolean))
-                : null,
-            ].filter(Boolean)),
-          ]),
+        render: ({ post, comments, stats, hiddenByFilter, hereMissing }, close, reload) => {
+          /*
+           * BRING THE NAMED COMMENT INTO VIEW, once.
+           *
+           * Marking the row is half the job: on a post with forty
+           * comments the mark can easily be eight screens below the
+           * fold, and a link that lands somebody above the thing it
+           * promised has spent the click the same way the old one did.
+           *
+           * After the panel has mounted — the row does not exist while
+           * this function is still deciding what the panel contains.
+           */
+          if (view.here && !brought) {
+            brought = true;
+            setTimeout(() => {
+              document.querySelector(`[data-comment="${view.here}"]`)
+                ?.scrollIntoView({ block: 'center' });
+            }, 0);
+          }
+          return [
+            /* `.own` because NOTHING SITS UNDER THE PICTURE HERE. The 26vh
+             * cap on `.postleft .gtile-media` exists for the mention panel,
+             * where the comment section is below the image and a 390px photo
+             * put every comment under the fold. In this panel the comments
+             * are in the column to the right, so the cap was buying nothing
+             * and costing 400px of empty column under a stamp-sized post. */
+            el('div.postleft.own', [
+              mediaTile(post),
+              el('div.postmeta', [
+                el('p', post.caption),
+                cardFoot([
+                  when(post.publishedAt),
+                  el('span', `${compact(post.likeCount)} likes`),
+                  el('span', `${compact(post.commentCount)} comments`),
+                ]),
+                /*
+                 * WHAT THIS POST CAUSED, BESIDE THE POST THAT CAUSED IT.
+                 *
+                 * Both censuses used to sit at the top of the right-hand
+                 * column, stacked above the filter card and the sort control,
+                 * so a post with three comments opened with roughly 380px of
+                 * apparatus before the first thing anybody came to read. They
+                 * are not controls for the list and they do not change with
+                 * the chips — they are facts about the POST, which is what
+                 * this column is — and the column had 400px of nothing in it.
+                 *
+                 * Two problems, one move. The right-hand column is now the
+                 * comments and the work on them; this one is the post and what
+                 * it produced.
+                 */
+                el('div.postwhat', [
+                  kindStrip(stats, 'What came in'),
+                  workStrip(stats, 'Where it stands'),
+                ]),
+                post.permalink || post.momentRefId
+                  ? el('div.postlinks', [
+                      post.permalink
+                        ? el('a.btn-link', { href: post.permalink, target: '_blank', rel: 'noreferrer' },
+                            'See it on Instagram \u2192')
+                        : null,
+                      post.momentRefId
+                        ? el('a.btn-link', { href: `/app/moment.html?m=${post.momentRefId}` },
+                            'Why this one spiked \u2192')
+                        : null,
+                    ].filter(Boolean))
+                  : null,
+              ].filter(Boolean)),
+            ]),
 
-          el('div.postright', [
-            /*
-             * "SINCE YOU CONNECTED", not "there are". Instagram reports 612 on
-             * this post and there are five here: the rest arrived before the
-             * account was connected, and claiming otherwise would make the one
-             * number on this screen nobody can check also the one that is
-             * wrong.
-             *
-             * It said "comments we hold", which is the same caveat told from
-             * our side of the integration. When the account was connected is
-             * the customer's own fact and the one that explains the gap.
-             *
-             * The head counts everything we hold, not the filtered rows —
-             * what the chips left is said underneath them instead, where it
-             * reads as a consequence of the filter rather than as the truth
-             * about the post.
-             */
-            detailHead(`${count(stats.total)} of ${compact(post.commentCount)} `
-              + `${stats.total === 1 ? 'comment' : 'comments'} since you connected`),
-            /*
-             * ONE ROW OF CONTROLS, NOT FOUR STACKED BANDS.
-             *
-             * Count, sort and the way into the filters share the line the
-             * eye is already on. The sort was a three-button segmented
-             * control — 170px of chrome to choose between three orderings
-             * of a list that is usually three long — and is a select, which
-             * is what every other ordering control in this product is.
-             */
-            el('div.postcontrols', [
-              /* The comment list is neither mentions nor stories, so the
-               * facets that only apply to those are left out and the rest —
-               * what it is, mood, who has it, state, waiting — apply here
-               * unchanged. */
-              filterBar(filterSet.items, filterSet.groups, view.filters, stats, (next) => {
-                view.filters = next;
-                void reload();
-              }, {
-                only: 'comment',
-                total: stats.total, noun: stats.total === 1 ? 'comment' : 'comments',
-                open: view.moreFilters,
-                onToggle: (next) => { view.moreFilters = next; void reload(); },
-                compact: true,
-                extra: sortSelect(view, reload),
-              }),
-              hiddenByFilter
-                ? el('p.hint', { style: 'margin:0' },
-                    `${count(hiddenByFilter)} more under this post, hidden by the chips above.`)
-                : null,
-            ].filter(Boolean)),
-            comments.length
+            el('div.postright', [
               /*
-               * THE SAME SECTION THE MENTION PANEL DRAWS, from the same
-               * function. `shown` and `total` are passed so the head carries
-               * the caveat this screen states in words above it: the account
-               * reports 612 on a post where we hold five, because the rest
-               * arrived before it was connected.
+               * "SINCE YOU CONNECTED", not "there are". Instagram reports 612 on
+               * this post and there are five here: the rest arrived before the
+               * account was connected, and claiming otherwise would make the one
+               * number on this screen nobody can check also the one that is
+               * wrong.
+               *
+               * It said "comments we hold", which is the same caveat told from
+               * our side of the integration. When the account was connected is
+               * the customer's own fact and the one that explains the gap.
+               *
+               * The head counts everything we hold, not the filtered rows —
+               * what the chips left is said underneath them instead, where it
+               * reads as a consequence of the filter rather than as the truth
+               * about the post.
                */
-              ? commentSection({
-                  ours: true,
-                  comments,
-                  shown: stats.total,
-                  total: post.commentCount,
+              detailHead(`${count(stats.total)} of ${compact(post.commentCount)} `
+                + `${stats.total === 1 ? 'comment' : 'comments'} since you connected`),
+              /*
+               * ONE ROW OF CONTROLS, NOT FOUR STACKED BANDS.
+               *
+               * Count, sort and the way into the filters share the line the
+               * eye is already on. The sort was a three-button segmented
+               * control — 170px of chrome to choose between three orderings
+               * of a list that is usually three long — and is a select, which
+               * is what every other ordering control in this product is.
+               */
+              el('div.postcontrols', [
+                /* The comment list is neither mentions nor stories, so the
+                 * facets that only apply to those are left out and the rest —
+                 * what it is, mood, who has it, state, waiting — apply here
+                 * unchanged. */
+                filterBar(filterSet.items, filterSet.groups, view.filters, stats, (next) => {
+                  view.filters = next;
+                  void reload();
                 }, {
-                  meRefId: me.employeeRefId,
-                  acts: (comment) => actsFor(comment, reload),
-                  head: null,
-                })
-              : el('div', { style: 'padding:16px' },
-                  note('info', view.filters.length
-                    ? 'Nothing under this post matches all of those at once.'
-                    : 'Nothing has come in under this one since you connected the account.')),
-          ]),
-        ],
+                  only: 'comment',
+                  total: stats.total, noun: stats.total === 1 ? 'comment' : 'comments',
+                  open: view.moreFilters,
+                  onToggle: (next) => { view.moreFilters = next; void reload(); },
+                  compact: true,
+                  extra: sortSelect(view, reload),
+                }),
+                hiddenByFilter
+                  ? el('p.hint', { style: 'margin:0' },
+                      `${count(hiddenByFilter)} more under this post, hidden by the chips above.`)
+                  : null,
+              ].filter(Boolean)),
+              /*
+               * NAMED AND NOT THERE. A link that opens the right post and
+               * silently shows a list without the comment it named leaves
+               * somebody scrolling for a line that is not in front of them,
+               * and concluding the log was wrong.
+               */
+              hereMissing
+                ? el('div', { style: 'padding:0 16px 12px' },
+                    note('warn', view.filters.length
+                      ? 'The comment that link named is not in this list \u2014 the chips above are hiding it.'
+                      : 'The comment that link named is not under this post any more.'))
+                : null,
+              comments.length
+                /*
+                 * THE SAME SECTION THE MENTION PANEL DRAWS, from the same
+                 * function. `shown` and `total` are passed so the head carries
+                 * the caveat this screen states in words above it: the account
+                 * reports 612 on a post where we hold five, because the rest
+                 * arrived before it was connected.
+                 */
+                ? commentSection({
+                    ours: true,
+                    comments,
+                    shown: stats.total,
+                    total: post.commentCount,
+                  }, {
+                    meRefId: me.employeeRefId,
+                    acts: (comment) => actsFor(comment, reload),
+                    head: null,
+                  })
+                : el('div', { style: 'padding:16px' },
+                    note('info', view.filters.length
+                      ? 'Nothing under this post matches all of those at once.'
+                      : 'Nothing has come in under this one since you connected the account.')),
+            ]),
+          ];
+        },
       });
     }
 

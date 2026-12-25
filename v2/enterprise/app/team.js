@@ -52,7 +52,7 @@
  * holds it. The Roles table below counts the people in each role; this
  * changes which role a person is counted in. Workload keeps a link here.
  */
-import { page } from '/shared/page.js';
+import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, table, badge, time, loading, button, form, field, input, select, toast, note,
@@ -71,6 +71,16 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
   /* Whose roles are open for editing, by refId. One at a time: two open
    * editors means two Save buttons and a guess about which one you pressed. */
   let editingRoles = null;
+
+  /*
+   * THE PERSON A LINK NAMED. "Gave a permission \u00b7 Jo Mara" in the activity
+   * log used to open the Team screen and stop; on a team of four that is a
+   * small toll and on a team of forty it is the same work the log was meant
+   * to save. Marked, never opened for editing \u2014 a read-only record must not
+   * drop somebody into a form that can change what it recorded.
+   */
+  const wanted = param('e');
+  let brought = false;
 
   await draw();
 
@@ -96,7 +106,14 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
             : null,
           table(
             [
-              { head: 'Name', cell: (e) => e.name },
+              /* THE WORD, NOT ONLY THE TINT. A highlighted row with nothing
+               * said on it is a row somebody reads as a state they have not
+               * been told about \u2014 the same mark a comment section puts on
+               * the comment you opened, said the same way. */
+              { head: 'Name',
+                cell: (e) => (e.refId === wanted
+                  ? el('span', [el('span.igc-flag', { style: 'display:block' }, 'the one you opened'), e.name])
+                  : e.name) },
               { head: 'Email', cell: (e) => el('span.mono', e.email) },
               { head: 'Roles', cell: (e) => (e.roles.length ? e.roles.join(', ') : el('span', { text: 'none', style: 'color:var(--ink-faint)' })) },
               { head: 'State', cell: (e) => badge(e.status) },
@@ -138,6 +155,15 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
               : el('div.row', button('Invite someone', () => { inviting = true; void draw(); })))
           : null,
       ].filter(Boolean));
+
+      if (wanted) {
+        const index = people.items.findIndex((e) => e.refId === wanted);
+        const row = index < 0 ? null : host.querySelectorAll('tbody tr')[index];
+        if (row) {
+          row.classList.add('spot');
+          if (!brought) { brought = true; setTimeout(() => row.scrollIntoView({ block: 'center' }), 0); }
+        }
+      }
     });
   }
 

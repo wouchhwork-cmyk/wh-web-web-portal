@@ -693,6 +693,7 @@ const thread = (refId, extra) => ({
   waitingSince: extra.waitingSince ?? null,
 });
 
+const ALEX = { refId: 'emp-0001-aaaa', name: 'Alex Mehta' };
 const SAM = { refId: 'emp-0002-bbbb', name: 'Sam Okafor' };
 const JO = { refId: 'emp-0003-cccc', name: 'Jo Mara' };
 
@@ -703,7 +704,11 @@ export const EYE_CONVERSATIONS = [
     handle: '@thecoffeearchive', displayName: 'The Coffee Archive', customerRefId: 'cus-0101',
     followerCount: 2_100_000, isVerified: true, followsUs: true, standing: 'champion',
     needsHuman: true, needsHumanReason: 'A commercial offer with a budget in it. Somebody has to decide a number.',
-    assignedTo: null, unread: 1, messages: 3, lastAt: ago(1260), waitingSince: ago(1260),
+    /* On the owner, and the activity log says when and by whom: Jo handed
+     * all three wholesale threads over because she cannot price them. A
+     * log entry naming threads that sit on nobody is a log entry nobody
+     * believes the second time. */
+    assignedTo: ALEX, unread: 1, messages: 3, lastAt: ago(1260), waitingSince: ago(1260),
   }),
   thread('cnv-0102', {
     lane: 'complaints', category: 'complaint', mood: 'unhappy', trajectory: 'escalating',
@@ -744,7 +749,7 @@ export const EYE_CONVERSATIONS = [
     handle: '@kettle.and.co', displayName: 'Kettle & Co', customerRefId: 'cus-0105',
     followerCount: 96_000, standing: 'neutral',
     needsHuman: true, needsHumanReason: 'Reads like money. Nobody has answered it.',
-    assignedTo: null, unread: 1, messages: 2, lastAt: ago(1310), waitingSince: ago(1310),
+    assignedTo: ALEX, unread: 1, messages: 2, lastAt: ago(1310), waitingSince: ago(1310),
   }),
   thread('cnv-0106', {
     lane: 'complaints', category: 'complaint', mood: 'unhappy', trajectory: 'escalating', kind: 'comment_thread',
@@ -925,7 +930,7 @@ export const EYE_CONVERSATIONS = [
     handle: '@cliftonlarder', displayName: 'Clifton Larder', customerRefId: 'cus-0116',
     followerCount: 4_200, standing: 'neutral',
     needsHuman: true, needsHumanReason: 'Small, and the kind that compounds. Nobody has answered it.',
-    assignedTo: null, unread: 1, messages: 1, lastAt: ago(2100), waitingSince: ago(2100),
+    assignedTo: ALEX, unread: 1, messages: 1, lastAt: ago(2100), waitingSince: ago(2100),
   }),
 
   thread('cnv-0123', {
@@ -2097,21 +2102,38 @@ export const AUDIT_KINDS = [
  *            publish in more detail than the fact serves.
  */
 export const AUDIT = [
+  /*
+   * WHERE EACH ROW GOES, AND WHAT IT MOVED.
+   *
+   * `link` used to name a SCREEN \u2014 /app/inbox.html, /app/posts.html \u2014 and a
+   * log entry that lands you on the default lane has not shown you anything;
+   * it has told you where to start looking. The link is the thing itself now:
+   * the thread, the comment under the post it is under, the person on the
+   * team page, the saved reply.
+   *
+   * `shows` is the other half of the same fault. "Handed threads to somebody
+   * \u00b7 3 threads" is a count, and the question anybody asks on reading it is
+   * WHICH three \u2014 which is the whole of what a handover is. The refIds are
+   * resolved against the live rows when the entry is opened rather than
+   * copied into this file, so a thread that was renamed, closed or reassigned
+   * since cannot read one way here and another way in the inbox.
+   */
   {
     refId: 'aud-0001', at: ago(12), kind: 'said',
     who: 'Sam Okafor', role: 'Agent', what: 'Replied on a thread', target: '@priyacooks',
-    asBrand: true, detail: 'Instagram DM ' + '·' + ' sent',
+    asBrand: true, detail: 'Instagram DM ' + '\u00b7' + ' sent',
     body: 'We do \u2014 oat, soy and almond, no extra charge. See you Saturday.',
     note: 'She asked twice last month, worth remembering.',
-    link: '/app/inbox.html', where: null,
+    link: '/app/inbox.html?lane=all&c=cnv-0001', where: null,
   },
   {
     refId: 'aud-0002', at: ago(44), kind: 'moderated',
-    who: 'Jo Mara', role: 'Agent', what: 'Hid a comment', target: '@real_truth_2026',
+    who: 'Jo Mara', role: 'Agent', what: 'Hid a comment', target: '@greenwash_watch_',
     asBrand: true, detail: 'On the sustainability post',
     body: null,
-    note: 'Same wording as six other accounts within a minute. Hidden, not deleted \u2014 reversible if I am wrong.',
-    link: '/app/posts.html?p=pst-0002', where: null,
+    note: 'Abuse aimed at the sourcing report rather than an argument with it. '
+      + 'Hidden, not deleted \u2014 reversible if I am wrong.',
+    link: '/app/posts.html?p=pst-0002&c=cmt-2002', where: null,
   },
   /*
    * THIS ROW USED TO SAY "BLOCKED AN ACCOUNT" AND IT COULD NOT HAVE.
@@ -2126,22 +2148,30 @@ export const AUDIT = [
    * this screen is that the log is append-only and complete. One row
    * asserting something we could not have witnessed costs the other eight
    * their credibility, and this is the screen a lawyer reads.
+   *
+   * IT ALSO USED TO NAME AN ACCOUNT THAT IS UNDER NO POST. The target was
+   * @acct_8821, which exists nowhere else in this product, and the row
+   * linked to the post it was supposedly under. The moment the link started
+   * opening the exact comment, the entry became a record of something that
+   * never happened \u2014 which is the one thing an append-only log may not be.
    */
   {
     refId: 'aud-0003', at: ago(46), kind: 'moderated',
-    who: 'Jo Mara', role: 'Agent', what: 'Deleted a comment', target: '@acct_8821',
-    asBrand: true, detail: 'Named a member of staff',
+    who: 'Alex Mehta', role: 'Owner', what: 'Deleted a comment', target: '@real_truth_2026',
+    asBrand: true, detail: 'On the sustainability post',
     body: null,
-    note: 'Named one of the Bristol team and where she finishes her shift. Deleted rather than hidden.',
-    link: '/app/posts.html?p=pst-0002', where: null,
+    note: 'Same wording as six other accounts within a minute. Deleted rather than hidden \u2014 '
+      + 'there is nothing here to reconsider.',
+    link: '/app/posts.html?p=pst-0002&c=cmt-2001', where: null,
   },
   {
     refId: 'aud-0004', at: ago(180), kind: 'assigned',
-    who: 'Alex Mehta', role: 'Owner', what: 'Assigned 38 threads', target: 'Sam Okafor',
-    asBrand: false, detail: 'Complaints ' + '·' + ' delivery',
+    who: 'Alex Mehta', role: 'Owner', what: 'Assigned 5 threads', target: 'Sam Okafor',
+    asBrand: false, detail: 'The complaint queue from the 28th',
     body: null,
-    note: 'The courier backlog from the 28th. All one cause, all one person.',
-    link: '/app/workload.html', where: null,
+    note: 'One cause and one person, so nobody answers the same courier twice.',
+    shows: { of: 'thread', refIds: ['cnv-0102', 'cnv-0103', 'cnv-0108', 'cnv-0118', 'cnv-0119'] },
+    link: '/app/workload.html?p=emp-0002-bbbb', where: null,
   },
   {
     refId: 'aud-0005', at: ago(220), kind: 'settings',
@@ -2149,21 +2179,21 @@ export const AUDIT = [
     asBrand: false, detail: null,
     body: null,
     note: 'Two working days, not five. The courier has caught up.',
-    link: '/app/replies.html', where: null,
+    link: '/app/replies.html?r=rep-0001', where: null,
   },
   {
     refId: 'aud-0006', at: days(1), kind: 'access',
     who: 'Alex Mehta', role: 'Owner', what: 'Signed in', target: null,
     asBrand: false, detail: 'New device',
     body: null, note: null, link: null,
-    where: 'London ' + '·' + ' Chrome on a Mac',
+    where: 'London ' + '\u00b7' + ' Chrome on a Mac',
   },
   {
     refId: 'aud-0007', at: days(1), kind: 'read',
     who: 'Sam Okafor', role: 'Agent', what: 'Exported the weekly summary', target: null,
-    asBrand: false, detail: 'Dashboard ' + '·' + ' last 7 days',
-    body: null, note: null, link: '/app/dashboard.html',
-    where: 'London ' + '·' + ' Chrome on a Mac',
+    asBrand: false, detail: 'Dashboard ' + '\u00b7' + ' last 7 days',
+    body: null, note: null, link: '/app/dashboard.html?period=7d',
+    where: 'London ' + '\u00b7' + ' Chrome on a Mac',
   },
   {
     refId: 'aud-0008', at: days(2), kind: 'access',
@@ -2171,12 +2201,12 @@ export const AUDIT = [
     asBrand: false, detail: 'Hide or delete comments',
     body: null,
     note: 'She is the one on the sustainability post all week.',
-    link: '/app/team.html', where: null,
+    link: '/app/team.html?e=emp-0003-cccc', where: null,
   },
   {
     refId: 'aud-0009', at: days(3), kind: 'read',
-    who: 'Wouchh staff · R. Idris', role: 'Platform support', what: 'Opened this business', target: null,
-    asBrand: false, detail: 'Support request #4821 ' + '·' + ' read only',
+    who: 'Wouchh staff \u00b7 R. Idris', role: 'Platform support', what: 'Opened this business', target: null,
+    asBrand: false, detail: 'Support request #4821 ' + '\u00b7' + ' read only',
     body: null,
     note: 'You asked us to look at why story tags were arriving twice. Nothing was changed.',
     link: null, where: 'Read-only visit',
@@ -2188,15 +2218,24 @@ export const AUDIT = [
     body: 'Six days is not good enough and I am sorry. It left the depot this morning \u2014 '
       + 'I have sent you the tracking by DM.',
     note: 'Answered in public because he asked in public. Detail went to the DM.',
-    link: '/app/posts.html?p=pst-0001', where: null,
+    link: '/app/posts.html?p=pst-0001&c=cmt-1006', where: null,
   },
+  /*
+   * THIS ROW NAMED A THREAD THAT IS STILL OPEN.
+   *
+   * It said Sam closed @aisha.noor's four days ago, and hers is sitting in
+   * Needs you unanswered \u2014 which nobody noticed while the link went to the
+   * inbox in general. A log whose rows contradict the screens they point at
+   * is worth less than no log, because it is the one record somebody brings
+   * when they are already being disbelieved.
+   */
   {
     refId: 'aud-0011', at: days(4), kind: 'decided',
-    who: 'Sam Okafor', role: 'Agent', what: 'Closed a thread', target: '@aisha.noor',
+    who: 'Sam Okafor', role: 'Agent', what: 'Closed a thread', target: '@s.ferreira',
     asBrand: false, detail: 'Dealt with',
     body: null,
-    note: 'Sent her the Bristol hours. Nothing outstanding.',
-    link: '/app/inbox.html', where: null,
+    note: 'Wrong grind went out, the right one went next day. Nothing outstanding.',
+    link: '/app/inbox.html?lane=all&c=cnv-0119', where: null,
   },
   {
     refId: 'aud-0012', at: days(5), kind: 'decided',
@@ -2204,14 +2243,14 @@ export const AUDIT = [
     asBrand: false, detail: 'Closed as nothing needed, and it was not',
     body: null,
     note: 'The box genuinely does not fit her letterbox. That is a product fault, not a complaint to close.',
-    link: '/app/inbox.html', where: null,
+    link: '/app/inbox.html?lane=all&c=cnv-0118', where: null,
   },
   {
     refId: 'aud-0013', at: days(6), kind: 'access',
     who: 'Alex Mehta', role: 'Owner', what: 'Took away access', target: 'D. Hoult',
     asBrand: false, detail: 'Left the business',
     body: null,
-    note: 'Last day was Friday. Her eleven open threads went to Sam.',
+    note: 'Last day was Friday. Her open threads went to Sam.',
     link: '/app/team.html', where: null,
   },
   {
@@ -2227,7 +2266,8 @@ export const AUDIT = [
     asBrand: false, detail: '3 threads',
     body: null,
     note: 'All three are wholesale and I cannot price them.',
-    link: '/app/workload.html', where: null,
+    shows: { of: 'thread', refIds: ['cnv-0101', 'cnv-0105', 'cnv-0122'] },
+    link: '/app/workload.html?p=emp-0001-aaaa', where: null,
   },
 ];
 
@@ -2840,7 +2880,7 @@ export const MENTIONS = [
      * still showing it as live would be the two edges disagreeing about
      * what the public can see. `moderate()` keeps them in step from here
      * on — the fixtures have to start in step. */
-    hidden: true, hiddenAt: days(2), hiddenBy: 'Jo Mara',
+    hidden: true, hiddenAt: ago(44), hiddenBy: 'Jo Mara',
   },
 ];
 
@@ -2985,8 +3025,8 @@ export const POST_COMMENTS = {
     { refId: 'cmt-1005', handle: '@kettle.and.co', at: days(1), likeCount: 5, body: 'do you do this for wholesale orders too?', mood: 'neutral', answered: false, category: 'enquiry', reading: 'Asked whether the packaging comes on wholesale orders too.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'open', handledBy: null, handledAt: null },
   ],
   'pst-0002': [
-    { refId: 'cmt-2001', conversationRefId: 'cnv-0123', handle: '@real_truth_2026', at: days(2), likeCount: 0, body: null, withheld: 'coordinated, same wording as six others', mood: 'unhappy', answered: false, category: 'abuse', reading: 'Copied wording, posted by six accounts within a minute.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'not_valid', handledBy: 'Alex Mehta', handledAt: days(2), deleted: true, deletedAt: days(2), deletedBy: 'Alex Mehta' },
-    { refId: 'cmt-2002', conversationRefId: 'cnv-0107', handle: '@greenwash_watch_', at: days(2), likeCount: 0, body: null, withheld: 'abusive language', mood: 'unhappy', answered: false, category: 'abuse', reading: 'Abuse aimed at the sourcing report.', assignedTo: null, handled: 'open', handledBy: null, handledAt: null, hidden: true, hiddenAt: days(2), hiddenBy: 'Jo Mara' },
+    { refId: 'cmt-2001', conversationRefId: 'cnv-0123', handle: '@real_truth_2026', at: days(2), likeCount: 0, body: null, withheld: 'coordinated, same wording as six others', mood: 'unhappy', answered: false, category: 'abuse', reading: 'Copied wording, posted by six accounts within a minute.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'not_valid', handledBy: 'Alex Mehta', handledAt: ago(46), deleted: true, deletedAt: ago(46), deletedBy: 'Alex Mehta' },
+    { refId: 'cmt-2002', conversationRefId: 'cnv-0107', handle: '@greenwash_watch_', at: days(2), likeCount: 0, body: null, withheld: 'abusive language', mood: 'unhappy', answered: false, category: 'abuse', reading: 'Abuse aimed at the sourcing report.', assignedTo: null, handled: 'open', handledBy: null, handledAt: null, hidden: true, hiddenAt: ago(44), hiddenBy: 'Jo Mara' },
     { refId: 'cmt-2003', handle: '@thebeanjournal', at: days(2), likeCount: 44, body: 'appreciate that you published the whole thing rather than a summary', mood: 'happy', answered: true, answeredBy: 'Alex Mehta', category: 'praise', reading: 'Credited us for publishing the report in full rather than a summary.', assignedTo: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, handled: 'done', handledBy: 'Alex Mehta', handledAt: days(2) },
   ],
   'pst-0003': [

@@ -73,7 +73,18 @@ page(
     /* Not a power on this screen any more — only whether the pointer to the
      * screen that took it over is worth drawing for this reader. */
     const canSeeRoles = me.permissions.includes('roles.manage');
-    const view = { period: new URL(location.href).searchParams.get('period') || '7d', selected: null };
+    /*
+     * `?p=` OPENS ONE PERSON'S PANEL. The activity log records a handover
+     * against the person who received it \u2014 "Handed threads to somebody \u00b7
+     * Alex Mehta" \u2014 and the link out of it used to open the table of
+     * everybody. The entry already named the person; the screen should not
+     * make somebody find them again in it.
+     */
+    const view = {
+      period: new URL(location.href).searchParams.get('period') || '7d',
+      selected: new URL(location.href).searchParams.get('p') || null,
+    };
+    let brought = false;
 
     const controls = el('div.row.listcontrols');
     const body = el('div');
@@ -126,6 +137,19 @@ page(
 
           view.selected ? manage(w) : null,
         ].filter(Boolean));
+
+        /* Named somebody who is not on this list \u2014 they have left, or the
+         * link is old. Falling back to the whole table is right; silently
+         * showing it as though nothing was asked for is not. */
+        if (view.selected && !w.people.some((p) => p.employeeRefId === view.selected)) {
+          view.selected = null;
+        } else if (view.selected && !brought) {
+          brought = true;
+          setTimeout(() => {
+            const cards = body.querySelectorAll('.card');
+            cards[cards.length - 1]?.scrollIntoView({ block: 'center' });
+          }, 0);
+        }
       });
     }
 

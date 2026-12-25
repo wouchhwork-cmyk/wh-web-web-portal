@@ -150,6 +150,7 @@ function unowned() {
  */
 function recordAudit(what, target, {
   asBrand = false, detail = null, kind = 'other', body = null, note = null, link = null,
+  shows = null,
 } = {}) {
   state.audit.unshift({
     refId: `aud-${Math.random().toString(36).slice(2, 7)}`,
@@ -165,7 +166,99 @@ function recordAudit(what, target, {
     role: F.ME.enterprise.roles?.[0] ?? null,
     what, target: target ?? null, asBrand, detail,
     kind, body, note, link, where: null,
+    /*
+     * WHAT MOVED, BY REFERENCE AND NOT BY COPY.
+     *
+     * A handover entry carries the refIds of the threads it moved, never
+     * their handles or subjects. Those are resolved when the entry is
+     * opened, so a thread renamed, closed or handed on since cannot read one
+     * way in the log and another way in the inbox \u2014 and a log that
+     * disagrees with the screen it points at is worth less than no log.
+     */
+    shows,
   });
+}
+
+/**
+ * THE EXACT THING, NOT THE SCREEN IT IS ON.
+ *
+ * Every link in this log used to name a screen. "Go and look at it" landed
+ * somebody on the default inbox lane or the grid of every post, and left
+ * them to find by eye the thing the entry had just described \u2014 which is
+ * not a record of an act, it is a hint about where one might be.
+ *
+ * Returns null where there is genuinely nothing left to open, because an
+ * honest dead end reads better than a link to a page the thing is not on.
+ */
+function postOfComment(commentRefId) {
+  for (const [postRefId, rows] of Object.entries(state.postComments)) {
+    if (rows.some((c) => c.refId === commentRefId)) return postRefId;
+  }
+  return null;
+}
+
+/**
+ * ONE LINE ABOUT ONE THING, FOR A LIST INSIDE A LOG ENTRY.
+ *
+ * Deliberately thin: a handle, what it was about, and the way in. A handover
+ * list that reprinted mood, lane, waiting time and who holds it now would be
+ * a second inbox inside a dialog, and the question being asked is only
+ * "which ones" \u2014 everything beyond that belongs on the screen the link
+ * opens.
+ */
+function describeRef(refId) {
+  if (typeof refId !== 'string') return null;
+  if (refId.startsWith('cnv-')) {
+    const conversation = findConversation(refId);
+    /* STILL LISTED WHEN IT IS GONE. A handover of three that shows two is a
+     * quiet edit to an append-only record; saying the third cannot be opened
+     * any more is the honest version of the same line. */
+    if (!conversation) return { refId, text: 'A thread that is no longer here', hint: null, link: null, gone: true };
+    return {
+      refId,
+      text: conversation.customer?.handle || conversation.customer?.displayName || refId,
+      hint: conversation.subject || null,
+      link: whereToSee(conversation),
+      gone: false,
+    };
+  }
+  if (refId.startsWith('cmt-')) {
+    const post = postOfComment(refId);
+    const row = post ? state.postComments[post].find((c) => c.refId === refId) : null;
+    if (!row) return { refId, text: 'A comment that is no longer here', hint: null, link: null, gone: true };
+    return {
+      refId, text: row.handle || refId, hint: row.body || row.reading || null,
+      link: whereToSee(row), gone: false,
+    };
+  }
+  const mention = state.mentions.find((m) => m.refId === refId);
+  if (mention) {
+    return {
+      refId, text: mention.handle || refId, hint: mention.body || mention.reading || null,
+      link: whereToSee(mention), gone: false,
+    };
+  }
+  return { refId, text: refId, hint: null, link: null, gone: true };
+}
+
+function resolveShows(shows) {
+  if (!shows?.refIds?.length) return null;
+  return { of: shows.of ?? 'thread', rows: shows.refIds.map(describeRef).filter(Boolean) };
+}
+
+function whereToSee(row) {
+  if (!row?.refId) return null;
+  if (row.refId.startsWith('cmt-')) {
+    const post = postOfComment(row.refId);
+    return post ? `/app/posts.html?p=${post}&c=${row.refId}` : null;
+  }
+  if (row.refId.startsWith('stm-')) return `/app/story-mentions.html?i=${row.refId}`;
+  if (row.refId.startsWith('mnt-')) return `/app/mentions.html?i=${row.refId}`;
+  /* `lane=all` rather than the thread's own lane: a closed thread is not in
+   * the lane it was closed out of, and a link that opens an empty list
+   * beside the right thread is the same confusion in a smaller font. */
+  if (row.refId.startsWith('cnv-')) return `/app/inbox.html?lane=all&c=${row.refId}`;
+  return null;
 }
 
 /**
@@ -1084,6 +1177,10 @@ function remember(row, entry) {
      * bookkeeping; what Sam said is what a complaint is about. */
     body: entry.body ?? null,
     note: entry.note ?? entry.reason ?? null,
+    /* The row this happened to, by reference. Everything this function is
+     * called with is one \u2014 a comment, a mention, a story tag, a thread \u2014
+     * and every one of them has a screen that opens it. */
+    link: whereToSee(row),
   });
 }
 
@@ -2444,7 +2541,8 @@ export const source = {
          * worse than none; the counts underneath still say what is true. */
         response.verdictLine = null;
       }
-      recordAudit('Recorded an action on a moment', moment.title, { detail: text.slice(0, 60) });
+      recordAudit('Recorded an action on a moment', moment.title,
+        { detail: text.slice(0, 60), link: `/app/moment.html?m=${moment.refId}` });
       return clone(response);
     },
 
@@ -2468,7 +2566,8 @@ export const source = {
       response.state = 'closed';
       response.closedAt = new Date().toISOString();
       response.verdict = worked;
-      recordAudit('Closed a moment', moment.title, { detail: worked });
+      recordAudit('Closed a moment', moment.title,
+        { detail: worked, link: `/app/moment.html?m=${moment.refId}` });
       return clone(response);
     },
   },
@@ -2522,7 +2621,8 @@ export const source = {
       }
       const from = row.stage;
       row.stage = stage;
-      recordAudit('Moved a partnership', row.handle, { detail: `${from} to ${stage}` });
+      recordAudit('Moved a partnership', row.handle,
+        { detail: `${from} to ${stage}`, link: '/app/partnerships.html' });
       return clone(row);
     },
 
@@ -2533,7 +2633,7 @@ export const source = {
       if (!row) throw notFound('PARTNERSHIP');
       row.owner = { refId: F.ME.enterprise.person.refId ?? 'emp-0001-aaaa', name: F.ME.enterprise.person.name };
       if (row.stage === 'new') row.stage = 'reviewing';
-      recordAudit('Took a partnership', row.handle, {});
+      recordAudit('Took a partnership', row.handle, { link: '/app/partnerships.html' });
       return clone(row);
     },
   },
@@ -2577,10 +2677,13 @@ export const source = {
       }
       const before = { ...state.settings };
       state.settings = { timezone, defaultOwnerRefId: defaultOwnerRefId || null };
-      if (before.timezone !== timezone) recordAudit('Changed the time zone', timezone, {});
+      if (before.timezone !== timezone) {
+        recordAudit('Changed the time zone', timezone, { link: '/app/settings.html' });
+      }
       if (before.defaultOwnerRefId !== state.settings.defaultOwnerRefId) {
         const owner = state.employees.find((e) => e.refId === state.settings.defaultOwnerRefId);
-        recordAudit('Changed who unowned threads go to', owner ? owner.name : 'nobody', {});
+        recordAudit('Changed who unowned threads go to', owner ? owner.name : 'nobody',
+          { link: '/app/settings.html' });
       }
       return clone(state.settings);
     },
@@ -3266,7 +3369,7 @@ export const source = {
     },
 
     /** One post with everything said under it, newest first. */
-    async post(refId, { filters = [], sort = 'newest' } = {}) {
+    async post(refId, { filters = [], sort = 'newest', here = null } = {}) {
       await wait();
       const post = F.POSTS.find((p) => p.refId === refId);
       if (!post) throw notFound('POST');
@@ -3291,10 +3394,32 @@ export const source = {
       const withReplies = commentsWithReplies(refId);
       const comments = applyInteractionFilters(withReplies, filters, F.ME.enterprise.employeeRefId)
         .sort(COMMENT_SORTS[sort]);
+
+      /*
+       * THE ONE SOMEBODY CAME FOR, MARKED IN PLACE.
+       *
+       * The activity log and the person page both link at a COMMENT, and
+       * this screen could only be told which POST. Landing somebody in a
+       * column of forty and leaving them to find the line the entry was
+       * about is the same miss as linking at the grid of every post, one
+       * level down, and it is worse here because the column looks right.
+       *
+       * Marked rather than filtered to, because where it sits in the order
+       * is half of what a comment means \u2014 a complaint with three apologies
+       * above it is a different thing from the same complaint alone.
+       */
+      const found = here ? comments.find((c) => c.refId === here) : null;
+      if (found) found.here = true;
+
       return clone({
         post,
         comments,
         sort,
+        /* Asked for and not there: hidden by the chips, or gone from the
+         * post entirely. The screen says which rather than silently showing
+         * a list that does not contain what the link named. */
+        here: found ? here : null,
+        hereMissing: Boolean(here && !found),
         /* Over every comment on the post, not over the filtered ones — the
          * chips are how somebody chooses, so they have to describe the whole. */
         stats: commentStats(all),
@@ -3385,7 +3510,7 @@ export const source = {
         author: F.ME.enterprise.person.name,
       };
       state.savedReplies.unshift(row);
-      recordAudit('Added a saved reply', row.title, {});
+      recordAudit('Added a saved reply', row.title, { link: `/app/replies.html?r=${row.refId}` });
       return clone(withVariables(row));
     },
 
@@ -3401,7 +3526,7 @@ export const source = {
       const row = state.savedReplies.find((r) => r.refId === refId);
       if (!row) throw notFound('SAVED_REPLY');
       Object.assign(row, validatedReply({ title, body, answers }));
-      recordAudit('Changed a saved reply', row.title, {});
+      recordAudit('Changed a saved reply', row.title, { link: `/app/replies.html?r=${row.refId}` });
       return clone(withVariables(row));
     },
 
@@ -3429,7 +3554,9 @@ export const source = {
       const i = state.savedReplies.findIndex((r) => r.refId === refId);
       if (i === -1) throw notFound('SAVED_REPLY');
       const [gone] = state.savedReplies.splice(i, 1);
-      recordAudit('Deleted a saved reply', gone.title, {});
+      /* No `?r=` on a delete: the row is gone, and a link that opens the
+       * library with nothing highlighted is the honest end of that trail. */
+      recordAudit('Deleted a saved reply', gone.title, { link: '/app/replies.html' });
       return clone({ removed: true });
     },
   },
@@ -3527,6 +3654,17 @@ export const source = {
       return clone({
         ...row,
         kindLabel: F.AUDIT_KINDS.find((k) => k.key === row.kind)?.label ?? null,
+        /*
+         * WHICH ONES. "Handed threads to somebody \u00b7 3 threads" is a count,
+         * and the only question anybody asks on reading it is which three \u2014
+         * which is the whole of what a handover is. A count is the half of
+         * a handover that cannot be checked.
+         *
+         * Resolved here, against the live rows, rather than stored on the
+         * entry: the log is append-only and a handle copied into it at the
+         * time would go on asserting a name the customer has since changed.
+         */
+        shows: resolveShows(row.shows),
       });
     },
   },
@@ -3568,7 +3706,8 @@ export const source = {
         at: new Date().toISOString(), action, count: rows.length,
         by: F.ME.enterprise.person.name, where: 'Inbox selection',
       });
-      recordAudit(`${verb.label} applied`, `${rows.length} ${rows.length === 1 ? 'thread' : 'threads'}`, { asBrand: true });
+      recordAudit(`${verb.label} applied`, `${rows.length} ${rows.length === 1 ? 'thread' : 'threads'}`,
+        { asBrand: true, shows: { of: 'thread', refIds: rows.map((r) => r.refId) } });
       return clone({ changed: rows.length, action });
     },
   },
@@ -3924,7 +4063,8 @@ export const source = {
         body: text,
       };
       (state.personNotes[key] ||= []).push(entry);
-      recordAudit('Left a note on somebody', handle, { detail: text.slice(0, 60) });
+      recordAudit('Left a note on somebody', handle,
+        { detail: text.slice(0, 60), link: `/app/person.html?h=${encodeURIComponent(handle)}` });
       return clone(entry);
     },
 
@@ -4114,19 +4254,23 @@ export const source = {
       const why = cleanNote(note);
       const wanted = new Set(refIds);
       const at = new Date().toISOString();
-      let changed = 0;
+      const moved = [];
       for (const list of [state.eyeConversations, state.conversations]) {
         for (const conversation of list) {
           if (!wanted.has(conversation.refId)) continue;
           handOver(conversation, employee, { note: why, at });
-          changed += 1;
+          moved.push(conversation.refId);
         }
       }
-      if (changed === 0) throw notFound('CONVERSATION');
+      if (moved.length === 0) throw notFound('CONVERSATION');
       recordAudit('Handed threads to somebody', employee.name, {
-        detail: `${changed} thread${changed === 1 ? '' : 's'}` + (why ? ` — ${why}` : ''),
+        detail: `${moved.length} thread${moved.length === 1 ? '' : 's'}` + (why ? ` — ${why}` : ''),
+        /* WHICH ONES, not how many. The count is the half of a handover
+         * that cannot be checked, and it is the half this used to keep. */
+        shows: { of: 'thread', refIds: moved },
+        link: `/app/workload.html?p=${employee.refId}`,
       });
-      return { assigned: changed, to: employee.name };
+      return { assigned: moved.length, to: employee.name };
     },
     async thread(refId, { cursor = null } = {}) {
       await wait();
@@ -4268,7 +4412,10 @@ export const source = {
         });
         recordAudit(status === 'open' ? 'Reopened a thread' : 'Resolved a thread',
           conversation.customer?.handle || conversation.refId,
-          { detail: conversation.topic?.subject || conversation.subject || null });
+          {
+            detail: conversation.topic?.subject || conversation.subject || null,
+            link: whereToSee(conversation),
+          });
       }
       return clone(conversation);
     },
@@ -4297,6 +4444,8 @@ export const source = {
       const from = handOver(conversation, employee, { note: why });
       recordAudit('Handed threads to somebody', employee ? employee.name : 'nobody', {
         detail: (from ? `from ${from}` : 'was unassigned') + (why ? ` — ${why}` : ''),
+        shows: { of: 'thread', refIds: [conversation.refId] },
+        link: whereToSee(conversation),
       });
       return clone(conversation);
     },
@@ -4616,7 +4765,7 @@ export const source = {
       const from = (employee.roles || []).join(', ') || 'no role';
       employee.roles = wanted;
       recordAudit('Changed what somebody may do', employee.name,
-        { detail: `${from} to ${wanted.join(', ') || 'no role'}` });
+        { detail: `${from} to ${wanted.join(', ') || 'no role'}`, link: `/app/team.html?e=${employee.refId}` });
       return clone(employee);
     },
 
@@ -4689,6 +4838,8 @@ export const source = {
       recordAudit('Moved somebody\u2019s open work', from.name, {
         detail: `${moving.length} to ${to ? to.name : 'nobody'}`
           + (why ? ` — ${why}` : ''),
+        shows: { of: 'thread', refIds: moving.map((c) => c.refId) },
+        link: `/app/workload.html?p=${to ? to.refId : from.refId}`,
       });
       return clone({ moved: moving.length, to: to ? { refId: to.refId, name: to.name } : null });
     },

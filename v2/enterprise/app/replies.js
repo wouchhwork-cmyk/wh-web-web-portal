@@ -54,7 +54,7 @@
  * use the library or every agent can rewrite the refund wording for the whole
  * team, and nobody would choose either on purpose.
  */
-import { page } from '/shared/page.js';
+import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, loading, badge, button, note, time, count,
@@ -75,6 +75,16 @@ page(
     /* The row being edited, or 'new', or null. One at a time: two open
      * editors on one screen is two drafts nobody can tell apart. */
     let editing = null;
+
+    /*
+     * THE ONE A LINK NAMED. The activity log records "Changed a saved reply
+     * \u00b7 Delivery is running late" and used to open the library, leaving
+     * somebody to find the row by its title in a list ordered by use. It is
+     * marked, not opened for editing: the log is a read-only record and the
+     * link out of it should not put somebody in a form.
+     */
+    const wanted = param('r');
+    let brought = false;
 
     await draw();
 
@@ -102,6 +112,13 @@ page(
           ),
           whereTheyAre(),
         ]);
+
+        if (wanted && !brought) {
+          brought = true;
+          setTimeout(() => {
+            document.querySelector(`[data-reply="${wanted}"]`)?.scrollIntoView({ block: 'center' });
+          }, 0);
+        }
       });
     }
 
@@ -117,7 +134,8 @@ page(
       if (editing === row.refId) {
         return el('li.replyrow.editing', editor(row, vocabulary));
       }
-      return el('li.replyrow', [
+      return el(`li.replyrow${row.refId === wanted ? '.here' : ''}`, { 'data-reply': row.refId }, [
+        row.refId === wanted ? el('span.igc-flag', 'the one you opened') : null,
         el('div.replyrow-head', [
           el('strong', row.title),
           el('div.row', { style: 'gap:8px' }, [
@@ -132,7 +150,7 @@ page(
           row.lastUsed ? el('span', ['last ', time(row.lastUsed)]) : el('span', 'never used'),
           el('span', `by ${row.author}`),
         ]),
-      ]);
+      ].filter(Boolean));
     }
 
     /** The body with each `{{key}}` swapped for the chip that names it. */

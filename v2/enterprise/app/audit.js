@@ -301,6 +301,19 @@ page(
               ])
             : null,
 
+          /*
+           * WHICH ONES.
+           *
+           * "Handed threads to somebody \u00b7 3 threads" is a count, and the
+           * only question anybody asks on reading it is which three \u2014 that
+           * IS the handover. A count is the half of it nobody can check,
+           * and it was the half this entry kept.
+           *
+           * Every line is a door, for the same reason the entry itself now
+           * has one: a record you cannot get from is a claim.
+           */
+          entry.shows?.rows?.length ? movedList(entry.shows) : null,
+
           /* A log entry you cannot get from is a claim rather than a record.
            * Only where there is somewhere left to go. */
           entry.link
@@ -316,6 +329,32 @@ page(
 
     function pair(key, value) {
       return el('div.logpair', [el('span.logpair-k', key), value]);
+    }
+
+    /**
+     * THE THINGS THE ACT MOVED, each one a way in.
+     *
+     * Resolved by the data layer against the live rows, never copied into
+     * the entry when it was written: a handle the customer has since changed
+     * would otherwise go on being asserted here for ever, by a record that
+     * says of itself that it cannot be edited.
+     *
+     * A row that no longer exists is still listed and says so. Dropping it
+     * would turn a handover of three into a handover of two, which is a
+     * quiet edit to an append-only log.
+     */
+    function movedList(shows) {
+      const noun = shows.of === 'thread' ? 'thread' : shows.of;
+      const n = shows.rows.length;
+      return el('div.logmoved', [
+        el('span.logsaid-ask', `Which ${n === 1 ? noun : `${n} ${noun}s`}`),
+        el('ul', shows.rows.map((row) => el('li', [
+          row.link
+            ? el('a', { href: row.link }, row.text)
+            : el('span', row.text),
+          row.hint ? el('span.hint', row.hint) : null,
+        ].filter(Boolean)))),
+      ]);
     }
   },
 );

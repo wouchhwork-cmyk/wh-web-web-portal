@@ -2271,6 +2271,10 @@ nav .nav-group:first-child { margin-top: 2px; }
 .replyrow-body { margin: 8px 0 0; font-size: 14px; color: var(--ink-soft); white-space: pre-wrap; }
 .replyrow-foot { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--ink-faint); }
 .replyrow.editing { border-color: var(--accent); background: var(--bg); }
+/* And the one a link named — marked, not opened. A read-only record must
+   not drop somebody into a form that can change what it recorded. */
+.replyrow.here { border-color: var(--accent); box-shadow: inset 2px 0 0 var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
 
 /* A VARIABLE, DRAWN AS WHAT IT FILLS. Somebody scanning the library is
    deciding whether a template fits the person in front of them, and
@@ -2378,6 +2382,19 @@ nav .nav-group:first-child { margin-top: 2px; }
 .logwhy { padding: 10px 12px; border-radius: var(--radius); background: var(--bg);
   border: 1px dashed var(--line); }
 .logwhy p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+
+/* WHICH ONES. A handover's own list, inside the entry that recorded it.
+   Set as a list of doors rather than as prose: the handle is what somebody
+   is scanning for, and what it was about is the line under it. */
+.logmoved { padding: 10px 12px; border-radius: var(--radius); background: var(--bg);
+  border: 1px solid var(--line); }
+.logmoved .logsaid-ask { color: var(--ink-faint); }
+.logmoved ul { margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column; gap: 6px; }
+.logmoved li { display: flex; flex-direction: column; gap: 1px; font-size: 13px;
+  padding-left: 10px; border-left: 2px solid var(--line); }
+.logmoved li > span:first-child { color: var(--ink-faint); font-style: italic; }
+.logmoved li .hint { font-size: 11.5px; }
 /*
  * ONE FACT, ONE COLOUR.
  *
@@ -2391,6 +2408,12 @@ nav .nav-group:first-child { margin-top: 2px; }
  */
 tr.asbrand td { background: color-mix(in srgb, var(--warn-soft) 55%, var(--surface)); }
 tr.asbrand td:first-child { box-shadow: inset 2px 0 0 var(--warn); }
+
+/* THE ROW A LINK NAMED, in any table. The same mark a comment section puts
+   on the comment you opened, so arriving from the activity log reads the
+   same wherever it lands you. */
+tr.spot td { background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); }
+tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 
 /* --- the account page ----------------------------------------------------- */
 .blocked { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
