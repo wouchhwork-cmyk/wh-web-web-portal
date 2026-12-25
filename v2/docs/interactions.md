@@ -1415,3 +1415,36 @@ frame, and the adder stays at its foot.
 titled for notes that do not exist, nothing announcing the emptiness, under
 260×46px, not inside a `.card` — then press it, confirm the box opens and the
 button gives way, press Never mind, confirm the button comes back.
+
+### 31d. The handle in the inbox header becomes a door
+
+Every card, every comment section and every tagged tile in this product
+treats a handle as a link to that person's page. The inbox header — the one
+screen people spend the whole day in — had it as plain text, and the only way
+to "who is this, and what have they said to us before" was a `Their history →`
+parked at the end of the badge row. That row is otherwise entirely *facts*:
+status, reach, who holds it. A way out of the screen hidden among them is a
+way out nobody finds.
+
+So the handle is the link, and the badge-row duplicate is gone — one door,
+where every other screen puts it.
+
+Two things that fell out of doing it:
+
+**A link in a column flexbox stretches.** `.chathead-who` is a column, so an
+unconstrained `<a>` would have made the whole line pressable, including the
+empty half to the right of a short handle. `align-self: flex-start` keeps the
+hit target the size of the words; the probe measures it against the row.
+
+**`.wholink` is invisible until hovered**, which is fine on a card whose
+whole tile is obviously pressable, and not fine when it is the only door on
+the panel. Here it carries a hairline underline in the rule colour at rest
+and the accent on hover. The probe reads the computed `text-decoration-line`,
+because "it is a link" and "it looks like one" are different claims.
+
+While there: `.wholink:hover strong` only ever matched the wrapped form, so
+the bare one on a tagged tile ("Tagged by @aisha.noor") had **no hover state
+at all** — a door that looked like text on every person page showing somebody
+else's post. The rule now covers both, and the link has a focus ring.
+
+**Checks.** 14 probes, 0 fails; `links` 37 ok, up from 31.

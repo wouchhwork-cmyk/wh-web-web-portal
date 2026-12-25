@@ -2371,6 +2371,25 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .chathead-who { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
 .chathead-who strong { font-size: 14.5px; }
 .chathead-who .hint { font-size: 12px; }
+/* The handle, not the empty half of the row beside it. In a column flexbox a
+   link stretches the full width by default, which would make a stray click
+   anywhere on that line leave the thread. */
+.chathead-who > .wholink { align-self: flex-start; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/*
+ * AND IT HAS TO LOOK LIKE ONE HERE.
+ *
+ * Everywhere else `.wholink` reveals itself on hover, which is fine on a
+ * card where the whole tile is already obviously pressable. In this header
+ * it is now the ONLY way to the person's page — the visible "Their history →"
+ * went with it — so a door that appears only once your pointer is on it is a
+ * door nobody opens. A hairline underline, in the rule colour, says it is
+ * one without shouting; hover makes it the accent.
+ */
+.chathead-who > .wholink strong { text-decoration: underline;
+  text-decoration-color: #c9cad0; text-underline-offset: 3px;
+  text-decoration-thickness: 1px; }
+.chathead-who > .wholink:hover strong { text-decoration-color: var(--accent); }
 /* The thread's own verbs, where every messaging product keeps them. */
 .chathead-acts { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .chathead-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -2616,7 +2635,11 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 /* The handle is a door — written on every card and in every comment section,
    and the one thing all of those surfaces know about the person. */
 .wholink { color: inherit; text-decoration: none; }
-.wholink:hover strong { color: var(--accent); text-decoration: underline; }
+/* Both forms: the handle wrapped in a <strong> (cards, the inbox header) and
+   the bare one (a tagged tile's "Tagged by"). The second had no hover state
+   at all, so on that tile the door looked like text. */
+.wholink:hover, .wholink:hover strong { color: var(--accent); text-decoration: underline; }
+.wholink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .igc-who { font-weight: 600; margin-right: 2px; color: var(--ink);
   text-decoration: none; }
 .igc-who:hover { color: var(--accent); text-decoration: underline; }

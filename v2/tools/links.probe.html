@@ -88,6 +88,23 @@ say(!!D().querySelector('.lanetab.on'),'which puts you back in a lane');
 await go('/app/inbox.html','.chatpane');
 say(!/Hide comment/.test(D().body.textContent),'the inbox no longer offers to hide a comment on a direct message');
 say(!/not wired in the prototype/i.test(D().body.textContent),'and says nothing about what we have built');
+// The handle in the header is a door, as it is on every card and in every
+// comment section. It used to be the one screen where it was plain text.
+const whoLink=D().querySelector('.chathead-who a.wholink');
+say(!!whoLink,'the handle in the thread header is a link', whoLink?whoLink.textContent.trim():'');
+say(/^\/app\/person\.html\?h=%40/.test(whoLink?.getAttribute('href')||''),
+  'pointing at that person\u2019s page', whoLink?.getAttribute('href')||'');
+say(whoLink && /^@/.test(whoLink.textContent.trim()),'and it is the handle itself that is pressable');
+if(whoLink){const rl=whoLink.getBoundingClientRect(), rw=D().querySelector('.chathead-who').getBoundingClientRect();
+  say(rl.width < rw.width-20,'the hit target is the handle, not the whole line',
+    Math.round(rl.width)+' of '+Math.round(rw.width));}
+say(!/Their history/.test(D().querySelector('.chathead').textContent),
+  'and the second link to the same page is gone from the badge row');
+// Which makes it the only door, so it cannot be invisible until hovered.
+const ws=whoLink?.querySelector('strong');
+say(!!ws && getComputedStyle(ws).textDecorationLine.includes('underline'),
+  'it is marked as a link before you touch it',
+  ws?getComputedStyle(ws).textDecorationLine:'');
 const hand=btn(D().querySelector('.chathead-acts'),/^(Hand to|Assign)/);
 say(!!hand,'the open thread can be handed to somebody from where it is read',hand?.textContent.trim());
 const badges=D().querySelector('.chathead-badges').textContent;

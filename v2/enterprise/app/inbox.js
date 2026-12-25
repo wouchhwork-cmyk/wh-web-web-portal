@@ -593,8 +593,24 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
             el('div.chathead', [
               el('div.chathead-top', [
                 avatar(customer.handle, customer.displayName),
+                /*
+                 * THE HANDLE IS A DOOR HERE TOO.
+                 *
+                 * It is one on every card, in every comment section and on
+                 * every tagged tile — and was plain text on the one screen
+                 * people spend the day in. "Who is this, and what have they
+                 * said to us before" is the first question a message raises
+                 * and the last one this header answered; it was reachable
+                 * only from a link parked at the end of a row of badges,
+                 * among facts rather than among ways out.
+                 */
                 el('div.chathead-who', [
-                  el('strong', customer.handle || customer.displayName || 'Unnamed customer'),
+                  customer.handle
+                    ? el('a.wholink', {
+                        href: `/app/person.html?h=${encodeURIComponent(customer.handle)}`,
+                        title: 'Everything they have sent you',
+                      }, el('strong', customer.handle))
+                    : el('strong', customer.displayName || 'Unnamed customer'),
                   el('span.hint', `${label(c.conversationKind)} on ${label(c.platform)}`),
                 ]),
                 el('div.chathead-acts', [
@@ -624,10 +640,9 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                 customer.isVerified ? badge('verified', 'info') : null,
                 customer.followsUs ? badge('follows us', 'info') : null,
                 c.assignedTo ? badge(`assigned: ${c.assignedTo.name || 'someone'}`, 'info') : badge('unassigned', 'warn'),
-                customer.handle
-                  ? el('a.btn-link', { href: `/app/person.html?h=${encodeURIComponent(customer.handle)}` },
-                      'Their history →')
-                  : null,
+                /* "Their history →" used to end this row. It went to the same
+                   place the handle now goes, and a row that is otherwise all
+                   facts is the wrong place to hide the only way out of it. */
               ].filter(Boolean)),
             ]),
 
