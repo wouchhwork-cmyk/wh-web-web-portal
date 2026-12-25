@@ -956,6 +956,24 @@ export function igComments(room, { meRefId = null, onOpen = null, here = null } 
  */
 export function filterBar(options, groups, active, counts, onChange, {
   only = null, total = null, noun = 'items', open = false, onToggle = null,
+  /*
+   * `compact` IS FOR A LIST SHORT ENOUGH THAT FILTERING IT IS ABSURD.
+   *
+   * The comment section under one post is the case: three comments, and the
+   * bar above them was a boxed card of eight chips, four of them reading
+   * nought, over 380px of apparatus before the first thing anybody came to
+   * read. Chips that can only turn three into nought are not controls.
+   *
+   * So in compact mode the rows start folded and the head row is all there
+   * is — one line holding the count, whatever the caller puts beside it,
+   * and the way in. Nothing is removed: "More filters" opens every facet,
+   * and anything already pressed keeps the rows open, because a filter the
+   * reader cannot see is the worst bug this bar could have.
+   */
+  compact = false,
+  /* A slot in the head row, for a control that belongs on the same line but
+     is not a filter — the comment sort, for one. */
+  extra = null,
 } = {}) {
   const on = new Set(active);
   const shown = options.filter((o) => !o.only || o.only === only);
@@ -1020,7 +1038,7 @@ export function filterBar(options, groups, active, counts, onChange, {
   const clear = el('button.filterclear', { type: 'button', text: 'Clear all' });
   clear.onclick = () => onChange([]);
 
-  const toggle = rest.length
+  const toggle = (rest.length || compact)
     ? el('button.facets-toggle', {
         type: 'button', 'aria-expanded': open ? 'true' : 'false',
       }, [
@@ -1052,17 +1070,22 @@ export function filterBar(options, groups, active, counts, onChange, {
     el('span.facets-fill', [
       on.size ? el('span.facets-says', `Showing ${phrase()}`) : null,
       on.size ? clear : null,
+      extra,
       toggle,
     ].filter(Boolean)),
   ].filter(Boolean));
 
-  const body = el('div.facets-rows', primary.map(facetBlock));
+  /* Folded only while nothing is pressed and nothing is open: a selection
+     the reader cannot see would quietly shorten the list with no cause on
+     screen. */
+  const folded = compact && !open && !on.size;
+  const body = folded ? null : el('div.facets-rows', primary.map(facetBlock));
 
   const drawer = rest.length
     ? el('div.facets-more', rest.map(facetBlock))
     : null;
 
-  return el('div.facets', [
+  return el(`div.facets${folded ? '.folded' : ''}`, [
     head.childNodes.length ? head : null,
     body,
     open ? drawer : null,

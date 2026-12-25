@@ -33,6 +33,32 @@ say(clabels.some(l=>/^Add a note/.test(l)),'a note');
 say(clabels.some(l=>/^(Assign|Hand to)/.test(l)),'and handing it on');
 const cl=R(cmenu.querySelector('.menu-list')), ct=R(cmenu.querySelector('.menu-open'));
 say(cl.top>=ct.bottom-1,'dropping downwards, inside a scrolling column',Math.round(ct.bottom)+' -> '+Math.round(cl.top));
+D().body.click(); await sleep(150);
+
+// ═══ THE PANEL PUTS THE COMMENTS FIRST ══════════════════════════
+// Two census strips, a boxed chip card and a segmented sort control used to
+// stack above the first comment on a post that usually has three.
+say(!!cmenu.closest('.comment-head'),'the comment menu is level with the handle');
+const headR=R(crow.querySelector('.comment-head')), menuR=R(cmenu);
+say(Math.abs(menuR.y-headR.y)<14,'at the top of the comment, not at the foot of it',
+  Math.round(menuR.y-headR.y)+'px down');
+say(menuR.x+menuR.width > headR.x+headR.width-24,'and at its right end');
+say(!!D().querySelector('.postleft .postwhat'),'the censuses moved beside the post they are about');
+say(!D().querySelector('.postcontrols .tallies'),'and are no longer a header on the comment list');
+say(!D().querySelector('.postcontrols .periods'),'the segmented sort is gone');
+const sortSel=D().querySelector('.postcontrols select');
+say(!!sortSel,'replaced by the ordering control this product uses everywhere',
+  sortSel?[...sortSel.options].map(o=>o.text).join(' | '):'');
+say(!!D().querySelector('.postcontrols .facets.folded'),'and the chips start folded on a short list');
+const ctl=D().querySelector('.postcontrols'), firstC=D().querySelector('.comments li');
+if(ctl&&firstC){const rc=R(ctl);
+  say(rc.height<70,'the whole control strip is one row',Math.round(rc.height)+'px tall');}
+// folded is not hidden: More filters opens every facet
+const more=[...D().querySelectorAll('.postcontrols button')].find(b=>/More filters/.test(b.textContent));
+say(!!more,'with the way into them on the same row');
+more.click(); await sleep(900);
+say(!!D().querySelector('.postcontrols .facet-chips .filterchip'),'which opens them in full',
+  String(D().querySelectorAll('.postcontrols .filterchip').length)+' chips');
 
 // ═══ THE PERSON PAGE POINTS AT THE THING, NOT THE SCREEN ═════════════════
 await go('/app/person.html?p=cus-0103','.gtile');

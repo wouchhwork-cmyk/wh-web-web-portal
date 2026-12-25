@@ -649,6 +649,14 @@ function tile(value, unit, tone) {
  * `resolveAction` and `handAction` now live in gallery.js, and this pane
  * mounts the same three the Inbox does.
  */
+/* A marker, and a note of where it is, so the chip above the scroller can
+   find it again after the pane is rebuilt. */
+function mark(marks, conversation, children) {
+  const node = el('div.dmmark', children);
+  marks.set(conversation.refId, node);
+  return node;
+}
+
 function messagePane(person, { canAssign, onChanged }) {
   const threads = [...(person.conversations || [])]
     .sort((a, b) => new Date(a.lastMessageAt) - new Date(b.lastMessageAt));
@@ -672,12 +680,64 @@ function messagePane(person, { canAssign, onChanged }) {
   const live = threads[threads.length - 1];
   const open = threads.filter((c) => c.status === 'open');
 
+  /*
+   * ───────────────────────────────────────────────────────────────────────
+   * THE WORK ITEMS, OUTSIDE THE SCROLL.
+   *
+   * The markers are the right thing in the right place: our bookkeeping
+   * said at the point in the conversation where it starts. But they scroll
+   * away with it, and the pane opens at the newest message — so the first
+   * thing you see is the LAST stretch, and the question "what else is open
+   * with this person" is answered by scrolling up through their messages
+   * looking for seams.
+   *
+   * One row above the scroller answers it without reading anything, and
+   * each chip is the way down to its own stretch. This is NOT the tab row
+   * coming back: a tab replaces the thread with one slice of it, and these
+   * move you within one unbroken thread. Nothing is ever hidden.
+   *
+   * Only when there is more than one. With a single piece of work the chip
+   * would sit directly above a marker saying the same words.
+   * ───────────────────────────────────────────────────────────────────────
+   */
+  const marks = new Map();
+  const jump = (refId) => {
+    const marker = marks.get(refId);
+    const scroller = marker?.closest('.dmscroll');
+    if (!marker || !scroller) return;
+    /* Measured rather than `scrollIntoView`, which also scrolls every
+       ancestor — including the page — and would throw the reader out of the
+       pane in order to move them inside it. */
+    scroller.scrollTop += marker.getBoundingClientRect().top
+      - scroller.getBoundingClientRect().top;
+    /* A jump with no confirmation leaves you wondering whether it happened.
+       It fades, because it is an answer to a press and not a state. */
+    marker.classList.add('lit');
+    setTimeout(() => marker.classList.remove('lit'), 1200);
+  };
+
+  const jumper = threads.length > 1
+    ? el('div.dmjump', threads.map((c) => {
+        const chip = el(`button.dmchip${c.status === 'open' ? '.open' : ''}`, {
+          type: 'button',
+          title: `Go to ${c.topic?.subject || c.subject || 'this part of the thread'}`,
+        }, [
+          el('span.dmchip-dot'),
+          el('span.dmchip-what', c.topic?.subject || c.subject || 'Direct message'),
+          el('span.dmchip-state', c.status === 'open' ? 'open' : 'done'),
+        ]);
+        chip.onclick = () => jump(c.refId);
+        return chip;
+      }))
+    : null;
+
   return el('aside.personsplit-side', anchored('dms', card('Direct messages',
     threads.length === 1
       ? 'Everything they have sent you by message.'
       : `Everything they have sent you by message, oldest first. ${threads.length} `
         + `pieces of work run through it${open.length ? `, ${open.length} still open` : ''}.`,
     [
+      jumper,
       atBottom(el('div.dmscroll', threads.flatMap((c) => [
         /*
          * WHERE A PIECE OF WORK STARTS, said inside the thread rather than
@@ -685,7 +745,7 @@ function messagePane(person, { canAssign, onChanged }) {
          * resolving the delivery question does not mean first working out
          * which tab it was behind.
          */
-        el('div.dmmark', [
+        mark(marks, c, [
           el('div.dmmark-line', [
             el('span.dmmark-what', c.topic?.subject || c.subject || 'Direct message'),
             badge(c.status),

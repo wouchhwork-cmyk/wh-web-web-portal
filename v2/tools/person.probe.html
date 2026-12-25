@@ -57,6 +57,28 @@ say(D().querySelectorAll('.personsplit-side .chat').length===marks.length,
   'with their messages under them, in one scroller');
 const sc=D().querySelector('.dmscroll');
 say(!!sc && sc.querySelectorAll('.dmmark').length===marks.length,'all of it inside one scroller');
+
+// The chips above the scroller, and the jump they make.
+const jumps=[...D().querySelectorAll('.dmjump .dmchip')];
+say(jumps.length===marks.length,'one chip above the scroll per piece of work',
+  jumps.map(c=>c.textContent.trim()).join(' | '));
+const jumpRow=D().querySelector('.dmjump');
+if(jumpRow&&sc){const rj=jumpRow.getBoundingClientRect(), rs=sc.getBoundingClientRect();
+  say(rj.y+rj.height<=rs.y+2,'the chips sit outside the scroll, above it',
+    Math.round(rs.y-(rj.y+rj.height))+'px above it');}
+say(!sc.querySelector('.dmjump'),'and not inside it, where they would scroll away');
+// jumping to the FIRST stretch, which the pane does not open on
+sc.scrollTop = sc.scrollHeight;
+await sleep(150);
+const wasTop = sc.scrollTop;
+jumps[0].click();
+await sleep(500);
+say(sc.scrollTop < wasTop,'pressing the first chip scrolls the thread back to it',
+  Math.round(wasTop)+' \u2192 '+Math.round(sc.scrollTop));
+const first=marks[0].getBoundingClientRect(), box=sc.getBoundingClientRect();
+say(Math.abs(first.y-box.y)<6,'landing on its marker, at the top of the scroller',
+  Math.round(first.y-box.y)+'px off');
+say(!!D().querySelector('.dmmark.lit'),'and the marker says it was the one jumped to');
 // each marker carries the verbs for its own stretch
 const verbs=marks.map(m=>[...m.querySelectorAll('.dmmark-acts button')].map(b=>b.textContent.trim()));
 say(verbs.every(v=>v.some(t=>/Mark resolved|Reopen/.test(t))),'every marker can be resolved',JSON.stringify(verbs[0]));

@@ -706,10 +706,27 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .pickerwho .hint { font-size: 11px; }
 .pickerrow .badge { margin-left: auto; }
 
-/* The controls over an opened post's comments. */
-.postcontrols { padding: 12px 16px; border-bottom: 1px solid var(--line); }
-.postcontrols .tallies { padding-left: 0; padding-right: 0; }
-.postcontrols .facets { margin: 10px 0 8px; padding: 10px 12px; }
+/*
+ * The controls over an opened post's comments — ONE ROW.
+ *
+ * It was four stacked bands: two census strips, a boxed filter card and a
+ * segmented sort control, roughly 380px of apparatus above the first comment
+ * on a post that usually has three. The censuses went to the left column,
+ * beside the post they are about; the sort is a select in the filter bar's
+ * own head row; and in `compact` mode the chips stay folded until somebody
+ * asks for them.
+ */
+.postcontrols { padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.postcontrols .facets { margin: 0; border: 0; border-radius: 0; background: none; }
+.postcontrols .facets-head { padding: 0; border-bottom: 0; }
+.postcontrols .facets.folded .facets-head { border-bottom: 0; }
+.postcontrols .facets-rows { padding: 10px 0 0; }
+.postcontrols .facets-more { padding: 2px 0 0; }
+/* `width: 100%` is the base rule for every input in this stylesheet, and in
+   a flex row that makes one control eat the line and push the rest onto a
+   second. Sized to its own content here. */
+.postcontrols select.tiny { width: auto; padding: 3px 22px 3px 9px;
+  font-size: 12px; color: var(--ink-soft); border-radius: 999px; }
 .reopenwhy { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
   font: inherit; font-size: 13px; resize: vertical; }
 .comments li.mine { background: var(--accent-soft); }
@@ -840,6 +857,20 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .postleft.own .gtile-media { max-height: 46vh; }
 .postmeta { padding: 14px 16px; }
 .postmeta p { margin: 0 0 10px; font-size: 14px; }
+/*
+ * WHAT THIS POST CAUSED, under the post that caused it. These two censuses
+ * were at the top of the comments column, where they read as a header on the
+ * list and pushed the list down; they do not change with the chips and are
+ * not about the list at all. Boxed here so they read as a block of findings
+ * rather than as two more lines of the caption's small print.
+ */
+.postwhat { margin: 12px 0 0; padding: 4px 0 2px;
+  border-top: 1px solid var(--line); }
+.postwhat .tallies { padding-left: 0; padding-right: 0; }
+/* Side by side, because they are two answers to one question and stacking
+   them was what made them read as a header. */
+.postlinks { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px;
+  padding-top: 11px; border-top: 1px solid var(--line); }
 /* The composer sits at the BOTTOM, the way every message window does. It was
    packed to the top under a one-message thread, leaving a third of the panel
    empty beneath the Send button and the whole column looking unfinished. */
@@ -853,9 +884,15 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .comments { list-style: none; margin: 0; padding: 4px 0; overflow: auto; }
 .comments li { padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .comments li:last-child { border-bottom: 0; }
-.comment-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-faint); }
+.comment-head { display: flex; align-items: center; gap: 8px; font-size: 12px;
+  color: var(--ink-faint); }
 .comment-head strong { font-size: 13px; color: var(--ink); }
+/* Level with the handle, at the end of the one line every comment has. It
+   used to be a bare "⋯" alone on the last row, at a different distance
+   from the top of every comment. */
+.comment-menu { margin-left: auto; flex: 0 0 auto; }
 .comment-body { margin: 4px 0 0; font-size: 13px; }
+.comment-acts { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 @media (max-width: 860px) {
   .postwrap { grid-template-columns: 1fr; }
   .postleft { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -1911,6 +1948,29 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
  * so it is quieter than anything either side said, and it carries the two
  * verbs that act on the stretch below it.
  */
+/*
+ * THE WORK ITEMS, ABOVE THE SCROLL THEY LIVE IN.
+ *
+ * Not the tab row coming back: a tab replaced the thread with one slice of
+ * it, and these move you WITHIN one unbroken thread. The pane opens at the
+ * newest message, so without this row "what else is open with this person"
+ * is answered by scrolling up through their messages hunting for seams.
+ */
+.dmjump { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.dmchip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 4px 10px 4px 8px; font: inherit; font-size: 11.5px; color: var(--ink-soft);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  cursor: pointer; }
+.dmchip:hover { color: var(--ink); border-color: var(--ink-faint); }
+.dmchip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dmchip-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The dot is the third, redundant signal. The word beside it settles it. */
+.dmchip-dot { flex: none; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--ink-faint); }
+.dmchip.open .dmchip-dot { background: var(--warn); }
+.dmchip-state { flex: none; font-size: 10.5px; color: var(--ink-faint); }
+.dmchip.open .dmchip-state { color: var(--warn); font-weight: 600; }
+
 .dmmark { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   margin: 14px 0 8px; padding: 7px 9px;
   background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
@@ -1922,6 +1982,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .dmmark-line .hint { font-size: 11.5px; }
 .dmmark-acts { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .dmmark-acts button { padding: 4px 9px; font-size: 11.5px; }
+/* The answer to a press, and not a state: it fades, because a marker that
+   stayed lit would be claiming something about where you are. */
+.dmmark.lit { border-color: var(--accent); background: var(--accent-soft); }
+.dmmark { transition: background .25s ease, border-color .25s ease; }
 
 /* Which stretch the box is about to add to. Said, because "which of these
    am I answering" is a question with a wrong answer. */

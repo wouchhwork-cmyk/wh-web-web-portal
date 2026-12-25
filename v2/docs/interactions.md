@@ -1532,3 +1532,63 @@ with its own button beside the state it changes.
 
 `person` 66 ok: resolve the newest stretch, the marker flips to Reopen, the
 composer is still there and nothing claims the platform refused it.
+
+### 33. The post panel puts the comments first
+
+Opening a post gave you, in order: the picture, then in the right-hand column
+a census of what came in, a census of where it stands, a boxed card of eight
+filter chips (four of them reading `0`), and a three-button segmented sort —
+roughly **380px of apparatus above the first comment**, on a post that
+usually has three. One and a half comments were on screen. Meanwhile the left
+column, which held the picture, a caption and two links, had **400px of
+nothing** under it.
+
+Two problems, one move. The censuses are facts about the **post** — they do
+not change when you press a chip — so they belong beside the post, in the
+column that had room. The right column is now the comments and the work on
+them.
+
+What is left of the controls is one row: `3 comments · [Newest first ▾] ·
+[More filters ⌄]`.
+
+- **`filterBar` gained `compact`.** On a short list, chips that can only turn
+  three into nought are not controls. The rows start folded and the head row
+  is all there is. Nothing is removed — the toggle opens every facet, and
+  anything already pressed forces them open, because a filter the reader
+  cannot see is the worst bug this bar could have.
+- **`filterBar` gained `extra`**, a slot in its head row for a control that
+  belongs on the same line but is not a filter. The sort lives there now, as
+  a `<select>` — the ordering control this product uses everywhere else —
+  instead of 170px of segmented buttons.
+- **The comment menu moved to the top right of the comment.** It was a bare
+  `⋯` alone on the last row, at a different distance from the handle on every
+  comment depending on how much we had written underneath. A control whose
+  position is a function of the content above it is a control you hunt for.
+
+All three comments now fit without scrolling.
+
+### 33a. The work items, above the scroll
+
+The markers down the DM thread are in the right place — our bookkeeping, said
+where each stretch begins. But they scroll away with it, and the pane opens at
+the **newest** message, so the first thing on screen is the last stretch and
+"what else is open with this person" is answered by scrolling up through
+somebody's messages hunting for seams.
+
+One chip row above the scroller, one chip per work item, each the way down to
+its own stretch. This is **not the tab row coming back**: a tab replaced the
+thread with one slice of it; these move you within one unbroken thread, and
+nothing is ever hidden.
+
+The jump is measured rather than `scrollIntoView`, which also scrolls every
+ancestor — including the page — and would throw the reader out of the pane in
+order to move them inside it. The marker lights briefly on arrival and fades:
+a press deserves an answer, but a marker that stayed lit would be claiming
+something about where you are.
+
+**Checks.** 14 probes, 0 fails. `links` 48 ok (was 37): menu level with the
+handle and at its right end, censuses beside the post and not over the list,
+no segmented sort, a select in its place, chips folded, one row under 70px,
+and More filters still opening every facet. `person` 72 ok (was 66): one chip
+per work item, the row outside the scroller and above it, and pressing the
+first chip scrolling a bottom-scrolled thread back to within 6px of its marker.

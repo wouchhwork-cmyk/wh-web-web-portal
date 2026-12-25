@@ -29,6 +29,7 @@ import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, count, compact, loading, badge, note, button, toast, time, stamp,
+  select,
 } from '/shared/ui.js';
 import {
   mediaTile, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
@@ -49,6 +50,18 @@ const SORTS = [
   { key: 'oldest', label: 'Oldest first' },
   { key: 'unanswered', label: 'Unanswered first' },
 ];
+
+/* Ordering, in the control this product uses for ordering everywhere else.
+   Three buttons in a segmented strip spent 170px saying what 120px of
+   <select> says, in a column where every pixel above the first comment is
+   paid for by the comment. */
+function sortSelect(view, reload) {
+  const node = select('sort', SORTS.map(({ key, label }) => ({ value: key, text: label })), view.sort);
+  node.classList.add('tiny');
+  node.setAttribute('aria-label', 'Order the comments');
+  node.onchange = () => { view.sort = node.value; void reload(); };
+  return node;
+}
 
 const MOOD_TONE = { happy: 'good', unhappy: 'bad', neutral: null, unclear: null };
 
@@ -198,13 +211,36 @@ page(
                 el('span', `${compact(post.likeCount)} likes`),
                 el('span', `${compact(post.commentCount)} comments`),
               ]),
-              post.permalink
-                ? el('a.btn-link', { href: post.permalink, target: '_blank', rel: 'noreferrer' },
-                    'See it on Instagram \u2192')
-                : null,
-              post.momentRefId
-                ? el('a.btn-link', { href: `/app/moment.html?m=${post.momentRefId}`, style: 'display:block' },
-                    'Why this one spiked \u2192')
+              /*
+               * WHAT THIS POST CAUSED, BESIDE THE POST THAT CAUSED IT.
+               *
+               * Both censuses used to sit at the top of the right-hand
+               * column, stacked above the filter card and the sort control,
+               * so a post with three comments opened with roughly 380px of
+               * apparatus before the first thing anybody came to read. They
+               * are not controls for the list and they do not change with
+               * the chips — they are facts about the POST, which is what
+               * this column is — and the column had 400px of nothing in it.
+               *
+               * Two problems, one move. The right-hand column is now the
+               * comments and the work on them; this one is the post and what
+               * it produced.
+               */
+              el('div.postwhat', [
+                kindStrip(stats, 'What came in'),
+                workStrip(stats, 'Where it stands'),
+              ]),
+              post.permalink || post.momentRefId
+                ? el('div.postlinks', [
+                    post.permalink
+                      ? el('a.btn-link', { href: post.permalink, target: '_blank', rel: 'noreferrer' },
+                          'See it on Instagram \u2192')
+                      : null,
+                    post.momentRefId
+                      ? el('a.btn-link', { href: `/app/moment.html?m=${post.momentRefId}` },
+                          'Why this one spiked \u2192')
+                      : null,
+                  ].filter(Boolean))
                 : null,
             ].filter(Boolean)),
           ]),
@@ -227,9 +263,16 @@ page(
              * about the post.
              */
             detailHead(`${count(stats.total)} ${stats.total === 1 ? 'comment' : 'comments'} since you connected`),
+            /*
+             * ONE ROW OF CONTROLS, NOT FOUR STACKED BANDS.
+             *
+             * Count, sort and the way into the filters share the line the
+             * eye is already on. The sort was a three-button segmented
+             * control — 170px of chrome to choose between three orderings
+             * of a list that is usually three long — and is a select, which
+             * is what every other ordering control in this product is.
+             */
             el('div.postcontrols', [
-              kindStrip(stats, 'What came in'),
-              workStrip(stats, 'Where it stands'),
               /* The comment list is neither mentions nor stories, so the
                * facets that only apply to those are left out and the rest —
                * what it is, mood, who has it, state, waiting — apply here
@@ -242,15 +285,9 @@ page(
                 total: stats.total, noun: stats.total === 1 ? 'comment' : 'comments',
                 open: view.moreFilters,
                 onToggle: (next) => { view.moreFilters = next; void reload(); },
+                compact: true,
+                extra: sortSelect(view, reload),
               }),
-              el('div.periods', SORTS.map(({ key, label }) => {
-                const node = el(`button${view.sort === key ? '.on' : ''}`, {
-                  type: 'button', text: label,
-                  'aria-pressed': view.sort === key ? 'true' : 'false',
-                });
-                node.onclick = () => { view.sort = key; void reload(); };
-                return node;
-              })),
               hiddenByFilter
                 ? el('p.hint', { style: 'margin:0' },
                     `${count(hiddenByFilter)} more under this post, hidden by the chips above.`)
@@ -315,6 +352,28 @@ page(
 
     function commentRow(comment, reload) {
       const mine = comment.assignedTo?.refId === me.employeeRefId;
+      /*
+       * The same three acts as every other grid, from the same module, AND
+       * THROUGH THE SAME CONTROL. They were spread straight into the row as
+       * children: `handleActions` returns descriptions of actions — plain
+       * `{label, onclick}` objects — and `el` appends anything that is not
+       * a Node as text, so every comment under every post ended in a run of
+       * "[object Object]" and not one of the three acts could be reached.
+       * Fifteen of them on the post this was found on. A menu is what the
+       * other grids wrap this in, and it is what makes the objects into
+       * buttons.
+       *
+       * A comment handed to Sam here shows up on Sam's Workload row beside
+       * the threads and stories, because it is the same kind of claim on the
+       * same person's day.
+       */
+      const menu = el('span.comment-menu', menuButton(handleActions(comment, {
+        people: people.items,
+        canAssign,
+        canHandle,
+        vocab: filterSet,
+        after: async () => { await reload(); await draw(); },
+      }), { drop: 'down' }));
       return el(`li${mine ? '.mine' : ''}`, { 'data-comment': comment.refId }, [
         el('div.comment-head', [
           el('span.gtile-av.sm', (comment.handle || '?').replace('@', '').slice(0, 2).toUpperCase()),
@@ -328,6 +387,19 @@ page(
           /* The "yours" badge lives with the other state chips below, and the
            * row's own tint is what makes it findable at a glance — saying it
            * here as well printed it twice on the same comment. */
+          /*
+           * THE MENU AT THE TOP RIGHT OF THE THING IT ACTS ON.
+           *
+           * It used to sit at the bottom of the comment, after the reading,
+           * the chips, the reopen line and any replies — a bare "⋯" alone
+           * on its own row, at a different distance from the handle on every
+           * comment depending on how much we had written underneath. A
+           * control whose position is a function of the content above it is
+           * a control you hunt for. Top right is where every card, panel and
+           * post in this product keeps it, and it is level with the handle,
+           * which is the one line every comment has.
+           */
+          menu,
         ].filter(Boolean)),
         comment.withheld
           ? el('p.comment-body', el('span.hint', `Held back — ${comment.withheld}.`))
@@ -377,36 +449,13 @@ page(
             ].filter(Boolean))))
           : null,
         /*
-         * The acts on the comment, in one control.
+         * ONE ACT ON THE ROW, and it is the one somebody does forty times a
+         * day. Everything rarer is in the menu at the top.
          */
-        el('div', { style: 'margin-top:6px;display:flex;gap:8px;align-items:center' }, [
-
-          !comment.withheld && canReply
-            ? button(comment.answered ? 'Reply again' : 'Reply', () => openReply(comment, reload), 'quiet')
-            : null,
-          /*
-           * The same three acts as every other grid, from the same module,
-           * AND THROUGH THE SAME CONTROL. They were spread straight into the
-           * row as children: `handleActions` returns descriptions of actions
-           * — plain `{label, onclick}` objects — and `el` appends anything
-           * that is not a Node as text, so every comment under every post
-           * ended in a run of "[object Object]" and not one of the three
-           * acts could be reached. Fifteen of them on the post this was
-           * found on. A menu is what the other grids wrap this in, and it is
-           * what makes the objects into buttons.
-           *
-           * A comment handed to Sam here shows up on Sam's Workload row
-           * beside the threads and stories, because it is the same kind of
-           * claim on the same person's day.
-           */
-          menuButton(handleActions(comment, {
-            people: people.items,
-            canAssign,
-            canHandle,
-            vocab: filterSet,
-            after: async () => { await reload(); await draw(); },
-          }), { drop: 'down' }),
-        ].filter(Boolean)),
+        !comment.withheld && canReply
+          ? el('div.comment-acts',
+              button(comment.answered ? 'Reply again' : 'Reply', () => openReply(comment, reload), 'quiet'))
+          : null,
       ].filter(Boolean));
     }
 
