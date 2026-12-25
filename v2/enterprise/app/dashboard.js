@@ -192,7 +192,7 @@ page(
              * in the fixtures. The window is our limit; the hour is theirs. */
             stat(pct(d.sla.withinHour), 'answered inside the hour',
               Math.round(d.sla.withinHour * 100), Math.round(d.sla.withinHourPrevious * 100), 'up'),
-            stat(pct(d.coverage.flaggedCorrectly), 'of flagged threads really needed a person', null, null, 'up'),
+            stat(pct(d.coverage.flaggedCorrectly), 'of flagged conversations really needed a person', null, null, 'up'),
           ]),
 
           /* Per lane, because the lanes are not equally urgent and one

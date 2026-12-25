@@ -28,7 +28,7 @@ const READINGS = [
   {
     heading: 'How they seemed',
     values: 'happy · neutral · unhappy · unclear',
-    body: 'One reading per message, not one per thread — a mood belongs to a person at a '
+    body: 'One reading per message, not one per conversation — a mood belongs to a person at a '
       + 'moment. "Unclear" is a real answer and the most common one: most of what arrives '
       + 'is three words or fewer, and a model with nowhere to put "I cannot tell" does not '
       + 'abstain, it guesses.',
@@ -41,16 +41,16 @@ const READINGS = [
       + 'coarse answer that holds up is worth more than a precise one that does not.',
   },
   {
-    heading: 'Where the thread is heading',
+    heading: 'Where the conversation is heading',
     values: 'in progress · closing · escalating · stalled',
     body: 'Read from a run of turns rather than the last one, so a single bad message does '
       + 'not trip it. This is the one that tells you which open conversation to look at '
-      + 'first, and it is deliberately not the same field as how a thread ended.',
+      + 'first, and it is deliberately not the same field as how a conversation ended.',
   },
 ];
 
 const SOON = [
-  ['CRM', 'The customer, kept — not just the thread they are in.'],
+  ['CRM', 'The customer, kept — not just the conversation they are in.'],
   ['Helpdesk', 'Tickets for the things a conversation turns into.'],
   ['Interactions', 'Everything said about you, not only what was said to you.'],
   ['Retention', 'Keeping the people you have already earned.'],
@@ -169,7 +169,7 @@ mount(document.body, [
         ]),
         el('div', [
           el('h3', 'It knows when to stop'),
-          el('p', 'Most threads are better left alone. It holds back on the ones that are going '
+          el('p', 'Most conversations are better left alone. It holds back on the ones that are going '
             + 'fine, stays out of a conversation that is escalating, and will not raise a second '
             + 'thing in the same breath as the first.'),
         ]),

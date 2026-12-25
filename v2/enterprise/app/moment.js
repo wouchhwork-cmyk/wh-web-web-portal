@@ -130,7 +130,7 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
         : null,
 
       moment.sample.length
-        ? card('Threads from this', null, el('ul.samplethreads', moment.sample.map(sampleRow)))
+        ? card('Conversations from this', null, el('ul.samplethreads', moment.sample.map(sampleRow)))
         : null,
     ].filter(Boolean));
   });

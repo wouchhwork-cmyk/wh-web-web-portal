@@ -130,7 +130,7 @@ say(/Nobody/.test(to.options[0].textContent),'and nobody, which bulk-assign alon
 to.value=jo.value;
 pick2.click();
 const dlg=await wait('dialog.modal');
-say(/Move 2 threads\?/.test(dlg.textContent),'the confirmation counts the picked ones, not the queue',
+say(/Move 2 conversations\?/.test(dlg.textContent),'the confirmation counts the picked ones, not the queue',
   dlg.querySelector('h2')?.textContent);
 say(/Jo Mara/.test(dlg.textContent),'and names where they land');
 say(/promised a refund twice/.test(dlg.textContent),'and shows the note about to be attached');

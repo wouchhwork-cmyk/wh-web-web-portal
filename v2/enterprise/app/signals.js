@@ -189,7 +189,7 @@ page(
     async function stopWatching(row) {
       const ok = await confirmDialog({
         title: `Stop watching “${row.term}”?`,
-        body: ['The counts stop here. What was already matched stays on the threads it was found in.'],
+        body: ['The counts stop here. What was already matched stays on the conversations it was found in.'],
         confirmText: 'Stop watching',
         cancelText: 'Keep watching',
       });

@@ -101,7 +101,7 @@ page(
               ? 'follower behind the people waiting'
               : 'followers behind the people waiting',
             h.waiting.count
-              ? `${count(h.waiting.count)} ${h.waiting.count === 1 ? 'thread' : 'threads'}, the oldest waiting ${hours(h.waiting.longestHours)}. `
+              ? `${count(h.waiting.count)} ${h.waiting.count === 1 ? 'conversation' : 'conversations'}, the oldest waiting ${hours(h.waiting.longestHours)}. `
                 + `About ${pct(h.waiting.expectWithinHour)} of people expect an answer inside the hour, `
                 + 'and most of the rest do not ask twice.'
               : 'Nobody is waiting on you. Everything that arrived has been answered.',
@@ -113,7 +113,7 @@ page(
            * a thread with no name against it is the one that falls through. */
           hero(
             count(h.unowned.count),
-            h.unowned.count === 1 ? 'thread nobody owns' : 'threads nobody owns',
+            h.unowned.count === 1 ? 'conversation nobody owns' : 'conversations nobody owns',
             h.unowned.count
               ? `No name against them, reaching ${compact(h.unowned.reach)} people between them. `
                 + 'Assign them to somebody and they stop being everybody’s problem.'
@@ -201,7 +201,7 @@ page(
          * expecting anything.
          */
         h.waiting.overdueCount
-          ? note('bad', `${h.waiting.overdueCount} ${h.waiting.overdueCount === 1 ? 'thread has' : 'threads have'} been waiting `
+          ? note('bad', `${h.waiting.overdueCount} ${h.waiting.overdueCount === 1 ? 'conversation has' : 'conversations have'} been waiting `
               + `more than ${hours(h.waiting.overdueHours)}, between them reaching ${compact(h.waiting.overdueReach)} people. `
               + 'That is the point most people stop expecting an answer at all.')
           : null,

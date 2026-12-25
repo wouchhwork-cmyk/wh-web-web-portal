@@ -81,9 +81,9 @@ page({ portal: 'enterprise', title: 'Settings', subtitle: 'How this business is 
           'Every clock in the product reads this: when quiet hours start, which day a reading '
           + 'belongs to, and what “waiting two days” means.'),
 
-        field('New threads with nobody on them go to',
+        field('New conversations with nobody on them go to',
           select('defaultOwnerRefId', owners, s.defaultOwnerRefId ?? ''),
-          'Today counts these on its second tile, because a thread with no name against it is the '
+          'Today counts these on its second tile, because a conversation with no name against it is the '
           + 'one that falls through. Anyone can reassign afterwards, and it is recorded either way.'),
 
         el('button', { type: 'submit', text: 'Save' }),
@@ -109,7 +109,7 @@ page({ portal: 'enterprise', title: 'Settings', subtitle: 'How this business is 
       return el('div', [
         facts([
           ['Time zone', s.timezone.replace('_', ' ')],
-          ['Unowned threads go to', owner ? owner.name : 'Nobody — they wait to be picked up'],
+          ['Unowned conversations go to', owner ? owner.name : 'Nobody — they wait to be picked up'],
         ]),
         note('info', 'Changing these needs the business-settings permission. An owner can give it to you.'),
       ]);

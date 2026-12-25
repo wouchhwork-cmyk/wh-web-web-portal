@@ -118,7 +118,7 @@ say(labels.includes('History'),'offering History');
 say(labels.some(l=>/^Add a note/.test(l)),'a note with no action attached');
 say(labels.some(l=>/^(Assign|Hand to)/.test(l)),'handing it to somebody');
 say(labels.some(l=>/^(Close|Reopen)/.test(l)),'and ending or reopening it');
-say(labels.some(l=>/^Open the thread/.test(l)),'plus the way out to the inbox',labels.join(' | '));
+say(labels.some(l=>/^Open the conversation/.test(l)),'plus the way out to the inbox',labels.join(' | '));
 say(labels.some(l=>/read as/.test(l)),'and overruling the reading');
 
 // ── the thread and the history tell the same story ───────────────────────
@@ -144,7 +144,7 @@ mmenu.querySelector('.menu-open').click(); await sleep(160);
 const mlabels=[...mmenu.querySelectorAll('.menu-item')].map(n=>n.textContent.trim());
 say(mlabels.some(l=>/^Everything from @/.test(l)),
   'with the links this screen has instead of a thread',mlabels.join(' | '));
-say(!mlabels.some(l=>/^Open the thread/.test(l)),'and not one a tag in a post does not have');
+say(!mlabels.some(l=>/^Open the conversation/.test(l)),'and not one a tag in a post does not have');
 const ml=R(mmenu.querySelector('.menu-list'));
 say(ml.top>=R(mmenu.querySelector('.menu-open')).bottom-1,'dropping downwards here too');
 

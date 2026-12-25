@@ -163,13 +163,13 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                    * threads among them. Printing 140 over a list of two is
                    * how a screen loses an argument it was winning.
                    */
-                  el('p.hint', `${count(topic.counted)} mentions this week. These are the threads in the inbox.`),
+                  el('p.hint', `${count(topic.counted)} mentions this week. These are the conversations in the inbox.`),
                 ])
               : el('div', [el('h2', lane.name), el('p.hint', lane.line)]),
             el('div.listhead-n', [
               el('strong', count(result.total)),
               el('span', topic
-                ? (showing === 1 ? 'thread here' : 'threads here')
+                ? (showing === 1 ? 'conversation here' : 'conversations here')
                 : `in seven days · showing ${showing}`),
             ]),
           ]),
@@ -320,7 +320,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
      */
     function emptyPane() {
       return card(null, null, el('div.emptypane', [
-        el('p.empty', { style: 'margin:0 0 6px' }, 'Pick a thread to read it here.'),
+        el('p.empty', { style: 'margin:0 0 6px' }, 'Pick a conversation to read it here.'),
         el('p.hint', { style: 'margin:0' },
           'They are ordered by what it costs to miss them \u2014 reach first, then how long '
           + 'somebody has been waiting. The one at the top is the one to read.'),
@@ -383,7 +383,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
            * it is most worth having. */
           const why = noteBox({ placeholder: 'Anything they should know before they pick these up?' });
           const ok = await confirmDialog({
-            title: `Hand ${refIds.length} ${refIds.length === 1 ? 'thread' : 'threads'} over?`,
+            title: `Hand ${refIds.length} ${refIds.length === 1 ? 'conversation' : 'conversations'} over?`,
             body: ['They move into that person’s queue now. Nothing is sent to the customer.', why],
             confirmText: 'Assign them',
             cancelText: 'Not yet',
@@ -432,17 +432,47 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
    *
    * What is left says the fact, the consequence, and the one thing anybody
    * can actually do about it. Nothing else belongs in a warning.
+   *
+   * \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+   * AND IT IS A GUIDE, NOT A REGULATION.
+   *
+   * "after that a reply HAS TO BE typed in the Instagram app rather than
+   * here, so NOTHING IS RECORDED against a name" is written the way a notice
+   * on a wall is written: passive, impersonal, announcing a law. It never
+   * says WHOSE law, which is the part that matters \u2014 the 24 hours are
+   * Instagram's, not ours, and a reader who cannot tell the difference will
+   * blame the screen in front of them for it.
+   *
+   * So: name the clock's owner, say what you do about it, then say the one
+   * consequence worth knowing. Situation, action, cost.
+   *
+   * It also fixes a sentence that did not parse. With nothing past the
+   * window and three about to be, the old line read "3 pass it within the
+   * hour \u2014 after that\u2026", where "it" referred to a clause that was never
+   * printed, because the only mention of 24 hours was in the branch that had
+   * not run.
    */
   function windowLine(closing, closed) {
     const parts = [];
     if (closed > 0) {
-      parts.push(`${closed} ${closed === 1 ? 'thread has' : 'threads have'} passed 24 hours`);
+      parts.push(`${closed} ${closed === 1 ? 'conversation has' : 'conversations have'} passed `
+        + 'Instagram\u2019s 24-hour reply window');
     }
     if (closing > 0) {
-      parts.push(`${closing} ${closing === 1 ? 'passes' : 'pass'} it within the hour`);
+      /* Self-contained when it stands alone, because then there is no first
+         clause for "it" to point back at. */
+      parts.push(closed > 0
+        ? `${closing} more ${closing === 1 ? 'passes' : 'pass'} it within the hour`
+        : `${closing} ${closing === 1 ? 'conversation passes' : 'conversations pass'} `
+          + 'Instagram\u2019s 24-hour reply window within the hour');
     }
-    return `${parts.join(', and ')} \u2014 after that a reply has to be typed in the Instagram app `
-      + 'rather than here, so nothing is recorded against a name.';
+    const how = closed === 0
+      ? 'Once one passes, answering it means using the Instagram app'
+      : (closed === 1 && closing === 0
+        ? 'Answering it means using the Instagram app'
+        : 'Answering one that has passed means using the Instagram app');
+    return `${parts.join(', and ')}. ${how}, and replies sent from there are not `
+      + 'recorded here against anybody\u2019s name.';
   }
 
   function sortControl() {
@@ -734,7 +764,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
            * the honest rendering of ordinary is nothing at all.
            */
           topics.length
-            ? card('What we read in this thread', 'The subjects it raised, and where each one got to.',
+            ? card('What we read in this conversation', 'The subjects it raised, and where each one got to.',
                 table(
                   [
                     { head: 'Subject', cell: (t) => t.subject },

@@ -147,7 +147,7 @@ page(
           menuButton(handleActions(item, {
             people: people.items, canAssign, canHandle, after: draw, vocab: filterSet,
             links: item.conversationRefId
-              ? [{ label: 'Open the thread', href: `/app/inbox.html?c=${item.conversationRefId}` }]
+              ? [{ label: 'Open the conversation', href: `/app/inbox.html?c=${item.conversationRefId}` }]
               : [],
           })),
         ]),
@@ -240,7 +240,7 @@ page(
                  * reveal a stale card. */
                 after: async () => { await reload(); await draw(); },
                 links: story.conversationRefId
-                  ? [{ label: 'Open the thread', href: `/app/inbox.html?c=${story.conversationRefId}` }]
+                  ? [{ label: 'Open the conversation', href: `/app/inbox.html?c=${story.conversationRefId}` }]
                   : [],
               }), { drop: 'down' })),
             messages.length
@@ -260,7 +260,7 @@ page(
                   storyFor: (m) => (m === messages.find((x) => x.direction === 'inbound') ? story : null),
                 }))
               : el('div', { style: 'padding:16px' },
-                  note('info', 'We have the mention but not the thread it arrived in — nothing was '
+                  note('info', 'We have the mention but not the conversation it arrived in — nothing was '
                     + 'said either way after it.')),
             story.conversationRefId
               ? el('div', { style: 'padding:12px 16px;border-top:1px solid var(--line)' },
@@ -280,12 +280,15 @@ page(
              */
             !canReply
               ? el('div', { style: 'padding:12px 16px' }, note('info',
-                  'You can read this thread but not reply in it. Somebody with the reply '
+                  'You can read this conversation but not reply in it. Somebody with the reply '
                   + 'permission has to send it.'))
               : conversation && conversation.canReply === false
               ? el('div', { style: 'padding:12px 16px' }, note('warn',
-                  'The reply window on this thread has closed, so a direct message cannot be sent. '
-                  + 'The story and everything said in the thread stay here.'))
+                  /* Whose clock, said plainly \u2014 and what is still true,
+                     which on this panel is most of it. */
+                  'This conversation has passed Instagram\u2019s 24-hour reply window, so a '
+                  + 'direct message cannot be sent from here. The story and everything '
+                  + 'said in it stay on this screen either way.'))
               : composer({
                   handles: reply.handles,
                   targets: reply.targets,

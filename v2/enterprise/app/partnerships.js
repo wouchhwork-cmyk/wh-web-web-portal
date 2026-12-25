@@ -152,7 +152,7 @@ page(
 
         row.conversationRefId
           ? el('a.btn-link', { href: `/app/inbox.html?lane=opportunities&c=${row.conversationRefId}`, style: 'margin-top:8px;display:inline-block' },
-              'Read the thread →')
+              'Read the conversation →')
           : null,
       ].filter(Boolean));
       return node;

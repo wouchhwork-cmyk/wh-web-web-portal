@@ -72,7 +72,7 @@ renderLegalPage({
     ['Who else sees it',
       list(
         'Meta — the source of the conversations, and the destination when you reply.',
-        'An AI provider, which receives conversation text and media descriptions in order to draft a reply or record what a thread is about. A business may use its own provider account; otherwise ours is used.',
+        'An AI provider, which receives conversation text and media descriptions in order to draft a reply or record what a conversation is about. A business may use its own provider account; otherwise ours is used.',
         'Our hosting and infrastructure providers, which store the data on our instructions.',
         'Our staff, where it is needed to run or support the service. That access is recorded.',
       ),

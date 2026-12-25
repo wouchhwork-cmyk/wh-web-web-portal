@@ -386,10 +386,10 @@ page(
         const n = refIds ? refIds.length : person.open;
         const many = Boolean(refIds) && n !== 1;
         const subject = refIds
-          ? (n === 1 ? 'That thread' : `Those ${n} threads`)
+          ? (n === 1 ? 'That conversation' : `Those ${n} conversations`)
           : `Everything open against ${person.name}`;
         const ok = await confirmDialog({
-          title: `Move ${n} ${n === 1 ? 'thread' : 'threads'}?`,
+          title: `Move ${n} ${n === 1 ? 'conversation' : 'conversations'}?`,
           body: [
             to
               ? `${subject} ${many ? 'go' : 'goes'} to ${to.name}, who has ${to.open} already.`
@@ -397,7 +397,7 @@ page(
                 + 'up in the unowned count on Today.',
             why.value.trim()
               ? `Each one gets your note: “${why.value.trim()}”`
-              : 'No note, so the thread will record only that it moved.',
+              : 'No note, so the conversation will record only that it moved.',
             'Nothing is sent and no customer is told anything by this.',
           ],
           confirmText: 'Move it',
@@ -427,7 +427,7 @@ page(
       return el('div', [
         el('p.hint', { style: 'margin:0 0 12px' },
           `${count(person.open)} open, the oldest waiting ${hours(person.oldestOpenHours)}. `
-          + 'A thread keeps its history wherever it goes, and the move is recorded.'),
+          + 'A conversation keeps its history wherever it goes, and the move is recorded.'),
         pickable
           ? el('div.picktop', [
               el('label.inline', [everything, el('span', 'Pick the ones to move')]),
