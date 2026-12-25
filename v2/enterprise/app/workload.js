@@ -87,7 +87,18 @@ page(
 
         mount(body, [
           el('div.heroes', [
-            hero(count(t.open), 'open right now', 'Across everybody with a name on something.'),
+            /*
+             * THE SAME UNIT AS THE COLUMN UNDER IT, said out loud. This read
+             * "39 open right now \u2014 across everybody with a name on
+             * something", and "something" is three different things on this
+             * product. The number is direct chats and has always been direct
+             * chats; the tags and stories are counted separately on every
+             * row and deliberately never added in, which makes a tile that
+             * does not say which it means a tile somebody quotes wrongly.
+             */
+            hero(count(t.open), 'direct chats open right now',
+              'Tags and stories are counted separately, on each row \u2014 a chat and a tagged '
+              + 'story are not the same unit and are never added together.'),
             /*
              * THE FINDING, AND THE REASON THE SCREEN EXISTS.
              *
@@ -97,13 +108,13 @@ page(
              */
             hero(
               count(t.strandedOpen),
-              t.strandedOpen === 1 ? 'on somebody who cannot sign in' : 'on people who cannot sign in',
+              t.strandedOpen === 1 ? 'of them on somebody who cannot sign in' : 'of them on people who cannot sign in',
               t.strandedOpen
                 ? `${t.strandedPeople} ${t.strandedPeople === 1 ? 'person' : 'people'} with work still against their name. `
                   + 'It is not unowned, so nothing else here will ever mention it.'
                 : 'Nobody has left work behind them.',
               t.strandedOpen ? 'warn' : null),
-            hero(count(t.resolved), 'finished in this period', 'Threads somebody marked resolved.'),
+            hero(count(t.resolved), 'finished in this period', 'Direct chats somebody marked resolved.'),
           ]),
 
           card(
@@ -157,13 +168,31 @@ page(
           ]),
         },
         {
-          head: 'Open',
+          /*
+           * THE COLUMN SAID "OPEN" AND COUNTED ONE KIND OF THING.
+           *
+           * Three kinds of work arrive on this product and the product has
+           * three words for them: a direct message, a mention, a story
+           * mention. This column has only ever counted the first — the
+           * other two are deliberately kept out of it, for the reason set
+           * out on the column beside it — and the header never said so. So
+           * the biggest number on a row about a person was a bare count of
+           * an unnamed unit, two columns away from a named count of a
+           * different one, with nothing on the screen saying they were not
+           * the same thing.
+           *
+           * Naming it costs a word and settles it. It also makes the pair
+           * read as the pair they are: direct chats here, tags and stories
+           * next door, never summed.
+           */
+          head: 'Direct chats',
           cell: (p) => el('span', { style: 'display:flex;align-items:center;gap:8px' }, [
             el('span.bar', el('span', {
               style: `width:${Math.min(p.open / 25, 1) * 100}%`,
               class: p.status !== 'active' && p.open ? 'bad' : p.open > 20 ? 'warn' : '',
             })),
-            el('span', { style: 'font-variant-numeric:tabular-nums' }, String(p.open)),
+            el('span', { style: 'font-variant-numeric:tabular-nums' },
+              p.open ? `${p.open} open` : '—'),
           ]),
         },
         {
@@ -177,13 +206,14 @@ page(
         },
         {
           /*
-           * STORIES AND MENTIONS, IN THEIR OWN COLUMN AND NEVER ADDED TO
-           * "OPEN".
+           * TAGS AND STORIES, IN THEIR OWN COLUMN AND NEVER ADDED TO THE
+           * DIRECT CHATS.
            *
            * They are work — somebody reads them, decides, answers or closes
            * them — and a person whose morning went on the mention grid looked
-           * idle on this screen until they were counted. But a thread and a
-           * tagged story are not the same unit: one is a conversation that
+           * idle on this screen until they were counted. But a direct chat
+           * and a tagged story are not the same unit: one is a conversation
+           * that
            * can run for days, the other is usually a glance. Summing them
            * would produce a total that looks comparable between two people
            * doing completely different jobs, which is the exact failure this
@@ -196,9 +226,14 @@ page(
           cell: (p) => {
             const i = p.interactions;
             if (!i || (!i.stories && !i.mentions)) return el('span.hint', '—');
+            /* In the header's own order, and in the product's own words. The
+             * cell read "2 stories · 4 mentions" under a header reading
+             * "Tags and stories", so the two halves of one column disagreed
+             * about which came first. */
             return el('span', { style: 'display:flex;flex-wrap:wrap;gap:8px' }, [
               el('span', { style: 'font-variant-numeric:tabular-nums' },
-                `${i.stories} stor${i.stories === 1 ? 'y' : 'ies'} · ${i.mentions} mention${i.mentions === 1 ? '' : 's'}`),
+                `${i.mentions} tag${i.mentions === 1 ? '' : 's'} · `
+                + `${i.stories} stor${i.stories === 1 ? 'y' : 'ies'}`),
               i.open ? badge(`${i.open} open`, i.open > 3 ? 'warn' : null) : null,
               i.reopened ? badge(`${i.reopened} reopened`, 'warn') : null,
             ].filter(Boolean));

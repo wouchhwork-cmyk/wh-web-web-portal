@@ -2039,14 +2039,85 @@ export const SAVED_REPLIES = [
  * brand's voice to the outside world are a different class of event from
  * somebody reading a page, and they are the only rows a lawyer wants.
  */
+/**
+ * WHAT KIND OF ACT IT WAS — a closed menu, because the facet is a contract.
+ *
+ * These are not categories of code, they are the questions somebody actually
+ * opens this screen with: what went out in our name, what came down, who
+ * moved work around, who was let in, what was merely LOOKED at. A row that
+ * fits none of them is a row somebody forgot to classify, and `other` says so
+ * rather than quietly filing it under the nearest thing.
+ */
+export const AUDIT_KINDS = [
+  { key: 'said', label: 'Said in public', line: 'Replies and comments published under the business\u2019s name.' },
+  { key: 'moderated', label: 'Hidden or deleted', line: 'Comments taken down, or put back, on your own posts.' },
+  { key: 'assigned', label: 'Work moved', line: 'Handing threads and tags between people.' },
+  { key: 'decided', label: 'Closed or reopened', line: 'Saying how something ended, and bringing it back.' },
+  { key: 'access', label: 'Access and people', line: 'Signing in, permissions, who may do what.' },
+  { key: 'settings', label: 'Settings and saved replies', line: 'Business settings, and the reply library.' },
+  { key: 'read', label: 'Only looked at', line: 'Exports and support visits. Nothing was changed.' },
+  { key: 'other', label: 'Everything else', line: 'Anything not yet classified.' },
+];
+
+/**
+ * THE AUDIT LOG — and this is the thing that actually sells the permissions.
+ *
+ * The customer's instinct was right and slightly off-target: they said market
+ * RBAC free alongside the Eye. But a permission matrix is not what makes a
+ * brand hand over its account. What makes a brand hand over its account is
+ * being able to answer, afterwards, WHO SAID THAT AS US. Nobody holds the
+ * Instagram password, every public word has a name against it, and the list
+ * can be read by somebody who was not there.
+ *
+ * Which is why `asBrand` is a column: the rows where somebody spoke in the
+ * brand's voice to the outside world are a different class of event from
+ * somebody reading a page, and they are the only rows a lawyer wants.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * AND WHY EACH ROW HOLDS MORE THAN FITS IN ONE.
+ *
+ * A table row answers "what happened". It cannot answer the question anybody
+ * who opens this screen is actually asking, which is always a version of
+ * "what EXACTLY happened, and can I show it to somebody who will not take my
+ * word for it".
+ *
+ *   `body`   the words that went out, where words went out. "Sam replied" is
+ *            bookkeeping; what Sam said is the thing a complaint is about.
+ *   `note`   why, in the person's own words, kept for colleagues and never
+ *            published. This is the half that makes a decision defensible
+ *            three months later.
+ *   `role`   what they were allowed to do AT THE TIME, which is not what
+ *            they are allowed to do now and is the question in every "how
+ *            did that happen" conversation.
+ *   `link`   where to go and see it. A log entry you cannot get from is a
+ *            claim rather than a record.
+ *   `where`  the place and device, for the rows where that is the point.
+ *            A city and a browser, never an address: this screen is read by
+ *            the customer, and their staff's whereabouts are not ours to
+ *            publish in more detail than the fact serves.
+ */
 export const AUDIT = [
-  { refId: 'aud-0001', at: ago(12), who: 'Sam Okafor', what: 'Replied on a thread', target: '@priyacooks', asBrand: true, detail: 'Instagram DM · sent' },
-  { refId: 'aud-0002', at: ago(44), who: 'Jo Mara', what: 'Hid a comment', target: '@real_truth_2026', asBrand: true, detail: 'On the sustainability post' },
+  {
+    refId: 'aud-0001', at: ago(12), kind: 'said',
+    who: 'Sam Okafor', role: 'Agent', what: 'Replied on a thread', target: '@priyacooks',
+    asBrand: true, detail: 'Instagram DM ' + '·' + ' sent',
+    body: 'We do \u2014 oat, soy and almond, no extra charge. See you Saturday.',
+    note: 'She asked twice last month, worth remembering.',
+    link: '/app/inbox.html', where: null,
+  },
+  {
+    refId: 'aud-0002', at: ago(44), kind: 'moderated',
+    who: 'Jo Mara', role: 'Agent', what: 'Hid a comment', target: '@real_truth_2026',
+    asBrand: true, detail: 'On the sustainability post',
+    body: null,
+    note: 'Same wording as six other accounts within a minute. Hidden, not deleted \u2014 reversible if I am wrong.',
+    link: '/app/posts.html?p=pst-0002', where: null,
+  },
   /*
    * THIS ROW USED TO SAY "BLOCKED AN ACCOUNT" AND IT COULD NOT HAVE.
    *
    * There is no block endpoint in the Graph API and no block webhook, so a
-   * block done in the Instagram app never reaches us — we cannot see it
+   * block done in the Instagram app never reaches us \u2014 we cannot see it
    * happen and we cannot do it on anybody's behalf. The inbox stopped
    * offering the verb and the moment record started separating what we saw
    * from what somebody told us; this log was missed in both passes.
@@ -2056,13 +2127,108 @@ export const AUDIT = [
    * asserting something we could not have witnessed costs the other eight
    * their credibility, and this is the screen a lawyer reads.
    */
-  { refId: 'aud-0003', at: ago(46), who: 'Jo Mara', what: 'Deleted a comment', target: '@acct_8821', asBrand: true, detail: 'Named a member of staff' },
-  { refId: 'aud-0004', at: ago(180), who: 'Alex Mehta', what: 'Assigned 38 threads', target: 'Sam Okafor', asBrand: false, detail: 'Complaints · delivery' },
-  { refId: 'aud-0005', at: ago(220), who: 'Alex Mehta', what: 'Changed a saved reply', target: 'Delivery is running late', asBrand: false, detail: null },
-  { refId: 'aud-0006', at: days(1), who: 'Alex Mehta', what: 'Signed in', target: null, asBrand: false, detail: 'New device · London' },
-  { refId: 'aud-0007', at: days(1), who: 'Sam Okafor', what: 'Exported the weekly summary', target: null, asBrand: false, detail: 'Dashboard · last 7 days' },
-  { refId: 'aud-0008', at: days(2), who: 'Alex Mehta', what: 'Gave a permission', target: 'Jo Mara', asBrand: false, detail: 'comments.moderate' },
-  { refId: 'aud-0009', at: days(3), who: 'Wouchh staff · R. Idris', what: 'Opened this business', target: null, asBrand: false, detail: 'Support request #4821 · read only' },
+  {
+    refId: 'aud-0003', at: ago(46), kind: 'moderated',
+    who: 'Jo Mara', role: 'Agent', what: 'Deleted a comment', target: '@acct_8821',
+    asBrand: true, detail: 'Named a member of staff',
+    body: null,
+    note: 'Named one of the Bristol team and where she finishes her shift. Deleted rather than hidden.',
+    link: '/app/posts.html?p=pst-0002', where: null,
+  },
+  {
+    refId: 'aud-0004', at: ago(180), kind: 'assigned',
+    who: 'Alex Mehta', role: 'Owner', what: 'Assigned 38 threads', target: 'Sam Okafor',
+    asBrand: false, detail: 'Complaints ' + '·' + ' delivery',
+    body: null,
+    note: 'The courier backlog from the 28th. All one cause, all one person.',
+    link: '/app/workload.html', where: null,
+  },
+  {
+    refId: 'aud-0005', at: ago(220), kind: 'settings',
+    who: 'Alex Mehta', role: 'Owner', what: 'Changed a saved reply', target: 'Delivery is running late',
+    asBrand: false, detail: null,
+    body: null,
+    note: 'Two working days, not five. The courier has caught up.',
+    link: '/app/replies.html', where: null,
+  },
+  {
+    refId: 'aud-0006', at: days(1), kind: 'access',
+    who: 'Alex Mehta', role: 'Owner', what: 'Signed in', target: null,
+    asBrand: false, detail: 'New device',
+    body: null, note: null, link: null,
+    where: 'London ' + '·' + ' Chrome on a Mac',
+  },
+  {
+    refId: 'aud-0007', at: days(1), kind: 'read',
+    who: 'Sam Okafor', role: 'Agent', what: 'Exported the weekly summary', target: null,
+    asBrand: false, detail: 'Dashboard ' + '·' + ' last 7 days',
+    body: null, note: null, link: '/app/dashboard.html',
+    where: 'London ' + '·' + ' Chrome on a Mac',
+  },
+  {
+    refId: 'aud-0008', at: days(2), kind: 'access',
+    who: 'Alex Mehta', role: 'Owner', what: 'Gave a permission', target: 'Jo Mara',
+    asBrand: false, detail: 'Hide or delete comments',
+    body: null,
+    note: 'She is the one on the sustainability post all week.',
+    link: '/app/team.html', where: null,
+  },
+  {
+    refId: 'aud-0009', at: days(3), kind: 'read',
+    who: 'Wouchh staff · R. Idris', role: 'Platform support', what: 'Opened this business', target: null,
+    asBrand: false, detail: 'Support request #4821 ' + '·' + ' read only',
+    body: null,
+    note: 'You asked us to look at why story tags were arriving twice. Nothing was changed.',
+    link: null, where: 'Read-only visit',
+  },
+  {
+    refId: 'aud-0010', at: days(3), kind: 'said',
+    who: 'Jo Mara', role: 'Agent', what: 'Replied under a comment', target: '@tom.whitfield',
+    asBrand: true, detail: 'On the sustainability post',
+    body: 'Six days is not good enough and I am sorry. It left the depot this morning \u2014 '
+      + 'I have sent you the tracking by DM.',
+    note: 'Answered in public because he asked in public. Detail went to the DM.',
+    link: '/app/posts.html?p=pst-0001', where: null,
+  },
+  {
+    refId: 'aud-0011', at: days(4), kind: 'decided',
+    who: 'Sam Okafor', role: 'Agent', what: 'Closed a thread', target: '@aisha.noor',
+    asBrand: false, detail: 'Dealt with',
+    body: null,
+    note: 'Sent her the Bristol hours. Nothing outstanding.',
+    link: '/app/inbox.html', where: null,
+  },
+  {
+    refId: 'aud-0012', at: days(5), kind: 'decided',
+    who: 'Alex Mehta', role: 'Owner', what: 'Reopened a thread', target: '@h_okonjo',
+    asBrand: false, detail: 'Closed as nothing needed, and it was not',
+    body: null,
+    note: 'The box genuinely does not fit her letterbox. That is a product fault, not a complaint to close.',
+    link: '/app/inbox.html', where: null,
+  },
+  {
+    refId: 'aud-0013', at: days(6), kind: 'access',
+    who: 'Alex Mehta', role: 'Owner', what: 'Took away access', target: 'D. Hoult',
+    asBrand: false, detail: 'Left the business',
+    body: null,
+    note: 'Last day was Friday. Her eleven open threads went to Sam.',
+    link: '/app/team.html', where: null,
+  },
+  {
+    refId: 'aud-0014', at: days(6), kind: 'settings',
+    who: 'Alex Mehta', role: 'Owner', what: 'Changed the time zone', target: 'Europe/London',
+    asBrand: false, detail: null,
+    body: null, note: null,
+    link: '/app/settings.html', where: null,
+  },
+  {
+    refId: 'aud-0015', at: days(8), kind: 'assigned',
+    who: 'Jo Mara', role: 'Agent', what: 'Handed threads to somebody', target: 'Alex Mehta',
+    asBrand: false, detail: '3 threads',
+    body: null,
+    note: 'All three are wholesale and I cannot price them.',
+    link: '/app/workload.html', where: null,
+  },
 ];
 
 /* ══════════════════════════════════════════════════════════════════════════

@@ -148,12 +148,23 @@ function unowned() {
  * class of event from somebody reading a page, and conflating them makes the
  * log useless to the only people who ever need it.
  */
-function recordAudit(what, target, { asBrand = false, detail = null } = {}) {
+function recordAudit(what, target, {
+  asBrand = false, detail = null, kind = 'other', body = null, note = null, link = null,
+} = {}) {
   state.audit.unshift({
     refId: `aud-${Math.random().toString(36).slice(2, 7)}`,
     at: new Date().toISOString(),
     who: F.ME.enterprise.person.name,
+    /*
+     * WHAT THEY WERE ALLOWED TO DO AT THE TIME, not what they are allowed to
+     * do now. Those are different facts and the second one is useless: every
+     * "how did that happen" conversation is about somebody whose access has
+     * since changed, and a log that re-reads the role at display time quietly
+     * rewrites history every time an owner tidies up the team.
+     */
+    role: F.ME.enterprise.roles?.[0] ?? null,
     what, target: target ?? null, asBrand, detail,
+    kind, body, note, link, where: null,
   });
 }
 
@@ -862,6 +873,25 @@ function seedHistory(row, { repliedInDm = false } = {}) {
 }
 
 /**
+ * WHICH FACET AN ACT BELONGS IN. Kept beside the words rather than guessed
+ * from them: a facet derived by matching on a human sentence breaks the day
+ * somebody improves the sentence, and it breaks silently \u2014 the row simply
+ * stops appearing under the filter somebody is relying on.
+ */
+const AUDIT_KIND_OF = {
+  replied: 'said',
+  hidden: 'moderated',
+  shown: 'moderated',
+  deleted: 'moderated',
+  assigned: 'assigned',
+  unassigned: 'assigned',
+  closed: 'decided',
+  reopened: 'decided',
+  noted: 'other',
+  corrected: 'other',
+};
+
+/**
  * ONE CALL WRITES BOTH RECORDS, because there are two and they answer
  * different questions.
  *
@@ -1040,10 +1070,20 @@ function remember(row, entry) {
   const what = AUDIT_WORDS[entry.what];
   if (!what) return;
   recordAudit(what, row.handle || row.refId, {
-    /* A reply goes out under the business's name, not the person's. The
-     * others are internal bookkeeping and nobody outside sees them. */
-    asBrand: entry.what === 'replied',
+    /*
+     * WHAT THE OUTSIDE WORLD SAW. A reply goes out under the business's
+     * name; so does a comment disappearing from under a post. Hiding and
+     * deleting were marked internal here, which was wrong in the one place
+     * it costs most: those are the rows somebody comes to this screen to
+     * find, and "only what the public saw" was hiding them.
+     */
+    asBrand: ['replied', 'hidden', 'shown', 'deleted'].includes(entry.what),
+    kind: AUDIT_KIND_OF[entry.what] ?? 'other',
     detail: entry.to || entry.outcome || entry.reason || entry.note || null,
+    /* The words that went out, where words went out. "Sam replied" is
+     * bookkeeping; what Sam said is what a complaint is about. */
+    body: entry.body ?? null,
+    note: entry.note ?? entry.reason ?? null,
   });
 }
 
@@ -3401,11 +3441,93 @@ export const source = {
    * that as us" afterwards is.
    */
   audit: {
-    async list({ asBrandOnly = false, cursor = null } = {}) {
+    /**
+     * ──────────────────────────────────────────────────────────────────────
+     * A LOG YOU CANNOT SEARCH IS A LOG NOBODY READS.
+     *
+     * The screen had one facet \u2014 everything, or only what the public saw \u2014
+     * and the list it filtered is append-only and grows forever. Every real
+     * question put to this screen is narrow: what did Jo do that Tuesday,
+     * who touched that account, who was let in last month. Nine rows let
+     * that go unnoticed; nine hundred will not.
+     *
+     * EVERY FILTER IS APPLIED HERE RATHER THAN IN THE PAGE, and the reason
+     * is not tidiness. A page that filters what it was given can only ever
+     * search the page it has, so a search over a paged list silently means
+     * "search page one" \u2014 and nothing on screen says so. Somebody concludes
+     * an event never happened because it was on page three.
+     *
+     * UNKNOWN VALUES ARE REFUSED, NOT IGNORED. A facet the server quietly
+     * drops shows a longer list than the control promises, and on this
+     * screen in particular somebody reads that list believing it is
+     * narrower than it is.
+     * ──────────────────────────────────────────────────────────────────────
+     */
+    async list({ asBrandOnly = false, who = null, kind = null, term = null, cursor = null } = {}) {
       await wait();
-      let rows = [...state.audit].sort((a, b) => new Date(b.at) - new Date(a.at));
-      if (asBrandOnly) rows = rows.filter((r) => r.asBrand);
-      return clone({ ...page(rows, cursor), asBrandOnly });
+
+      if (kind && !F.AUDIT_KINDS.some((k) => k.key === kind)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a kind of activity.', 422);
+      }
+      const everyone = [...new Set(state.audit.map((r) => r.who))];
+      if (who && !everyone.includes(who)) {
+        throw new FixtureError('VALIDATION_FAILED', 'Nobody by that name has done anything here.', 422);
+      }
+      /* Bounded like every other free-text term in this layer: an unbounded
+       * one is a scan nobody asked for, over a table that only grows. */
+      const needle = String(term ?? '').trim().slice(0, MAX_TERM).toLowerCase();
+
+      const matches = (row) => {
+        if (asBrandOnly && !row.asBrand) return false;
+        if (who && row.who !== who) return false;
+        if (kind && row.kind !== kind) return false;
+        if (!needle) return true;
+        /*
+         * THE WORDS THAT WENT OUT ARE SEARCHABLE, and that is the point of
+         * searching at all. Somebody arrives here holding a screenshot of
+         * something a customer was sent and wants to know who sent it \u2014
+         * searching only the summaries would answer every question except
+         * that one.
+         */
+        return [row.who, row.what, row.target, row.detail, row.body, row.note, row.role]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(needle));
+      };
+
+      const all = [...state.audit].sort((a, b) => new Date(b.at) - new Date(a.at));
+      const rows = all.filter(matches);
+
+      return clone({
+        ...page(rows, cursor),
+        asBrandOnly, who, kind, term: needle || null,
+        /*
+         * THE FACETS ARE COUNTED AGAINST EVERYTHING, not against what is
+         * currently shown. A menu whose options all read "0" once you have
+         * chosen one of them is a menu that cannot be used to change your
+         * mind, and changing your mind is most of what a filter is for.
+         */
+        people: everyone.map((name) => ({
+          name, count: all.filter((r) => r.who === name).length,
+        })).sort((a, b) => b.count - a.count),
+        kinds: F.AUDIT_KINDS
+          .map((k) => ({ ...k, count: all.filter((r) => r.kind === k.key).length }))
+          .filter((k) => k.count > 0),
+        /* What the whole log holds, so the page can say "12 of 143" rather
+         * than leaving somebody to wonder what they filtered out. */
+        total: all.length,
+        publicTotal: all.filter((r) => r.asBrand).length,
+      });
+    },
+
+    /** One entry, in full. The table shows what fits; this is the rest. */
+    async entry(refId) {
+      await wait();
+      const row = state.audit.find((r) => r.refId === refId);
+      if (!row) throw notFound('AUDIT_ENTRY');
+      return clone({
+        ...row,
+        kindLabel: F.AUDIT_KINDS.find((k) => k.key === row.kind)?.label ?? null,
+      });
     },
   },
 

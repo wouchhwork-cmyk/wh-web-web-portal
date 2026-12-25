@@ -2344,6 +2344,40 @@ nav .nav-group:first-child { margin-top: 2px; }
 
 /* --- the activity log ----------------------------------------------------- */
 .logrow-brand { font-weight: 600; }
+
+/* ─── Narrowing the log ─────────────────────────────────────────────────────
+   One row: the words somebody half remembers, then the person, then the kind
+   of act. The public/internal split stays a pair of chips below, because it
+   is not one facet among several — it is the question this screen exists to
+   answer, and it earns the only control that shows both states at once. */
+.logcontrols { display: grid; gap: 10px; margin-bottom: 14px; }
+.logfilters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.logfilters input[type=search] { flex: 1 1 280px; min-width: 220px; margin: 0; }
+.logfilters select { flex: 0 0 auto; width: auto; margin: 0; }
+
+/* ─── One entry, opened ─────────────────────────────────────────────────────
+   A table row answers "what happened". This answers "what exactly happened,
+   and can I show it to somebody who will not take my word for it". */
+.logentry { display: grid; gap: 10px; min-width: 340px; max-width: 520px; }
+.logpair { display: grid; grid-template-columns: 110px 1fr; gap: 10px;
+  align-items: baseline; font-size: 13px; }
+.logpair-k { font-size: 11px; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--ink-faint); }
+.logpair .hint { font-size: 11px; }
+
+/* The words that went out. The only part of an entry anybody reads aloud, so
+   it is set as a quotation rather than as another key/value pair. */
+.logsaid { padding: 10px 12px; border-radius: var(--radius);
+  background: var(--warn-soft); border-left: 2px solid var(--warn); }
+.logsaid-ask { display: block; margin-bottom: 4px; font-size: 10px;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--warn); }
+.logsaid p { margin: 0; font-size: 13.5px; line-height: 1.55; }
+
+/* And why, in the person's own words. Never published — same mark as every
+   other colleague-only line beside something that went out. */
+.logwhy { padding: 10px 12px; border-radius: var(--radius); background: var(--bg);
+  border: 1px dashed var(--line); }
+.logwhy p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
 /*
  * ONE FACT, ONE COLOUR.
  *

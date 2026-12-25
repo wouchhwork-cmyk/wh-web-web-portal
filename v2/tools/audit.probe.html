@@ -1,0 +1,217 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const vis=(n)=>{const r=n.getBoundingClientRect(); return r.width>1&&r.height>1;};
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const all=()=>txt(D().body);
+const ev=(n,k)=>n.dispatchEvent(new f.contentWindow.Event(k,{bubbles:true}));
+const bodyRows=()=>[...D().querySelectorAll('tbody tr')];
+const settle=async(n=60)=>{for(let i=0;i<n;i++){await sleep(120); if(D().querySelector('tbody tr, .empty')) break;}};
+
+await go('/app/audit.html','tbody tr');
+await settle();
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE PROMISE AT THE TOP, SAID WITHOUT THE PLUMBING IN IT.
+
+   "Replies go out on the connection's own token" is true, is the mechanism,
+   and is nobody's business but ours. The customer standing here is asking
+   one thing — can somebody on my team act as us and have it come back to me
+   — and a word like "token" makes them stop and work out whether they have
+   been told yes or no.
+   ════════════════════════════════════════════════════════════════════════ */
+say(!/token/i.test(all()),'the page does not talk about tokens');
+say(/ever has your Instagram password/i.test(all()),'and still makes the promise');
+say(/append-only/.test(all()),'and still says the log cannot be edited');
+
+/* ════════════════════════════════════════════════════════════════════════
+   IT CAN BE NARROWED.
+   ════════════════════════════════════════════════════════════════════════ */
+const search=D().querySelector('input[type=search]');
+say(!!search,'there is a search box');
+say(/what was said/i.test(search.getAttribute('placeholder')||''),
+  'and it says it searches what was said, not only the summaries',
+  search.getAttribute('placeholder'));
+const selects=[...D().querySelectorAll('.logfilters select')];
+say(selects.length===2,'two menus beside it', selects.length+'');
+say(/Anyone/.test(txt(selects[0])),'one for who');
+say(/kind of activity/i.test(txt(selects[1])),'one for what kind');
+/* THE COUNTS ARE AGAINST EVERYTHING, not against what is shown. A menu
+   whose options all read 0 once you have chosen one cannot be used to change
+   your mind, and changing your mind is most of what a filter is for. */
+say(/\(\d+\)/.test(txt(selects[0])),'each option carries how many there are',
+  txt(selects[0]).slice(0,60));
+
+const total=bodyRows().length;
+say(total>=10,'the log has enough in it to need narrowing', total+' rows');
+
+/* ── BY PERSON ───────────────────────────────────────────────────────── */
+selects[0].value='Jo Mara'; ev(selects[0],'change');
+for(let i=0;i<60;i++){await sleep(150); if(bodyRows().length && bodyRows().length<total) break;}
+const jo=bodyRows();
+say(jo.length>0 && jo.length<total,'choosing a person narrows it', jo.length+' of '+total);
+say(jo.every(r=>/Jo Mara/.test(txt(r))),'to only their rows');
+say(/\d+ of \d+ entries/.test(all()),'and the page says how much is hidden',
+  (all().match(/\d+ of \d+ entries/)||[''])[0]);
+
+/* THE WAY BACK EXISTS, and only when there is something to come back from. */
+const clear=[...D().querySelectorAll('button')].find(b=>/Clear all of that/.test(b.textContent));
+say(!!clear,'there is a way back to everything');
+clear.click();
+for(let i=0;i<60;i++){await sleep(150); if(bodyRows().length===total) break;}
+say(bodyRows().length===total,'and it gives everything back', bodyRows().length+'');
+say(![...D().querySelectorAll('button')].some(b=>/Clear all of that/.test(b.textContent)),
+  'then takes itself away, so an unfiltered screen does not look filtered');
+
+/* ── BY KIND ─────────────────────────────────────────────────────────── */
+const kindSel=[...D().querySelectorAll('.logfilters select')][1];
+const kinds=[...kindSel.options].map(o=>o.value).filter(Boolean);
+say(kinds.length>=4,'there are several kinds of activity', kinds.join(','));
+kindSel.value='moderated'; ev(kindSel,'change');
+for(let i=0;i<60;i++){await sleep(150); if(bodyRows().length && bodyRows().length<total) break;}
+const mod=bodyRows();
+say(mod.length>0 && mod.length<total,'choosing a kind narrows it', mod.length+'');
+say(mod.every(r=>/Hid a comment|Deleted a comment|Unhid a comment/.test(txt(r))),
+  'to only that kind', mod.map(r=>txt(r).slice(0,28)).join(' | '));
+/* HIDING AND DELETING ARE THINGS THE PUBLIC SAW. They were marked internal,
+   which hid them from the one filter somebody comes here to use. */
+say(mod.every(r=>r.classList.contains('asbrand')),
+  'and taking a comment down counts as something the public saw');
+
+/* ── BY WORDS ────────────────────────────────────────────────────────── */
+[...D().querySelectorAll('button')].find(b=>/Clear all of that/.test(b.textContent)).click();
+await sleep(500);
+const box=D().querySelector('input[type=search]');
+box.value='oat'; ev(box,'input');
+for(let i=0;i<70;i++){await sleep(150); if(bodyRows().length && bodyRows().length<total) break;}
+const found=bodyRows();
+say(found.length>0,'searching finds something', found.length+'');
+/* AND IT SEARCHED THE WORDS THAT WENT OUT, which is the point of searching.
+   Somebody arrives holding a screenshot of what a customer was sent and
+   wants to know who sent it; searching only the summaries answers every
+   question except that one. */
+say(!/oat/i.test(txt(found[0])),'on words that are not in the row itself', txt(found[0]).slice(0,60));
+
+box.value='definitely nothing like this'; ev(box,'input');
+for(let i=0;i<80;i++){await sleep(150); if(/matches all of that/.test(all())) break;}
+say(!!D().querySelector('.empty'),'a search that matches nothing says so');
+/* AND SAYS WHICH EMPTY IT IS. "Nothing recorded yet" on a log with 15
+   entries in it, because four filters are on, is the screen lying about
+   itself. */
+say(/matches all of that/.test(all()),'and says it is the filters, not an empty log',
+  txt(D().querySelector('.empty')));
+box.value=''; ev(box,'input');
+for(let i=0;i<70;i++){await sleep(150); if(bodyRows().length===total) break;}
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND ANY LINE OPENS.
+
+   A table row answers "what happened". It cannot answer the question
+   anybody actually arrives with, which is always a version of "what exactly
+   happened, and can I show it to somebody who will not take my word for it".
+   ════════════════════════════════════════════════════════════════════════ */
+const first=bodyRows().find(r=>/Replied on a thread/.test(txt(r))) || bodyRows()[0];
+say(first.classList.contains('clickable'),'rows are openable');
+first.click();
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('dialog[open] .logentry')) break;}
+const dlg=D().querySelector('dialog[open]');
+say(!!dlg,'opening one shows a panel');
+const entry=dlg.querySelector('.logentry');
+say(!!entry && vis(entry),'and it has something in it');
+
+/* THE PUBLIC ANSWER FIRST, because it is the question. */
+const lead=entry.firstElementChild;
+say(/Anybody could see it|Nobody outside/i.test(txt(lead)),
+  'leading with whether anybody outside saw it', txt(lead));
+
+const keys=[...entry.querySelectorAll('.logpair-k')].map(txt);
+say(keys.includes('When'),'the exact moment', keys.join(' | '));
+say(/\d{4}/.test(txt(entry.querySelector('.logpair'))),'in full, with the year',
+  txt(entry.querySelector('.logpair')).slice(0,60));
+say(keys.includes('Who'),'who did it');
+/* WHAT THEY WERE ALLOWED TO DO AT THE TIME. Not what they can do now —
+   every "how did that happen" conversation is about somebody whose access
+   has since changed. */
+say(/at the time/.test(txt(entry)),'and what they could do at the time',
+  (txt(entry).match(/[A-Za-z ]+ \u2014 what they were allowed to do at the time/)||[''])[0]);
+
+/* THE WORDS THAT WENT OUT. The only part of an entry anybody reads aloud. */
+const said=entry.querySelector('.logsaid');
+say(!!said,'what was actually sent');
+say(/oat, soy and almond/.test(txt(said)),'in full', txt(said).slice(0,70));
+/* And why, which is the half that makes a decision defensible later. */
+const why=entry.querySelector('.logwhy');
+say(!!why,'and why the person did it');
+say(/Internal/.test(txt(why)),'marked as never having been published', txt(why).slice(0,60));
+
+/* A LOG ENTRY YOU CANNOT GET FROM IS A CLAIM RATHER THAN A RECORD. */
+const door=entry.querySelector('a.btn-link');
+say(!!door && /^\/app\//.test(door.getAttribute('href')),'and a way to go and look at it',
+  door?door.getAttribute('href'):'');
+
+/* READ-ONLY, AND IT LOOKS IT. Nothing on this screen can be changed by
+   anybody, which is the claim the screen is making. */
+const buttons=[...dlg.querySelectorAll('button')].map(txt);
+say(buttons.length===1 && /Close/.test(buttons[0]),'one button, and it says Close', buttons.join(' | '));
+buttons.length && [...dlg.querySelectorAll('button')][0].click();
+await sleep(400);
+say(!D().querySelector('dialog[open]'),'and it closes');
+
+/* AN ENTRY WITH NOTHING LEFT TO OPEN SAYS SO rather than offering a dead link. */
+const signin=bodyRows().find(r=>/Signed in/.test(txt(r)));
+if(signin){
+  signin.click();
+  for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('dialog[open] .logentry')) break;}
+  const e2=D().querySelector('dialog[open] .logentry');
+  say(!e2.querySelector('a.btn-link'),'a sign-in has nowhere to go');
+  say(/nothing left to open/.test(txt(e2)),'and says so instead of offering a dead link');
+  say(/Where from/.test(txt(e2)),'but does say where it came from');
+  /* A CITY AND A BROWSER, NEVER AN ADDRESS. The customer reads this screen
+     and their staff's whereabouts are not ours to publish in more detail
+     than the fact serves. */
+  say(!/\d+\.\d+\.\d+\.\d+/.test(txt(e2)),'without an address on it');
+  [...D().querySelectorAll('dialog[open] button')][0].click();
+  await sleep(300);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND THE WORKLOAD LIST NAMES WHAT IT COUNTS.
+
+   Three kinds of work arrive on this product and it has three words for
+   them. The biggest number on a row about a person was a bare count of an
+   unnamed unit, two columns from a named count of a different one.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/workload.html','tbody tr');
+await settle();
+const heads=[...D().querySelectorAll('thead th')].map(txt);
+say(heads.includes('Direct chats'),'the open column says what it counts', heads.join(' | '));
+say(!heads.includes('Open'),'and is no longer a bare "Open"');
+say(heads.includes('Tags and stories'),'beside the column that was already named');
+/* AND THE TILE OVER THE TABLE COUNTS THE SAME UNIT, said out loud. "39 open
+   right now, across everybody with a name on something" is a number somebody
+   quotes in a meeting having been told it covers three kinds of work. */
+say(/direct chats open right now/.test(all()),'the tile above says which unit it counts',
+  (all().match(/\d+ direct chats open right now/)||[''])[0]);
+say(/never added together/.test(all()),'and says the two are never summed');
+const row=bodyRows().find(r=>/open/.test(txt(r)));
+say(!!row,'a person carrying direct chats says how many are open', txt(row).slice(0,80));
+const tagCell=bodyRows().map(txt).join(' ');
+say(/\d+ tags? \u00b7 \d+ stor/.test(tagCell),'and tags come before stories, as the header says',
+  (tagCell.match(/\d+ tags? \u00b7 \d+ stor\w+/)||[''])[0]);
+}catch(e){ out.textContent+='THREW '+(e&&e.message)+'\n'; window.__f=(window.__f||0)+1; }
+out.textContent+='RESULT: '+(window.__f||0)+' fails\n';
+document.title=(window.__f?'FAIL ':'PASS ')+(window.__f||0);
+</script></body></html>

@@ -10,8 +10,7 @@
  *
  * Three facts, in order of how much they are worth in a sales conversation:
  *
- *   1. Nobody on the team ever holds the Instagram password. Replies go out
- *      on the channel's own token.
+ *   1. Nobody on the team ever has the Instagram password, including us.
  *   2. Every public word has a person's name against it, permanently.
  *   3. Taking somebody's access away is one click and does not disturb
  *      anybody else's.
@@ -21,58 +20,148 @@
  * a different class of event from somebody reading a page. Mixing them is how
  * you get a log that is technically complete and useless to the only people
  * who ever read one.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * TWO THINGS THIS SCREEN DID NOT DO, AND BOTH OF THEM MATTERED.
+ *
+ * IT COULD NOT BE SEARCHED. One facet — everything, or only what the public
+ * saw — over a list that is append-only and grows forever. Every question
+ * anybody actually brings here is narrow: what did Jo do on Tuesday, who
+ * touched that account, who was let in last month. Nine rows let that pass
+ * unnoticed; nine hundred will not. The filtering is done by the data layer
+ * and not here, because a page can only filter what it was given, so a
+ * search over a paged list silently means "search page one" — and somebody
+ * concludes an event never happened when it was on page three.
+ *
+ * AND A ROW ANSWERED THE WRONG QUESTION. "Sam replied to @priyacooks" is
+ * bookkeeping. The question anybody opens this screen with is always a
+ * version of "what EXACTLY happened, and can I show it to somebody who will
+ * not take my word for it" — which needs the words that went out, the reason
+ * the person gave at the time, what they were allowed to do THEN, and a way
+ * to go and look at the thing itself. None of that fits in a table row, and
+ * all of it fits in the row you opened.
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
-import { el, mount, card, loading, badge, time, note, table, count } from '/shared/ui.js';
+import {
+  el, mount, card, loading, badge, time, stamp, note, table, count, button,
+  input, select, confirmDialog,
+} from '/shared/ui.js';
 
 page(
   { portal: 'enterprise', title: 'Activity log', subtitle: 'Who did what, and which of it the outside world saw.' },
   async ({ host }) => {
-    const view = { asBrandOnly: false };
-    const controls = el('div.row.listcontrols');
+    const view = { asBrandOnly: false, who: null, kind: null, term: null };
+    const controls = el('div.logcontrols');
     const body = el('div');
     mount(host, [
       /*
        * SAID WITHOUT THE PLUMBING IN IT.
        *
        * This used to read "replies go out on the connection’s own token",
-       * which is true, is the mechanism, and is nobody’s business but
-       * ours. The customer standing on this page is asking one question —
-       * can somebody on my team do something as us and have it come back
-       * to me — and "token" is a word that makes them stop and work out
-       * whether they have just been told yes or no.
+       * which is true, is the mechanism, and is nobody’s business but ours.
+       * The customer standing on this page is asking one question — can
+       * somebody on my team do something as us and have it come back to me —
+       * and "token" is a word that makes them stop and work out whether they
+       * have just been told yes or no.
        *
        * The promise is the same. Only the sentence changed.
        */
-      note('info', 'Nobody on your team ever has your Instagram password — not even us. '
+      note('info', 'Nobody on your team ever has your Instagram password \u2014 not even us. '
         + 'Every reply that goes out carries the name of the person who sent it, for good, '
         + 'whether or not they still work here.'),
       card(null, null, [controls, body]),
     ]);
-    drawControls();
     await draw();
 
-    function drawControls() {
+    /* ──────────────────────────────────────────────────────────────────────
+       THE CONTROLS.
+
+       One row, in the order somebody narrows: the words they remember, then
+       the person, then the kind of act, then the one split that is different
+       in kind from the other three.
+
+       SEARCH IS NOT SUBMITTED. A log search with a button beside it gets
+       pressed once and then abandoned; the useful behaviour is the list
+       narrowing as somebody types a surname they half remember.
+       ────────────────────────────────────────────────────────────────────── */
+    function drawControls(result) {
+      const term = input('term', {
+        type: 'search',
+        placeholder: 'Search names, actions, and what was said\u2026',
+        value: view.term || '',
+        'aria-label': 'Search the activity log',
+      });
+      let timer = null;
+      term.oninput = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          view.term = term.value.trim() || null;
+          void draw({ keepFocus: true });
+        }, 250);
+      };
+
+      const who = select('who', [
+        { value: '', text: `Anyone (${result.total})` },
+        ...result.people.map((p) => ({ value: p.name, text: `${p.name} (${p.count})` })),
+      ], view.who || '');
+      who.onchange = () => { view.who = who.value || null; void draw(); };
+
+      const kind = select('kind', [
+        { value: '', text: 'Any kind of activity' },
+        ...result.kinds.map((k) => ({ value: k.key, text: `${k.label} (${k.count})` })),
+      ], view.kind || '');
+      kind.onchange = () => { view.kind = kind.value || null; void draw(); };
+
+      /*
+       * THE PUBLIC SPLIT STAYS A PAIR OF CHIPS rather than becoming a third
+       * dropdown. It is not one facet among several — it is the question
+       * this screen exists to answer, and it earns the only control on the
+       * row that shows both of its states at once.
+       */
       const all = el(`button.chip${view.asBrandOnly ? '' : '.on'}`, {
         type: 'button', text: 'Everything', 'aria-pressed': view.asBrandOnly ? 'false' : 'true',
       });
       const brand = el(`button.chip${view.asBrandOnly ? '.on' : ''}`, {
-        type: 'button', text: 'Only what the public saw',
-        title: 'Replies, hides, deletes, blocks — anything said or done in the brand’s voice.',
+        type: 'button', text: `Only what the public saw (${result.publicTotal})`,
+        title: 'Replies, comments, hides and deletes \u2014 anything said or done in the brand\u2019s voice.',
         'aria-pressed': view.asBrandOnly ? 'true' : 'false',
       });
-      all.onclick = () => { view.asBrandOnly = false; drawControls(); void draw(); };
-      brand.onclick = () => { view.asBrandOnly = true; drawControls(); void draw(); };
-      mount(controls, el('div.standings', [all, brand]));
+      all.onclick = () => { view.asBrandOnly = false; void draw(); };
+      brand.onclick = () => { view.asBrandOnly = true; void draw(); };
+
+      const narrowed = view.who || view.kind || view.term || view.asBrandOnly;
+      mount(controls, [
+        el('div.logfilters', [term, who, kind]),
+        el('div.standings', [all, brand]),
+        /* A way back to everything, only when there is something to come
+         * back from. A permanent "Clear" teaches somebody that the screen is
+         * filtered when it is not. */
+        narrowed
+          ? button('Clear all of that', () => {
+              view.asBrandOnly = false; view.who = null; view.kind = null; view.term = null;
+              void draw();
+            }, 'quiet')
+          : null,
+      ].filter(Boolean));
+      return term;
     }
 
-    async function draw() {
-      await loading(body, () => data.audit.list({ asBrandOnly: view.asBrandOnly }), (result) => {
+    async function draw({ keepFocus = false } = {}) {
+      await loading(body, () => data.audit.list(view), (result) => {
+        const searchBox = drawControls(result);
+        if (keepFocus) {
+          searchBox.focus();
+          searchBox.setSelectionRange(searchBox.value.length, searchBox.value.length);
+        }
+
         if (!result.items.length) {
-          mount(body, el('p.empty', 'Nothing recorded yet.'));
+          mount(body, el('p.empty', result.total
+            ? 'Nothing in the log matches all of that at once.'
+            : 'Nothing recorded yet.'));
           return;
         }
+
         /*
          * RELATIVE, LIKE EVERY OTHER TABLE IN THE PRODUCT.
          *
@@ -85,15 +174,19 @@ page(
          * and becomes texture, and it costs the part of the cell that varies
          * as well as itself.
          *
-         * `time()` is what the Staff list, the business list and the rest of
-         * the product already use, and it keeps the exact moment — year
-         * included, which an append-only log outlives its decade needing —
-         * on the element's title.
+         * The exact moment is not lost. It is on the element's title, and in
+         * full in the entry you open.
          */
         const rows = table(
           [
             { head: 'When', cell: (row) => time(row.at) },
-            { head: 'Who', cell: (row) => el('strong', row.who) },
+            {
+              head: 'Who',
+              cell: (row) => el('span', [
+                el('strong', row.who),
+                row.role ? el('span.hint', { style: 'display:block' }, row.role) : null,
+              ].filter(Boolean)),
+            },
             {
               head: 'What',
               cell: (row) => el('span', [
@@ -101,13 +194,17 @@ page(
                 row.detail ? el('span.hint', { style: 'display:block' }, row.detail) : null,
               ].filter(Boolean)),
             },
-            { head: 'On', cell: (row) => row.target || '—' },
+            { head: 'On', cell: (row) => row.target || '\u2014' },
             {
               head: 'Seen by the public',
               cell: (row) => (row.asBrand ? badge('as the brand', 'warn') : el('span.hint', 'internal')),
             },
           ],
           result.items,
+          /* THE WHOLE ROW OPENS, not a link at the end of it. What somebody
+           * wants after reading a row is the rest of that row, and making
+           * them find a five-pixel target to ask for it is a toll. */
+          { onRow: (row) => void openEntry(row.refId) },
         );
 
         /* The highlight, applied after the table is built rather than by
@@ -117,12 +214,108 @@ page(
         }
 
         mount(body, [
-          el('p.hint', { style: 'margin:0 0 12px' },
-            `${count(result.items.length)} entries${view.asBrandOnly ? ', all of them public' : ''}. `
-            + 'The log is append-only: nothing here can be edited or deleted, by anybody, including us.'),
+          el('p.hint', { style: 'margin:0 0 12px' }, [
+            /* HOW MUCH IS HIDDEN, not only how much is shown. "12 entries"
+             * under four active filters is the kind of number somebody
+             * quotes in a meeting having forgotten what it excluded. */
+            result.items.length === result.total
+              ? `${count(result.total)} entries. `
+              : `${count(result.items.length)} of ${count(result.total)} entries. `,
+            'The log is append-only: nothing here can be edited or deleted, by anybody, '
+            + 'including us. Open any line for the whole of it.',
+          ]),
           rows,
-        ]);
+          result.pagination.hasMore
+            ? button('Show older entries', async () => {
+                const more = await data.audit.list({ ...view, cursor: result.pagination.nextCursor });
+                result.items.push(...more.items);
+                result.pagination = more.pagination;
+                await draw();
+              }, 'quiet')
+            : null,
+        ].filter(Boolean));
       });
+    }
+
+    /* ──────────────────────────────────────────────────────────────────────
+       ONE ENTRY, IN FULL.
+
+       Read-only and it looks it: one button, and it says Close. Nothing on
+       this screen can be changed by anybody, which is the claim the screen
+       is making, and a dialog with a Save in it would quietly contradict it.
+       ────────────────────────────────────────────────────────────────────── */
+    async function openEntry(refId) {
+      let entry;
+      try {
+        entry = await data.audit.entry(refId);
+      } catch {
+        return;
+      }
+      await confirmDialog({
+        title: entry.what,
+        body: [el('div.logentry', [
+          /*
+           * THE PUBLIC/INTERNAL ANSWER FIRST, because it is the question.
+           * Everything under it is detail about an act whose consequence has
+           * already been stated.
+           */
+          entry.asBrand
+            ? note('warn', 'This went out under the business\u2019s name. Anybody could see it.')
+            : note('info', 'Internal. Nobody outside the business saw this.'),
+
+          pair('When', el('span', [
+            stamp(entry.at),
+            el('span.hint', { style: 'display:block' }, time(entry.at)),
+          ])),
+          pair('Who', el('span', [
+            el('strong', entry.who),
+            /* WHAT THEY COULD DO AT THE TIME. Not what they can do now —
+             * every "how did that happen" conversation is about somebody
+             * whose access has since changed. */
+            entry.role
+              ? el('span.hint', { style: 'display:block' },
+                  `${entry.role} \u2014 what they were allowed to do at the time`)
+              : null,
+          ].filter(Boolean))),
+          entry.kindLabel ? pair('Kind', el('span', entry.kindLabel)) : null,
+          entry.target ? pair('On', el('strong', entry.target)) : null,
+          entry.detail ? pair('Detail', el('span', entry.detail)) : null,
+          entry.where ? pair('Where from', el('span', entry.where)) : null,
+
+          /*
+           * THE WORDS THAT WENT OUT, where words went out. This is the only
+           * part of an entry anybody ever reads aloud.
+           */
+          entry.body
+            ? el('div.logsaid', [
+                el('span.logsaid-ask', 'What was sent'),
+                el('p', entry.body),
+              ])
+            : null,
+          /* And why, in the person's own words. Never published — it is the
+           * half that makes a decision defensible three months later. */
+          entry.note
+            ? el('div.logwhy', [
+                el('span.trail-only', 'Internal'),
+                el('p', entry.note),
+              ])
+            : null,
+
+          /* A log entry you cannot get from is a claim rather than a record.
+           * Only where there is somewhere left to go. */
+          entry.link
+            ? el('a.btn-link', { href: entry.link }, 'Go and look at it \u2192')
+            : el('p.hint', { style: 'margin:10px 0 0' },
+                'There is nothing left to open for this one.'),
+        ].filter(Boolean))],
+        confirmText: 'Close',
+        cancelText: '',
+        tone: '',
+      });
+    }
+
+    function pair(key, value) {
+      return el('div.logpair', [el('span.logpair-k', key), value]);
     }
   },
 );
