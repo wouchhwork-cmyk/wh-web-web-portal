@@ -57,6 +57,17 @@ say(D().querySelectorAll('.personsplit-side .chat').length===marks.length,
   'with their messages under them, in one scroller');
 const sc=D().querySelector('.dmscroll');
 say(!!sc && sc.querySelectorAll('.dmmark').length===marks.length,'all of it inside one scroller');
+// The card is sized by what is in it and by what is left, not by a number.
+const dmcard=sc.closest('.card'), vh=f.contentWindow.innerHeight;
+if(dmcard){const rc=dmcard.getBoundingClientRect();
+  say(rc.height<=vh-20,'the message card never grows past the viewport, so it stays stuck',
+    Math.round(rc.height)+' of '+vh);
+  const used=[...dmcard.children].filter(n=>!n.classList.contains('dmscroll'))
+    .reduce((h,n)=>h+n.getBoundingClientRect().height,0);
+  say(sc.getBoundingClientRect().height > 150,'and the messages take what the rest of it leaves',
+    Math.round(sc.getBoundingClientRect().height)+'px of messages, '+Math.round(used)+'px of everything else');
+  say(getComputedStyle(sc).maxHeight==='none','no fixed ceiling on the scroller',
+    getComputedStyle(sc).maxHeight);}
 
 // The chips above the scroller, and the jump they make.
 const jumps=[...D().querySelectorAll('.dmjump .dmchip')];

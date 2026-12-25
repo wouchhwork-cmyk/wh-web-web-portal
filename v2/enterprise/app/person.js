@@ -46,7 +46,7 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
   const handle = param('h');
   if (!refId && !handle) {
     mount(host, note('warn', 'No person was asked for. Open one from any handle '
-      + 'on a mention, a comment or a thread.'));
+      + 'on a mention, a comment or a message.'));
     return;
   }
 
@@ -532,7 +532,7 @@ function notesCard(person, redraw) {
 function doneCard(person) {
   if (!person.trail?.length) return null;
   return card('Everything we did',
-    'Every tag, comment, story and thread from them, in one sequence.',
+    'Every tag, comment, story and message from them, in one sequence.',
     historyTrail(person.trail));
 }
 
@@ -720,7 +720,7 @@ function messagePane(person, { canAssign, onChanged }) {
     ? el('div.dmjump', threads.map((c) => {
         const chip = el(`button.dmchip${c.status === 'open' ? '.open' : ''}`, {
           type: 'button',
-          title: `Go to ${c.topic?.subject || c.subject || 'this part of the thread'}`,
+          title: `Go to ${c.topic?.subject || c.subject || 'this part of the conversation'}`,
         }, [
           el('span.dmchip-dot'),
           el('span.dmchip-what', c.topic?.subject || c.subject || 'Direct message'),
@@ -763,7 +763,7 @@ function messagePane(person, { canAssign, onChanged }) {
       threads.length > 1
         ? el('p.dmsending', [
             'Sending continues ',
-            el('strong', live.topic?.subject || live.subject || 'this thread'),
+            el('strong', live.topic?.subject || live.subject || 'this conversation'),
             '.',
           ])
         : null,

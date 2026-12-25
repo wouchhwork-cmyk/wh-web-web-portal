@@ -1931,7 +1931,24 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .personsplit-main { min-width: 0; display: flex; flex-direction: column; gap: var(--gap); }
 .personsplit-main > * { margin: 0; }
 .personsplit-side { min-width: 0; position: sticky; top: 12px; }
-.personsplit-side .card { margin: 0; }
+/*
+ * SIZED BY WHAT IS IN IT AND BY WHAT IS LEFT, not by a number.
+ *
+ * The scroller had `max-height: min(430px, 48vh)`, which is two guesses in
+ * one: 430px of messages on a tall screen with 900px going spare, and 48vh
+ * of them on a laptop where the card then ran past the fold and took its own
+ * stickiness away.
+ *
+ * A column instead. The heading, the chips, the sending line and the
+ * composer take what they need; the messages take everything that is left,
+ * down to a floor of three or four bubbles. The card never grows past the
+ * viewport, so it stays stuck. On a short correspondence nothing stretches:
+ * the scroller is only as tall as its content, because that is what a flex
+ * item does until it has to shrink.
+ */
+.personsplit-side .card { margin: 0; display: flex; flex-direction: column;
+  max-height: calc(100vh - 24px); }
+.personsplit-side .card > .hint { flex: 0 0 auto; }
 /*
  * One person, one thread. `.dmtabs` and `.dmhead` are gone with the tab row
  * that split a single correspondence into one tab per work item — see the
@@ -1940,7 +1957,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
  * Capped, so a long correspondence does not stretch the sticky column past
  * the viewport and take its own stickiness away.
  */
-.dmscroll { max-height: min(430px, 48vh); overflow: auto; padding: 4px 0 2px; }
+.dmscroll { flex: 1 1 auto; min-height: 150px; overflow: auto; padding: 4px 0 2px; }
 
 /*
  * WHERE A PIECE OF WORK BEGINS, drawn as a seam across the thread rather
@@ -1956,7 +1973,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
  * newest message, so without this row "what else is open with this person"
  * is answered by scrolling up through their messages hunting for seams.
  */
-.dmjump { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.dmjump { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; flex: 0 0 auto;
+  /* Its own cap: twelve work items with one person is possible and would
+     otherwise push the messages out of the card entirely. */
+  max-height: 84px; overflow: auto; }
 .dmchip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
   padding: 4px 10px 4px 8px; font: inherit; font-size: 11.5px; color: var(--ink-soft);
   background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
@@ -1989,9 +2009,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Which stretch the box is about to add to. Said, because "which of these
    am I answering" is a question with a wrong answer. */
-.dmsending { margin: 10px 0 6px; font-size: 11.5px; color: var(--ink-faint); }
+.dmsending { flex: 0 0 auto; margin: 10px 0 6px; font-size: 11.5px; color: var(--ink-faint); }
 .dmsending strong { color: var(--ink-soft); font-weight: 600; }
-.personsplit-side .chatbox { margin: 0; }
+.personsplit-side .chatbox { flex: 0 0 auto; margin: 0; }
+.personsplit-side .card > .note { flex: 0 0 auto; }
 
 .pnotes { list-style: none; margin: 0 0 14px; padding: 0;
   display: flex; flex-direction: column; gap: 8px; }
