@@ -450,29 +450,38 @@ function notesCard(person, redraw) {
     }
   });
 
-  const adder = el('div.pnote-add', [box, el('div.pnote-acts', save)]);
+  const acts = el('div.pnote-acts', save);
+  const adder = el('div.pnote-add', [box, acts]);
 
   /*
-   * NOTHING WRITTEN YET IS NOT A SECTION.
+   * NOTHING WRITTEN YET IS NOT A SECTION — AND IT IS NOT A CARD EITHER.
    *
-   * At the top of the page, an empty note card is a heading, a sentence
-   * about emptiness, a textarea and a primary button — 190px of furniture
-   * above the first fact, on every person nobody has needed to note, which
-   * is most of them. Worse, a note box open and waiting on arrival reads as
-   * a thing the page is asking you to fill in.
+   * First pass, an empty note card was a heading, a sentence about
+   * emptiness, a textarea and a primary button: 190px of furniture above
+   * the first fact, on every person nobody has needed to note, which is
+   * most of them. That got cut to a heading, a sentence about emptiness
+   * and a quiet button — still a titled, bordered section whose entire
+   * content was the word "nothing" and a thing to press.
    *
-   * So when there is nothing, there is one quiet line, and pressing it
-   * opens exactly the same box.
+   * A card earns its frame by holding something. This one holds an
+   * invitation, so it is just the invitation: one button, the size of a
+   * button. "Internal notes" is not a heading anybody needs before there
+   * are any; the button says the word, and the box it opens says the rest.
    */
   if (!person.notes.length) {
     const open = button('Add an internal note', () => {
+      acts.append(cancel);
       slot.replaceChildren(adder);
       adder.querySelector('textarea')?.focus();
+    }, 'addnote');
+    /* Opened by mistake, it must be closable, or the only way back to the
+       small button is a page reload. */
+    const cancel = button('Never mind', () => {
+      cancel.remove();
+      slot.replaceChildren(open);
     }, 'quiet');
-    const slot = el('div', open);
-    return card('Internal notes',
-      'Nothing written about them yet. Anything here is for colleagues only.',
-      slot);
+    const slot = el('div.addnote-slot', open);
+    return slot;
   }
 
   return card('Internal notes',

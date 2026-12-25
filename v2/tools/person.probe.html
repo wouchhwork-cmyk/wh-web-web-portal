@@ -55,6 +55,30 @@ say(!!D().querySelector('.grid-gallery .gtile'),'but still shows what happened o
 say(/Tagged by/.test(D().body.textContent),'naming who did the tagging, not them');
 say(/never messaged you/.test(D().body.textContent),'an empty message pane says it about them, not about us');
 
+// ── nobody has written a note about them ─────────────────────────
+// An invitation is not a section. There is nothing to frame, so there is no
+// card, no heading and no sentence about emptiness — only the button.
+const add=D().querySelector('.addnote');
+say(!!add,'with no notes yet, the invitation is one button', add?add.textContent.trim():'');
+say(!D().querySelector('.pnotes'),'and no empty note list');
+say(![...D().querySelectorAll('.card h2')].some(h=>/internal notes/i.test(h.textContent)),
+  'and no card titled for notes that do not exist');
+say(!/Nothing written about them yet/i.test(D().body.textContent),
+  'and nothing announcing the emptiness');
+if(add){const r=add.getBoundingClientRect();
+  say(r.width<260 && r.height<46,'it is the size of a button, not of a section',
+    Math.round(r.width)+'×'+Math.round(r.height));
+  say(!add.closest('.card'),'and it is not wrapped in a card');
+  // pressing it opens the same box, and the box can be dismissed again
+  add.click(); await sleep(250);
+  say(!!D().querySelector('.pnote-add textarea'),'pressing it opens the note box');
+  say(!D().querySelector('.addnote'),'and the button gives way to it');
+  const back=[...D().querySelectorAll('.pnote-acts button')].find(b=>/never mind/i.test(b.textContent));
+  say(!!back,'the box can be dismissed');
+  back?.click(); await sleep(250);
+  say(!!D().querySelector('.addnote') && !D().querySelector('.pnote-add textarea'),
+    'which puts the button back');}
+
 // ── a customer we still cannot size ──────────────────────────────────────
 // They have tagged us, so they are a customer. They have never DMd, so
 // Instagram hands over nothing. Two different questions, answered apart.

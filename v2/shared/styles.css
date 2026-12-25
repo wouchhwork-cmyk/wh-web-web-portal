@@ -1918,7 +1918,24 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .pnote-body { margin: 4px 0 0; font-size: 13.5px; color: var(--ink);
   overflow-wrap: anywhere; }
 .pnote-add { max-width: 620px; }
-.pnote-acts { display: flex; margin-top: 8px; }
+.pnote-acts { display: flex; gap: 8px; margin-top: 8px; }
+
+/* AN INVITATION IS NOT A SECTION. Before anybody has written a note there
+   is nothing to frame, so this is a button and nothing else — no heading,
+   no border round the heading, no sentence about emptiness. Dashed, because
+   it is a place where content will go rather than an action on content that
+   is already there. */
+.addnote-slot { margin: 2px 0 4px; }
+.addnote { display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 13px 7px 10px; font-size: 13px; font-weight: 500;
+  color: var(--ink-soft); background: transparent;
+  border: 1px dashed #c9cad0; border-radius: 9px; cursor: pointer; }
+.addnote::before { content: '\002b'; font-size: 14px; font-weight: 600; line-height: 1;
+  color: var(--ink-faint); }
+.addnote:hover { color: var(--accent); background: var(--accent-soft);
+  border-color: var(--accent); border-style: solid; }
+.addnote:hover::before { color: var(--accent); }
+.addnote:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .topicchips { list-style: none; margin: 0; padding: 0; display: flex; gap: 7px; flex-wrap: wrap; }
 .topicchips .chip { cursor: default; }

@@ -1386,3 +1386,32 @@ now mark a probe that never reaches `RESULT:` as **DIED**, and print the
 throw. A silent early exit was the only way left for this suite to lie.
 147 files clean, 61 modules resolve, 2 stylesheets with no orphans, every
 module parses.
+
+### 31c. The empty note card stops being a card
+
+§31 cut the empty internal-notes block from a heading, a sentence, a textarea
+and a primary button down to a heading, a sentence and a quiet button. It was
+still a titled, bordered section whose entire content was the word "nothing"
+and a thing to press — and on the person page it sat second from the top, so
+most people's pages opened with a frame around an absence.
+
+A card earns its frame by holding something. This one holds an invitation, so
+it is now the invitation and nothing else: one dashed `+ Add an internal note`
+button, button-sized, no card, no heading, no sentence about emptiness.
+"Internal notes" is not a heading anybody needs before there are any — the
+button says the word, and the box it opens says the rest ("Add a note about
+them · colleagues only — never sent to Instagram").
+
+Dashed rather than solid, because it marks a place where content will go
+rather than an action on content already there. It gained a **Never mind**
+beside Save: opened by accident, the old version could only be closed by
+reloading the page.
+
+The populated card is unchanged — once there are notes there is something to
+frame, and the adder stays at its foot.
+
+**Checks.** 14 probes, 0 fails; `person` 42 ok, up from 32. The new ten walk
+`@the.bristol.list`, who has no notes: one button, no `.pnotes`, no card
+titled for notes that do not exist, nothing announcing the emptiness, under
+260×46px, not inside a `.card` — then press it, confirm the box opens and the
+button gives way, press Never mind, confirm the button comes back.
