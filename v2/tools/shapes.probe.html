@@ -1,0 +1,86 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe:RUN</title></head><body><pre id=out></pre>
+<script type="module">
+/* Turns the shape watch on, walks every screen, and reports reads that could
+   never have resolved. Must set the flag BEFORE anything imports the seam. */
+sessionStorage.removeItem('watch-shapes:found');   // a clean walk, not a stale one
+sessionStorage.setItem('watch-shapes','1');
+const out=document.getElementById('out');
+const line=(t)=>{out.textContent+=t+'\n';};
+window.onerror=(m,src,l)=>{line('UNCAUGHT '+m+'  @'+(src||'').split('/').pop()+':'+l);};
+window.onunhandledrejection=(e)=>{line('REJECTED '+(e.reason?.stack||e.reason));};
+line('start');
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+
+const PAGES=['today','dashboard','signals','inbox','partnerships','account',
+  'connections','alerts','team','audit','billing','settings','help','profile',
+  'permissions','workload','mentions','story-mentions','posts'];
+const DEEP=['inbox.html?lane=abuse','inbox.html?lane=all&sort=window',
+  'inbox.html?lane=all&assigned=none','inbox.html?lane=opportunities',
+  'dashboard.html?period=28d','dashboard.html?period=90d',
+  'moment.html?m=mom-0001','moment.html?m=mom-0002','moment.html?m=mom-0003',
+  'person.html?p=cus-0101','person.html?h=%40priyacooks',
+  'person.html?h=%40the.bristol.list','workload.html?period=28d'];
+
+const f=document.createElement('iframe');
+f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+/* The flag makes index.js dynamically import the watcher, so the form lands a
+   tick after onload. Poll for it rather than assuming. */
+let email=null;
+for(let i=0;i<80;i++){await sleep(120); email=f.contentDocument?.querySelector('input[name=email]'); if(email)break;}
+if(!email){line('no email field on the sign-in page');throw new Error('no door');}
+email.value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+line('signed in at '+f.contentWindow.location.pathname);
+
+let visited=0, broke=0;
+for (const p of [...PAGES.map(p=>p+'.html'), ...DEEP]) {
+  try {
+    f.contentWindow.location.href='/app/'+p;
+    await new Promise(r=>{f.onload=r});
+    for(let i=0;i<60;i++){await sleep(130);
+      const d=f.contentDocument;
+      if(d.querySelector('.card,.empty,.note')&&!d.querySelector('.spinner,.loading'))break;}
+    await sleep(420);
+    visited++;
+    if (visited % 6 === 0) line('  ...'+visited+' screens');
+  } catch (e) { broke++; line('could not visit '+p+': '+e.message); }
+}
+line(`walked ${visited} screens (${broke} unreachable)`);
+
+/* Read back through the same module instance the screens used. */
+const { readFindings } = await import('/shared/data/watch-shapes.js');
+const { missing, present } = readFindings();
+const seen = new Set(present);
+
+/* A key no object ANYWHERE carried is almost certainly a wrong name.
+   One that some objects carry is an optional field, read defensively. */
+/* Written only when somebody does something, and nothing in the fixtures
+   has. Reading one that is absent is correct code; what it marks is that no
+   fixture exercises the branch — a note for whoever writes the next fixture,
+   not a bug, and not a reason to fail the run. */
+const BY_ACTION_ONLY = new Set(['correction']);
+const wrong = missing.filter(m=>!seen.has(m.key) && !BY_ACTION_ONLY.has(m.key));
+const unseeded = missing.filter(m=>!seen.has(m.key) && BY_ACTION_ONLY.has(m.key));
+const optional = missing.filter(m=>seen.has(m.key));
+
+line('');
+line(`── read, and no object in the whole run had it ── ${wrong.length}`);
+for (const m of wrong.sort((a,b)=>b.hits-a.hits)) {
+  line(`   ${m.path}.${m.key}   (${m.hits}x)`);
+  line(`       the object had: ${m.had.join(', ')}`);
+}
+line('');
+line(`── written only by an action, so no fixture ever carries one ── ${unseeded.length}`);
+for (const m of unseeded.sort((a,b)=>b.hits-a.hits)) line(`   ${m.path}.${m.key}  (${m.hits}x)`);
+line('');
+line(`── absent here, present elsewhere (optional fields, probably fine) ── ${optional.length}`);
+for (const m of optional.sort((a,b)=>b.hits-a.hits).slice(0,25)) {
+  line(`   ${m.path}.${m.key}  (${m.hits}x)`);
+}
+sessionStorage.removeItem('watch-shapes');
+document.title = wrong.length ? ('probe:FAIL:'+wrong.length) : 'probe:PASS';
+</script></body></html>

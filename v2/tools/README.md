@@ -59,6 +59,13 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   picking threads, the count on the button, the move itself and the row
   dropping by exactly what moved, plus the last-owner refusal. Carries its own
   geometry assertions, because every one of these is a thing you have to see.
+- `shapes.probe.html` — **reads that could never have resolved.** Sets a flag
+  that makes the data seam wrap its returns in a proxy (`shared/data/watch-shapes.js`),
+  walks every screen, and reports property names no object in the whole run
+  carried. This is the only check here that can see `c.handle` where the field
+  is `c.customer.handle`: every other one passes, because `undefined` is also
+  what an empty field gives you. Slower than the rest — give it a
+  `--virtual-time-budget` of 120000.
 - `public.probe.html` / `staff.probe.html` — the other two surfaces.
 
 `shot.html?to=/app/dashboard.html` signs in and navigates, so

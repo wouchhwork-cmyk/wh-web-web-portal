@@ -834,6 +834,27 @@ function labelReading(category, mood) {
   return [named?.label ?? 'Cannot say', (feel?.label ?? 'Cannot tell').toLowerCase()].join(', ');
 }
 
+/**
+ * An unanswered question, with the answer we already wrote attached.
+ *
+ * ONE DEFINITION, THREE CALLERS. `questions.list()` did this inline and the
+ * two briefs returned `F.UNANSWERED` raw, so `q.savedReply` on the Dashboard
+ * was `undefined` on every row, always. The row has two states and only one
+ * of them could ever be drawn: every question invited somebody to "write one
+ * answer" including the ones that already had one written.
+ *
+ * Nothing caught it because `undefined` is also what a question with no saved
+ * reply yields, so the broken case and the ordinary case rendered the same.
+ */
+function withSavedReplies(rows) {
+  return rows.map((q) => ({
+    ...q,
+    /* The fix, named on the row. A screen of problems with no verb on any of
+     * them is the thing this whole category is criticised for. */
+    savedReply: state.savedReplies.find((r) => r.answers === q.key) ?? null,
+  }));
+}
+
 function cleanNote(text, { required = false, what = 'note' } = {}) {
   const value = String(text ?? '').trim();
   if (!value) {
@@ -1673,7 +1694,7 @@ export const source = {
         responses: state.responses
           .filter((r) => r.state !== 'open')
           .map((r) => ({ ...r, moment: F.MOMENTS.find((m) => m.refId === r.momentRefId) ?? null })),
-        questions: [...F.UNANSWERED].sort((a, b) => b.reach - a.reach).slice(0, 3),
+        questions: withSavedReplies([...F.UNANSWERED].sort((a, b) => b.reach - a.reach).slice(0, 3)),
         windows: windowSummary(),
       });
     },
@@ -1724,7 +1745,7 @@ export const source = {
           })(),
         })),
         coverage: { ...F.COVERAGE, hoursSaved: F.COVERAGE.hoursSaved },
-        questions: [...F.UNANSWERED].sort((a, b) => b.count - a.count),
+        questions: withSavedReplies([...F.UNANSWERED].sort((a, b) => b.count - a.count)),
         signals: [...F.SIGNALS].sort((a, b) => lift(b) - lift(a)).slice(0, 5),
         team: F.TEAM_LOAD,
         moodByDay: F.MOOD_BY_DAY,
@@ -1926,12 +1947,7 @@ export const source = {
         : sort === 'oldest' ? (a, b) => b.medianAgeHours - a.medianAgeHours
         : (a, b) => b.reach - a.reach);
       return clone({
-        items: rows.map((q) => ({
-          ...q,
-          /* The fix, named on the row. A screen of problems with no verb on
-           * any of them is the thing this whole category is criticised for. */
-          savedReply: state.savedReplies.find((r) => r.answers === q.key) ?? null,
-        })),
+        items: withSavedReplies(rows),
         sort,
         total: rows.reduce((sum, q) => sum + q.count, 0),
         reach: rows.reduce((sum, q) => sum + q.reach, 0),
@@ -3493,6 +3509,10 @@ export const source = {
             subject: c.subject,
             lane: c.lane,
             handle: c.customer?.handle ?? null,
+            /* How it sounds, so the person deciding what to hand on can see
+             * which of these is somebody angry. The lane says what kind of
+             * thing it is; the mood says how it is going. */
+            mood: c.reading?.mood ?? null,
             waitingSince: c.waitingSince ?? c.lastMessageAt,
           }))),
           oldestOpenHours: mine.length
@@ -3564,8 +3584,17 @@ export const source = {
      * partial success reported as a success is how people stop trusting bulk
      * actions. Returning the count matters for the same reason — "moved 3"
      * is checkable against the number the screen showed a second earlier.
+     *
+     * THE NOTE IS WHY, AND IT GOES ON THE THREAD, NOT ONLY IN THE LOG. The
+     * account's Activity log answers "what has anybody been doing" and is
+     * read by somebody not looking at any one thread. The person who picks
+     * this thread up next is looking at exactly one thread and will never
+     * open that log. A reason recorded only there is a reason they never see.
+     *
+     * The move itself is recorded whether or not anybody explains it, so the
+     * thread can answer "how did I end up with this" on its own.
      */
-    async reassign(fromRefId, toRefId, { refIds = null } = {}) {
+    async reassign(fromRefId, toRefId, { refIds = null, note = null } = {}) {
       await wait();
       const from = state.employees.find((e) => e.refId === fromRefId);
       if (!from) throw notFound('EMPLOYEE');
@@ -3577,6 +3606,9 @@ export const source = {
       if (fromRefId === toRefId) {
         throw new FixtureError('VALIDATION_FAILED', 'That is the same person.', 422);
       }
+      /* Checked before a single thread moves. A note over the cap must not be
+       * able to leave the work handed over with the reason thrown away. */
+      const why = cleanNote(note);
       const theirs = state.eyeConversations.filter(
         (c) => c.status === 'open' && c.assignedTo?.refId === fromRefId);
 
@@ -3601,11 +3633,21 @@ export const source = {
         moving = picked.map((refId) => mine.get(refId));
       }
 
+      const at = new Date().toISOString();
       for (const conversation of moving) {
         conversation.assignedTo = to ? { refId: to.refId, name: to.name } : null;
+        (conversation.handover ||= []).push({
+          at,
+          by: F.ME.enterprise.person.name,
+          from: from.name,
+          to: to ? to.name : null,
+          note: why,
+        });
       }
-      recordAudit('Moved somebody\u2019s open work', from.name,
-        { detail: `${moving.length} to ${to ? to.name : 'nobody'}` });
+      recordAudit('Moved somebody\u2019s open work', from.name, {
+        detail: `${moving.length} to ${to ? to.name : 'nobody'}`
+          + (why ? ` — ${why}` : ''),
+      });
       return clone({ moved: moving.length, to: to ? { refId: to.refId, name: to.name } : null });
     },
     async roles() {

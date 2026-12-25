@@ -38,8 +38,17 @@ say(/waiting/.test(first.textContent)&&/@/.test(first.textContent),
   'and says whose it is and how long it has waited',
   first.querySelector('span:last-child')?.textContent.trim().slice(0,60));
 
+// ── how each one sounds, on the line ─────────────────────────────────────
+const moods=[...D().querySelectorAll('.picklist .pick-line .badge')].map(n=>n.textContent.trim());
+say(moods.length>0,'each row says how the thread sounds',moods.join(', '));
+say(moods.every(m=>/^(happy|unhappy|neutral|unclear)$/i.test(m)),'in words, not a bare colour',moods.join('/'));
+const unhappy=[...D().querySelectorAll('.picklist .pick-line .badge')].find(n=>/unhappy/i.test(n.textContent));
+say(!unhappy||/bad/.test(unhappy.className),'and an unhappy one is toned, not just labelled',unhappy?.className||'none present');
+const moodR=unhappy&&unhappy.getBoundingClientRect();
+say(!moodR||moodR.width>30,'the mood is not squeezed out by a long subject',Math.round(moodR?.width||0)+'px');
+
 // oldest first, so "the N oldest" is a true heading
-const waits=[...D().querySelectorAll('.picklist .pick-main > span')]
+const waits=[...D().querySelectorAll('.picklist .pick-meta')]
   .map(n=>{const m=n.textContent.match(/waiting\s+(\d+)\s*(min|h|days)/); if(!m)return 0;
     return Number(m[1])*(m[2]==='min'?1/60:m[2]==='h'?1:24);});
 say(waits.every((v,i)=>i===0||waits[i-1]>=v),'longest-waiting first',waits.map(v=>Math.round(v)).join(' >= '));
@@ -106,6 +115,13 @@ say(bits.every((r,i)=>i===0||r.left>=bits[i-1].right-1||r.top>=bits[i-1].bottom-
 say(bits.every(r=>Math.abs(r.top-bits[0].top)<2),'choosing and doing sit on one line',
   bits.map(r=>Math.round(r.top)).join(','));
 
+// ── a note travels with the move ─────────────────────────────────────────
+const noteBox=D().querySelector('.movenote input');
+say(!!noteBox,'there is somewhere to say why it is moving');
+say(/optional/i.test(noteBox.placeholder),'and it is plainly optional',noteBox.placeholder.slice(0,60));
+say(noteBox.getAttribute('maxlength')==='280','capped like every other note in the product');
+noteBox.value='Marco was promised a refund twice already — read the thread before replying.';
+
 // ── and moving them ──────────────────────────────────────────────────────
 const to=D().querySelector('select[name=to]');
 const jo=[...to.options].find(o=>/Jo Mara/.test(o.textContent));
@@ -117,6 +133,7 @@ const dlg=await wait('dialog.modal');
 say(/Move 2 threads\?/.test(dlg.textContent),'the confirmation counts the picked ones, not the queue',
   dlg.querySelector('h2')?.textContent);
 say(/Jo Mara/.test(dlg.textContent),'and names where they land');
+say(/promised a refund twice/.test(dlg.textContent),'and shows the note about to be attached');
 dlg.querySelector('.modal-actions button').click();
 const toast=await wait('.note.good,.note.bad');
 say(!!toast && /Moved 2 to Jo Mara/.test(toast.textContent),'and the result echoes the count back',
@@ -135,6 +152,19 @@ say(!btn(D(),'Save roles'),'and so is its Save');
 const pointer=[...D().querySelectorAll('a')].find(a=>/team\.html/.test(a.getAttribute('href')||''));
 say(!!pointer,'which instead points at the screen that took it over',pointer?.getAttribute('href'));
 say(/Changing what they may do is on/.test(D().body.textContent),'in words, not just a link');
+
+// ═══ THE NOTE, WHERE THE NEXT PERSON WILL ACTUALLY SEE IT ════════════════
+// Seeded in the fixtures rather than carried from the move above: a fresh
+// page load builds a fresh fixture state, so nothing done here survives it.
+await go('/app/inbox.html?c=cnv-0103','.chat,.chatnotes');
+const notes=[...D().querySelectorAll('.chatnotes .note')].map(n=>n.textContent);
+const hand=notes.find(t=>/moved this to/.test(t));
+say(!!hand,'the thread says who handed it over',hand?.replace(/\s+/g,' ').slice(0,70));
+say(!!hand&&/promised a refund on the phone/.test(hand),'and what they said about it');
+say(!!hand&&/Sam Okafor/.test(hand),'naming who it went to');
+const chat=D().querySelector('.chat'), notesBox=D().querySelector('.chatnotes');
+say(!!chat&&!!notesBox&&notesBox.getBoundingClientRect().bottom<=chat.getBoundingClientRect().top+1,
+  'and it sits above the conversation, not inside it');
 
 // ═══ TEAM: which roles somebody holds ════════════════════════════════════
 await go('/app/team.html','tbody tr');

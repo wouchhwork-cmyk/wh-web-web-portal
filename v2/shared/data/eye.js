@@ -683,6 +683,10 @@ const thread = (refId, extra) => ({
     },
   },
   assignedTo: extra.assignedTo ?? null,
+  /* Every time this thread changed hands, and what the person moving it said.
+   * Written by team.reassign(); seeded here so the thread screen has one to
+   * draw without somebody performing a move first. */
+  handover: extra.handover ?? [],
   unreadCount: extra.unread ?? 0,
   messageCount: extra.messages ?? 2,
   lastMessageAt: extra.lastAt,
@@ -718,6 +722,11 @@ export const EYE_CONVERSATIONS = [
     followerCount: 740, followsUs: true,
     needsHuman: true, needsHumanReason: 'Money is involved, and nobody has replied.',
     assignedTo: SAM, unread: 1, messages: 5, lastAt: ago(1860), waitingSince: ago(1860),
+    handover: [{
+      at: ago(1700), by: 'Jo Mara', from: 'Jo Mara', to: 'Sam Okafor',
+      note: 'He was promised a refund on the phone on the 2nd and it never went out. '
+        + 'Check with ops before you answer \u2014 do not promise a date twice.',
+    }],
   }),
   thread('cnv-0104', {
     lane: 'praise', category: 'appreciation', mood: 'happy', trajectory: 'closing', turn: 'resolving',

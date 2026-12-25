@@ -898,3 +898,90 @@ now a check for the shape, because a balanced brace count does not catch it.
 beneath it would have ellipsed at ~340px with 800px of row standing empty.
 Clipping should mean *too long for the space*, never *the layout declined to
 use the space it had*.
+
+## 28. The note that travels with the work, and a net for silent bugs
+
+### The move list says how each thread sounds
+
+A list of four subjects does not tell you which one is somebody angry, and
+that is the thing you are sorting on when you decide what to hand over. Each
+row now carries its mood beside the subject — the word, with the colour as the
+second and redundant signal, from the same `MOOD_TONE` map the mention cards
+use. It is exported now rather than copied, for the reason `TONES` in `ui.js`
+is one map: otherwise "happy" is green on one screen and grey on the next.
+
+### A move can carry a reason, and the reason lands on the thread
+
+Moving work used to be mute. The person who picked a thread up next inherited
+it with no idea why it had arrived, and the only record was a line in the
+account's Activity log — a screen they are not looking at and may not be able
+to open.
+
+So the move takes an optional note, capped at 280 like every other note in the
+product, and writes it in **two** places for the two different readers:
+
+- `conversation.handover[]`, read at the top of the thread, above the
+  conversation and never inside it. This is the only screen the person who
+  inherited the work will open.
+- the Activity log entry, so an owner scanning what everybody has been doing
+  sees the reason without opening anything.
+
+The move itself is recorded whether or not anybody explains it, so a thread
+can answer "how did I end up with this" on its own. Notes are rendered; bare
+moves are not — a line reading "Sam moved this" teaches nobody anything and
+would push the real notes down the block.
+
+### Watching the reads, because `undefined` hides everything
+
+§27 found `c.handle` and `c.lastAt` by accident. That was luck, and the shape
+of the bug guarantees there would be more: JavaScript answers a question about
+a key that is not there with `undefined`, which is indistinguishable from a
+key that is there and empty. No import check, export check, module parse or
+screenshot can see it.
+
+`tools/shapes.probe.html` sets a flag that makes the data seam wrap everything
+it returns in a proxy, walks all thirty-two screens, and reports every
+property read that could never have resolved. A key that **no object anywhere
+in the run carried** is almost certainly a wrong name; one that other objects
+do carry is an optional field read defensively. That split is what makes the
+output short enough to read.
+
+It needed one correction of its own before it was worth anything: every
+navigation builds a fresh module graph, so the first version had each screen
+erase the findings of the one before it and reported only the last page
+visited. It found five things that way, and thirty-six once it merged.
+
+**What it caught:**
+
+`brief.dashboard()` and `brief.today()` returned `F.UNANSWERED` raw, while
+`questions.list()` mapped the same rows and attached `savedReply`. The
+Dashboard reads `q.savedReply` to choose between "Answer written" and "Write
+one answer →". It was `undefined` on every row, always — so the screen told
+the owner to write four answers **that had already been written**. The row had
+two states and only one of them could ever be drawn. All three callers now go
+through one `withSavedReplies()`.
+
+`mediaTile` ended its chain in `|| 'image'`. A mention gives up the media's id
+and its owner and not its type, so every tile in the Mentions grid and every
+tagged-in tile on a person page was printing a format nobody had told us —
+three lines under a comment about not repeating fields we cannot trust, and
+worse than that comment's case, because there was no field at all. The chip is
+now absent where nothing says, which is how the follower count twenty lines
+below has always behaved.
+
+**What it reports and is not a bug:** `correction` is written only when
+somebody overrules a reading, and no fixture seeds one. Reading it is correct;
+what the gap marks is that the corrected-reading branch — the `changed to`
+label, `.reading.corrected`, `.reading-was` — never renders in the prototype.
+Left as a note for whoever writes the next fixture rather than fixed by
+seeding one, because changing a mention's category and mood moves the tallies
+several other screens are asserted against.
+
+### Classes checked, and found clean
+
+A second sweep cross-checked every class name the code produces against every
+class the stylesheet defines. It would have caught `.note.info`, which shipped
+unstyled across fourteen modules. Today it finds five classes with no rule and
+all five are deliberate: `.failed` is a marker the probes read and is already
+styled as `.note.bad`, and `.emptypane`, `.relpost`, `.reading-none` and
+`.viewas-list` are wrappers whose children carry the styling.

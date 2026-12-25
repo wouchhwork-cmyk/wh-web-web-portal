@@ -28,7 +28,10 @@
 import { el, mount, time, badge, compact, note, button, toast, confirmDialog, avatar } from './ui.js';
 import { data } from './data/index.js';
 
-const MOOD_TONE = { happy: 'good', unhappy: 'bad', neutral: null, unclear: null };
+/* Exported because Workload shows a mood too, and a second copy of this is
+ * how 'happy' ends up green on one screen and grey on the next. The same
+ * reason `TONES` in ui.js is one map. */
+export const MOOD_TONE = { happy: 'good', unhappy: 'bad', neutral: null, unclear: null };
 
 /**
  * A stable colour per ref, so the grid is not a wall of identical grey and a
@@ -61,6 +64,7 @@ function wash(seed) {
 }
 
 export function mediaTile(item, { label: caption = null, onclick = null } = {}) {
+  const kind = item.actuallyVideo ? 'video' : (item.mediaKind || item.mediaType || null);
   const node = el('div.gtile-media', { style: `background:${wash(item.refId)}` }, [
     /*
      * A video stored as an image is a known, unfixed shape in the data: the
@@ -69,8 +73,18 @@ export function mediaTile(item, { label: caption = null, onclick = null } = {}) 
      * says which it actually is rather than repeating the field, because a
      * screen that trusts a field we know to be wrong teaches people to trust
      * it too.
+     *
+     * AND WHERE NOTHING SAYS, THE TILE SAYS NOTHING. This chain used to end
+     * in `|| 'image'`, so a tile with no media type printed "image" as a
+     * fact. A mention gives up the media's id and its owner and not its
+     * type, which means every tile in the Mentions grid and every tagged-in
+     * tile on a person page was asserting a format nobody had told us —
+     * three lines under a comment about not repeating fields we cannot
+     * trust, and worse, because there was no field at all. Absent is the
+     * honest rendering of "we were never given this", exactly as it is for
+     * the follower count below.
      */
-    el('span.gtile-kind', item.actuallyVideo ? 'video' : (item.mediaKind || item.mediaType || 'image')),
+    kind ? el('span.gtile-kind', kind) : null,
     caption ? el('span.gtile-badge', caption) : null,
   ].filter(Boolean));
   if (onclick) {

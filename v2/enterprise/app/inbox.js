@@ -548,8 +548,22 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
 
             /* Warnings sit ABOVE the conversation, never inside it. A note
              * rendered between two bubbles reads as something somebody said. */
-            (flagged?.needsPerson || c.mentionContext?.post || c.mentionContext?.note)
+            (flagged?.needsPerson || c.mentionContext?.post || c.mentionContext?.note
+              || (c.handover || []).some((h) => h.note))
               ? el('div.chatnotes', [
+                  /*
+                   * WHY THIS LANDED ON YOU. Written by whoever moved it, on
+                   * the screen where work gets handed over, and read here —
+                   * which is the only screen the person who inherited it will
+                   * open. Moves with nothing said are left to the Activity
+                   * log; a line reading "Sam moved this" teaches nobody
+                   * anything and would push the real notes down the block.
+                   */
+                  ...(c.handover || []).filter((h) => h.note).map((h) => note('info', [
+                    `${h.by} moved this to ${h.to || 'nobody'} `,
+                    time(h.at),
+                    `: “${h.note}”`,
+                  ])),
                   flagged?.needsPerson
                     ? note('warn', `Put in front of a person: ${flagged.reason || 'no reason recorded'}`
                         + (flagged.seenBefore ? ` — and "${flagged.seenBefore.subject}" came up before, worth reading first.` : ''))

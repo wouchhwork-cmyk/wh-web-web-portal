@@ -143,6 +143,18 @@ const byText = (d, sel, t) => [...d.querySelectorAll(sel)].find((n)=>n.textConte
     txt(d).includes('The share that got an answer') && txt(d).includes('Industry'));
   check('benchmark stated', txt(d).includes('industry-wide'));
   check('SLA table rendered', d.querySelectorAll('.slatable tbody tr').length === 5);
+  /* The question rows have two states and only one of them used to be
+     reachable: brief.dashboard() returned the rows without `savedReply`, so
+     every question invited somebody to write an answer, including the three
+     that already had one. */
+  const qrows = [...d.querySelectorAll('.qrow')];
+  const written = qrows.filter((r) => /Answer written/.test(r.textContent));
+  const towrite = qrows.filter((r) => /Write one answer/.test(r.textContent));
+  check('question rows say which already have an answer',
+    written.length > 0, `${written.length} written / ${towrite.length} to write`);
+  check('and which still need one', towrite.length > 0);
+  check('every row is in exactly one of the two states',
+    written.length + towrite.length === qrows.length, `${qrows.length} rows`);
   f.remove();
 
   // 7. account page honesty

@@ -28,6 +28,17 @@ if (CONFIG.dataSource === 'http') {
   );
 }
 
+/*
+ * A diagnostic, off unless a probe asks for it. `tools/shapes.probe.html` sets
+ * the flag, drives every screen, and reports property reads that could never
+ * have resolved — the class of bug that `undefined` hides perfectly and that
+ * every other check in `tools/` is blind to. See `watch-shapes.js`.
+ */
+if (globalThis.sessionStorage?.getItem('watch-shapes')) {
+  const { watchShapes } = await import('./watch-shapes.js');
+  active = watchShapes(active);
+}
+
 export const data = active;
 
 /** True while screens are showing invented data. The shell renders a banner. */

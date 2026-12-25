@@ -44,6 +44,7 @@
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
+import { MOOD_TONE } from '/shared/gallery.js';
 import {
   el, mount, card, count, loading, badge, hours, pct, table, button,
   select, toast, confirmDialog,
@@ -347,6 +348,19 @@ page(
         sync();
       };
 
+      /*
+       * OPTIONAL, AND IT GOES ON EVERY THREAD THAT MOVES. Not a comment on
+       * the person being relieved — a message to whoever opens the thread
+       * next, who otherwise inherits work with no idea why it arrived. 280
+       * characters, the same cap as every other note in the product.
+       */
+      const why = el('input', {
+        type: 'text',
+        maxlength: '280',
+        placeholder: 'Why it is moving, or what the next person needs to know (optional)',
+      });
+      why.setAttribute('aria-label', 'Note to go with the move');
+
       const picker = select('to', [
         { value: '', text: 'Nobody — back into the open queue' },
         ...others.map((p) => ({ value: p.employeeRefId, text: `${p.name} (${p.open} open)` })),
@@ -381,6 +395,9 @@ page(
               ? `${subject} ${many ? 'go' : 'goes'} to ${to.name}, who has ${to.open} already.`
               : `${subject} ${many ? 'go' : 'goes'} back to nobody, and ${many ? 'show' : 'shows'} `
                 + 'up in the unowned count on Today.',
+            why.value.trim()
+              ? `Each one gets your note: “${why.value.trim()}”`
+              : 'No note, so the thread will record only that it moved.',
             'Nothing is sent and no customer is told anything by this.',
           ],
           confirmText: 'Move it',
@@ -389,7 +406,8 @@ page(
         if (!ok) return;
         try {
           const result = await data.team.reassign(
-            person.employeeRefId, picker.value || null, refIds ? { refIds } : {});
+            person.employeeRefId, picker.value || null,
+            { ...(refIds ? { refIds } : {}), note: why.value });
           /* The count, echoed back. A bulk action that says only "done" is
            * one people stop trusting the second time they use it. */
           toast(`Moved ${result.moved} to ${result.to ? result.to.name : 'nobody'}.`);
@@ -422,11 +440,20 @@ page(
           ? el('div.picklist', rows.map(({ thread, box }) => el('label', [
               box,
               el('span.pick-main', [
-                el('strong', thread.subject),
-                el('span', `${laneName(thread.lane)} · ${thread.handle} · waiting ${waited(thread.waitingSince)}`),
+                /* The mood rides on the subject line rather than down in the
+                 * grey meta, because "who is angry" is the question somebody
+                 * handing work on is actually asking, and it should not be
+                 * the smallest thing on the row. The word carries it; the
+                 * colour is the second, redundant signal. */
+                el('span.pick-line', [
+                  el('strong', thread.subject),
+                  thread.mood ? badge(thread.mood, MOOD_TONE[thread.mood]) : null,
+                ].filter(Boolean)),
+                el('span.pick-meta', `${laneName(thread.lane)} · ${thread.handle} · waiting ${waited(thread.waitingSince)}`),
               ]),
             ])))
           : null,
+        el('div.movenote', why),
         el('div.row.movebar', { style: 'gap:8px;flex-wrap:wrap' },
           [picker, pickable ? movePicked : null, moveAll].filter(Boolean)),
       ].filter(Boolean));
