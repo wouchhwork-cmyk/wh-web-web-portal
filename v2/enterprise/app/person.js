@@ -261,9 +261,15 @@ const CATEGORY_WORD = {
  */
 function touchTile(item) {
   const ref = String(item.refId);
-  const where = ref.startsWith('stm-') ? '/app/story-mentions.html'
+  /*
+   * THE TILE POINTS AT THE THING ON IT, not at the screen it lives on.
+   * Two of these three went to a bare grid and the third carried a `?p=`
+   * that nothing read, so every tile on this page — which is a history,
+   * and whose whole use is "what was that one" — answered with a list.
+   */
+  const where = ref.startsWith('stm-') ? `/app/story-mentions.html?i=${ref}`
     : ref.startsWith('cmt-') ? `/app/posts.html?p=${item.postRefId}`
-    : '/app/mentions.html';
+    : `/app/mentions.html?i=${ref}`;
   const kind = ref.startsWith('stm-') ? 'their story'
     : ref.startsWith('cmt-') ? 'on our post'
     : (item.kind === 'post' ? 'in a caption' : 'in a comment');

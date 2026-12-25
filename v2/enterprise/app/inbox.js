@@ -31,7 +31,7 @@ import {
   compact, count, avatar, confirmDialog,
   windowChip, hours,
 } from '/shared/ui.js';
-import { chatThread, atBottom } from '/shared/gallery.js';
+import { chatThread, atBottom, peoplePicker, noteBox } from '/shared/gallery.js';
 
 const SORTS = [
   { value: 'reach', text: 'Furthest reach first' },
@@ -81,6 +81,16 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
       mood: param('mood') || null,
       unansweredOnly: param('unanswered') === 'true',
       assigned: param('assigned') || null,
+      /*
+       * THE COHORT BEHIND ONE SIGNAL. Signals and the Dashboard have both
+       * carried "Read them →" links into this screen since they were
+       * written, and this screen read every other parameter and not this
+       * one — so both of them opened the default lane. A link that names
+       * its destination and goes somewhere else spends the click and the
+       * trust, and it did it from the two screens whose whole job is to
+       * point at work.
+       */
+      signal: param('signal') || null,
     };
     let selected = param('c');
     /* Held across redraws so a tick survives a sort change — otherwise
@@ -102,7 +112,10 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
     async function drawLanes() {
       const lanes = await data.inbox.lanes();
       mount(laneHost, el('div.lanetabs', lanes.map((lane) => {
-        const here = lane.key === view.lane;
+        /* While a signal's threads are showing, the list is not a lane, so
+         * no tab is current. Marking one would claim the rows below belong
+         * to it, and they are picked by topic across every lane. */
+        const here = !view.signal && lane.key === view.lane;
         const tab = el(`button.lanetab${here ? '.on' : ''}${lane.tone ? '.' + lane.tone : ''}`, {
           type: 'button',
           'aria-current': here ? 'true' : null,
@@ -113,6 +126,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
         ]);
         tab.onclick = () => {
           view.lane = lane.key;
+          view.signal = null;      /* choosing a lane is leaving the cohort */
           picked.clear();
           push();
           void drawLanes();
@@ -129,14 +143,42 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
         const lane = LANE_COPY[view.lane] || LANE_COPY.all;
         const showing = result.items.length;
 
+        const topic = result.signal;
         mount(listHost, card(null, null, [
           el('div.listhead', [
-            el('div', [el('h2', lane.name), el('p.hint', lane.line)]),
+            topic
+              ? el('div', [
+                  el('h2', topic.label),
+                  /*
+                   * WHAT WE COUNTED AND WHAT WE HOLD, in one sentence,
+                   * because they are different numbers and the big one is
+                   * the one that cannot be checked. The signal counts every
+                   * mention of the topic anywhere; the inbox holds the DM
+                   * threads among them. Printing 140 over a list of two is
+                   * how a screen loses an argument it was winning.
+                   */
+                  el('p.hint', `${count(topic.counted)} mentions this week. These are the threads in the inbox.`),
+                ])
+              : el('div', [el('h2', lane.name), el('p.hint', lane.line)]),
             el('div.listhead-n', [
               el('strong', count(result.total)),
-              el('span', `in seven days · showing ${showing}`),
+              el('span', topic
+                ? (showing === 1 ? 'thread here' : 'threads here')
+                : `in seven days · showing ${showing}`),
             ]),
           ]),
+
+          /* The way out of a cohort, named. A filtered list with no visible
+           * way back is how somebody concludes the inbox has emptied. */
+          topic
+            ? button('← Back to the whole inbox', () => {
+                view.signal = null;
+                selected = null;
+                push();
+                void drawLanes();
+                void drawList();
+              }, 'quiet')
+            : null,
 
           /*
            * REACH AT STAKE, PER LANE. The same argument as the first screen,
@@ -330,16 +372,20 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
             return;
           }
           const refIds = [...picked];
+          /* The same optional note as every other handover. Twelve threads
+           * arriving in somebody's queue with no word about why is the case
+           * it is most worth having. */
+          const why = noteBox({ placeholder: 'Anything they should know before they pick these up?' });
           const ok = await confirmDialog({
             title: `Hand ${refIds.length} ${refIds.length === 1 ? 'thread' : 'threads'} over?`,
-            body: ['They move into that person’s queue now. Nothing is sent to the customer.'],
+            body: ['They move into that person’s queue now. Nothing is sent to the customer.', why],
             confirmText: 'Assign them',
             cancelText: 'Not yet',
             tone: '',
           });
           if (!ok) return;
           try {
-            const result = await data.inbox.assignMany(refIds, who.value);
+            const result = await data.inbox.assignMany(refIds, who.value, { note: why.value });
             toast(`${result.assigned} handed to ${result.to}.`);
             picked.clear();
             void drawList();
@@ -476,6 +522,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
       if (view.mood) url.searchParams.set('mood', view.mood);
       if (view.unansweredOnly) url.searchParams.set('unanswered', 'true');
       if (view.assigned) url.searchParams.set('assigned', view.assigned);
+      if (view.signal) url.searchParams.set('signal', view.signal);
       if (selected) url.searchParams.set('c', selected);
       history.replaceState(null, '', url);
     }
@@ -644,6 +691,47 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
        * The state actions stay below it and stay quiet: resolving a thread is
        * not a sibling of replying to one.
        */
+      /**
+       * Hand one thread to one person, from inside the thread.
+       *
+       * The people are fetched when the button is pressed rather than with
+       * the thread: this is a rare act on a screen that redraws on every
+       * click, and a list of colleagues nobody asked for is a request per
+       * thread read.
+       */
+      function handAction(c) {
+        if (!canAssign) return null;
+        return button(c.assignedTo ? 'Hand to…' : 'Assign…', async () => {
+          const people = await data.team.employees({});
+          if (!people.items.some((person) => person.status === 'active')) {
+            toast('Nobody on this account can be handed work right now.', 'warn');
+            return;
+          }
+          const picker = peoplePicker(people.items, c.assignedTo?.refId || '');
+          const why = noteBox({ placeholder: 'Anything they should know before they pick it up?' });
+          const ok = await confirmDialog({
+            title: c.assignedTo ? `Hand over from ${c.assignedTo.name}` : 'Give this thread to somebody',
+            body: [
+              'Whoever holds it sees it under their own name on Workload. Nothing is sent to the customer.',
+              picker,
+              why,
+            ],
+            confirmText: 'Hand it over',
+            cancelText: 'Not yet',
+            tone: '',
+          });
+          if (!ok) return;
+          try {
+            const next = await data.inbox.assign(c.refId, picker.value, { note: why.value });
+            toast(next.assignedTo ? `Handed to ${next.assignedTo.name}.` : 'Nobody has it now.');
+            void drawThread(c.refId);
+            void drawList();
+          } catch (error) {
+            toast(error.message, 'bad');
+          }
+        }, 'quiet');
+      }
+
       function replyBox(c) {
         if (!c.canReply) {
           return note('warn', `You cannot reply here — ${label(c.replyBlockedReason) || 'the platform will not accept it'}.`);
@@ -688,7 +776,31 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
               void drawThread(c.refId);
               void drawList();
             }, 'quiet'),
-            c.canModerateComments ? button('Hide comment', () => toast('Not wired in the prototype.', 'warn'), 'quiet') : null,
+            /*
+             * THE VERB NEXT TO THE STATE IT CHANGES.
+             *
+             * The header of this pane prints "unassigned" in a warning tone
+             * on every thread nobody holds, and the only way to do anything
+             * about it was to close the thread, find its row in the list,
+             * tick it, and use the bulk bar. A state with no verb beside it
+             * is a complaint, not a control — the same fault as roles
+             * living on Workload instead of on Team.
+             *
+             * Same picker, same optional note and same record as every other
+             * handover in this product, which is the point: a thread handed
+             * on from here lands on Workload and carries its note into the
+             * top of the thread exactly as one moved from Workload does.
+             */
+            handAction(c),
+            /*
+             * "HIDE COMMENT" IS GONE. It did nothing — it toasted that it
+             * was not wired, which is our build status printed on a
+             * customer's screen — and it was wrong in kind as well: this
+             * list has been the page's real DM inbox since comment threads
+             * moved out to the post they sit under, and a direct message is
+             * not a comment anybody can hide. Hiding and deleting live on
+             * Our posts, where the comments are.
+             */
           ].filter(Boolean)),
         ]);
       }

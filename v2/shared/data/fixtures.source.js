@@ -886,6 +886,32 @@ function withSavedReplies(rows) {
   }));
 }
 
+/*
+ * ONE RECORD FOR ONE ACT, wherever the act is performed.
+ *
+ * Moving a thread from Workload wrote a handover entry on the conversation
+ * and a line in the account's Activity log. Handing the SAME thread to the
+ * SAME person from the Inbox wrote neither: the name on the row changed and
+ * nothing anywhere said who changed it, when, or why. Same act, two code
+ * paths, one of them keeping no record — which is the shape of an audit log
+ * that cannot be trusted, because the gap is invisible from inside it.
+ *
+ * Returns who had it before, which is the only thing the callers still need
+ * to say and the one fact that is gone the moment the field is overwritten.
+ */
+function handOver(conversation, to, { note = null, at = new Date().toISOString() } = {}) {
+  const from = conversation.assignedTo?.name ?? null;
+  conversation.assignedTo = to ? { refId: to.refId, name: to.name } : null;
+  (conversation.handover ||= []).push({
+    at,
+    by: F.ME.enterprise.person.name,
+    from,
+    to: to ? to.name : null,
+    note,
+  });
+  return from;
+}
+
 function cleanNote(text, { required = false, what = 'note' } = {}) {
   const value = String(text ?? '').trim();
   if (!value) {
@@ -3096,7 +3122,7 @@ export const source = {
     async list({
       status = null, kind = null, assignedToMe = false, cursor = null,
       lane = null, sort = 'reach', mood = null, unansweredOnly = false,
-      assigned = null, windowState = null,
+      assigned = null, windowState = null, signal = null,
     } = {}) {
       await wait();
       /*
@@ -3131,7 +3157,31 @@ export const source = {
         .filter((c) => c.conversationKind === 'direct_message'
           || (c.conversationKind === 'mention' && c.mentionContext?.kind === 'story'));
 
-      if (lane && lane !== 'all') {
+      /*
+       * THE THREADS BEHIND ONE SIGNAL, which Signals and the Dashboard have
+       * both been linking to since they were written. Neither link did
+       * anything: the inbox read the lane, the sort, the mood and four other
+       * parameters and silently ignored this one, so "Read them →" under a
+       * topic opened the default lane. Two screens promising to show you the
+       * threads behind a number, and showing you something else.
+       *
+       * A NAMED SET, NOT A LANE, and that is why the abuse exclusion below
+       * does not apply to it. Dropping abuse from an unasked-for browse is
+       * protection; dropping it from a cohort somebody asked for BY NAME
+       * — the signal is labelled "Abuse on the sustainability post" on both
+       * screens that link here — would silently return an empty list and
+       * teach them the signal was wrong. The text of an abusive message is
+       * still held back until asked for; that is the gate that matters and
+       * it is per-message, where it belongs.
+       */
+      const topic = signal ? F.SIGNALS.find((t) => t.key === signal) : null;
+      if (signal && !topic) {
+        throw new FixtureError('VALIDATION_FAILED', `There is no signal called ${signal}.`, 422);
+      }
+      if (topic) {
+        const behind = new Set(topic.sample || []);
+        rows = rows.filter((c) => behind.has(c.refId));
+      } else if (lane && lane !== 'all') {
         const known = F.LANES.find((l) => l.key === lane);
         if (!known) throw new FixtureError('VALIDATION_FAILED', `There is no lane called ${lane}.`, 422);
         rows = rows.filter((c) => c.lane === lane);
@@ -3167,10 +3217,20 @@ export const source = {
       return {
         ...result,
         lane: lane ?? 'all',
+        /*
+         * WHAT WE HOLD AND WHAT WE COUNTED, never conflated. The signal says
+         * 140 mentions this week and the inbox holds two of the threads
+         * behind it; printing 140 over a list of two is the one number on
+         * the screen nobody can check being the one that is wrong.
+         */
+        signal: topic
+          ? { key: topic.key, label: topic.label, counted: topic.count, holding: rows.length }
+          : null,
         sort,
         /* The lane's real size for the window, not the sample's length. */
         /* DM-ONLY TOTALS, because this list is DM-only. See VOLUME.dmLanes. */
-        total: lane && lane !== 'all' ? (F.VOLUME.dmLanes[lane] ?? rows.length) : F.VOLUME.dmLanes.all,
+        total: topic ? rows.length
+          : lane && lane !== 'all' ? (F.VOLUME.dmLanes[lane] ?? rows.length) : F.VOLUME.dmLanes.all,
         sampled: rows.length,
         /* Summed over the whole lane's sample: what is at stake if nobody
          * answers. */
@@ -3203,7 +3263,7 @@ export const source = {
      * times to hand that problem to one person is making them pay for our
      * categorisation rather than be paid by it.
      */
-    async assignMany(refIds, employeeRefId) {
+    async assignMany(refIds, employeeRefId, { note = null } = {}) {
       await wait();
       if (!Array.isArray(refIds) || refIds.length === 0) {
         throw new FixtureError('VALIDATION_FAILED', 'Pick at least one thread.', 422);
@@ -3214,16 +3274,21 @@ export const source = {
       const employee = state.employees.find((e) => e.refId === employeeRefId);
       if (!employee) throw notFound('EMPLOYEE');
 
+      const why = cleanNote(note);
       const wanted = new Set(refIds);
+      const at = new Date().toISOString();
       let changed = 0;
       for (const list of [state.eyeConversations, state.conversations]) {
         for (const conversation of list) {
           if (!wanted.has(conversation.refId)) continue;
-          conversation.assignedTo = { refId: employee.refId, name: employee.name };
+          handOver(conversation, employee, { note: why, at });
           changed += 1;
         }
       }
       if (changed === 0) throw notFound('CONVERSATION');
+      recordAudit('Handed threads to somebody', employee.name, {
+        detail: `${changed} thread${changed === 1 ? '' : 's'}` + (why ? ` — ${why}` : ''),
+      });
       return { assigned: changed, to: employee.name };
     },
     async thread(refId, { cursor = null } = {}) {
@@ -3267,7 +3332,14 @@ export const source = {
         direction: 'outbound',
         body,
         sentAt: new Date().toISOString(),
-        authorName: 'You',
+        /*
+         * THE SAME NAME AS EVERY OTHER PATH. This said 'You', so one thread
+         * could carry two names for one person: "You" under a reply typed in
+         * the inbox and "Alex Mehta" under the same person's reply typed in
+         * the story-mention panel, a few lines apart. A colleague reading it
+         * back has no way to know those are the same hand.
+         */
+        authorName: F.ME.enterprise.person.name,
         deliveryStatus: 'sent',
         attachments: [],
       };
@@ -3285,12 +3357,24 @@ export const source = {
       conversation.canReply = status === 'open' && conversation.replyBlockedReason !== 'REPLY_WINDOW_EXPIRED';
       return clone(conversation);
     },
-    async assign(refId, employeeRefId) {
+    /**
+     * One thread, handed to one person — and recorded like every other
+     * handover, because it is one. Passing no employee puts it back in the
+     * open queue, which is a decision somebody made and so is also recorded.
+     */
+    async assign(refId, employeeRefId, { note = null } = {}) {
       await wait();
       const conversation = findConversation(refId);
       if (!conversation) throw notFound('CONVERSATION');
-      const employee = state.employees.find((e) => e.refId === employeeRefId);
-      conversation.assignedTo = employee ? { refId: employee.refId, name: employee.name } : null;
+      const why = cleanNote(note);
+      const employee = employeeRefId
+        ? state.employees.find((e) => e.refId === employeeRefId)
+        : null;
+      if (employeeRefId && !employee) throw notFound('EMPLOYEE');
+      const from = handOver(conversation, employee, { note: why });
+      recordAudit('Handed threads to somebody', employee ? employee.name : 'nobody', {
+        detail: (from ? `from ${from}` : 'was unassigned') + (why ? ` — ${why}` : ''),
+      });
       return clone(conversation);
     },
     async calls({ cursor = null } = {}) {
@@ -3678,16 +3762,7 @@ export const source = {
       }
 
       const at = new Date().toISOString();
-      for (const conversation of moving) {
-        conversation.assignedTo = to ? { refId: to.refId, name: to.name } : null;
-        (conversation.handover ||= []).push({
-          at,
-          by: F.ME.enterprise.person.name,
-          from: from.name,
-          to: to ? to.name : null,
-          note: why,
-        });
-      }
+      for (const conversation of moving) handOver(conversation, to, { note: why, at });
       recordAudit('Moved somebody\u2019s open work', from.name, {
         detail: `${moving.length} to ${to ? to.name : 'nobody'}`
           + (why ? ` — ${why}` : ''),

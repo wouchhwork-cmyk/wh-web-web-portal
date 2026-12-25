@@ -1,0 +1,125 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe:RUN</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const f=document.createElement('iframe'); f.style.cssText='width:1500px;height:1100px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{W().location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} await sleep(300);};
+const wait=async(sel,n=70)=>{for(let i=0;i<n;i++){await sleep(130); if(D().querySelector(sel))return D().querySelector(sel);} return null;};
+const btn=(root,re)=>[...(root||D()).querySelectorAll('button')].find(b=>re.test(b.textContent.trim()));
+const R=(n)=>n.getBoundingClientRect();
+
+// ═══ A COMMENT UNDER A POST CAN BE ACTED ON AGAIN ════════════════════════
+await go('/app/posts.html','.gtile');
+btn(D().querySelector('.gtile'),/^Open$/).click();
+say(!!await wait('.postback .comments li'),'a post opens on its comments');
+const litter=(D().body.textContent.match(/\[object [A-Za-z]+\]/g)||[]).length;
+say(litter===0,'and no row prints an action object as text',litter+' found');
+const crow=D().querySelector('.postback .comments li');
+const cmenu=crow.querySelector('.menu');
+say(!!cmenu,'each comment carries the overflow menu the other grids have');
+cmenu.querySelector('.menu-open').click(); await sleep(180);
+const clabels=[...cmenu.querySelectorAll('.menu-item')].map(n=>n.textContent.trim());
+say(clabels.includes('History'),'offering History',clabels.join(' | '));
+say(clabels.some(l=>/^Add a note/.test(l)),'a note');
+say(clabels.some(l=>/^(Assign|Hand to)/.test(l)),'and handing it on');
+const cl=R(cmenu.querySelector('.menu-list')), ct=R(cmenu.querySelector('.menu-open'));
+say(cl.top>=ct.bottom-1,'dropping downwards, inside a scrolling column',Math.round(ct.bottom)+' -> '+Math.round(cl.top));
+
+// ═══ THE PERSON PAGE POINTS AT THE THING, NOT THE SCREEN ═════════════════
+await go('/app/person.html?p=cus-0103','.gtile');
+const tiles=[...D().querySelectorAll('.gtile')];
+say(tiles.length>0,'their history lists what they have said',tiles.length+' tiles');
+const media=tiles[0].querySelector('.gtile-media');
+media.click();
+await new Promise(r=>{f.onload=r});
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postback')) break;}
+const url=new URL(W().location.href);
+say(url.searchParams.get('i')||url.searchParams.get('p'),
+  'clicking one carries its id, not just the screen name',url.pathname+url.search);
+say(!!D().querySelector('.postback'),'and the thing itself is open when you land');
+/* openDetail paints "Opening…" first and fills in after the load, so the
+   header is one await away from the backdrop appearing. */
+const head=await wait('.postback .postright-head');
+say(!!head,'on the panel, not on a grid to search again',head?.textContent.trim().slice(0,46));
+
+// a comment of theirs lands on the post it is under
+await go('/app/person.html?p=cus-0103','.gtile');
+const cmt=[...D().querySelectorAll('.gtile')].find(t=>/on our post/i.test(t.textContent));
+if (cmt) {
+  cmt.querySelector('.gtile-media').click();
+  await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postback')) break;}
+  const u2=new URL(W().location.href);
+  say(u2.pathname.includes('posts.html')&&!!u2.searchParams.get('p'),
+    'a comment of theirs names the post it sits under',u2.search);
+  say(!!await wait('.postback .comments'),'and that post opens, rather than the grid of all of them');
+} else say(true,'(no comment tile on this person \u2014 untested)');
+
+// ═══ THE THREADS BEHIND A SIGNAL ═════════════════════════════════════════
+await go('/app/signals.html','.card');
+const read=[...D().querySelectorAll('a')].find(a=>/Read them/.test(a.textContent));
+say(!!read && /signal=/.test(read.getAttribute('href')),'Signals offers the threads behind a topic',read?.getAttribute('href'));
+await go(read.getAttribute('href'),'.listhead');
+const h2=D().querySelector('.listhead h2').textContent.trim();
+say(!/Needs you|Everything/.test(h2),'and the inbox opens on that topic, not the default lane',h2);
+const rows=D().querySelectorAll('.threadlist .thread');
+say(rows.length>0,'with the threads behind it',rows.length+' threads');
+const sub=D().querySelector('.listhead .hint').textContent;
+say(/mentions this week/.test(sub)&&/threads in the inbox/.test(sub),
+  'saying what was counted and what is held, apart',sub.trim());
+const n=D().querySelector('.listhead-n strong').textContent.trim();
+say(Number(n.replace(/[^0-9]/g,''))===rows.length,'the number over the list is the list',n+' vs '+rows.length);
+say(!D().querySelector('.lanetab.on'),'no lane claims these rows, because they cross every lane');
+const back=btn(D(),/Back to the whole inbox/);
+say(!!back,'and there is a named way out');
+back.click(); await sleep(900);
+say(!!D().querySelector('.lanetab.on'),'which puts you back in a lane');
+
+// ═══ THE THREAD YOU ARE READING CAN BE HANDED ON ═════════════════════════
+await go('/app/inbox.html','.chatpane');
+say(!/Hide comment/.test(D().body.textContent),'the inbox no longer offers to hide a comment on a direct message');
+say(!/not wired in the prototype/i.test(D().body.textContent),'and says nothing about what we have built');
+const hand=btn(D().querySelector('.chatacts'),/^(Hand to|Assign)/);
+say(!!hand,'the open thread can be handed to somebody from where it is read',hand?.textContent.trim());
+const badges=D().querySelector('.chathead-badges').textContent;
+say(/unassigned|assigned/i.test(badges),'the header still says who holds it',badges.replace(/\s+/g,' ').trim().slice(0,60));
+hand.click();
+const picker=await wait('dialog.modal .picker');
+say(!!picker,'the same picker as every other handover');
+say(!!D().querySelector('dialog.modal .notebox'),'with the same optional note');
+const who=[...D().querySelectorAll('dialog.modal .pickerrow')].find(r=>/Sam Okafor/.test(r.textContent))
+  || D().querySelectorAll('dialog.modal .pickerrow')[1];
+who.click();
+D().querySelector('dialog.modal .notebox').value='Knows the courier contact, this is the third one today.';
+btn(D().querySelector('dialog.modal'),/^Hand it over$/).click();
+await sleep(1400);
+const headNow=D().querySelector('.chathead-badges')?.textContent||'';
+say(/assigned/i.test(headNow)&&!/unassigned/i.test(headNow),'and the header says so straight away',headNow.replace(/\s+/g,' ').trim().slice(0,70));
+const carried=D().querySelector('.chatnotes')?.textContent||'';
+say(/third one today/.test(carried),'the note travels to the top of the thread, as a moved one does',
+  carried.replace(/\s+/g,' ').trim().slice(0,90));
+
+// ═══ ONE NAME PER PERSON IN ONE THREAD ═══════════════════════════════════
+const box=D().querySelector('.chatbox textarea');
+if (box) {
+  box.value='Checking the byline.';
+  box.dispatchEvent(new (W().Event)('input',{bubbles:true}));
+  btn(D().querySelector('.chatbox'),/^Send$/).click();
+  await sleep(1300);
+  const metas=[...D().querySelectorAll('.chat-line.out .chat-meta')].map(n=>n.textContent);
+  const last=metas[metas.length-1]||'';
+  say(!/\bYou\b/.test(last),'a reply typed here is not signed "You"',last.trim());
+  say(/Alex Mehta/.test(last),'but with the same name every other screen writes',last.trim());
+} else say(true,'(thread cannot be replied to \u2014 byline untested)');
+
+document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
+</script></body></html>

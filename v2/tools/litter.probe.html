@@ -1,0 +1,117 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe:RUN</title></head><body><pre id=out></pre>
+<script type="module">
+/*
+ * PROGRAMMER LITTER ON A CUSTOMER'S SCREEN.
+ *
+ * Every one of these is a rendering mistake that no static check can see and
+ * that every other probe walks straight past, because the page loads, the
+ * assertions pass and the text is simply wrong:
+ *
+ *   [object Object]          an array of plain objects appended as children
+ *   [object HTMLSpanElement] a node dropped into a template literal
+ *   undefined / NaN          a field read off the wrong shape, printed anyway
+ *   Invalid Date             a timestamp that never parsed
+ *
+ * So this walks every screen, opens the panels that only exist behind a
+ * click, and reads what is actually on the glass.
+ */
+const out=document.getElementById('out');
+const line=(t)=>{out.textContent+=t+'\n';};
+window.onerror=(m,src,l)=>{line('UNCAUGHT '+m+'  @'+(src||'').split('/').pop()+':'+l);};
+line('start');
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const f=document.createElement('iframe');
+f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+let email=null;
+for(let i=0;i<80;i++){await sleep(120); email=f.contentDocument?.querySelector('input[name=email]'); if(email)break;}
+email.value='a@a.com'; f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+line('signed in');
+
+const BAD=[/\[object [A-Za-z]+\]/, /\bundefined\b/, /\bNaN\b/, /Invalid Date/, /^\s*null\s*$/];
+const findings=[];
+function scan(where){
+  const walk=D().createTreeWalker(D().body, NodeFilter.SHOW_TEXT);
+  const seen=new Set();
+  for(let n=walk.nextNode(); n; n=walk.nextNode()){
+    const t=n.nodeValue;
+    if(!t || !t.trim()) continue;
+    const hit=BAD.find(re=>re.test(t));
+    if(!hit) continue;
+    const host=n.parentElement;
+    const key=where+'|'+(host?.className||host?.tagName)+'|'+t.trim().slice(0,30);
+    if(seen.has(key)) continue;
+    seen.add(key);
+    findings.push({where, cls:(host?.className||host?.tagName||'?'), text:t.trim().slice(0,60),
+      path:(host?.closest('[class]')?.className||'')});
+  }
+}
+const btnIn=(root,re)=>[...(root||D()).querySelectorAll('button')].find(b=>re.test(b.textContent.trim()));
+const go=async(url)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<60;i++){await sleep(130);
+    if(D().querySelector('.card,.empty,.note,.gtile')&&!D().querySelector('.spinner,.loading'))break;}
+  await sleep(450);};
+const waitFor=async(sel,n=60)=>{for(let i=0;i<n;i++){await sleep(130); if(D().querySelector(sel))return true;} return false;};
+
+/* Every screen, flat. */
+const PAGES=['today','dashboard','signals','inbox','partnerships','account','connections',
+  'alerts','team','audit','billing','settings','help','profile','permissions','workload',
+  'mentions','story-mentions','posts'];
+const DEEP=['inbox.html?lane=abuse','inbox.html?lane=all&sort=window','inbox.html?lane=praise',
+  'dashboard.html?period=28d','dashboard.html?period=90d',
+  'moment.html?m=mom-0001','moment.html?m=mom-0002','moment.html?m=mom-0003',
+  'person.html?p=cus-0101','person.html?h=%40priyacooks','person.html?h=%40the.bristol.list',
+  'workload.html?period=28d'];
+let n=0;
+for (const p of [...PAGES.map(p=>p+'.html'), ...DEEP]) { await go('/app/'+p); scan(p); n++; }
+line('walked '+n+' screens flat');
+
+/* And the panels that only exist behind a click. */
+const opened=[];
+async function openCard(page, label){
+  await go('/app/'+page);
+  const tile=D().querySelector('.gtile');
+  const b=tile&&[...tile.querySelectorAll('button')].find(x=>/^Open/.test(x.textContent.trim()));
+  if(!b) return line('  (no card to open on '+page+')');
+  b.click();
+  await waitFor('.postback .postright-head');
+  await sleep(600);
+  scan(label); opened.push(label);
+}
+await openCard('posts.html','posts \u2192 one post');
+await openCard('mentions.html','mentions \u2192 one mention');
+await openCard('story-mentions.html','story-mentions \u2192 one story');
+
+/* Workload's move panel. */
+await go('/app/workload.html');
+const row=[...D().querySelectorAll('tbody tr')].find(r=>btnIn(r,/^Manage$/));
+if(row){ btnIn(row,/^Manage$/).click(); await waitFor('.picklist'); await sleep(500);
+  scan('workload \u2192 manage'); opened.push('workload \u2192 manage'); }
+
+/* The role editor on Team. */
+await go('/app/team.html');
+const trow=[...D().querySelectorAll('tbody tr')].find(r=>btnIn(r,/^Roles$/));
+if(trow){ btnIn(trow,/^Roles$/).click(); await waitFor('.field input[type=checkbox]'); await sleep(500);
+  scan('team \u2192 roles'); opened.push('team \u2192 roles'); }
+
+/* A history trail, which is where a node-in-a-template would land. */
+await go('/app/mentions.html');
+const menu=D().querySelector('.gtile .menu-open');
+if(menu){ menu.click(); await sleep(250);
+  const h=[...D().querySelectorAll('.menu-item')].find(x=>x.textContent.trim()==='History');
+  if(h){ h.click(); await waitFor('dialog.modal .trail'); await sleep(500);
+    scan('mentions \u2192 history'); opened.push('mentions \u2192 history'); } }
+
+line('opened '+opened.length+' panels: '+opened.join(', '));
+line('');
+if(!findings.length){ line('\u2014\u2014 no programmer litter on any screen \u2014\u2014'); }
+else {
+  line('\u2500\u2500 rendered text that is a mistake, not copy \u2500\u2500 '+findings.length);
+  for(const x of findings) line('   '+x.where+'  ['+x.cls+']  '+JSON.stringify(x.text));
+}
+document.title = findings.length ? ('probe:FAIL:'+findings.length) : 'probe:PASS';
+</script></body></html>

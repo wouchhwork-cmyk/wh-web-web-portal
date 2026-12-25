@@ -1,0 +1,40 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>shot4</title>
+<style>html,body{margin:0;padding:0}iframe{display:block;border:0}</style></head><body>
+<script type="module">
+/* Opens a post and leaves a comment's menu open, which is the control that
+   used to render as five copies of "[object Object]". */
+const q = new URL(location.href).searchParams;
+const show = q.get('show') || 'comment-menu';
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const f=document.createElement('iframe');
+f.style.cssText=`width:${q.get('w')||1440}px;height:${q.get('h')||1000}px`;
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const page = show==='signal' ? '/app/inbox.html?signal=packaging'
+  : show==='hand' ? '/app/inbox.html'
+  : '/app/posts.html';
+f.contentWindow.location.href = page;
+await new Promise(r=>{f.onload=r});
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.gtile,.chatpane,.listhead')) break;}
+await sleep(500);
+if (show === 'comment-menu') {
+  const b=[...D().querySelectorAll('.gtile button')].find(x=>/^Open$/.test(x.textContent.trim()));
+  if(b) b.click();
+  for(let i=0;i<70;i++){await sleep(150); if(D().querySelector('.postback .comments li')) break;}
+  await sleep(400);
+  const m=D().querySelector('.postback .comments li .menu-open');
+  if(m) m.click();
+} else if (show === 'hand') {
+  const h=[...D().querySelectorAll('.chatacts button')].find(x=>/^(Hand to|Assign)/.test(x.textContent.trim()));
+  if(h) h.click();
+  for(let i=0;i<70;i++){await sleep(150); if(D().querySelector('dialog.modal .picker')) break;}
+}
+await sleep(700);
+document.title = 'shot4:ready';
+</script></body></html>

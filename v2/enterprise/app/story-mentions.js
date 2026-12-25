@@ -28,7 +28,7 @@
  * an advanced toggle that defaults to off. They are kept, marked, and the
  * marking says what it means: gone from Instagram, still here.
  */
-import { page } from '/shared/page.js';
+import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, loading, badge, note, hours, button, toast,
@@ -57,6 +57,16 @@ page(
     const body = el('div');
     mount(host, [filters, body]);
     await draw();
+
+    /*
+     * ARRIVING AT ONE ITEM. A person's page lists everything they have ever
+     * said to us, and every tile on it pointed at this grid — the whole
+     * grid, newest first, with the thing they clicked somewhere inside it.
+     * The click was spent getting to the right screen and the finding was
+     * left to the eye. `?i=<ref>` opens the one they picked.
+     */
+    const wanted = param('i');
+    if (wanted) open(wanted);
 
     function drawFilters(counts) {
       mount(filters, filterBar(filterSet.items, filterSet.groups, view.filters, counts, (next) => {

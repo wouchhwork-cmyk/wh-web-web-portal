@@ -3,6 +3,12 @@
 No build step, no test framework, no dependencies — same rules as the rest of
 `v2/`. Four things, in the order they catch things cheapest-first.
 
+Three of the four catch a *class* of fault rather than a case of one, and
+that is the point: `shapes` catches a field read off the wrong shape,
+`litter` catches a rendering mistake printed as text, and `css` catches a
+rule the stylesheet silently swallowed. Each was written the day a bug of its
+kind was found by hand, so that the next one is found by the kit.
+
 There is a fifth, for the stylesheet: a rule whose selector has been deleted
 leaves its declarations behind, and CSS error recovery then eats the *next*
 rule whole. Brace counts stay balanced throughout, so count braces and you see
@@ -74,6 +80,18 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   two `overflow` boxes it sits inside rather than being drawn under them.
   **It found a bug on its first run**: Escape dismissed the note AND the whole
   panel behind it, because the key went on up to the modal's own handler.
+- `litter.probe.html` — **text on the glass that is a mistake, not copy.**
+  Walks every screen, opens the panels that only exist behind a click, and
+  reads the rendered text for `[object Object]`, `[object HTMLSpanElement]`,
+  `undefined`, `NaN` and `Invalid Date`. Nothing static can see these and no
+  other probe fails on them, because the page loads and every assertion still
+  passes. It found every comment under every post ending in five copies of
+  `[object Object]`, with the three acts behind them unreachable.
+- `links.probe.html` — **a link that names its destination arrives there.**
+  Follows the person page's tiles into the item they name, the Signals link
+  into the threads behind that topic, and checks the inbox can hand a thread
+  on from where it is read. Written after six internal links were found
+  carrying a parameter the screen at the far end did not read.
 - `public.probe.html` / `staff.probe.html` — the other two surfaces.
 
 `shot.html?to=/app/dashboard.html` signs in and navigates, so
@@ -84,7 +102,9 @@ the ones behind a button. It keeps the page in an iframe rather than
 navigating, so the script outlives the navigation and can do the pressing.
 `shot3.html?show=note|menu` goes one step further in again: it opens a card
 on the grid and then points at something inside the panel, which is where the
-two newest controls live.
+two newest controls live. `shot4.html?show=comment-menu|signal|hand` does the
+same for a comment's menu under an open post, the inbox showing one signal's
+threads, and the handover dialog on an open thread.
 
 ### Two traps, both of which cost real time
 

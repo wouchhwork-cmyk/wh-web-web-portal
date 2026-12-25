@@ -25,7 +25,7 @@
  * comment that is already handled. One of those failures costs a customer and
  * the other costs ten seconds.
  */
-import { page } from '/shared/page.js';
+import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, count, compact, loading, badge, note, button, toast,
@@ -33,7 +33,7 @@ import {
 import {
   mediaTile, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
   filterBar, handledChips, reopenNote, noteStrip, handleActions, tallyStrip, MOOD_TALLIES, WORK_TALLIES,
-  composer,
+  composer, menuButton,
 } from '/shared/gallery.js';
 
 /**
@@ -68,6 +68,20 @@ page(
     const canHandle = canReply || canAssign;
 
     await draw();
+
+    /*
+     * ARRIVING AT ONE POST, which three places in this product have been
+     * linking to since they were written and none of them reached.
+     *
+     * `posts.html?p=<ref>` is what the person page puts on a comment, and
+     * what the mention panel's "Open the post" is, twice over. The screen
+     * read no parameters at all, so every one of those landed on the grid of
+     * everything and left somebody to find the post again by eye. A link
+     * that names its destination and does not go there is worse than no
+     * link: it spends the click and the trust.
+     */
+    const wanted = param('p');
+    if (wanted) openPost(wanted);
 
     async function draw() {
       await loading(body, () => data.interactions.ourPosts(), (result) => {
@@ -331,18 +345,27 @@ page(
             ? button(comment.answered ? 'Reply again' : 'Reply', () => openReply(comment, reload), 'quiet')
             : null,
           /*
-           * The same three acts as every other grid, from the same module.
+           * The same three acts as every other grid, from the same module,
+           * AND THROUGH THE SAME CONTROL. They were spread straight into the
+           * row as children: `handleActions` returns descriptions of actions
+           * — plain `{label, onclick}` objects — and `el` appends anything
+           * that is not a Node as text, so every comment under every post
+           * ended in a run of "[object Object]" and not one of the three
+           * acts could be reached. Fifteen of them on the post this was
+           * found on. A menu is what the other grids wrap this in, and it is
+           * what makes the objects into buttons.
+           *
            * A comment handed to Sam here shows up on Sam's Workload row
            * beside the threads and stories, because it is the same kind of
            * claim on the same person's day.
            */
-          ...handleActions(comment, {
+          menuButton(handleActions(comment, {
             people: people.items,
             canAssign,
             canHandle,
             vocab: filterSet,
             after: async () => { await reload(); await draw(); },
-          }),
+          }), { drop: 'down' }),
         ].filter(Boolean)),
       ].filter(Boolean));
     }

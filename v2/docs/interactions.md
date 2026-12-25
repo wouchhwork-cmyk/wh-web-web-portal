@@ -1070,3 +1070,105 @@ tile, so a list opening down would hang off the grid; in a panel header it is
 the first, and the same list would open through the top of the modal, which
 clips it, and off the screen. One control, two homes, and the caller says
 which.
+
+---
+
+## 30. A sweep for the same fault, everywhere else
+
+The two things fixed in §29 were one fault wearing two coats: something
+exists, and it is not where the person is. That is a *class*, so the right
+answer is not to go looking by eye — it is to build a check per shape of it
+and run it over the whole product.
+
+### A rendered mistake is not a failed assertion
+
+`tools/litter.probe.html` walks all thirty-one screens, opens the six panels
+that only exist behind a click, and reads the text that is actually on the
+glass looking for `[object Object]`, `[object HTMLSpanElement]`, `undefined`,
+`NaN` and `Invalid Date`. None of those can be seen by a static check and
+none of them fails an existing probe, because the page loads and every
+assertion still passes. It found **one** thing, and it was a bad one.
+
+**Every comment under every post ended in a run of `[object Object]`** —
+fifteen of them on the post it was found on. `handleActions` returns
+*descriptions* of actions, plain `{label, onclick}` objects, and they were
+spread straight into the row as children; `el` appends anything that is not a
+Node as text. So the three acts the comment above them promised — "the same
+three acts as every other grid, from the same module" — could not be reached
+at all. A comment under one of our own posts could not be noted, handed to
+anybody, closed, or have its history read, since the day the row was written.
+Every other grid wraps that call in `menuButton`. This one did not.
+
+### Links that name a destination and go somewhere else
+
+Six internal links carried a parameter that the screen at the other end did
+not read:
+
+- `posts.html?p=<ref>` from three places — a comment on somebody's person
+  page, and the mention panel's "Open the post" twice over. Posts read no
+  parameters at all, so all three landed on the grid of everything published.
+- `inbox.html?signal=<key>` from Signals' "Read them →" and the Dashboard's
+  "Read →". The inbox read the lane, the sort, the mood and four others, and
+  ignored this one. The two screens whose entire job is to point at work both
+  pointed at the default lane.
+- The person page's story and mention tiles went to the bare grid, so the one
+  page in the product whose use is "what was that one" answered with a list.
+
+All six now arrive. `?i=` opens one item on either grid; `?p=` opens the post.
+A signal opens **the threads behind it**, with the two numbers kept apart —
+*140 mentions this week. These are the threads in the inbox.* — because the
+big number counts every mention of the topic anywhere and the list holds the
+DM threads among them, and printing 140 over a list of two is how a screen
+loses an argument it was winning. No lane tab is current while a cohort is
+open, since the rows cross every lane, and there is a named way back out.
+
+**The abuse exclusion does not apply to a signal**, and that is deliberate.
+Dropping abuse from a browse nobody asked for is protection; dropping it from
+a cohort somebody asked for *by name* — the signal is labelled "Abuse on the
+sustainability post" on both screens that link here — would return an empty
+list and teach them the signal was lying. The text of an abusive message is
+still held back until it is asked for. That gate is per-message, which is
+where it belongs.
+
+### One act, one record
+
+Moving a thread from Workload wrote a handover entry on the conversation and
+a line in the Activity log. Handing **the same thread to the same person**
+from the Inbox wrote neither: the name on the row changed and nothing said
+who changed it, when, or why. Same act, two code paths, one keeping no
+record — which is the shape of an audit log that cannot be trusted, because
+the gap is invisible from inside it. Both now go through one `handOver()`,
+and the Inbox's bulk bar carries the same optional note as everything else.
+
+### One name per person in one thread
+
+`inbox.reply` signed its message `authorName: 'You'`. `interactions.reply`
+signs the person's name. So one thread could carry two names for one hand —
+"You" under a reply typed in the inbox, "Alex Mehta" under the same person's
+reply typed in the story-mention panel, a few lines apart — and a colleague
+reading it back has no way to know they are the same person.
+
+### The verb next to the state it changes
+
+The inbox thread pane prints **unassigned** in a warning tone on every thread
+nobody holds, and the only way to act on it was to close the thread, find its
+row in the list, tick it, and use the bulk bar. A state with no verb beside
+it is a complaint, not a control — the same fault as roles living on Workload
+instead of on Team. "Hand to…" now sits next to "Mark resolved", using the
+same picker, the same optional note and the same record as every other
+handover, so a thread handed on from here lands on Workload and carries its
+note into the top of the thread exactly as one moved from Workload does.
+
+### And one button removed
+
+"Hide comment" toasted *"Not wired in the prototype."* — our build status
+printed on a customer's screen — and it was wrong in kind as well: this list
+has been the page's real DM inbox since comment threads moved out to the post
+they sit under, and a direct message is not a comment anybody can hide.
+Hiding and deleting belong on Our posts, where the comments are.
+
+**Left alone and said out loud:** Connected accounts' Connect and Reconnect
+buttons say the same thing about the prototype. That one is different in kind
+— the button has to exist, and what it hands off to is a Meta OAuth flow that
+genuinely is not here — so it is a note for whoever wires it rather than
+something to quietly delete.
