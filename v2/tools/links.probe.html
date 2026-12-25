@@ -39,7 +39,10 @@ D().body.click(); await sleep(150);
 // Two census strips, a boxed chip card and a segmented sort control used to
 // stack above the first comment on a post that usually has three.
 say(!!cmenu.closest('.igc-row'),'the comment menu sits in the comment row');
-const headR=R(crow.querySelector('.igc-text')), menuR=R(cmenu);
+// Against the TOP OF THE COLUMN, not the top of the words. A row can carry a
+// mark above its text now — "deleted from Instagram by…", "you, under their
+// post" — and the menu is level with the row, which is what this is about.
+const headR=R(crow.querySelector('.igc-main')), menuR=R(cmenu);
 say(Math.abs(menuR.y-headR.y)<14,'at the top of the comment, not at the foot of it',
   Math.round(menuR.y-headR.y)+'px down');
 say(menuR.x+menuR.width > headR.x+headR.width-24,'and at its right end');

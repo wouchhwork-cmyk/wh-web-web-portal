@@ -759,7 +759,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                 ? thread.story : null),
             }))),
 
-            el('div.chatfoot', replyBox(c, { who: customer, onSent: refresh })),
+            el('div.chatfoot', replyBox(c, { who: customer, onSent: refresh, me })),
           ].filter(Boolean)),
 
           /*

@@ -33,9 +33,21 @@ page(
     const controls = el('div.row.listcontrols');
     const body = el('div');
     mount(host, [
-      note('info', 'Nobody on your team ever holds your Instagram password. Replies go out on the connection’s own '
-        + 'token, and every one of them carries the name of the person who sent it — permanently, and whether or not '
-        + 'they still work here.'),
+      /*
+       * SAID WITHOUT THE PLUMBING IN IT.
+       *
+       * This used to read "replies go out on the connection’s own token",
+       * which is true, is the mechanism, and is nobody’s business but
+       * ours. The customer standing on this page is asking one question —
+       * can somebody on my team do something as us and have it come back
+       * to me — and "token" is a word that makes them stop and work out
+       * whether they have just been told yes or no.
+       *
+       * The promise is the same. Only the sentence changed.
+       */
+      note('info', 'Nobody on your team ever has your Instagram password — not even us. '
+        + 'Every reply that goes out carries the name of the person who sent it, for good, '
+        + 'whether or not they still work here.'),
       card(null, null, [controls, body]),
     ]);
     drawControls();

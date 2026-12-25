@@ -319,7 +319,7 @@ function questionRow(q) {
       el('span', `asked · ${compact(q.reach)} followers`),
     ]),
     el('div.qrow-fix', [
-      el('a.btn-link', { href: '/app/alerts.html#replies' }, 'Write one answer →'),
+      el('a.btn-link', { href: '/app/replies.html' }, 'Write one answer →'),
       el('span.hint', `oldest ${hours(q.medianAgeHours)}`),
     ]),
   ]);

@@ -293,6 +293,10 @@ page(
                   handles: reply.handles,
                   targets: reply.targets,
                   placeholder: 'Reply in the DM…',
+                  /* A story tag is answered in the DM thread it arrived in,
+                   * so the library fills against the person who sent it. */
+                  savedFor: { interactionRefId: story.refId },
+                  me,
                   onSend: async ({ body, target, commentRefId, note }) => {
                     try {
                       await data.interactions.reply(story.refId, { body, target, commentRefId, note });

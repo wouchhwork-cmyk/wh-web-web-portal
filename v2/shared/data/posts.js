@@ -254,7 +254,7 @@ export const POSTS = [
       ]],
       ['h2', 'What it actually does'],
       ['p', 'A key opens one surface. Direct messages, comments and mentions are separate, and so are reading and replying. The weekend cover from the top of this piece gets a key that answers DMs: they cannot publish a post, cannot delete one, cannot see the comment threads, cannot touch the profile. That is the sentence the platform cannot say, said.'],
-      ['p', 'Nobody on your team holds your Instagram password, including us. Replies go out on the connection’s own token, so there is no shared login to leak, to rotate, or to walk out of the building in somebody’s password manager — and removing somebody is a key, not a fire drill for everybody else.'],
+      ['p', 'Nobody on your team holds your Instagram password, including us. There is no shared login to leak, to change round, or to walk out of the building in somebody’s password manager — so when somebody leaves you take away their key, instead of changing the locks on everybody.'],
       ['p', 'And every message carries a name. This is the half that disappears entirely under a shared login: Instagram records that the brand replied, never which of the nine people typed it, so after something goes wrong there is simply nothing to look at. Here the activity log holds who answered which DM, who replied to which comment, who hid one, who blocked an account, and who granted which key. It is append-only \u2014 nothing in it can be edited or deleted, by anybody, including us.'],
       ['p', 'Taking a key back is one click, it takes effect on the next request, and it disturbs nobody else.'],
       ['h2', 'One honest caveat about compliance'],

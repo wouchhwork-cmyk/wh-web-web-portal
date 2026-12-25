@@ -344,6 +344,8 @@ page(
           handles: reply.handles,
           targets: reply.targets,
           placeholder: `Reply to ${comment.handle}\u2026`,
+          savedFor: { interactionRefId: comment.refId },
+          me,
           onSend: async ({ body, target, commentRefId, note }) => {
             try {
               await data.interactions.reply(comment.refId, { body, target, commentRefId, note });

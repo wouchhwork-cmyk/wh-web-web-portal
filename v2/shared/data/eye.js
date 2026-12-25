@@ -1813,178 +1813,26 @@ export const PARTNERSHIPS = [
  * PART FIVE — PUSH, PHRASES, PROOF
  * ══════════════════════════════════════════════════════════════════════════ */
 
-/**
- * ALERT RULES — because a product you have to remember to open is a product
- * you stop opening.
+/*
+ * ALERTS LIVED HERE, AND HAVE BEEN TAKEN OUT.
  *
- * This is the correction to the whole dashboard genre. The customer's own
- * words for what they wanted were "you've been tagged N times in the last two
- * days" — which is a SENTENCE THAT ARRIVES, not a screen you visit. Every
- * rule here is phrased as one, and every one of them is a threshold we can
- * already compute from what the backend writes per message.
+ * The idea is good and is not being abandoned: a product you have to
+ * REMEMBER to open is a product you stop opening, and the customer's own
+ * words for what they wanted — "you've been tagged N times in the last two
+ * days" — describe a sentence that arrives, not a screen you visit.
  *
- * `quiet` exists because the fastest way to get alerts switched off entirely
- * is to send one at 3am that nobody could have acted on.
+ * It is out of the prototype because nothing can deliver it yet. A rule
+ * engine with no scheduler, no email sender and no Slack app behind it is a
+ * switch that promises a message which never comes, and a promise the
+ * product cannot keep is worse on the customer's screen than a feature that
+ * is honestly absent. The vocabulary, the phrasing-as-a-sentence design and
+ * the quiet-hours rule are written up in the backend repo's TODO so none of
+ * the thinking is lost when it comes back.
  *
- * ──────────────────────────────────────────────────────────────────────────
- * ONE RULE WAS DELETED FROM THIS LIST AND THE REASON IS A STANDING ONE.
- *
- * It was "a reply window is about to shut" — fire when a thread worth over
- * 50k followers has under three hours of API window left. It looked like the
- * sharpest rule here and it was the worst, because the deadline it was
- * counting down is OURS. Instagram stops accepting replies through the API
- * 24 hours after the customer's last message; the brand's own account is
- * under no such limit and can answer in the app at hour thirty. We would have
- * been paging somebody at 2am, ignoring their quiet hours, about a constraint
- * on our own integration — and dressing it up as their emergency.
- *
- * NEVER BUILD A PRODUCT SURFACE ON ONE OF OUR OWN CONSTRAINTS AND PRESENT IT
- * AS THE CUSTOMER'S PROBLEM. The window still exists where it belongs: on the
- * thread, as a note about where the reply has to be typed. It is not a
- * deadline, it is routing, and nothing alerts on it.
- *
- * Every rule left is a threshold on the customer's own business, computed
- * from what the backend already writes per message.
+ * What stays is `SAVED_REPLIES`, which was on the same screen and is the
+ * opposite case: it needs nothing we do not already have.
  */
-export const ALERT_RULES = [
-  {
-    refId: 'alr-0001', on: true,
-    name: 'Abuse spikes',
-    sentence: 'Tell me when abuse goes over 10 in an hour.',
-    metric: 'lane.abuse', window: '1h', threshold: 10,
-    to: ['email', 'slack'], quiet: false,
-    note: 'Ignores quiet hours on purpose. This is the one you want at 3am.',
-    lastFired: days(2), firedCount: 1,
-  },
-  {
-    refId: 'alr-0002', on: true,
-    name: 'Somebody big is waiting',
-    sentence: 'Tell me when anyone over 100k followers has waited more than 2 hours.',
-    metric: 'reach.waiting', window: '2h', threshold: 100_000,
-    to: ['email'], quiet: true,
-    note: 'The rule that pays for the product.',
-    lastFired: ago(140), firedCount: 6,
-  },
-  {
-    refId: 'alr-0003', on: true,
-    name: 'A champion turns unhappy',
-    sentence: 'Tell me when somebody who has praised you before sends an unhappy message.',
-    metric: 'standing.champion.unhappy', window: 'instant', threshold: 1,
-    to: ['email', 'slack'], quiet: true,
-    note: 'Rare, and the one you do not want to read about a week late. Honours quiet hours — '
-      + 'it will still be true at eight.',
-    lastFired: days(3), firedCount: 2,
-  },
-  {
-    refId: 'alr-0004', on: false,
-    name: 'A topic triples',
-    sentence: 'Tell me when any topic runs at 3x its own normal for a day.',
-    metric: 'signal.lift', window: '24h', threshold: 3,
-    to: ['email'], quiet: true,
-    note: 'Off while the baselines settle. Turning it on early trains people to ignore it.',
-    lastFired: null, firedCount: 0,
-  },
-];
 
-/**
- * WHAT A RULE CAN WATCH — a closed list, every entry already computed.
- *
- * The screen's own test is that a rule must be readable aloud and judgeable
- * as right or wrong. That is only possible if the vocabulary is small and
- * every term means one thing, so this is a menu rather than an expression
- * builder. Each entry owns its sentence, which is what stops the four
- * shipped rules and anything somebody writes later from reading like two
- * different products.
- *
- * NOTHING HERE WATCHES THE REPLY WINDOW. Meta's 24-hour limit is a
- * constraint on our API call, not an event in this business, and the rule
- * that watched it used to page people at 2am about our own plumbing.
- *
- * `min` and `max` are not decoration: a threshold of 1 on abuse fires on
- * every troll and a threshold of 100,000 never fires at all, and both end
- * the same way, with alerts switched off.
- */
-export const ALERT_METRICS = [
-  {
-    key: 'lane.abuse', name: 'Abuse spikes', noun: 'The count',
-    what: 'Abuse arriving faster than usual',
-    min: 3, max: 200, unit: 'messages', windows: ['1h', '6h', '24h'],
-    template: 'Tell me when abuse goes over {n} in {window}.',
-  },
-  {
-    key: 'reach.waiting', name: 'Somebody big is waiting', noun: 'The follower count',
-    what: 'A large account left waiting',
-    min: 1_000, max: 5_000_000, unit: 'followers', windows: ['1h', '2h', '6h', '24h'],
-    compactThreshold: true,
-    template: 'Tell me when anyone over {n} followers has waited more than {window}.',
-  },
-  {
-    key: 'standing.champion.unhappy', name: 'A champion turns unhappy', noun: 'The count',
-    what: 'Somebody who has praised you before sounds unhappy',
-    min: 1, max: 20, unit: 'messages', windows: [],
-    templateOne: 'Tell me when somebody who has praised you before sends an unhappy message.',
-    template: 'Tell me when {n} people who have praised you before send unhappy messages.',
-  },
-  {
-    key: 'signal.lift', name: 'A topic triples', noun: 'The multiple',
-    what: 'Any topic running far above its own normal',
-    min: 2, max: 20, unit: '\u00d7 normal', windows: ['24h', '7d'],
-    template: 'Tell me when any topic runs at {n}x its own normal for {window}.',
-  },
-  {
-    key: 'question.unanswered', name: 'A question goes unanswered', noun: 'The count',
-    what: 'The same question asked and left',
-    min: 5, max: 500, unit: 'times', windows: ['24h', '7d'],
-    template: 'Tell me when the same question is asked {n} times in {window} and goes unanswered.',
-  },
-  {
-    key: 'partnership.untouched', name: 'An offer nobody took', noun: 'The hours',
-    what: 'An inbound offer with nobody\u2019s name on it',
-    min: 1, max: 168, unit: 'hours', windows: [],
-    templateOne: 'Tell me when an inbound offer has had nobody on it for an hour.',
-    template: 'Tell me when an inbound offer has had nobody on it for {n} hours.',
-  },
-];
-
-/* Said the way somebody would say it, because these land mid-sentence. */
-export const WINDOW_WORDS = {
-  '1h': 'an hour', '2h': 'two hours', '6h': 'six hours',
-  '24h': 'a day', '7d': 'a week',
-};
-
-/**
- * Compose a rule's sentence.
- *
- * TEMPLATES RATHER THAN FUNCTIONS, and that is not a style preference: the
- * fixture layer deep-clones everything it hands out, which silently drops
- * methods. The catalogue shipped with a `sentence(n, window)` closure on
- * each entry, every one of them became undefined on the way to the screen,
- * and the rule writer threw the moment it tried to show you what you were
- * about to save. Anything that crosses this boundary has to survive being
- * turned into JSON and back, because one day it will be.
- *
- * Exported so the fixture and the screen compose the sentence the same way
- * — a rule somebody writes has to read exactly like a rule we shipped.
- */
-export function alertSentence(spec, n, window) {
-  if (!spec) return '';
-  const template = (n === 1 && spec.templateOne) ? spec.templateOne : spec.template;
-  return template
-    .replace('{n}', spec.compactThreshold ? compactish(n) : String(n))
-    .replace('{window}', WINDOW_WORDS[window] ?? window ?? '');
-}
-
-/* Local to the sentences, so this file stays free of UI imports. */
-const compactish = (n) => (n >= 1_000_000
-  ? `${+(n / 1_000_000).toFixed(1)}m`
-  : n >= 1_000 ? `${+(n / 1_000).toFixed(0)}k` : String(n));
-
-export const ALERT_CHANNELS = [
-  { key: 'email', label: 'Email', detail: 'To everyone with the permission to see what the alert is about.' },
-  { key: 'slack', label: 'Slack', detail: 'To one channel. Nothing in the message that the channel should not see.' },
-];
-
-export const QUIET_HOURS = { from: '21:00', to: '07:30', timezone: 'Europe/London' };
 
 /**
  * THE TWO SETTINGS A BUSINESS ACTUALLY OWNS.
@@ -2027,6 +1875,114 @@ export const TIMEZONES = [
 ];
 
 /**
+ * ──────────────────────────────────────────────────────────────────────────
+ * WHAT A SAVED REPLY IS ALLOWED TO KNOW.
+ *
+ * A template with a hole in it is only worth having if the hole gets filled
+ * every time. "Hi {{first_name}}" that goes out as "Hi {{first_name}}" is
+ * worse than "Hi" — it tells the customer they are being processed, under
+ * the business's name, in public.
+ *
+ * So this is a CLOSED MENU, exactly like the alert vocabulary was, and for
+ * the same reason: every entry is something this product genuinely holds for
+ * the person being answered, and nothing else can be typed. A free
+ * `{{order_id}}` would have been easier to build and would have produced
+ * templates that publish their own braces, because we hold no order ids.
+ *
+ * EVERY ENTRY HAS A FALLBACK AND THE FALLBACK IS THE DESIGN. Half the people
+ * answered here are a handle and nothing more — Instagram does not tell us
+ * who wrote an ordinary comment, and a display name is optional on the rest.
+ * So the question is never "what if it is missing", it is "what does the
+ * sentence read as when it is", and the editor shows that before anything is
+ * saved. `{{first_name}}` falling back to "there" is why "Hi {{first_name}},"
+ * is a safe thing to write down.
+ *
+ * DELIBERATELY ABSENT: order number, delivery date, amount refunded, opening
+ * hours. Every one of them is the obvious next request and not one of them
+ * is ours to fill. A variable we cannot resolve is a promise the product
+ * cannot keep, and the right place for that list is the backend's TODO, not
+ * a dropdown.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+export const REPLY_VARIABLES = [
+  {
+    key: 'first_name', label: 'Their first name',
+    line: 'The first word of the name Instagram gives us.',
+    fallback: 'there',
+    fallbackLine: 'Reads \u201cthere\u201d when we only have a handle.',
+  },
+  {
+    key: 'name', label: 'Their full name',
+    line: 'The display name on the account.',
+    fallback: null, fallbackKey: 'handle',
+    fallbackLine: 'Falls back to their @handle, which we always have.',
+  },
+  {
+    key: 'handle', label: 'Their @handle',
+    line: 'Always known, on every channel.',
+    fallback: null,
+    fallbackLine: 'Never empty \u2014 except on a comment Instagram will not attribute.',
+  },
+  {
+    key: 'me', label: 'Your first name',
+    line: 'Whoever is sending it, not whoever wrote the template.',
+    fallback: null,
+    fallbackLine: 'The name on the account you are signed in with.',
+  },
+  {
+    key: 'business', label: 'The business name',
+    line: 'This account\u2019s name, as the customer knows it.',
+    fallback: null,
+    fallbackLine: 'Set in Settings. Never empty.',
+  },
+];
+
+/** Every `{{key}}` in a body, in the order they appear, deduplicated. */
+export function replyVariablesIn(body) {
+  const found = [];
+  for (const match of String(body ?? '').matchAll(/\{\{\s*([a-z_]+)\s*\}\}/g)) {
+    if (!found.includes(match[1])) found.push(match[1]);
+  }
+  return found;
+}
+
+/**
+ * FILL IT, AND NEVER LEAVE A BRACE BEHIND.
+ *
+ * `context` carries whatever is known. Anything missing takes the variable\u2019s
+ * fallback, and an unknown key \u2014 which validation should have refused on the
+ * way in \u2014 is dropped rather than printed, because the one outcome that must
+ * never happen is a customer reading our template syntax.
+ *
+ * `missing` comes back beside the text so a screen can say which parts were
+ * guessed. The fill still happens: a reply the agent can correct in the box
+ * beats a reply they cannot use.
+ */
+export function fillReply(body, context = {}) {
+  const missing = [];
+  const text = String(body ?? '').replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, key) => {
+    const spec = REPLY_VARIABLES.find((v) => v.key === key);
+    if (!spec) return '';
+    const value = context[key];
+    if (value !== null && value !== undefined && String(value).trim()) return String(value).trim();
+    missing.push(key);
+    /* SOMETHING WE DO HOLD, BEFORE A WORD WE INVENTED. A missing display
+     * name is not a missing person: the handle is always there and is what
+     * the customer calls themselves in public. "Hi @slowbrewdaily" is a
+     * usable sentence; "Hi ()" is a bug somebody will send to a customer. */
+    const second = spec.fallbackKey ? context[spec.fallbackKey] : null;
+    if (second !== null && second !== undefined && String(second).trim()) return String(second).trim();
+    return spec.fallback ?? '';
+  });
+  /* Filling an empty one can leave a double space or a space before a comma,
+   * and the reply goes out as typed. */
+  return {
+    text: text.replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.!?])/g, '$1').trim(),
+    missing,
+  };
+}
+
+/**
  * SAVED REPLIES — the most-used feature in every tool in this category, and
  * the cheapest fix for the biggest finding on this portal.
  *
@@ -2041,15 +1997,16 @@ export const TIMEZONES = [
 export const SAVED_REPLIES = [
   {
     refId: 'rep-0001', title: 'Delivery is running late',
-    body: 'I am really sorry — orders from the 28th are delayed at the courier, not with us. '
-      + 'Yours is moving again and should be with you in two working days. If it is not, reply here and I will refund the postage.',
+    body: 'Hi {{first_name}}, I am really sorry — orders from the 28th are delayed at the courier, '
+      + 'not with us. Yours is moving again and should be with you in two working days. If it is not, '
+      + 'reply here and I will refund the postage. — {{me}}',
     tags: ['delivery', 'complaint'], usedCount: 38, lastUsed: ago(120), answers: 'shipping',
     author: 'Alex Mehta',
   },
   {
     refId: 'rep-0002', title: 'Trade and wholesale pricing',
-    body: 'Thanks for asking — we do have trade pricing. The quickest route is our wholesale team: '
-      + 'tell me roughly how many sites and I will put the right person onto it today.',
+    body: 'Thanks for asking, {{first_name}} — we do have trade pricing. The quickest route is our '
+      + 'wholesale team: tell me roughly how many sites and I will put the right person onto it today.',
     tags: ['partnerships', 'price'], usedCount: 12, lastUsed: days(1), answers: 'price',
     author: 'Alex Mehta',
   },
@@ -2061,8 +2018,8 @@ export const SAVED_REPLIES = [
   },
   {
     refId: 'rep-0004', title: 'Who handles partnerships',
-    body: 'That would be us — send the brief and a rough budget and I will come back within two working days. '
-      + 'If it is time-sensitive, say so and I will move it up.',
+    body: 'That would be us — send the brief and a rough budget and I will come back within two '
+      + 'working days. If it is time-sensitive, say so and I will move it up. — {{me}}, {{business}}',
     tags: ['partnerships'], usedCount: 2, lastUsed: days(3), answers: 'partnership',
     author: 'Alex Mehta',
   },

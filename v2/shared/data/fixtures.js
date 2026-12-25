@@ -51,6 +51,18 @@ export const PERMISSIONS = [
   { code: 'connections.view', description: 'See connected channels', scope: 'enterprise' },
   { code: 'connections.manage', description: 'Connect and disconnect channels', scope: 'enterprise' },
   { code: 'customers.view', description: 'See the people talking about you', scope: 'enterprise' },
+  /*
+   * SAVED REPLIES GET TWO CODES, NOT ONE, and the split is the whole point.
+   *
+   * Reading the library is what an agent does forty times a day; EDITING it
+   * changes the words that go out under the business's name from everybody's
+   * keyboard at once. A single `replies.manage` would have made the second
+   * the price of the first, so either agents cannot use the library or every
+   * agent can rewrite the refund wording for the whole team. Neither is a
+   * choice anybody would make on purpose.
+   */
+  { code: 'replies.view', description: 'Use the saved replies when answering', scope: 'enterprise' },
+  { code: 'replies.manage', description: 'Write, change and delete saved replies', scope: 'enterprise' },
   { code: 'billing.view', description: 'See what this business pays for and its invoices', scope: 'enterprise' },
   { code: 'billing.manage', description: 'Change billing details and the payment method', scope: 'enterprise' },
   { code: 'enterprise.view', description: 'See business settings', scope: 'enterprise' },
@@ -552,11 +564,11 @@ export const EMPLOYEES = [
 
 export const ROLES = [
   { refId: 'rol-0001', name: 'Owner', description: 'Everything', isSystem: true, employeeCount: 1, permissions: ALL_CODES },
-  { refId: 'rol-0002', name: 'Agent', description: 'Reads and replies, changes nothing else', isSystem: false, employeeCount: 2, permissions: ['conversations.view', 'conversations.reply', 'conversations.assign'] },
+  { refId: 'rol-0002', name: 'Agent', description: 'Reads and replies, changes nothing else', isSystem: false, employeeCount: 2, permissions: ['conversations.view', 'conversations.reply', 'conversations.assign', 'replies.view'] },
   {
     /* Read-without-write: the case the feature gate could not express. */
     refId: 'rol-0003', name: 'Analyst', description: 'Sees everything, touches nothing', isSystem: false, employeeCount: 0,
-    permissions: ['conversations.view'],
+    permissions: ['conversations.view', 'replies.view'],
   },
 ];
 
@@ -594,6 +606,17 @@ export const FEATURES = [
   { key: 'employees', name: 'Colleagues', enabled: true, requestable: false, description: 'More than one person, each with their own sign-in' },
   { key: 'roles', name: 'Roles', enabled: true, requestable: false, description: 'What each colleague is allowed to do' },
   { key: 'audit', name: 'Activity log', enabled: true, requestable: false, description: 'Who did what, append-only' },
+  /*
+   * SAVED REPLIES IS AN ENTITLEMENT OF ITS OWN, not a corner of the inbox.
+   *
+   * It is the thing a business with one person answering everything does not
+   * need and a business with six people answering everything cannot work
+   * without — the same split that made `employees` a feature. Gating it
+   * separately also means it can be switched off for a tenant whose outbound
+   * wording is contractually fixed, which is a real case in regulated
+   * trades and not one you can express with a permission.
+   */
+  { key: 'saved_replies', name: 'Saved replies', enabled: true, requestable: false, description: 'Answers written once, used by the whole team' },
 ];
 
 /**

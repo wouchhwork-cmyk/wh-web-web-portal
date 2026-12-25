@@ -2270,6 +2270,77 @@ nav .nav-group:first-child { margin-top: 2px; }
 .replyrow-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .replyrow-body { margin: 8px 0 0; font-size: 14px; color: var(--ink-soft); white-space: pre-wrap; }
 .replyrow-foot { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--ink-faint); }
+.replyrow.editing { border-color: var(--accent); background: var(--bg); }
+
+/* A VARIABLE, DRAWN AS WHAT IT FILLS. Somebody scanning the library is
+   deciding whether a template fits the person in front of them, and
+   "Hi {{first_name}}" is a worse answer to that than "Hi [their first name]". */
+/* Tight padding on purpose: a chip in the middle of prose puts its own
+   padding between the word and the comma after it, and "their first name ,"
+   reads as a typo rather than as a marked-up template. */
+.varchip { display: inline-block; padding: 0 3px; border-radius: 3px;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* The vocabulary, with what each one fills from under it. Five bare tokens
+   would send somebody to documentation that does not exist. */
+.varbar { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.varbar-ask { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.varbar-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.varpick { display: block; text-align: left; max-width: 220px; padding: 7px 10px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+  font: inherit; cursor: pointer; }
+.varpick:hover { border-color: var(--accent); background: var(--accent-soft); }
+.varpick strong { display: block; font-size: 12.5px; }
+.varpick .hint { display: block; margin-top: 2px; font-size: 11px; line-height: 1.4; }
+
+/* ─── What it comes out as ──────────────────────────────────────────────────
+   BOTH ENDS OF THE RANGE, side by side. One line for a thread where we know
+   who we are talking to, one for a comment where we have nothing but a
+   handle. The second is the line nobody writes a template against and the
+   one that goes out at 2am, so it is not behind a toggle. */
+.replyprev { margin-top: 14px; padding: 12px 14px; border-radius: var(--radius);
+  background: var(--bg); border: 1px solid var(--line); }
+.replyprev-ask { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.replyprev-one + .replyprev-one { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.replyprev-who { display: block; font-size: 10px; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--ink-faint); margin-bottom: 3px; }
+.replyprev-one p { margin: 0; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; }
+.replyprev-one.thin p { color: var(--ink-soft); }
+
+/* Where they turn up, listed on the screen that makes them. */
+.wherelist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.wherelist li { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.wherelist .btn-link { flex: 0 0 auto; min-width: 150px; }
+
+/* ─── The library, from inside a composer ───────────────────────────────────
+   The half of the feature that makes the other half worth having: it sits
+   beside the box somebody is already typing in, and what comes out of it is
+   already addressed to the person on the other side of that box. */
+.srb { position: relative; flex: 0 0 auto; }
+.composer-foot > .srb { margin-right: auto; }
+.srb-open { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); font: inherit; font-size: 12px; color: var(--ink-soft);
+  cursor: pointer; white-space: nowrap; }
+.srb-open:hover, .srb.open .srb-open { border-color: var(--accent); color: var(--accent);
+  background: var(--accent-soft); }
+.srb-sheet { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 30;
+  width: 340px; max-height: 320px; overflow: auto; padding: 6px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 14px 34px rgba(16, 18, 26, .18); }
+.srb-wait { margin: 0; padding: 10px; font-size: 12px; color: var(--ink-faint); }
+.srb-list { list-style: none; margin: 0; padding: 0; }
+.srb-item { display: block; width: 100%; text-align: left; padding: 8px 10px;
+  border: 0; border-radius: 6px; background: none; font: inherit; cursor: pointer; }
+.srb-item:hover { background: var(--bg); }
+.srb-item strong { display: block; font-size: 12.5px; }
+/* THE RESOLVED TEXT, not the template. What is on this button is exactly
+   what lands in the box. */
+.srb-body { display: block; margin-top: 3px; font-size: 12px; line-height: 1.45;
+  color: var(--ink-soft); }
+/* Where we guessed. "Hi there" instead of "Hi Priya" is correct behaviour
+   and also what reads as carelessness when the name is two lines up. */
+.srb-guess { display: block; margin-top: 4px; font-size: 11px; color: var(--warn); }
 
 /* --- the activity log ----------------------------------------------------- */
 .logrow-brand { font-weight: 600; }
@@ -2514,7 +2585,9 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .chatnotes { padding: 10px 16px 0; }
 .chatfoot { flex: 0 0 auto; padding: 10px 16px 12px; border-top: 1px solid var(--line); }
 /* The composer as a pill, the way every one of these looks. */
-.chatbox { display: flex; align-items: flex-end; gap: 8px; padding: 5px 5px 5px 14px;
+.chatbox > .srb { align-self: center; }
+.chatbox > .srb .srb-open { padding: 4px 9px; }
+.chatbox { display: flex; align-items: flex-end; gap: 8px; padding: 5px 5px 5px 10px;
   background: var(--bg); border: 1px solid var(--line); border-radius: 22px; }
 .chatbox textarea { flex: 1 1 auto; min-height: 22px; max-height: 120px; padding: 6px 0;
   font: inherit; font-size: 14px; line-height: 1.45; color: var(--ink);

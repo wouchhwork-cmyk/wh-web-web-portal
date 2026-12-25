@@ -54,33 +54,47 @@ const byText = (d, sel, t) => [...d.querySelectorAll(sel)].find((n)=>n.textConte
   check('mom-0002 lists what was done', txt(d).includes('Chased the courier'));
   f.remove();
 
-  // 3. alerts: toggle a rule off and back
-  f = await open('/app/alerts.html');
+  // 3. saved replies: write one, use it, and be refused a variable we cannot fill
+  f = await open('/app/replies.html');
   d = f.contentDocument;
-  const boxes = [...d.querySelectorAll('.switch input')];
-  check('alert switches render', boxes.length >= 4, `${boxes.length} found`);
-  const on = boxes.find((b)=>b.checked);
-  if (on) {
-    on.click(); await sleep(900);
-    d = f.contentDocument;
-    const nowOff = [...d.querySelectorAll('.rule.off')].length;
-    check('toggling a rule off persists', nowOff >= 2, `${nowOff} off`);
+  // The editor is hidden until asked for: a library and an open form reads
+  // as a wizard, and most visits here are to USE one, not to write one.
+  {
+    const add = [...d.querySelectorAll('button')].find((b)=>/Write a new one/.test(b.textContent));
+    check('the editor is behind a button, not always open', !!add && !d.querySelector('textarea[name=body]'));
+    if (add) { add.click(); await sleep(500); d = f.contentDocument; }
   }
-  // saved reply create
-  d = f.contentDocument;
   const title = d.querySelector('input[name=title]'); const body = d.querySelector('textarea[name=body]');
   check('saved-reply form present', !!title && !!body);
   if (title && body) {
     title.value='Allergens';
-    body.value='Everything we roast is nut free on site, but we cannot promise the farms are.';
+    body.value='Hi {{first_name}}, everything we roast is nut free on site, but we cannot promise the farms are.';
     title.closest('form').requestSubmit(); await sleep(900);
     d = f.contentDocument;
     check('saved reply created', txt(d).includes('Allergens'));
+    // the variable is drawn as what it fills, never as raw braces
+    check('variables are not shown as braces', !txt(d).includes('{{first_name}}'));
+    check('and are named instead', !!d.querySelector('.varchip'));
   }
   // short body is rejected
-  const t2 = f.contentDocument.querySelector('input[name=title]'); const b2 = f.contentDocument.querySelector('textarea[name=body]');
-  if (t2 && b2) { t2.value='Too short'; b2.value='nope'; t2.closest('form').requestSubmit(); await sleep(800);
-    check('short reply rejected', !txt(f.contentDocument).includes('Too short')); }
+  {
+    const add = [...f.contentDocument.querySelectorAll('button')].find((b)=>/Write a new one/.test(b.textContent));
+    if (add) { add.click(); await sleep(500); }
+    const t2 = f.contentDocument.querySelector('input[name=title]'); const b2 = f.contentDocument.querySelector('textarea[name=body]');
+    if (t2 && b2) { t2.value='Too short'; b2.value='nope'; t2.closest('form').requestSubmit(); await sleep(800);
+      check('short reply rejected', !txt(f.contentDocument).includes('Too short')); }
+  }
+  // AND A VARIABLE WE HOLD NOTHING FOR IS REFUSED AT SAVE TIME. It would fill
+  // as nothing, so the reply would read as correct and be missing the number.
+  {
+    const t3 = f.contentDocument.querySelector('input[name=title]'); const b3 = f.contentDocument.querySelector('textarea[name=body]');
+    if (t3 && b3) {
+      t3.value='Order chaser';
+      b3.value='Your order {{order_id}} is on its way and should be with you shortly.';
+      t3.closest('form').requestSubmit(); await sleep(900);
+      check('an unknown variable is refused', !txt(f.contentDocument).includes('Order chaser'));
+    }
+  }
   f.remove();
 
   // 4. partnerships: claim then move

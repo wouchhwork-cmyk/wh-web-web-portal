@@ -137,6 +137,8 @@ page(
         placeholder: reply.targets.length > 1
           ? 'Write it, then choose where it goes…'
           : 'Write a reply…',
+        savedFor: { interactionRefId: mention.refId },
+        me,
         onSend: async ({ body, target, commentRefId, note }) => {
           try {
             await data.interactions.reply(mention.refId, { body, target, commentRefId, note });

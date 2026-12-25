@@ -415,7 +415,7 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
       doneCard(person),
        ].filter(Boolean)),
 
-       messagePane(person, { canAssign, onChanged: redraw }),
+       messagePane(person, { canAssign, onChanged: redraw, me }),
       ]),
     ].filter(Boolean));
   });
@@ -718,7 +718,7 @@ function mark(marks, conversation, children) {
   return node;
 }
 
-function messagePane(person, { canAssign, onChanged }) {
+function messagePane(person, { canAssign, onChanged, me }) {
   const threads = [...(person.conversations || [])]
     .sort((a, b) => new Date(a.lastMessageAt) - new Date(b.lastMessageAt));
 
@@ -851,6 +851,6 @@ function messagePane(person, { canAssign, onChanged }) {
             '.',
           ])
         : null,
-      replyBox(live, { who: person, onSent: onChanged }),
+      replyBox(live, { who: person, onSent: onChanged, me }),
     ].filter(Boolean))));
 }

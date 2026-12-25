@@ -102,7 +102,7 @@ export const ENTERPRISE_NAV = [
   { href: 'app/account.html', text: 'Your account', need: 'connections.view', feature: null, group: 'Measure' },
 
   { href: 'app/connections.html', text: 'Connected accounts', need: 'connections.view', feature: null, group: 'Set up' },
-  { href: 'app/alerts.html', text: 'Alerts and replies', need: 'conversations.view', feature: null, group: 'Set up' },
+  { href: 'app/replies.html', text: 'Saved replies', need: 'replies.view', feature: 'saved_replies', group: 'Set up' },
   { href: 'app/team.html', text: 'Team', need: ['employees.view', 'roles.view'], feature: null, group: 'Set up' },
   { href: 'app/audit.html', text: 'Activity log', need: 'enterprise.view', feature: null, group: 'Set up' },
   { href: 'app/billing.html', text: 'Billing', need: 'billing.view', feature: null, group: 'Set up' },

@@ -415,7 +415,6 @@ const state = {
   billing: clone(F.BILLING),
   responses: clone(F.RESPONSES),
   partnerships: clone(F.PARTNERSHIPS),
-  alertRules: clone(F.ALERT_RULES),
   savedReplies: clone(F.SAVED_REPLIES),
   audit: clone(F.AUDIT),
   moderationLog: clone(F.MODERATION_LOG),
@@ -1619,6 +1618,89 @@ for (const row of [...state.mentions, ...Object.values(state.postComments).flat(
 }
 /* Placed below CLOSED_STATES and seedHistory rather than beside `state`:
  * both are `const`, so seeding up there ran inside their dead zone. */
+
+/**
+ * WHAT A SAVED REPLY IS ALLOWED TO CARRY, CHECKED ON THE WAY IN.
+ *
+ * The important rule is the last one: a body may only name variables that
+ * exist. Refusing `{{order_id}}` at save time is the only place this can be
+ * caught — by the time it is in the library somebody is reading it to a
+ * customer, and an unknown variable fills as nothing, so "your order
+ * {{order_id}} is on its way" would quietly go out as "your order is on its
+ * way" with the number silently dropped. That is worse than a brace: it
+ * reads as correct and is not.
+ */
+function validatedReply({ title, body, answers = null }) {
+  const cleanTitle = String(title ?? '').trim();
+  const cleanBody = String(body ?? '').trim();
+  if (!cleanTitle) {
+    throw new FixtureError('VALIDATION_FAILED', 'Give it a name you will recognise in a list.', 422);
+  }
+  if (cleanTitle.length > 80) {
+    throw new FixtureError('VALIDATION_FAILED', 'Keep the name under 80 characters.', 422);
+  }
+  if (cleanBody.length < 10) {
+    throw new FixtureError('VALIDATION_FAILED', 'The reply itself is too short to be useful.', 422);
+  }
+  if (cleanBody.length > 900) {
+    throw new FixtureError('VALIDATION_FAILED', 'Keep a saved reply under 900 characters.', 422);
+  }
+  const known = new Set(F.REPLY_VARIABLES.map((v) => v.key));
+  const unknown = F.replyVariablesIn(cleanBody).filter((key) => !known.has(key));
+  if (unknown.length) {
+    throw new FixtureError(
+      'UNKNOWN_VARIABLE',
+      `There is nothing to fill {{${unknown[0]}}} with, so it would go out empty. `
+      + `Use one of: ${[...known].map((k) => `{{${k}}}`).join(', ')}.`,
+      422,
+    );
+  }
+  return { title: cleanTitle, body: cleanBody, answers };
+}
+
+/** The variables a row uses, derived rather than stored — the body is the
+ * only copy, and a stored list would drift the first time one is edited. */
+const withVariables = (row) => ({ ...row, variables: F.replyVariablesIn(row.body) });
+
+/**
+ * EVERYTHING WE KNOW ABOUT WHOEVER IS BEING ANSWERED.
+ *
+ * Two of these are about them, two are about us, and the asymmetry is the
+ * point: we always know who is sending and which business it is sent as, and
+ * we frequently do not know the name of the person receiving it. Instagram
+ * does not attribute an ordinary comment at all, and a display name is
+ * optional on the accounts it does attribute.
+ *
+ * `first_name` is only ever the first word. "Hi Priya" is a greeting; "Hi
+ * Priya Raman" is a letter from a bank.
+ */
+function replyContext({ conversationRefId = null, interactionRefId = null } = {}) {
+  let displayName = null;
+  let handle = null;
+
+  if (conversationRefId) {
+    const conversation = findConversation(conversationRefId);
+    displayName = conversation?.customer?.displayName ?? null;
+    handle = conversation?.customer?.handle ?? null;
+  } else if (interactionRefId) {
+    const { row } = findInteraction(interactionRefId);
+    displayName = row?.displayName ?? null;
+    handle = row?.handle ?? null;
+    /* A comment row carries the handle and nothing else; the person page
+     * behind it may hold a name. Same person, two edges. */
+    if (!displayName && handle) {
+      displayName = state.mentions.find((m) => m.handle === handle)?.displayName ?? null;
+    }
+  }
+
+  return {
+    first_name: displayName ? String(displayName).trim().split(/\s+/)[0] : null,
+    name: displayName,
+    handle,
+    me: String(F.ME.enterprise.person.name).trim().split(/\s+/)[0],
+    business: F.ME.enterprise.enterprise?.name ?? null,
+  };
+}
 
 export const source = {
   kind: 'fixtures',
@@ -3181,138 +3263,125 @@ export const source = {
     },
   },
 
-  alerts: {
-    async list() {
-      await wait();
-      /* The window is an alert setting; the ZONE is a business setting, and
-       * reading it here is what stops a business in Sydney being given
-       * London's night. */
-      return clone({
-        items: state.alertRules,
-        channels: F.ALERT_CHANNELS,
-        quiet: { ...F.QUIET_HOURS, timezone: state.settings.timezone },
-      });
-    },
-
-    async toggle(refId, on) {
-      await wait();
-      const rule = state.alertRules.find((r) => r.refId === refId);
-      if (!rule) throw notFound('ALERT_RULE');
-      rule.on = Boolean(on);
-      recordAudit(rule.on ? 'Switched an alert on' : 'Switched an alert off', rule.name, {});
-      return clone(rule);
-    },
-
-    /**
-     * The things a rule can watch.
-     *
-     * A CLOSED LIST, AND EVERY ENTRY IS SOMETHING THE BACKEND ALREADY
-     * COMPUTES PER MESSAGE. The temptation on a screen like this is a free
-     * expression builder; the result is rules nobody can evaluate and a
-     * product that quietly never fires them.
-     *
-     * NOTHING ABOUT THE REPLY WINDOW IS IN HERE, on purpose. The 24-hour
-     * limit is a constraint on our API call, not an event in the customer's
-     * business, and a rule that pages somebody about it at 2am is us
-     * dressing our plumbing as their emergency. See ALERT_RULES in eye.js
-     * for the one that was deleted and why.
-     */
-    async metrics() {
-      await wait();
-      return clone(F.ALERT_METRICS);
-    },
-
-    /**
-     * Writing a new rule.
-     *
-     * The validation here is the same test the screen prints at the top: if
-     * the sentence cannot be read aloud and judged right or wrong, it is
-     * written wrong. So a threshold is required and bounded, and the
-     * sentence is composed from the parts rather than typed free-hand.
-     */
-    async create({ metric, threshold, window, to = [], quiet = true }) {
-      await wait();
-      const spec = F.ALERT_METRICS.find((m) => m.key === metric);
-      if (!spec) throw new FixtureError('VALIDATION_FAILED', 'Choose something to watch.', 422);
-
-      const n = Number(threshold);
-      if (!Number.isFinite(n) || n < spec.min || n > spec.max) {
-        throw new FixtureError(
-          'VALIDATION_FAILED',
-          `${spec.noun} has to be between ${spec.min} and ${spec.max}.`,
-          422,
-        );
-      }
-      if (!to.length) {
-        throw new FixtureError('VALIDATION_FAILED', 'An alert with nowhere to go is a rule that never arrives.', 422);
-      }
-      const windows = spec.windows ?? [];
-      if (windows.length && !windows.includes(window)) {
-        throw new FixtureError('VALIDATION_FAILED', 'Pick one of the offered periods.', 422);
-      }
-      if (state.alertRules.length >= ALERT_RULE_LIMIT) {
-        throw new FixtureError(
-          'TOO_MANY_RULES',
-          `${ALERT_RULE_LIMIT} rules is the limit. Past that nobody reads any of them.`,
-          409,
-        );
-      }
-
-      const rule = {
-        refId: `alr-${Math.random().toString(36).slice(2, 7)}`,
-        on: true,
-        name: spec.name,
-        sentence: F.alertSentence(spec, n, window),
-        metric: spec.key,
-        window: window ?? spec.windows?.[0] ?? 'instant',
-        threshold: n,
-        to: [...to],
-        quiet: Boolean(quiet),
-        note: 'Written by somebody here, not shipped with the product.',
-        lastFired: null,
-        firedCount: 0,
-      };
-      state.alertRules.push(rule);
-      recordAudit('Wrote an alert rule', rule.name, {});
-      return clone(rule);
-    },
-
-    async remove(refId) {
-      await wait();
-      const rule = state.alertRules.find((r) => r.refId === refId);
-      if (!rule) throw notFound('ALERT_RULE');
-      state.alertRules = state.alertRules.filter((r) => r.refId !== refId);
-      recordAudit('Deleted an alert rule', rule.name, {});
-      return { ok: true };
-    },
-  },
-
   /**
    * SAVED REPLIES. The cheapest fix for the biggest finding in this portal:
    * price, shipping, hours and allergens are not hard questions, they are
    * facts nobody wrote down, asked six hundred times a week.
    */
+  /**
+   * ──────────────────────────────────────────────────────────────────────
+   * SAVED REPLIES — written once, filled per person, sent by a human.
+   *
+   * The library itself is the cheapest fix for the biggest finding on this
+   * portal: price, shipping, hours, allergens, asked 608 times this week,
+   * every one of them a fact somebody already knows and nobody wrote down.
+   *
+   * WHAT MAKES IT MORE THAN A CLIPBOARD is that the hole in the template
+   * gets filled HERE, against the actual person being answered, before the
+   * text ever reaches a screen. The page does not do the substitution: the
+   * page does not know the customer's name, the template vocabulary, or the
+   * fallbacks, and three screens each doing it slightly differently is how
+   * one of them eventually publishes "Hi {{first_name}}" to a customer.
+   *
+   * NOTHING HERE SENDS ANYTHING. `forContext` hands back resolved text and
+   * the agent presses Send, with the same last-look dialog as any other
+   * reply. A saved reply that posted itself would be an assistant, and the
+   * assistant is a separate product with a separate budget and a separate
+   * set of restraints.
+   * ──────────────────────────────────────────────────────────────────────
+   */
   replies: {
     async list() {
       await wait();
-      return clone({ items: [...state.savedReplies].sort((a, b) => b.usedCount - a.usedCount) });
+      return clone({
+        items: [...state.savedReplies]
+          .sort((a, b) => b.usedCount - a.usedCount)
+          .map(withVariables),
+        /* The vocabulary travels with the list, for the same reason the
+         * filter vocabulary does: it is a contract, and the same list
+         * validates what comes back the other way. A screen holding its own
+         * copy would eventually offer a variable the server refuses. */
+        vocabulary: F.REPLY_VARIABLES,
+      });
+    },
+
+    /**
+     * THE LIBRARY, RESOLVED FOR ONE PERSON.
+     *
+     * Either a direct-message thread or an interaction — a comment, a tag, a
+     * story mention. Both end in the same two facts we actually hold about
+     * whoever is being answered, so both produce the same context and the
+     * caller does not have to care which it has.
+     */
+    async forContext({ conversationRefId = null, interactionRefId = null } = {}) {
+      await wait();
+      const context = replyContext({ conversationRefId, interactionRefId });
+      return clone({
+        items: [...state.savedReplies]
+          .sort((a, b) => b.usedCount - a.usedCount)
+          .map((row) => {
+            const filled = F.fillReply(row.body, context);
+            return {
+              ...withVariables(row),
+              /* What this agent will actually send to this person. */
+              filled: filled.text,
+              /* And which parts of it were guessed, so the screen can say so
+               * rather than letting somebody send "Hi there" to a customer
+               * whose name is on the thread two lines above. */
+              guessed: filled.missing,
+            };
+          }),
+        context,
+        vocabulary: F.REPLY_VARIABLES,
+      });
     },
 
     async create({ title, body, answers = null }) {
       await wait();
-      const cleanTitle = String(title ?? '').trim();
-      const cleanBody = String(body ?? '').trim();
-      if (!cleanTitle) throw new FixtureError('VALIDATION_FAILED', 'Give it a name you will recognise in a list.', 422);
-      if (cleanBody.length < 10) throw new FixtureError('VALIDATION_FAILED', 'The reply itself is too short to be useful.', 422);
-      if (cleanBody.length > 900) throw new FixtureError('VALIDATION_FAILED', 'Keep a saved reply under 900 characters.', 422);
       const row = {
         refId: `rep-${Math.random().toString(36).slice(2, 7)}`,
-        title: cleanTitle, body: cleanBody, tags: [], usedCount: 0, lastUsed: null,
-        answers, author: F.ME.enterprise.person.name,
+        ...validatedReply({ title, body, answers }),
+        tags: [], usedCount: 0, lastUsed: null,
+        author: F.ME.enterprise.person.name,
       };
       state.savedReplies.unshift(row);
-      recordAudit('Added a saved reply', cleanTitle, {});
-      return clone(row);
+      recordAudit('Added a saved reply', row.title, {});
+      return clone(withVariables(row));
+    },
+
+    /**
+     * CHANGING ONE IS NOT THE SAME ACT AS WRITING ONE, and the audit says
+     * which. A library everybody uses and nobody can correct goes stale and
+     * then goes unused; a library anybody can silently rewrite is a way to
+     * change what the whole team says under the business's name without
+     * leaving a trace. Editable, and recorded.
+     */
+    async update(refId, { title, body, answers = null } = {}) {
+      await wait();
+      const row = state.savedReplies.find((r) => r.refId === refId);
+      if (!row) throw notFound('SAVED_REPLY');
+      Object.assign(row, validatedReply({ title, body, answers }));
+      recordAudit('Changed a saved reply', row.title, {});
+      return clone(withVariables(row));
+    },
+
+    /**
+     * USED. Counted when an agent actually puts one into a composer, not
+     * when they scroll past it — `usedCount` is the only thing that tells
+     * anybody which phrasings to delete, and a number that counts glances
+     * tells them nothing.
+     *
+     * NOT AUDITED. The audit log answers "who said that as us", and the
+     * answer to that is the reply itself, which is already recorded when it
+     * is sent. One row per template opened would bury it.
+     */
+    async used(refId) {
+      await wait();
+      const row = state.savedReplies.find((r) => r.refId === refId);
+      if (!row) throw notFound('SAVED_REPLY');
+      row.usedCount += 1;
+      row.lastUsed = new Date().toISOString();
+      return clone(withVariables(row));
     },
 
     async remove(refId) {
@@ -3324,6 +3393,7 @@ export const source = {
       return clone({ removed: true });
     },
   },
+
 
   /**
    * THE AUDIT LOG — what actually sells the permissions. A matrix is not

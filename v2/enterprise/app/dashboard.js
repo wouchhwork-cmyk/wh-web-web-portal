@@ -312,7 +312,7 @@ function questionRow(q) {
     el('div.qrow-fix', [
       q.savedReply
         ? badge('Answer written', 'good')
-        : el('a.btn-link', { href: '/app/alerts.html#replies' }, 'Write one answer →'),
+        : el('a.btn-link', { href: '/app/replies.html' }, 'Write one answer →'),
       el('span.hint', `oldest ${hours(q.medianAgeHours)}`),
     ]),
   ]);

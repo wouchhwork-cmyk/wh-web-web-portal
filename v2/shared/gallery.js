@@ -2345,7 +2345,10 @@ const CLOSED = ['done', 'no_action', 'not_valid'];
  * solid chip with a tick: it must not look like confirmation of something
  * nobody has confirmed.
  */
-export function composer({ handles = [], targets = [], placeholder = 'Write a reply…', onSend }) {
+export function composer({
+  handles = [], targets = [], placeholder = 'Write a reply…', onSend,
+  savedFor = null, me = null,
+}) {
   let target = targets.length ? targets[0].key : null;
   let commentRefId = null;
 
@@ -2570,10 +2573,29 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
     chipRow,
     field,
     el('div.composer-foot', [
+      /*
+       * THE LIBRARY, BESIDE THE BOX IT IS FOR. On the left, away from Send,
+       * because putting a reply in the box and sending one are not the same
+       * act and should not be adjacent.
+       */
+      savedFor
+        ? savedReplyButton({
+            context: savedFor,
+            me,
+            into: (text) => {
+              /* Into the box, not through it. Appended rather than
+               * replacing, so somebody who has already typed half a reply
+               * does not lose it to a mis-click. */
+              input.value = input.value.trim() ? `${input.value.trim()}\n\n${text}` : text;
+              input.focus();
+              paint();
+            },
+          })
+        : null,
       el('span.hint', 'Send asks for a note before it goes.'),
       counter,
       send,
-    ]),
+    ].filter(Boolean)),
   ].filter(Boolean));
 
   /** Lets the caller hand in the comments this mention was tagged under. */
@@ -2588,6 +2610,89 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
   redrawTargets();
   redrawComments();
   paint();
+  return node;
+}
+
+/*
+ * ──────────────────────────────────────────────────────────────────────────
+ * THE SAVED REPLIES BUTTON, WRITTEN ONCE AND MOUNTED IN EVERY COMPOSER.
+ *
+ * A library on a settings screen that the answering screens do not know
+ * about is a library nobody uses. This is the half of the feature that makes
+ * the other half worth having: it sits beside the box somebody is already
+ * typing in, and what comes out of it is already addressed to the person on
+ * the other side of that box.
+ *
+ * THE FILL HAPPENS IN THE DATA LAYER AND IS SHOWN BEFORE IT IS TAKEN. The
+ * picker asks `forContext`, which resolves every template against the actual
+ * thread, so the list reads as the sentences that are about to be sent
+ * rather than as the templates they came from. Choosing one PUTS IT IN THE
+ * BOX; it does not send it. The agent still reads it, still edits it, still
+ * presses Send, still gets the same last-look dialog as any other reply.
+ *
+ * WHERE WE GUESSED, IT SAYS SO. "Hi there" instead of "Hi Priya" is correct
+ * behaviour and also the kind of thing that reads as carelessness when the
+ * customer's name is two lines further up the thread. The row names what it
+ * had to guess so somebody can fix it in the box before it goes.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+export function savedReplyButton({ context, into, me = null }) {
+  /* A screen whose signed-in user cannot see the library gets no button —
+   * not a disabled one. There is nothing behind it for them and nothing
+   * they can do about it from here. */
+  if (me && !me.permissions?.includes('replies.view')) return null;
+
+  const open = el('button.srb-open', { type: 'button', text: 'Saved replies' });
+  const sheet = el('div.srb-sheet', { hidden: true });
+  const node = el('div.srb', [open, sheet]);
+
+  const close = () => {
+    node.classList.remove('open');
+    sheet.hidden = true;
+    document.removeEventListener('click', away, true);
+    document.removeEventListener('keydown', esc, true);
+  };
+  const away = (event) => { if (!node.contains(event.target)) close(); };
+  const esc = (event) => { if (event.key === 'Escape') close(); };
+
+  open.onclick = async (event) => {
+    event.stopPropagation();
+    if (!sheet.hidden) return close();
+    node.classList.add('open');
+    sheet.hidden = false;
+    document.addEventListener('click', away, true);
+    document.addEventListener('keydown', esc, true);
+    mount(sheet, el('p.srb-wait', 'Looking\u2026'));
+    try {
+      const { items } = await data.replies.forContext(context);
+      mount(sheet, items.length
+        ? el('ul.srb-list', items.map((row) => rowFor(row)))
+        : el('p.srb-wait', 'Nothing saved yet.'));
+    } catch (error) {
+      mount(sheet, el('p.srb-wait', error.message || 'Could not load them.'));
+    }
+  };
+
+  function rowFor(row) {
+    const pick = el('button.srb-item', { type: 'button' }, [
+      el('strong', row.title),
+      /* THE RESOLVED TEXT, not the template. What is on this button is
+       * exactly what lands in the box. */
+      el('span.srb-body', row.filled),
+      row.guessed?.length
+        ? el('span.srb-guess', `we had to guess: ${row.guessed.join(', ').replace(/_/g, ' ')}`)
+        : null,
+    ].filter(Boolean));
+    pick.onclick = async () => {
+      close();
+      into(row.filled);
+      /* Counted on use, because the count is the only thing that tells
+       * anybody which phrasings have stopped being used and can go. */
+      try { await data.replies.used(row.refId); } catch { /* a count, not the reply */ }
+    };
+    return el('li', pick);
+  }
+
   return node;
 }
 
@@ -2622,7 +2727,9 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
  * a box that takes a reply and then answers 409 is worse than a disabled one
  * that says why.
  */
-export function replyBox(conversation, { onSent = () => {}, who = null, placeholder = 'Message\u2026' } = {}) {
+export function replyBox(conversation, {
+  onSent = () => {}, who = null, placeholder = 'Message\u2026', me = null,
+} = {}) {
   if (!conversation.canReply) {
     return note('warn', `You cannot reply here \u2014 ${label(conversation.replyBlockedReason) || 'the platform will not accept it'}.`);
   }
@@ -2680,8 +2787,19 @@ export function replyBox(conversation, { onSent = () => {}, who = null, placehol
     if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void go(); }
   };
 
-  /* Nothing under the composer. The thread's verbs sit in its header. */
-  return el('div.chatbox', [box, send]);
+  /* Nothing under the composer. The thread's verbs sit in its header —
+   * except the library, which is not a verb on the thread but a way of
+   * filling this box, and belongs beside it. */
+  const saved = savedReplyButton({
+    context: { conversationRefId: conversation.refId },
+    me,
+    into: (text) => {
+      box.value = box.value.trim() ? `${box.value.trim()}\n\n${text}` : text;
+      box.focus();
+      fit();
+    },
+  });
+  return el('div.chatbox', [saved, box, send].filter(Boolean));
 }
 
 /**

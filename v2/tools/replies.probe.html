@@ -1,0 +1,224 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const vis=(n)=>{const r=n.getBoundingClientRect(); return r.width>1&&r.height>1;};
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const all=()=>txt(D().body);
+const ev=(n,k)=>n.dispatchEvent(new f.contentWindow.Event(k,{bubbles:true}));
+
+/* ════════════════════════════════════════════════════════════════════════
+   ALERTS ARE GONE, AND GONE MEANS GONE.
+
+   Half-removed features are how a prototype grows dead links: the page is
+   deleted, the nav keeps pointing at it, and somebody demoing it lands on a
+   blank screen. These claims are about the absence being complete.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/today.html','.sidenav, nav');
+const nav=[...D().querySelectorAll('a')].map(a=>a.getAttribute('href')||'');
+say(!nav.some(h=>/alerts\.html/.test(h)),'nothing anywhere links to the alerts page',
+  nav.filter(h=>/alerts/.test(h)).join(',')||'none');
+say(!/Alerts and replies/.test(all()),'and the nav no longer names it');
+say(nav.some(h=>/replies\.html/.test(h)),'the saved replies page has the slot instead');
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE LIBRARY.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/replies.html','.replies, .note');
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('.replyrow')) break;}
+const rows=[...D().querySelectorAll('.replyrow')];
+say(rows.length>=4,'the library lists what has been written', rows.length+' rows');
+say(rows.every(r=>/used \d/.test(txt(r))),'every one says how often it has been used');
+/* A library dies when nobody deletes the phrasings that stopped being true,
+   so the count has to be in front of whoever could delete them. */
+const counts=rows.map(r=>Number((txt(r).match(/used ([\d,]+)/)||[])[1]?.replace(/,/g,'')||0));
+say(counts.join(',')===[...counts].sort((a,b)=>b-a).join(','),'most used first', counts.join(','));
+
+/* NO RAW BRACES ANYWHERE A PERSON READS. */
+say(!/\{\{/.test(all()),'no template syntax is shown on the page');
+const chips=[...D().querySelectorAll('.varchip')];
+say(chips.length>0,'variables are drawn as what they fill', chips.map(txt).join(' | '));
+say(chips.some(c=>/first name/i.test(txt(c))),'including their first name');
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE EDITOR, AND THE PREVIEW THAT IS THE POINT OF IT.
+   ════════════════════════════════════════════════════════════════════════ */
+say(!D().querySelector('textarea[name=body]'),'the editor is not open by default');
+const add=[...D().querySelectorAll('button')].find(b=>/Write a new one/.test(b.textContent));
+say(!!add,'there is a way to open it');
+add.click(); await sleep(400);
+const body=D().querySelector('textarea[name=body]');
+const title=D().querySelector('input[name=title]');
+say(!!body && !!title,'and it opens');
+
+const picks=[...D().querySelectorAll('.varpick')];
+say(picks.length>=4,'the variables are offered as a closed menu', picks.length+'');
+say(picks.every(p=>txt(p).length>12),'each saying what it fills from');
+/* THE FALLBACK IS THE DESIGN. Half the people answered here are a handle and
+   nothing more, so the question is never "what if it is missing" but "what
+   does the sentence read as when it is". */
+say(/there/.test(txt(picks[0])),'and what it reads as when we do not have it', txt(picks[0]));
+
+title.value='Probe reply'; ev(title,'input');
+body.value='Hi '; ev(body,'input');
+/* Insert at the cursor, not at the end. */
+body.setSelectionRange(3,3);
+picks[0].click(); await sleep(250);
+say(/\{\{first_name\}\}/.test(body.value),'pressing one drops it into the box', body.value);
+body.value = body.value + ', thanks for getting in touch. \u2014 {{me}}'; ev(body,'input');
+await sleep(250);
+
+const prev=D().querySelector('.replyprev');
+say(!!prev && vis(prev),'there is a preview of what it sends');
+const lines=[...prev.querySelectorAll('.replyprev-one')];
+say(lines.length===2,'showing both ends of the range', lines.length+' lines');
+say(/Hi Priya/.test(txt(lines[0])),'filled, for somebody we know', txt(lines[0]).slice(0,60));
+say(/Hi there/.test(txt(lines[1])),'and for somebody we do not', txt(lines[1]).slice(0,60));
+say(!/\{\{/.test(txt(prev)),'with no braces left in either');
+say(/Alex/.test(txt(lines[0])),'and the sender is whoever is signed in', txt(lines[0]).slice(-30));
+
+title.closest('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(150); if(/Probe reply/.test(all())) break;}
+say(/Probe reply/.test(all()),'saving puts it in the library');
+
+/* A VARIABLE WE HOLD NOTHING FOR IS REFUSED ON THE WAY IN. It would fill as
+   nothing, so "your order {{order_id}} is on its way" goes out reading as
+   correct with the number silently gone. That is worse than a brace. */
+const add2=[...D().querySelectorAll('button')].find(b=>/Write a new one/.test(b.textContent));
+add2.click(); await sleep(400);
+const t2=D().querySelector('input[name=title]'), b2=D().querySelector('textarea[name=body]');
+t2.value='Order chaser'; ev(t2,'input');
+b2.value='Your order {{order_id}} is on its way and will be with you shortly.'; ev(b2,'input');
+t2.closest('form').requestSubmit(); await sleep(800);
+say(!/Order chaser/.test(all()),'a variable we cannot fill is refused');
+/* The refusal is a toast: a `.note` fixed to the top of the body. */
+const toast=[...D().body.children].reverse().find(n=>n.classList?.contains('note'));
+say(!!toast && /order_id/.test(txt(toast)),'and the refusal names it', txt(toast).slice(0,120));
+say(!!toast && /first_name|handle/.test(txt(toast)),'and says which ones exist', txt(toast).slice(-70));
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND WHERE THEY ARE ACTUALLY USED.
+
+   A library on a settings screen the answering screens do not know about is
+   a library nobody uses. The rest of this file is the other half.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/inbox.html','.chatbox, .chatfoot');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.chatbox .srb-open')) break;}
+const open1=D().querySelector('.chatbox .srb-open');
+say(!!open1,'the inbox composer carries the library');
+say(vis(open1),'and it is visible, not a zero-size button');
+open1.click();
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('.srb-item')) break;}
+const items=[...D().querySelectorAll('.srb-item')];
+say(items.length>0,'opening it lists the saved replies', items.length+'');
+say(items.every(i=>!/\{\{/.test(txt(i))),'already filled in \u2014 no braces on any of them');
+/* RESOLVED AGAINST THE PERSON IN THIS THREAD, which is the whole difference
+   between this and a clipboard. */
+const who=txt(D().querySelector('.chathead, .chattop, h2')||D().querySelector('.chatbody'));
+const greeted=items.map(i=>txt(i)).join(' ');
+say(/Hi [A-Z][a-z]+/.test(greeted) || /Hi there/.test(greeted),'addressed to somebody', greeted.slice(0,70));
+
+const box=D().querySelector('.chatbox textarea');
+const before=box.value;
+items[0].click();
+await sleep(500);
+say(box.value.length>before.length,'choosing one puts it in the box');
+say(!/\{\{/.test(box.value),'with the variables already filled', box.value.slice(0,70));
+/* IT DOES NOT SEND. A saved reply that posted itself would be an assistant,
+   and the assistant is a different product with its own restraints. */
+say(!D().querySelector('dialog[open]'),'and does not send it');
+const sent=[...D().querySelectorAll('.msg.out, .bubble.out')].map(txt).join(' ');
+say(!sent.includes(box.value.slice(0,25)),'nothing was published');
+
+/*
+   THE COUNT GOES UP ON USE, because it is the only thing that tells anybody
+   which phrasings have gone quiet and can be deleted.
+
+   Asked of the data layer directly, in this page's own module instance: a
+   navigation reloads the fixtures, so a count read after one is a count from
+   a fresh copy and proves nothing either way.
+*/
+{
+  const { data } = await import('/shared/data/index.js');
+  const first = (await data.replies.list()).items[0];
+  await data.replies.used(first.refId);
+  const after = (await data.replies.list()).items.find(r=>r.refId===first.refId);
+  say(after.usedCount === first.usedCount + 1,'using one counts it',
+    first.usedCount+' \u2192 '+after.usedCount);
+  say(!!after.lastUsed,'and records when');
+
+  /* AND THE FILL IS DONE DOWN HERE, not on three screens separately. */
+  const forThread = await data.replies.forContext({ conversationRefId: 'cnv-0001' });
+  const one = forThread.items.find(r=>r.variables.includes('first_name'));
+  say(!!one && !/\{\{/.test(one.filled),'templates come back resolved', one?.filled.slice(0,60));
+  say(!!one && new RegExp(forThread.context.first_name).test(one.filled),
+    'against the person in that thread', forThread.context.first_name);
+
+  /* A COMMENT ROW CARRIES A HANDLE AND LITTLE ELSE, and sometimes the same
+     person is known by name down the mentions edge. Same person, two edges,
+     and the name is found across them rather than thrown away. */
+  const named = await data.replies.forContext({ interactionRefId: 'cmt-3001' });
+  const two = named.items.find(r=>r.variables.includes('first_name'));
+  say(!!two && !/\{\{/.test(two.filled),'and on a comment too, braces and all gone');
+  say(named.context.first_name === 'Aisha','with the name found across the edges', named.context.first_name);
+  say(two.guessed.length === 0,'so nothing had to be guessed');
+
+  /* AND WHERE WE GENUINELY HAVE NOTHING, which is the case the fallbacks
+     exist for and the one that goes out at 2am. */
+  const bare = await data.replies.forContext({ interactionRefId: 'cmt-3003' });
+  const three = bare.items.find(r=>r.variables.includes('first_name'));
+  say(bare.context.first_name === null,'a handle-only commenter has no name to use');
+  say(/Hi there,/.test(three.filled),'the sentence still reads', three.filled.slice(0, 50));
+  say(three.guessed.includes('first_name'),'and it says which part it guessed', three.guessed.join(','));
+}
+
+/* AND ON A COMMENT, where the person may be a handle and nothing else. */
+await go('/app/posts.html?p=pst-0003','.postback .igc-list li');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postback .igc-list li .igc-open')) break;}
+const rbtn=[...D().querySelectorAll('.postback .igc-open')].find(b=>/Reply/.test(b.textContent));
+rbtn.click(); await sleep(600);
+const open2=D().querySelector('.composer .srb-open');
+say(!!open2,'the comment composer carries it too');
+open2.click();
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('.srb-item')) break;}
+const citems=[...D().querySelectorAll('.srb-item')];
+say(citems.length>0,'and lists the same library');
+say(citems.every(i=>!/\{\{/.test(txt(i))),'filled against the commenter');
+const guess=D().querySelector('.srb-guess');
+say(!!guess,'saying where it had to guess', txt(guess));
+say(!!guess && /name/.test(txt(guess)),'and which part that was');
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE PERMISSION IS REAL. A reader who may not write cannot write.
+   ════════════════════════════════════════════════════════════════════════ */
+/* The same key the "view as" chip writes. It can only ever subtract, so
+   this is pretending to be an Agent, not granting anything. */
+f.contentWindow.sessionStorage.setItem('wh.v2.viewas', JSON.stringify({
+  name: 'Agent',
+  permissions: ['conversations.view','conversations.reply','conversations.assign','replies.view'],
+}));
+await go('/app/replies.html','.replyrow, .note');
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('.replyrow')) break;}
+say(!!D().querySelector('.replyrow'),'an Agent can read the library');
+say(![...D().querySelectorAll('button')].some(b=>/Write a new one/.test(b.textContent)),
+  'and cannot write to it');
+say(![...D().querySelectorAll('button')].some(b=>/^Delete$/.test(b.textContent)),
+  'nor delete from it');
+say(/Changing them needs a permission/.test(all()),'and is told why, not left guessing');
+f.contentWindow.sessionStorage.removeItem('wh.v2.viewas');
+}catch(e){ out.textContent+='THREW '+(e&&e.message)+'\n'; window.__f=(window.__f||0)+1; }
+out.textContent+='RESULT: '+(window.__f||0)+' fails\n';
+document.title=(window.__f?'FAIL ':'PASS ')+(window.__f||0);
+</script></body></html>
