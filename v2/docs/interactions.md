@@ -1448,3 +1448,87 @@ at all** — a door that looked like text on every person page showing somebody
 else's post. The rule now covers both, and the link has a focus ring.
 
 **Checks.** 14 probes, 0 fails; `links` 37 ok, up from 31.
+
+### 32. One person, one thread — and it answers back
+
+Two complaints, one root. On a person page the "Direct messages" card showed
+a tab row — `Delivery and tracking · address change` / `The new packaging` /
+`A story we were tagged in` — over a read-only transcript and a link reading
+"Open it in the inbox to reply".
+
+**The tabs were our filing, presented as their behaviour.** A conversation
+record is a unit of *work*: we open a new one when a new subject comes up. On
+Instagram a person has ONE thread with us and always has. "3 conversations by
+message" told the reader this person had started three separate
+correspondences, which never happened.
+
+**And two of those three were not messages at all.** We open a conversation
+for a mention and for a comment under our own post as readily as for a DM, and
+all three were being listed under the one heading they are not — and counted
+in the breakdown cell that says "direct messages". `@benj_makes`, who has sent
+exactly one message in his life, read as three. Both of the other two already
+have a home: a mention is on the left of this page with the rest of the public
+half, a comment is under the post, which is this product's own rule.
+
+So: `people.profile` filters the pane's feed to `direct_message` (the pooled
+history still sees every thread — it is about everything we did and must not
+lose two thirds of it), and the pane is one continuous stream with the work
+items drawn as **markers down the thread**, each carrying the two verbs for
+its own stretch. Our bookkeeping laid over their messages, not instead of them.
+
+**And it was a dead end.** The page showed a customer waiting on an answer and
+then sent you elsewhere to give them one. The note that used to sit here
+argued a second composer would be "a second set of rules to keep in step, and
+the first one to fall behind" — which is true, and the answer to it is a
+*shared* composer, not a link. `replyBox`, `resolveAction` and `handAction`
+moved out of the Inbox's page closure into `gallery.js`; both screens mount
+the same three, and each passes its own `onChanged`, because what needs
+repainting afterwards differs (the Inbox has a list to re-sort as well).
+
+### 32a. And the send flow is the same send flow
+
+Pulling the composer out exposed the gap it had been hiding: **the Inbox had
+never asked for the note.** The mention and story panels have asked "why this
+reply?" in the flow of Send since §-notes; the Inbox — where most replies are
+actually typed — sent the moment you pressed Enter. The same act recorded two
+different amounts depending on which screen somebody happened to be on.
+
+`replyBox` now opens `sendDialog`, the same last look: who sees it, what goes
+out, and the note on this reply. For a direct message there is no destination
+to choose, so the dialog says so (`@m.castellano, and nobody else — a direct
+message. It is not published anywhere and no one else can see it.`) rather
+than offering a choice that does not exist. `inbox.reply` takes `note`,
+validates it apart from `body`, and stores it on the message — which is all it
+takes for `chatThread` to mark the bubble and `threadTrail` to lift the same
+string into the history, because both have read that field all along.
+
+A reply that needs no explanation is still one keystroke away.
+
+**Checks.** 14 probes, 0 fails. `person` 62 ok (up from 42): no tab row, one
+marker per work item, verbs on each, a composer that sends end to end through
+the dialog, and `@benj_makes` showing one message where three were listed.
+`chat` 23 (up from 17): Enter opens the last look rather than sending, the
+note is marked on the bubble and is *not* inside what went to the customer.
+147 files clean, 61 modules resolve, 2 stylesheets with no orphans.
+
+### 32b. Resolved is our word, not Instagram's
+
+`setStatus` wrote `canReply = status === 'open' && …`, and one fixture
+shipped `replyBlockedReason: 'CONVERSATION_RESOLVED'`. Both are the same
+mistake and it is the one this product is least allowed to make: our own
+bookkeeping, presented on the customer's screen as a refusal from the
+platform.
+
+Two clocks, and only one of them is Instagram's. "Resolved" means *we* are
+finished with it. The 24-hour reply window is the only thing that can
+actually stop a message going out. Tying the composer to our status meant
+somebody who marked a thread done and then had one more thing to say — the
+replacement shipped, the table is held — had to reopen a finished piece of
+work to say it, falsifying the record in order to send a sentence.
+
+The box stays live. A reply does not change the status either: a follow-up
+does not un-finish the work it follows up on, and Reopen is a deliberate act
+with its own button beside the state it changes.
+
+`person` 66 ok: resolve the newest stretch, the marker flips to Reopen, the
+composer is still there and nothing claims the platform refused it.

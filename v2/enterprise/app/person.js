@@ -20,8 +20,11 @@ import {
   el, mount, card, loading, badge, time, stamp, compact, count, avatar, note, label,
   button, toast,
 } from '/shared/ui.js';
+/* `replyBox`, `resolveAction` and `handAction` are the Inbox's own three,
+   shared rather than copied. See the block at the foot of gallery.js. */
 import {
   mediaTile, readingBlock, handledChips, cardFoot, when, noteBox, historyTrail, chatThread,
+  atBottom, replyBox, resolveAction, handAction,
 } from '/shared/gallery.js';
 
 const MOOD_TONE = { happy: 'good', unhappy: 'bad', neutral: 'flat', unclear: 'unknown' };
@@ -32,7 +35,7 @@ const STANDING = {
   hostile: { label: 'Hostile', tone: 'bad', line: 'Abuse rather than feedback. Nothing here is a customer problem to solve.' },
 };
 
-page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host }) => {
+page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host, me }) => {
   /*
    * REACHABLE BY HANDLE AS WELL AS BY REF, because every place a handle is
    * written — a mention card, a comment in somebody else's comment section,
@@ -46,6 +49,30 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
       + 'on a mention, a comment or a thread.'));
     return;
   }
+
+  const canAssign = me.permissions.includes('conversations.assign');
+
+  /*
+   * REDRAW WITHOUT THROWING THE READER TO THE TOP.
+   *
+   * Sending a message, resolving a piece of work or handing it on all change
+   * numbers at the top of this page, so the honest response to each is to
+   * rebuild it. But this pane is now a chat, and people send two or three
+   * messages in a row: a full rebuild that scrolls the page back to the
+   * identity card between every one of them makes the surface unusable for
+   * the thing it was just made able to do.
+   *
+   * The shell owns the scroll, not the window — the app is 100vh with its
+   * own scrolling middle — so this finds whichever ancestor actually
+   * scrolls and puts it back where it was.
+   */
+  const redraw = async () => {
+    let box = host;
+    while (box && box.scrollHeight <= box.clientHeight + 4) box = box.parentElement;
+    const was = box ? box.scrollTop : 0;
+    await draw();
+    if (box) box.scrollTop = was;
+  };
 
   const draw = () => loading(host, () => data.people.profile({ refId, handle }), (person) => {
     setTitle(person.handle);
@@ -205,7 +232,7 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
        * three learned, with nothing saying it had happened. Every note is
        * signed and dated and stays.
        */
-      notesCard(person, draw),
+      notesCard(person, redraw),
 
       card('Where this has got to', null, [
         owedLine(person.interactions),
@@ -363,7 +390,7 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host 
       doneCard(person),
        ].filter(Boolean)),
 
-       messagePane(person),
+       messagePane(person, { canAssign, onChanged: redraw }),
       ]),
     ].filter(Boolean));
   });
@@ -583,7 +610,7 @@ function tile(value, unit, tone) {
 }
 
 /*
- * WHAT THEY SAID TO US PRIVATELY, read in place.
+ * WHAT THEY SAID TO US PRIVATELY, read in place — and answered in place.
  *
  * STICKY, because the column beside it is long and this is the thing you
  * keep glancing back at while reading it — a complaint under a post reads
@@ -593,9 +620,38 @@ function tile(value, unit, tone) {
  * storage; what the person on this page did was send a message, or tag us
  * in a post, or tag us in a story. Those three are the whole vocabulary and
  * the screens that use a fourth word make somebody translate.
+ *
+ * ───────────────────────────────────────────────────────────────────────
+ * ONE PERSON, ONE THREAD, AND IT WORKS.
+ *
+ * This pane used to be a row of tabs, one per conversation record, over a
+ * read-only transcript and a link reading "Open it in the inbox to reply".
+ * Two things were wrong with that, and the second is the bigger one.
+ *
+ * THE TABS WERE OUR FILING, SHOWN AS THEIR BEHAVIOUR. A conversation record
+ * is a unit of work: we open a new one when a new subject comes up, so a
+ * customer who has written twice about different things has two of them. On
+ * Instagram they have ONE thread with us and always have had. Three tabs
+ * headed "3 conversations by message" told the reader this person had
+ * started three separate correspondences, which never happened. The work
+ * items are still here — as markers down the thread, where they read as
+ * what they are: our bookkeeping laid over their messages, not instead of
+ * them.
+ *
+ * (The other half of that fix is in the repository, and it was worse: two of
+ * the three tabs were not direct messages at all.)
+ *
+ * AND IT WAS A DEAD END. The page showed a customer waiting on an answer and
+ * then sent you to another screen to give them one. The note that used to
+ * sit here argued that a second composer would be "a second set of rules to
+ * keep in step, and the first one to fall behind" — which is true, and the
+ * answer to it is a SHARED composer, not a link. `replyBox`,
+ * `resolveAction` and `handAction` now live in gallery.js, and this pane
+ * mounts the same three the Inbox does.
  */
-function messagePane(person) {
-  const threads = person.conversations || [];
+function messagePane(person, { canAssign, onChanged }) {
+  const threads = [...(person.conversations || [])]
+    .sort((a, b) => new Date(a.lastMessageAt) - new Date(b.lastMessageAt));
 
   if (!threads.length) {
     return el('aside.personsplit-side', anchored('dms', card('Direct messages', null,
@@ -606,58 +662,51 @@ function messagePane(person) {
           : 'They have never messaged you.'))));
   }
 
-  /* One pane, and a selector only when there is a choice to make. */
-  let shown = threads[0];
-  const body = el('div.dmbody');
-  const paint = () => {
-    mount(body, [
-      el('div.dmhead', [
-        /* Not when a tab above already carries it — the picker and this
-         * line printed the same words 30px apart. */
-        threads.length > 1
-          ? null
-          : el('div.dmhead-what', shown.topic?.subject || shown.subject || 'Direct message'),
-        el('div.dmhead-meta', [
-          badge(shown.status),
-          shown.assignedTo
-            ? el('span.hint', `→ ${shown.assignedTo.name}`)
-            : el('span.hint.unassigned', 'nobody has it'),
-          el('span.hint', time(shown.lastMessageAt)),
-        ]),
-      ].filter(Boolean)),
-      el('div.dmscroll', chatThread(shown.messages, { who: person })),
-      /*
-       * THE WAY IN, and it is a link rather than a composer. Replying needs
-       * the reply window, the blocked reasons, the saved replies and the
-       * note that goes with a send — a second, thinner composer here would
-       * be a second set of those rules to keep in step, and the first one
-       * to fall behind.
-       */
-      el('a.btn-link', { href: `/app/inbox.html?lane=all&c=${shown.refId}` },
-        'Open it in the inbox to reply →'),
-    ]);
-  };
+  /*
+   * THE LAST ONE IS THE LIVE ONE. A reply typed at the foot of a thread
+   * continues that thread, and the thread's newest piece of work is what it
+   * continues — the same thing that would happen in the Instagram app. It
+   * is NAMED above the box rather than assumed, because "which of these am
+   * I answering" is a question with a wrong answer.
+   */
+  const live = threads[threads.length - 1];
+  const open = threads.filter((c) => c.status === 'open');
 
-  const picker = threads.length > 1
-    ? el('div.dmtabs', threads.map((c) => {
-        const tab = el(`button${c === shown ? '.on' : ''}`, {
-          type: 'button',
-          text: c.topic?.subject || c.subject || 'Direct message',
-        });
-        tab.onclick = () => {
-          shown = c;
-          for (const other of picker.children) other.classList.remove('on');
-          tab.classList.add('on');
-          paint();
-        };
-        return tab;
-      }))
-    : null;
-
-  paint();
   return el('aside.personsplit-side', anchored('dms', card('Direct messages',
     threads.length === 1
-      ? 'The one conversation you have had by message.'
-      : `${threads.length} conversations by message.`,
-    [picker, body].filter(Boolean))));
+      ? 'Everything they have sent you by message.'
+      : `Everything they have sent you by message, oldest first. ${threads.length} `
+        + `pieces of work run through it${open.length ? `, ${open.length} still open` : ''}.`,
+    [
+      atBottom(el('div.dmscroll', threads.flatMap((c) => [
+        /*
+         * WHERE A PIECE OF WORK STARTS, said inside the thread rather than
+         * above it, and carrying the two verbs for that stretch — so
+         * resolving the delivery question does not mean first working out
+         * which tab it was behind.
+         */
+        el('div.dmmark', [
+          el('div.dmmark-line', [
+            el('span.dmmark-what', c.topic?.subject || c.subject || 'Direct message'),
+            badge(c.status),
+            c.assignedTo
+              ? el('span.hint', c.assignedTo.name)
+              : el('span.hint.unassigned', 'nobody has it'),
+          ]),
+          el('div.dmmark-acts', [
+            resolveAction(c, { onChanged }),
+            handAction(c, { canAssign, onChanged }),
+          ].filter(Boolean)),
+        ]),
+        chatThread(c.messages, { who: person }),
+      ]))),
+      threads.length > 1
+        ? el('p.dmsending', [
+            'Sending continues ',
+            el('strong', live.topic?.subject || live.subject || 'this thread'),
+            '.',
+          ])
+        : null,
+      replyBox(live, { who: person, onSent: onChanged }),
+    ].filter(Boolean))));
 }

@@ -1895,18 +1895,39 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .personsplit-main > * { margin: 0; }
 .personsplit-side { min-width: 0; position: sticky; top: 12px; }
 .personsplit-side .card { margin: 0; }
-.dmtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.dmtabs button { padding: 5px 11px; font: inherit; font-size: 12px; color: var(--ink-soft);
-  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
-  cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
-  white-space: nowrap; }
-.dmtabs button.on { color: #fff; background: var(--ink); border-color: var(--ink); }
-.dmhead { padding-bottom: 9px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
-.dmhead-what { font-size: 13.5px; font-weight: 600; color: var(--ink); }
-.dmhead-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
-/* Capped, so a long correspondence does not stretch the sticky column past
-   the viewport and take its own stickiness away. */
-.dmscroll { max-height: min(460px, 52vh); overflow: auto; padding: 4px 0; }
+/*
+ * One person, one thread. `.dmtabs` and `.dmhead` are gone with the tab row
+ * that split a single correspondence into one tab per work item — see the
+ * block above `messagePane`.
+ *
+ * Capped, so a long correspondence does not stretch the sticky column past
+ * the viewport and take its own stickiness away.
+ */
+.dmscroll { max-height: min(430px, 48vh); overflow: auto; padding: 4px 0 2px; }
+
+/*
+ * WHERE A PIECE OF WORK BEGINS, drawn as a seam across the thread rather
+ * than as a heading over it. Our bookkeeping, laid over their messages —
+ * so it is quieter than anything either side said, and it carries the two
+ * verbs that act on the stretch below it.
+ */
+.dmmark { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 14px 0 8px; padding: 7px 9px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.dmmark:first-child { margin-top: 2px; }
+.dmmark-line { display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  min-width: 0; flex: 1 1 auto; }
+.dmmark-what { font-size: 12.5px; font-weight: 600; color: var(--ink);
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dmmark-line .hint { font-size: 11.5px; }
+.dmmark-acts { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.dmmark-acts button { padding: 4px 9px; font-size: 11.5px; }
+
+/* Which stretch the box is about to add to. Said, because "which of these
+   am I answering" is a question with a wrong answer. */
+.dmsending { margin: 10px 0 6px; font-size: 11.5px; color: var(--ink-faint); }
+.dmsending strong { color: var(--ink-soft); font-weight: 600; }
+.personsplit-side .chatbox { margin: 0; }
 
 .pnotes { list-style: none; margin: 0 0 14px; padding: 0;
   display: flex; flex-direction: column; gap: 8px; }

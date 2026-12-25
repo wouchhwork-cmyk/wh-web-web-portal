@@ -44,6 +44,78 @@ say(!!D().querySelector('.personsplit-side .chat'),'their direct messages are re
 say(!/Every thread/.test(D().body.textContent),'and the word "thread" is gone from the page');
 say(!!D().querySelector('.spread'),'what they send, and how it sounds');
 
+// ── one person, one thread ───────────────────────────────────
+// Two pieces of work with the same person are two stretches of ONE
+// correspondence, not two correspondences. The tabs that said otherwise are
+// gone, and so is the link that sent you elsewhere to reply.
+await go('/app/person.html?h=%40m.castellano','.personsplit-side');
+say(!D().querySelector('.dmtabs'),'no tab row splits one person into several conversations');
+say(!/conversations by message/i.test(D().body.textContent),'and nothing calls them several conversations');
+const marks=[...D().querySelectorAll('.dmmark')];
+say(marks.length===2,'each piece of work is a marker down the one thread',marks.length+' markers');
+say(D().querySelectorAll('.personsplit-side .chat').length===marks.length,
+  'with their messages under them, in one scroller');
+const sc=D().querySelector('.dmscroll');
+say(!!sc && sc.querySelectorAll('.dmmark').length===marks.length,'all of it inside one scroller');
+// each marker carries the verbs for its own stretch
+const verbs=marks.map(m=>[...m.querySelectorAll('.dmmark-acts button')].map(b=>b.textContent.trim()));
+say(verbs.every(v=>v.some(t=>/Mark resolved|Reopen/.test(t))),'every marker can be resolved',JSON.stringify(verbs[0]));
+say(verbs.every(v=>v.some(t=>/Assign|Hand to/.test(t))),'and handed to somebody');
+say(!/Open it in the inbox to reply/i.test(D().body.textContent),'the dead end to the inbox is gone');
+
+// and it can actually send
+const comp=D().querySelector('.personsplit-side .chatbox textarea');
+say(!!comp,'there is a composer on the person page');
+say(!!D().querySelector('.dmsending'),'which names the stretch it will add to',
+  D().querySelector('.dmsending')?.textContent.trim().replace(/\s+/g,' '));
+const before=D().querySelectorAll('.personsplit-side .chat-bubble').length;
+comp.value='Posting you a replacement today, no charge.';
+comp.dispatchEvent(new f.contentWindow.Event('input'));
+const sendBtn=D().querySelector('.personsplit-side .chatsend');
+say(!!sendBtn && !sendBtn.disabled,'Send wakes up once there is something to send');
+sendBtn.click();
+// The same last look as the Inbox, because it is the same composer.
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('dialog.modal .sendpreview')) break;}
+say(!!D().querySelector('dialog.modal .sendpreview'),'Send opens the Inbox\u2019s own last look');
+say(!!D().querySelector('dialog.modal .notebox'),'asking why this reply, here too');
+const pnote=D().querySelector('dialog.modal .notebox');
+pnote.value='Second damaged box this month \u2014 flagged to packing.';
+pnote.dispatchEvent(new f.contentWindow.Event('input'));
+[...D().querySelectorAll('dialog.modal button')].find(b=>/^Send$/.test(b.textContent.trim())).click();
+for(let i=0;i<60;i++){await sleep(200); if(D().querySelectorAll('.personsplit-side .chat-bubble').length>before) break;}
+say(D().querySelectorAll('.personsplit-side .chat-bubble').length>before,'and the reply lands in the thread',
+  before+' \u2192 '+D().querySelectorAll('.personsplit-side .chat-bubble').length);
+say(/replacement today/.test(D().querySelector('.personsplit-side').textContent),'with the words that were typed');
+say(!!D().querySelector('.personsplit-side .chatnote-mark'),'and the note is marked on the bubble it explains');
+
+// Resolved is OUR word, not Instagram's. The only thing that can close the
+// door is the 24-hour window, so finishing a piece of work must not take the
+// composer away — or saying one more thing means reopening finished work.
+const lastMark=[...D().querySelectorAll('.dmmark')].pop();
+const resolve=[...lastMark.querySelectorAll('button')].find(b=>/Mark resolved/.test(b.textContent));
+say(!!resolve,'the newest stretch can be marked resolved');
+resolve.click();
+for(let i=0;i<60;i++){await sleep(200); if(/Reopen/.test(D().querySelector('.dmmark:last-of-type')?.textContent||'')) break;}
+say(/Reopen/.test([...D().querySelectorAll('.dmmark')].pop()?.textContent||''),'and then offers to reopen it');
+say(!!D().querySelector('.personsplit-side .chatbox textarea'),
+  'the composer survives being marked resolved');
+say(!/cannot reply here/i.test(D().querySelector('.personsplit-side').textContent),
+  'and nothing claims the platform refused it');
+
+// ── only direct messages are called direct messages ────────────────
+// A conversation record opens for a mention and for a comment on our post as
+// readily as for a DM. All three used to be listed here under "Direct
+// messages" and counted in the breakdown cell that says so.
+await go('/app/person.html?h=%40benj_makes','.personsplit-side');
+const side=D().querySelector('.personsplit-side').textContent;
+say(!/A story we were tagged in/.test(side),'a mention is not listed as a direct message');
+say(!/The new packaging/.test(side),'nor is a comment on one of our posts');
+say(D().querySelectorAll('.dmmark').length===1,'one real message, one marker',
+  String(D().querySelectorAll('.dmmark').length));
+const dmCell=[...D().querySelectorAll('.breakdown-cell')].find(n=>/direct message/.test(n.textContent));
+say(/^1\b/.test(dmCell?.textContent.trim()||''),'and the breakdown counts one, not three',
+  dmCell?.textContent.trim());
+
 // ── the owner of a post somebody ELSE tagged us under ────────────────────
 // Not a customer: they have never addressed this business at all. We know
 // the handle only because Instagram names the owner of a post.

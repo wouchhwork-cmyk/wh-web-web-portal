@@ -473,9 +473,17 @@ export const CONVERSATIONS = [
     conversationKind: 'direct_message',
     platform: 'instagram',
     status: 'resolved',
-    canReply: false,
+    /*
+     * RESOLVED, AND STILL ANSWERABLE. This shipped as
+     * `canReply: false, replyBlockedReason: 'CONVERSATION_RESOLVED'`, which
+     * is our own filing dressed up as a refusal from Instagram — the one
+     * thing this product is not allowed to do. Marking a thread resolved
+     * says we are finished with it, not that the platform has shut the door.
+     * The only thing that shuts the door is the 24-hour window.
+     */
+    canReply: true,
     canModerateComments: false,
-    replyBlockedReason: 'CONVERSATION_RESOLVED',
+    replyBlockedReason: null,
     subject: 'Booking for six on Friday',
     mentionContext: null,
     customer: customer('cus-0005', 'Aisha Noor', { paused: true, resumesAt: ago(-45) }),

@@ -54,9 +54,25 @@ await sleep(100);
 say(!send.disabled,'and wakes up when it is');
 const before=D().querySelectorAll('.chat-line.out').length;
 box.dispatchEvent(new f.contentWindow.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+// Enter opens the same last look every other reply in the product opens.
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('dialog.modal .sendpreview')) break;}
+say(!!D().querySelector('dialog.modal .sendpreview'),'Enter opens the last look, not the send');
+say(/Chasing the courier/.test(D().querySelector('dialog.modal .sendpreview')?.textContent||''),
+  'with the words that were typed in it');
+say(/nobody else/i.test(D().querySelector('dialog.modal .sendto')?.textContent||''),
+  'saying a direct message goes to one person',
+  D().querySelector('dialog.modal .sendto')?.textContent.trim().replace(/\s+/g,' ').slice(0,70));
+const nb=D().querySelector('dialog.modal .notebox');
+say(!!nb,'and asking why, in the flow of sending');
+nb.value='Courier said Thursday; told her Wednesday to be safe.';
+nb.dispatchEvent(new f.contentWindow.Event('input'));
+[...D().querySelectorAll('dialog.modal button')].find(b=>/^Send$/.test(b.textContent.trim())).click();
 for(let i=0;i<60;i++){await sleep(150); if(D().querySelectorAll('.chat-line.out').length>before) break;}
-say(D().querySelectorAll('.chat-line.out').length>before,'Enter sends');
+say(D().querySelectorAll('.chat-line.out').length>before,'confirming sends');
 say(!!D().querySelector('.chat-line.out:last-of-type'),'and the reply lands on our side');
+say(!!D().querySelector('.chat-line.out .chatnote-mark'),'the note is marked on the bubble it explains');
+say(!/Courier said Thursday/.test(D().querySelector('.chat-line.out:last-of-type .chat-bubble')?.textContent||''),
+  'and is NOT printed inside what went to the customer');
 
 // nothing about the thread is drawn inside the conversation
 say(!D().querySelector('.chatbody .note'),'warnings sit above the thread, never between two bubbles');

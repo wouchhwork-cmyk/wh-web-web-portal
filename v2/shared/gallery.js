@@ -25,7 +25,7 @@
  * real image, which is the point. A prototype that fakes customer photographs
  * is a prototype somebody screenshots into a deck.
  */
-import { el, mount, time, badge, compact, note, button, toast, confirmDialog, avatar } from './ui.js';
+import { el, mount, time, label, badge, compact, note, button, toast, confirmDialog, avatar } from './ui.js';
 import { data } from './data/index.js';
 
 /* Exported because Workload shows a mood too, and a second copy of this is
@@ -2171,4 +2171,151 @@ export function composer({ handles = [], targets = [], placeholder = 'Write a re
   redrawComments();
   paint();
   return node;
+}
+
+/*
+ * ──────────────────────────────────────────────────────────────────────────
+ * THE THREE VERBS OF A DIRECT-MESSAGE THREAD, written once.
+ *
+ * Reply, resolve, hand over. They lived inside the Inbox's page closure,
+ * which was the right place while the Inbox was the only screen that could
+ * do anything to a thread. It no longer is: the person page reads the whole
+ * correspondence, and a screen that shows you a customer waiting and then
+ * sends you somewhere else to answer them is a screen that wastes the one
+ * thing it knows.
+ *
+ * The Inbox's own note said a second composer would be "a second set of
+ * those rules to keep in step, and the first one to fall behind" — the reply
+ * window, the blocked reasons, the Enter-to-send. That objection is correct,
+ * and the answer to it is this file, not a link to another screen. There is
+ * one composer; both screens mount it.
+ *
+ * Every one of these takes `onChanged` rather than redrawing anything
+ * itself. What needs repainting after a reply is different on each screen —
+ * the Inbox has a list to re-sort as well as a thread — and a shared control
+ * that assumed either would be wrong on the other.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+
+/**
+ * The composer, or the reason there isn't one.
+ *
+ * `canReply` is the server's decision and is honoured rather than re-derived:
+ * a box that takes a reply and then answers 409 is worse than a disabled one
+ * that says why.
+ */
+export function replyBox(conversation, { onSent = () => {}, who = null, placeholder = 'Message\u2026' } = {}) {
+  if (!conversation.canReply) {
+    return note('warn', `You cannot reply here \u2014 ${label(conversation.replyBlockedReason) || 'the platform will not accept it'}.`);
+  }
+  const box = el('textarea', { rows: 1, placeholder });
+  const send = el('button.chatsend', { type: 'button', text: 'Send', disabled: true });
+
+  /* Grows with what is in it, to a cap. A fixed three-row box is a third of
+   * the thread gone before anybody types. */
+  const fit = () => {
+    box.style.height = 'auto';
+    box.style.height = Math.min(box.scrollHeight, 120) + 'px';
+    send.disabled = !box.value.trim();
+  };
+  box.oninput = fit;
+
+  /*
+   * SEND OPENS THE SAME LAST LOOK AS EVERY OTHER REPLY IN THIS PRODUCT.
+   *
+   * It did not, and the gap was in the worst possible place. The mention and
+   * story panels have asked "why this reply?" in the flow of Send since the
+   * note stopped being a separate drawer nobody opened — while the Inbox,
+   * where most replies are actually typed, sent the moment you pressed
+   * Enter. Identical acts, one of them explained and one of them not,
+   * depending on which screen somebody happened to be on.
+   *
+   * There is no destination to choose for a direct message: it goes to one
+   * person and nobody else, and the dialog says so rather than offering a
+   * choice that does not exist.
+   */
+  const handle = who?.handle || conversation.customer?.handle || null;
+  const go = async () => {
+    const body = box.value.trim();
+    if (!body) return;
+    send.disabled = true;
+    const { ok, note: why } = await sendDialog({
+      body,
+      option: {
+        audience: handle ? `${handle}, and nobody else` : 'This person, and nobody else',
+        line: 'A direct message. It is not published anywhere and no one else can see it.',
+      },
+    });
+    if (!ok) { send.disabled = false; box.focus(); return; }
+    try {
+      await data.inbox.reply(conversation.refId, { body, note: why });
+      box.value = '';
+      fit();
+      await onSent(conversation);
+    } catch (error) {
+      toast(error.message, 'bad');
+      send.disabled = false;
+    }
+  };
+  send.onclick = go;
+  box.onkeydown = (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void go(); }
+  };
+
+  /* Nothing under the composer. The thread's verbs sit in its header. */
+  return el('div.chatbox', [box, send]);
+}
+
+/**
+ * THE VERB NEXT TO THE STATE IT CHANGES. A state printed with no verb beside
+ * it is a complaint, not a control.
+ */
+export function resolveAction(conversation, { onChanged = () => {} } = {}) {
+  const open = conversation.status === 'open';
+  return button(open ? 'Mark resolved' : 'Reopen', async () => {
+    try {
+      await data.inbox.setStatus(conversation.refId, open ? 'resolved' : 'open');
+      await onChanged(conversation);
+    } catch (error) {
+      toast(error.message, 'bad');
+    }
+  }, open ? 'quiet' : '');
+}
+
+/**
+ * Hand it to somebody, with the note that says why — the same picker and the
+ * same optional note as every other handover in the product.
+ */
+export function handAction(conversation, { canAssign = true, onChanged = () => {} } = {}) {
+  if (!canAssign) return null;
+  return button(conversation.assignedTo ? 'Hand to\u2026' : 'Assign\u2026', async () => {
+    const people = await data.team.employees({});
+    if (!people.items.some((person) => person.status === 'active')) {
+      toast('Nobody on this account can be handed work right now.', 'warn');
+      return;
+    }
+    const picker = peoplePicker(people.items, conversation.assignedTo?.refId || '');
+    const why = noteBox({ placeholder: 'Anything they should know before they pick it up?' });
+    const ok = await confirmDialog({
+      title: conversation.assignedTo
+        ? `Hand over from ${conversation.assignedTo.name}`
+        : 'Give this thread to somebody',
+      body: [
+        'Whoever holds it sees it under their own name on Workload. Nothing is sent to the customer.',
+        picker,
+        why,
+      ],
+      confirmText: 'Hand it over',
+      cancelText: 'Not yet',
+      tone: '',
+    });
+    if (!ok) return;
+    try {
+      const next = await data.inbox.assign(conversation.refId, picker.value, { note: why.value });
+      toast(next.assignedTo ? `Handed to ${next.assignedTo.name}.` : 'Nobody has it now.');
+      await onChanged(conversation);
+    } catch (error) {
+      toast(error.message, 'bad');
+    }
+  }, 'quiet');
 }

@@ -3076,9 +3076,29 @@ export const source = {
        * should never need, because "what have they actually said to us" is
        * the question the page exists to answer.
        */
-      const conversations = (person.refId
+      const everyThread = (person.refId
         ? state.eyeConversations.filter((c) => c.customer.refId === person.refId)
         : []).map((c) => ({ ...c, messages: state.messages[c.refId] || [] }));
+      /*
+       * AND ONLY THE ONES THAT REALLY ARE MESSAGES.
+       *
+       * A conversation record is a unit of WORK, and we open one for a
+       * mention and for a comment under our own post as readily as for a
+       * DM. The person page was handing all three to a card headed "Direct
+       * messages" and counting them in the breakdown cell that says
+       * "direct messages" — so @benj_makes, who has sent exactly one
+       * message in his life, read as three.
+       *
+       * Two of those three already have a home: a mention is on the left of
+       * this page with the rest of the public half, and a comment on our
+       * post is under that post, which is the product's own rule. Naming
+       * them again here, under the one heading they are not, is the kind of
+       * mistake that makes somebody doubt the rest of the page.
+       *
+       * `everyThread` keeps all of them, because the pooled history below
+       * is about everything we did and must not lose two thirds of it.
+       */
+      const conversations = everyThread.filter((c) => c.conversationKind === 'direct_message');
 
       /*
        * THEIR POSTS WE WERE NAMED ON, BY SOMEBODY ELSE.
@@ -3131,9 +3151,11 @@ export const source = {
        * fault as the summary strip that used to sit above the filter bar:
        * two numbers that must agree, derived twice.
        */
+      /* Every thread, not only the messages: "when did we last hear from
+         them" is a question about contact, not about one surface. */
       const times = [
         ...everything.map((row) => row.at),
-        ...conversations.map((c) => c.lastMessageAt),
+        ...everyThread.map((c) => c.lastMessageAt),
       ].map((at) => new Date(at)).filter((d) => !Number.isNaN(+d));
       const open = everything.filter((row) => isOpenInteraction(row));
       const openThreads = conversations.filter((c) => c.status === 'open');
@@ -3155,7 +3177,7 @@ export const source = {
          * page would then go looking for a history that cannot exist and
          * render the emptiness as neglect.
          */
-        isCustomer: everything.length > 0 || conversations.length > 0
+        isCustomer: everything.length > 0 || everyThread.length > 0
           || person.conversationCount > 0,
         /*
          * Whether the platform will tell us anything about them at all, and
@@ -3205,7 +3227,7 @@ export const source = {
           ...everything.flatMap((row) => (row.history || []).map((entry) => ({
             ...entry, on: whatItWas(row),
           }))),
-          ...conversations.flatMap((c) => threadTrail(c).map((entry) => ({
+          ...everyThread.flatMap((c) => threadTrail(c).map((entry) => ({
             ...entry, on: c.topic?.subject || c.subject || 'a thread',
           }))),
         ].sort((a, b) => new Date(a.at) - new Date(b.at)),
@@ -3479,7 +3501,22 @@ export const source = {
       await wait();
       return clone(F.GOALS[refId] || []);
     },
-    async reply(refId, { body }) {
+    /**
+     * Reply to a thread — WITH THE NOTE THAT EXPLAINS IT, like every other
+     * reply path in this product.
+     *
+     * This one took `body` alone. The mention and story panels have asked
+     * for the note in the flow of Send for a while, and the result was that
+     * the SAME act recorded two different amounts depending on which screen
+     * it was done from: a reply typed under a tag carried the reason it was
+     * sent, and the identical reply typed in the Inbox — the screen where
+     * most replies are actually typed — carried nothing.
+     *
+     * `body` is published under the business's name. `note` goes to
+     * colleagues and nowhere else. Validated apart, stored apart, never
+     * concatenated.
+     */
+    async reply(refId, { body, note = null } = {}) {
       await wait();
       const conversation = findConversation(refId);
       if (!conversation) throw notFound('CONVERSATION');
@@ -3495,6 +3532,7 @@ export const source = {
         );
       }
       if (!body) throw new FixtureError('VALIDATION_FAILED', 'Write something first.', 422);
+      const why = cleanNote(note);
       const message = {
         refId: `msg-${Math.random().toString(36).slice(2, 8)}`,
         direction: 'outbound',
@@ -3510,6 +3548,13 @@ export const source = {
         authorName: F.ME.enterprise.person.name,
         deliveryStatus: 'sent',
         attachments: [],
+        /*
+         * KEPT ON THE MESSAGE, which is what makes it readable by the person
+         * who never thinks to open a history dialog: `chatThread` marks the
+         * bubble, and `threadTrail` lifts the same string into the trail.
+         * One source, two readers. It is never sent.
+         */
+        note: why,
       };
       (state.messages[refId] ||= []).push(message);
       conversation.messageCount += 1;
@@ -3535,7 +3580,22 @@ export const source = {
       }
       const from = conversation.status;
       conversation.status = status;
-      conversation.canReply = status === 'open' && conversation.replyBlockedReason !== 'REPLY_WINDOW_EXPIRED';
+      /*
+       * RESOLVING DOES NOT CLOSE THE DOOR, and this line used to say it did:
+       * `status === 'open' && ...`. Two clocks, and only one of them is
+       * Instagram's. "Resolved" is OUR word for "we are finished with this";
+       * the 24-hour reply window is the platform's, and it is the only thing
+       * that can actually stop a message going out. Tying the composer to
+       * our own bookkeeping meant somebody who marked a thread done and then
+       * had one more thing to say — the replacement shipped, the table is
+       * held — had to reopen a finished piece of work to say it, which
+       * falsifies the record to send a sentence.
+       *
+       * So the box stays live, and the status is left alone by a reply: a
+       * follow-up does not un-finish the work it follows up on. Reopening is
+       * a deliberate act with its own button beside the state it changes.
+       */
+      conversation.canReply = conversation.replyBlockedReason !== 'REPLY_WINDOW_EXPIRED';
       /* Nothing happened, so nothing is recorded. A log that fills with
        * "set to resolved" on an already-resolved thread buries the moves
        * that meant something. */

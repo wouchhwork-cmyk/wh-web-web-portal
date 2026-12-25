@@ -31,7 +31,13 @@ import {
   compact, count, avatar, confirmDialog,
   windowChip, hours,
 } from '/shared/ui.js';
-import { chatThread, atBottom, peoplePicker, noteBox, showThreadHistory } from '/shared/gallery.js';
+/* `replyBox`, `resolveAction` and `handAction` are one composer and one pair
+   of verbs for the whole product — the person page mounts the same three.
+   See the block at the foot of gallery.js for why they are shared. */
+import {
+  chatThread, atBottom, noteBox, showThreadHistory,
+  replyBox, resolveAction, handAction,
+} from '/shared/gallery.js';
 
 const SORTS = [
   { value: 'reach', text: 'Furthest reach first' },
@@ -624,8 +630,8 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                    * set it, when, or what they said while doing it.
                    */
                   button('History', () => { void showThreadHistory(c.refId); }, 'quiet'),
-                  resolveAction(c),
-                  handAction(c),
+                  resolveAction(c, { onChanged: refresh }),
+                  handAction(c, { canAssign, onChanged: refresh }),
                 ].filter(Boolean)),
               ]),
               /*
@@ -687,7 +693,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
              */
             atBottom(el('div.chatbody', chatThread(thread.messages, { who: customer }))),
 
-            el('div.chatfoot', replyBox(c)),
+            el('div.chatfoot', replyBox(c, { who: customer, onSent: refresh })),
           ].filter(Boolean)),
 
           /*
@@ -754,102 +760,15 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
        * click, and a list of colleagues nobody asked for is a request per
        * thread read.
        */
-      function handAction(c) {
-        if (!canAssign) return null;
-        return button(c.assignedTo ? 'Hand to…' : 'Assign…', async () => {
-          const people = await data.team.employees({});
-          if (!people.items.some((person) => person.status === 'active')) {
-            toast('Nobody on this account can be handed work right now.', 'warn');
-            return;
-          }
-          const picker = peoplePicker(people.items, c.assignedTo?.refId || '');
-          const why = noteBox({ placeholder: 'Anything they should know before they pick it up?' });
-          const ok = await confirmDialog({
-            title: c.assignedTo ? `Hand over from ${c.assignedTo.name}` : 'Give this thread to somebody',
-            body: [
-              'Whoever holds it sees it under their own name on Workload. Nothing is sent to the customer.',
-              picker,
-              why,
-            ],
-            confirmText: 'Hand it over',
-            cancelText: 'Not yet',
-            tone: '',
-          });
-          if (!ok) return;
-          try {
-            const next = await data.inbox.assign(c.refId, picker.value, { note: why.value });
-            toast(next.assignedTo ? `Handed to ${next.assignedTo.name}.` : 'Nobody has it now.');
-            void drawThread(c.refId);
-            void drawList();
-          } catch (error) {
-            toast(error.message, 'bad');
-          }
-        }, 'quiet');
-      }
-
-      function replyBox(c) {
-        if (!c.canReply) {
-          return note('warn', `You cannot reply here — ${label(c.replyBlockedReason) || 'the platform will not accept it'}.`);
-        }
-        const box = el('textarea', { rows: 1, placeholder: 'Message\u2026' });
-        const send = el('button.chatsend', { type: 'button', text: 'Send', disabled: true });
-
-        /* Grows with what is in it, to a cap. A fixed three-row box is a
-         * third of the thread gone before anybody types. */
-        const fit = () => {
-          box.style.height = 'auto';
-          box.style.height = Math.min(box.scrollHeight, 120) + 'px';
-          send.disabled = !box.value.trim();
-        };
-        box.oninput = fit;
-
-        const go = async () => {
-          const body = box.value.trim();
-          if (!body) return;
-          send.disabled = true;
-          try {
-            await data.inbox.reply(c.refId, { body });
-            box.value = '';
-            fit();
-            void drawThread(c.refId);
-            void drawList();
-          } catch (err) {
-            toast(err.message, 'bad');
-            send.disabled = false;
-          }
-        };
-        send.onclick = go;
-        box.onkeydown = (event) => {
-          if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void go(); }
-        };
-
-        /* Nothing under the composer any more. See `.chathead-acts`. */
-        return el('div.chatbox', [box, send]);
-      }
-
       /*
-       * THE VERB NEXT TO THE STATE IT CHANGES.
-       *
-       * The header of this pane prints "unassigned" in a warning tone on
-       * every thread nobody holds, and the only way to do anything about it
-       * used to be to close the thread, find its row in the list, tick it,
-       * and use the bulk bar. A state with no verb beside it is a complaint,
-       * not a control.
-       *
-       * "HIDE COMMENT" IS GONE from this strip and is not coming back. It
-       * toasted that it was not wired, which is our build status printed on
-       * a customer's screen — and it was wrong in kind as well: this list
-       * has been the page's real DM inbox since comment threads moved out to
-       * the post they sit under, and a direct message is not a comment
-       * anybody can hide. Hiding and deleting live on Our posts, where the
-       * comments are.
+       * The three verbs moved to `shared/gallery.js` whole, because the
+       * person page now needs every one of them. See the block at the foot
+       * of that file for why the Inbox's old objection to a second composer
+       * is the reason they are shared rather than copied.
        */
-      function resolveAction(c) {
-        return button(c.status === 'open' ? 'Mark resolved' : 'Reopen', async () => {
-          await data.inbox.setStatus(c.refId, c.status === 'open' ? 'resolved' : 'open');
-          void drawThread(c.refId);
-          void drawList();
-        }, c.status === 'open' ? 'quiet' : '');
+      function refresh(c) {
+        void drawThread(c.refId);
+        void drawList();
       }
     }
   });

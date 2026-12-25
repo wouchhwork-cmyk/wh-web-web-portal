@@ -131,6 +131,8 @@ if (box) {
   box.value='Checking the byline.';
   box.dispatchEvent(new (W().Event)('input',{bubbles:true}));
   btn(D().querySelector('.chatbox'),/^Send$/).click();
+  await wait('dialog.modal .sendpreview');
+  btn(D().querySelector('dialog.modal'),/^Send$/).click();
   await sleep(1300);
   const metas=[...D().querySelectorAll('.chat-line.out .chat-meta')].map(n=>n.textContent);
   const last=metas[metas.length-1]||'';
