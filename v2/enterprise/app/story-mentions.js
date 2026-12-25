@@ -36,7 +36,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, chatThread, readingBlock,
   filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, menuButton,
-  standingPanel, showHistory,
+  standingPanel, showHistory, placeHere,
   correctReadingDialog,
 } from '/shared/gallery.js';
 
@@ -177,6 +177,11 @@ page(
           ]);
           return { ...detail, reply };
         },
+        /* Every panel carries the bar, so the close sits in the same place
+         * on all of them. A story has no level above it; the bar says what
+         * you are looking at instead. */
+        bar: ({ story }) => placeHere(`${story.handle}\u2019s story`,
+          story.expired ? 'gone from Instagram' : 'live on Instagram'),
         render: ({ story, conversation, messages, reply }, close, reload) => [
           /* `.tall` because a story is portrait. The shared shell is built
            * for a feed post and crops to 4:3, which is the wrong shape for
@@ -226,7 +231,7 @@ page(
              * of these. The menu is the complete list, and a complete list
              * with a hole in it is worse than one with a repeat.
              */
-            detailHead(story.replied ? 'The conversation' : 'The conversation · not answered', close,
+            detailHead(story.replied ? 'The conversation' : 'The conversation · not answered',
               menuButton(handleActions(story, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
                 /* Both, and in this order: the panel is redrawn in place so

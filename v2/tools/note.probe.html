@@ -94,9 +94,16 @@ const head=D().querySelector('.postback .postright-head');
 const menu=head?.querySelector('.menu');
 say(!!menu,'the open panel carries the card\u2019s overflow menu');
 const toggle=menu.querySelector('.menu-open');
-const xbtn=head.querySelector('.x');
-say(R(toggle).right<=R(xbtn).left+1,'left of the close, not in place of it',
-  Math.round(R(toggle).right)+' <= '+Math.round(R(xbtn).left));
+// The close used to sit beside this, inside the column header. It belongs to
+// the panel, not to one column of it, so it moved up into `.postbar` — and
+// the menu now takes the whole right-hand end of the header it is in.
+const xbtn=D().querySelector('.postback .postbar .x');
+say(!!xbtn,'the close is in the panel bar, above both columns');
+say(D().querySelectorAll('.postback .x').length===1,'and there is exactly one of it');
+say(R(toggle).bottom>R(xbtn).bottom,'with the card menu below it, in the column header',
+  Math.round(R(xbtn).bottom)+' -> '+Math.round(R(toggle).bottom));
+say(R(toggle).right>=R(head).right-20,'at that header\u2019s right-hand end',
+  Math.round(R(toggle).right)+' of '+Math.round(R(head).right));
 toggle.click(); await sleep(160);
 say(menu.classList.contains('open'),'it opens');
 const list=menu.querySelector('.menu-list');

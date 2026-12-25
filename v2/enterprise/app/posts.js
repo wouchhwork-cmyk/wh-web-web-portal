@@ -33,7 +33,7 @@ import {
 import {
   mediaTile, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
   filterBar, handledChips, reopenNote, noteStrip, handleActions, kindStrip, workStrip,
-  composer, menuButton, upBar, placeHere,
+  composer, menuButton, placeHere,
 } from '/shared/gallery.js';
 
 /**
@@ -179,6 +179,9 @@ page(
       const view = { filters: [], sort: 'newest', moreFilters: false };
       openDetail({
         load: () => data.interactions.post(refId, { filters: view.filters, sort: view.sort }),
+        /* Names the place. There is no level above our own post. */
+        bar: ({ post }) => placeHere('A post of yours',
+          post.publishedAt ? stamp(post.publishedAt) : null),
         render: ({ post, comments, stats, hiddenByFilter }, close, reload) => [
           /* `.own` because NOTHING SITS UNDER THE PICTURE HERE. The 26vh
            * cap on `.postleft .gtile-media` exists for the mention panel,
@@ -187,13 +190,6 @@ page(
            * are in the column to the right, so the cap was buying nothing
            * and costing 400px of empty column under a stamp-sized post. */
           el('div.postleft.own', [
-            /* The same band the mention panel carries, for the same reason:
-             * without it this column started flush with the picture while
-             * the header beside it was 53px tall, so the panel's top edge
-             * had a step in it. The left names the post; the right names
-             * what came back. */
-            upBar(placeHere('A post of yours',
-              post.publishedAt ? stamp(post.publishedAt) : null)),
             mediaTile(post),
             el('div.postmeta', [
               el('p', post.caption),
@@ -230,7 +226,7 @@ page(
              * reads as a consequence of the filter rather than as the truth
              * about the post.
              */
-            detailHead(`${count(stats.total)} ${stats.total === 1 ? 'comment' : 'comments'} since you connected`, close),
+            detailHead(`${count(stats.total)} ${stats.total === 1 ? 'comment' : 'comments'} since you connected`),
             el('div.postcontrols', [
               kindStrip(stats, 'What came in'),
               workStrip(stats, 'Where it stands'),

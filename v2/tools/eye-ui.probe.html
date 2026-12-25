@@ -36,16 +36,19 @@ say(!!D().querySelector('.standing .trail-row'),'and how it got there, as attrib
 say(!D().querySelector('.postleft .lastnote'),'the old loose note strip is gone from the detail');
 say(!D().querySelector('.postleft .reopened'),'and so is the loose reopen paragraph');
 
-const cr=D().querySelector('.upbar .upgo');
+const cr=D().querySelector('.postbar .upgo');
 say(!!cr,'a way up to the post is offered', cr?cr.textContent.trim().replace(/\s+/g,' '):'');
 say(!!cr && vis(cr),'and it is visible');
-// The fault it was rebuilt for: a 35px control beside a 53px header put a
-// visible step in the panel's top edge, and `margin-left:auto` opened 214px
-// between the words and the count that qualifies them.
-const bar=D().querySelector('.postleft .upbar'), hd=D().querySelector('.postright-head');
-if(bar&&hd){const a=bar.getBoundingClientRect(),b=hd.getBoundingClientRect();
-  say(Math.abs((a.y+a.height)-(b.y+b.height))<1.5,'and its bar lines up with the header beside it',
-    a.height.toFixed(0)+' vs '+b.height.toFixed(0));}
+// It is navigation for the whole panel, so its bar spans the whole panel —
+// it used to be nested in the left column, where its band stopped at the
+// column divider and the close lived in the other column's header.
+const bar=D().querySelector('.postbar'), wrap=D().querySelector('.postwrap');
+if(bar&&wrap){const a=bar.getBoundingClientRect(),w=wrap.getBoundingClientRect();
+  say(a.width > w.width-4,'and its bar spans the panel, not one column of it',
+    Math.round(a.width)+' of '+Math.round(w.width));}
+say(!!D().querySelector('.postbar .x'),'the close is in that bar');
+say(!D().querySelector('.postright-head .x'),'and no longer inside the right column');
+say(D().querySelectorAll('.postback .x').length===1,'exactly one close on the panel');
 const wt=D().querySelector('.upgo-text'), ust=D().querySelector('.upgo-state');
 if(wt&&ust){const rw=wt.getBoundingClientRect(), rs=ust.getBoundingClientRect();
   say(rs.x-(rw.x+rw.width) < 24,'with its count beside the words, not at the far end',

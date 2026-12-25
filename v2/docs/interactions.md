@@ -1328,3 +1328,28 @@ history assertions; `eye-ui` now measures the seam step and the gap the bar
 was rebuilt for. 164 files clean, 61 modules resolve, 2 stylesheets with no
 orphans, every module parses. Shape walk: 32 screens, 0 unreachable, 0 keys
 nothing carries. Litter probe: 0 findings across 31 screens and 6 panels.
+
+### 31a. And then out of the column entirely
+
+The bar fixed the height, the gap and the affordance, and left one thing
+unfixed: it was still **inside the left column**. Going up a level is
+navigation for the whole panel — it belongs to it no more and no less than
+the close does — and nesting it in one column meant its band stopped at the
+column divider. The one control that says where you are was fenced inside
+half of where you are.
+
+It spans the panel now. The close came with it, and that is the part worth
+saying: the ✕ had always been drawn in the right-hand column's header, which
+*looked* like the top right of the modal only because that column happens to
+reach the edge. They were never the same place, and the moment a bar ran
+across both columns the difference showed. One bar, the way back on the left,
+the way out on the right.
+
+`openDetail` takes a `bar` now and renders it above the columns, so every
+panel in the product gets the same strip in the same place — including the
+story panel, which never had one. A bar that appears or vanishes depending on
+how many other people happened to tag us would move the close button up and
+down the panel between one mention and the next.
+
+`detailHead` lost its close and kept its text: "Your reply", "7 comments
+since you connected" are labels on *half* the panel and stay on that half.

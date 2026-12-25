@@ -810,10 +810,24 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
    composer sat at 1086px: present in the DOM, correct in every test that
    queried it, and invisible on screen. A `min` of 0 lets the row shrink below
    its content so the columns' own `overflow` can do the scrolling. */
-.postwrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr); width: min(1000px, 100%); max-height: 86vh;
+.postwrap { display: flex; flex-direction: column;
+  width: min(1000px, 100%); max-height: 86vh;
   background: var(--surface); border-radius: var(--radius); overflow: hidden;
   border: 1px solid var(--line); }
+/* ONE BAR ACROSS THE PANEL: the way back on the left, the way out on the
+   right. Both are navigation for the whole thing, and while the way up lived
+   inside the left column its band stopped at the column divider — the one
+   control that says where you are, fenced inside one half of where you
+   are. */
+.postbar { flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
+  padding: 0 8px 0 10px; min-height: 48px;
+  border-bottom: 1px solid var(--line); }
+.postbar .x { margin-left: auto; padding: 6px 9px; font-size: 14px;
+  color: var(--ink-faint); background: none; border: 0; border-radius: 8px;
+  cursor: pointer; }
+.postbar .x:hover { color: var(--ink); background: var(--bg); }
+.postcols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr); flex: 1 1 auto; min-height: 0; }
 .postleft { padding: 0; border-right: 1px solid var(--line); overflow: auto; }
 /* CAPPED, because the comment section now lives under it. At 4/3 in a column
    this wide the image alone was 390px, which put every comment below the fold
@@ -832,11 +846,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .postright { display: flex; flex-direction: column; min-height: 0; }
 .postright-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .postright-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
-.postright-head .x { margin-left: auto; background: none; border: 0; color: var(--ink-faint); cursor: pointer; font-size: 14px; padding: 2px 6px; }
-/* The menu takes the free space instead, so the pair sits together at the
-   right-hand end rather than splitting it between two auto margins. */
+/* No close in here any more — it is in `.postbar`, where it belongs to the
+   panel rather than to this column. The menu takes the free space. */
 .postright-head .menu { margin-left: auto; }
-.postright-head .menu + .x { margin-left: 0; }
 .postright-head .menu-open { font-weight: 400; }
 .comments { list-style: none; margin: 0; padding: 4px 0; overflow: auto; }
 .comments li { padding: 10px 16px; border-bottom: 1px solid var(--line); }
@@ -2482,18 +2494,12 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   color: var(--accent); background: none; border: 0; cursor: pointer; }
 .standing-more:hover { text-decoration: underline; }
 
-/* ─── The panel's top bar, over the left column ──────────────────────────
-   `min-height` MATCHES `.postright-head` so the two make one band across the
-   panel instead of a 35px box beside a 53px one. Sticky, because the column
-   under it scrolls and the way up is worth nothing once it has scrolled off.
-   The band is chrome; the control inside it is sized to its own content, so
-   hover tints a control rather than a strip, and the 214px of dead space
-   that `margin-left: auto` used to open between the words and their count
-   is gone with it. */
-.upbar { display: flex; align-items: center; gap: 8px; min-height: 53px;
-  padding: 0 10px; background: var(--surface);
-  border-bottom: 1px solid var(--line);
-  position: sticky; top: 0; z-index: 3; }
+/* ─── The way up, and the place it sits in ──────────────────────────
+   Lives in `.postbar`, which spans the panel — so it can never scroll away,
+   and the 214px of dead space `margin-left: auto` used to open between the
+   words and the count qualifying them is gone with it. The bar is chrome;
+   the control is sized to its own content, so hover tints a control rather
+   than a strip. */
 .upgo { display: inline-flex; align-items: center; gap: 8px; min-width: 0;
   margin: 0; padding: 5px 10px 5px 5px; font: inherit; font-size: 12.5px;
   text-align: left; color: var(--ink); background: transparent;

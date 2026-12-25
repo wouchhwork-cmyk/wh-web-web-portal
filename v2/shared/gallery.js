@@ -375,7 +375,7 @@ export function when(at) {
  * failure lands in the same frame rather than as a toast over a screen that
  * never changed.
  */
-export function openDetail({ load, render }) {
+export function openDetail({ load, render, bar = null }) {
   const backdrop = el('div.postback');
   const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = (event) => { if (event.key === 'Escape') close(); };
@@ -393,9 +393,31 @@ export function openDetail({ load, render }) {
    * position, the focus, and any sense that the thing they pressed did what
    * it said.
    */
+  /*
+   * THE BAR SPANS THE PANEL, AND THE WAY UP LIVES IN IT.
+   *
+   * It was inside the left column, which is where it kept being wrong.
+   * Going up a level is navigation for the WHOLE panel — it does not
+   * belong to the column holding the picture any more than the close does
+   * — and nesting it there meant its bar stopped at the column divider,
+   * so the one control that says where you are was fenced inside one half
+   * of where you are.
+   *
+   * THE CLOSE COMES WITH IT. It used to sit at the top right of the
+   * right-hand column, which only looked like the top right of the modal
+   * because that column happens to reach the edge. Now there is one bar
+   * across the top with the way back on the left and the way out on the
+   * right, which is the shape of every panel anybody has used.
+   */
   const draw = () => Promise.resolve()
     .then(load)
-    .then((result) => mount(shell, render(result, close, draw)))
+    .then((result) => mount(shell, [
+      el('div.postbar', [
+        bar ? bar(result, close, draw) : null,
+        el('button.x', { type: 'button', text: '\u2715', 'aria-label': 'Close', onclick: close }),
+      ].filter(Boolean)),
+      el('div.postcols', render(result, close, draw)),
+    ]))
     .catch((error) => mount(shell, el('div', { style: 'padding:24px' },
       note('bad', error?.message || 'That could not be opened.'))));
 
@@ -404,32 +426,7 @@ export function openDetail({ load, render }) {
   return close;
 }
 
-/**
- * THE PANEL'S OWN TOP BAR, over the left column.
- *
- * WHY A BAR AND NOT A BUTTON IN THE STACK. The way up used to be a
- * full-width pill sitting as the first item of the left column's content,
- * above the picture, and it was wrong in three ways at once. It was 35px
- * tall against a 53px header on the right, so the panel's top edge had a
- * visible step in it at the seam. It pushed its state to the far end with
- * `margin-left: auto`, which at this width left 214px of nothing between
- * "All 3 tags on @benj_makes's post" and "1 still open" — one fact split
- * into two that look unrelated. And a 1px hairline box is exactly how this
- * stylesheet draws a STATIC caption, so the one control on the column read
- * as a label and nothing but the cursor said otherwise.
- *
- * So: the bar is chrome, the same height as the header beside it, and the
- * two now make one unbroken band across the top of the panel. It STICKS,
- * because the left column scrolls — somebody reads a comment section,
- * decides they want the post, and the way up had scrolled 600px away.
- *
- * The pressable thing inside it is sized to its own content rather than to
- * the column, so it looks like a control, and hovering tints the control
- * rather than the whole band.
- */
-export function upBar(inner) {
-  return el('div.upbar', inner);
-}
+
 
 /**
  * THE WAY UP, from one tag to the post every tag on it shares.
@@ -473,21 +470,22 @@ export function placeHere(text, hint = null) {
 }
 
 /**
- * The right-hand column's header, with the close control.
+ * The right-hand column's own header. NOT the panel's.
  *
- * `extra` IS THE SAME OVERFLOW MENU THE CARD CARRIES, and it is passed in
- * rather than built here because the actions belong to the screen's own
- * vocabulary — a story mention can be sent to the inbox, a tag in a post
- * cannot. What is shared is the PLACE: top right of the panel, left of the
- * close, so somebody who opened a card does not have to shut it again to
- * reach the thing they opened it to do.
+ * It carried the close, because for as long as the right column was the
+ * only thing reaching the panel's top edge, its top right and the panel's
+ * top right were the same pixels. They were never the same PLACE, and the
+ * moment a bar ran across both columns the difference showed. The close is
+ * in that bar now; what stays here is what this column is — "Your reply",
+ * "7 comments since you connected" — which is a label on half the panel
+ * and belongs on that half.
+ *
+ * `extra` IS THE SAME OVERFLOW MENU THE CARD CARRIES, passed in rather than
+ * built here because the actions belong to the screen's own vocabulary: a
+ * story mention can be sent to the inbox, a tag in a post cannot.
  */
-export function detailHead(text, close, extra = null) {
-  return el('div.postright-head', [
-    text,
-    extra,
-    el('button.x', { type: 'button', text: '\u2715', 'aria-label': 'Close', onclick: close }),
-  ].filter(Boolean));
+export function detailHead(text, extra = null) {
+  return el('div.postright-head', [text, extra].filter(Boolean));
 }
 
 

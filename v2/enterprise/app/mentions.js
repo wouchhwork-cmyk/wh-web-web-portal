@@ -44,7 +44,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
   filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, igComments, menuButton,
-  upBar, wayUp, placeHere,
+  wayUp, placeHere,
   standingPanel, showHistory,
   correctReadingDialog,
 } from '/shared/gallery.js';
@@ -232,16 +232,13 @@ page(
     function openPost(mediaRefId) {
       openDetail({
         load: () => data.interactions.mentionPost(mediaRefId),
+        /* The post IS the top level here — there is nothing above it — so
+         * the bar names the place rather than offering a way out of it. */
+        bar: ({ owner, ours }) => placeHere(ours
+          ? 'A post of yours'
+          : `${owner.handle || 'Somebody'}\u2019s post`),
         render: ({ owner, ours, caption, subject, mentions, room, counts }, close) => [
           el('div.postleft', [
-            /* The same band as the mention panel's, so the two levels of
-             * this screen have one top edge between them. No count: the
-             * header on the right already says "3 tags here", and the pair
-             * sat 400px apart saying one number in two wordings. The left
-             * names the room, the right names our work in it. */
-            upBar(placeHere(ours
-              ? 'A post of yours'
-              : `${owner.handle || 'Somebody'}\u2019s post`)),
             mediaTile(caption || subject),
             el('div.postmeta', [
               /* The OWNER heads this screen, not whoever tagged us — their
@@ -278,7 +275,7 @@ page(
           ]),
 
           el('div.postright', [
-            detailHead(`${count(counts.tags)} ${counts.tags === 1 ? 'tag' : 'tags'} here`, close),
+            detailHead(`${count(counts.tags)} ${counts.tags === 1 ? 'tag' : 'tags'} here`),
             el('div.postright-body', [
               counts.open
                 ? note('warn', `${counts.open} of ${counts.tags} still open`
@@ -323,6 +320,29 @@ page(
           ]);
           return { ...detail, reply };
         },
+        /*
+         * THE WAY BACK UP, across the whole panel rather than inside one
+         * column of it.
+         *
+         * Somebody opens one complaint, reads a comment section with three
+         * more of the same underneath it, and the next question is never
+         * about the comment they opened — it is "how many of these are
+         * there, and who has them". From inside one mention that was
+         * unanswerable: you could step sideways to a sibling but never up
+         * to the post they are all on.
+         *
+         * IT IS NOT OMITTED WHERE THERE IS NOTHING ABOVE. A bar that comes
+         * and goes depending on how many other people happened to tag us
+         * would move the close button up and down the panel between one
+         * mention and the next.
+         */
+        bar: ({ mention, onPost }, close) => (onPost
+          ? wayUp(onPost, () => { close(); openPost(onPost.mediaRefId); })
+          : placeHere(
+              mention.ours ? 'On a post of yours'
+                : mention.mediaOwnerHandle ? `On ${mention.mediaOwnerHandle}\u2019s post`
+                : 'In a post',
+              mention.kind === 'post' ? 'tagged in the caption' : 'tagged in a comment')),
         render: ({ mention, reply, room, onPost }, close, reload) => [
           el('div.postleft', [
             /*
@@ -337,13 +357,6 @@ page(
              * to the post they are all on. The post view answers it, and this
              * is how you reach it without closing anything.
              */
-            upBar(onPost
-              ? wayUp(onPost, () => { close(); openPost(onPost.mediaRefId); })
-              : placeHere(
-                  mention.ours ? 'On a post of yours'
-                    : mention.mediaOwnerHandle ? `On ${mention.mediaOwnerHandle}\u2019s post`
-                    : 'In a post',
-                  mention.kind === 'post' ? 'tagged in the caption' : 'tagged in a comment')),
             mediaTile(mention),
             el('div.postmeta', [
               authorHead(mention),
@@ -400,7 +413,7 @@ page(
              * to do with it, and until now that meant closing it first. The
              * links differ because a tag in a post has no thread to open —
              * what there is instead is everything else from that handle. */
-            detailHead('Your reply', close,
+            detailHead('Your reply',
               menuButton(handleActions(mention, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
                 after: async () => { await reload(); await draw(); },
