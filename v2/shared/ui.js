@@ -7,6 +7,8 @@
  * worth having in a prototype, because the data it will eventually render is
  * written by members of the public.
  */
+import { chipMeaning } from './chip-meanings.js';
+
 
 /**
  * el('tr.clickable', { onclick }, [ el('td', 'text') ])
@@ -155,11 +157,31 @@ const TONES = {
   bad: ['failed', 'error', 'disabled', 'revoked', 'suspended', 'disconnected', 'expired'],
 };
 
+/**
+ * A CHIP SAYS WHAT IT MEANS WHEN YOU ASK IT.
+ *
+ * This product encodes a lot in single words \u2014 Champion, Escalating,
+ * Reopened, As the brand \u2014 each obvious to whoever wrote it and a guess to
+ * whoever reads it on their second day. The guess is the problem: "Critic"
+ * looks like an insult and describes a pattern, "Escalating" looks like a
+ * verb somebody pressed and is a reading of how a conversation is going.
+ *
+ * Applied here rather than at the call sites, so a chip is explained
+ * wherever it is drawn and nobody has to remember \u2014 and so the same word is
+ * never explained two ways on two screens. See `chip-meanings.js`.
+ *
+ * THE WORD STILL HAS TO STAND ON ITS OWN. A title is not readable on a
+ * touch screen, not in a screenshot and not reliably read aloud. It is the
+ * second layer under a word that already works, never the first layer under
+ * one that does not.
+ */
 export function badge(value, tone) {
   const key = String(value ?? '').toLowerCase();
   const resolved =
     tone || Object.keys(TONES).find((name) => TONES[name].includes(key)) || '';
-  return el(`span.badge${resolved ? '.' + resolved : ''}`, label(value));
+  const says = chipMeaning(value);
+  return el(`span.badge${resolved ? '.' + resolved : ''}`,
+    says ? { title: says } : {}, label(value));
 }
 
 /**
@@ -255,6 +277,48 @@ export function button(text, onclick, variant) {
 export function form(children, onSubmit) {
   const node = el('form', { onsubmit: (e) => { e.preventDefault(); onSubmit(read(node), node); } }, children);
   return node;
+}
+
+/**
+ * ──────────────────────────────────────────────────────────────────────────
+ * WHERE THE CARET WAS, REMEMBERED RATHER THAN READ BACK.
+ *
+ * Every control that puts something INTO a box somebody is typing in needs
+ * this, and asking the box at click time looks equivalent and is not: a
+ * textarea that has never been focused reports a caret at 0, so the first
+ * thing anybody does \u2014 click a variable, or an emoji, without clicking into
+ * the words first \u2014 lands it in front of their first word instead of after
+ * their last. Tracked here, and left null until a caret has genuinely been
+ * put somewhere, because null is the only state that can honestly mean
+ * \u201cthe end\u201d.
+ *
+ * One copy, because three screens each doing it slightly differently is how
+ * one of them eventually drops somebody's draft.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+export function caretTracker(box) {
+  let caret = null;
+  const remember = () => { caret = [box.selectionStart, box.selectionEnd]; };
+  for (const event of ['focus', 'click', 'keyup', 'select']) {
+    box.addEventListener(event, remember);
+  }
+  return {
+    /** Replaces the selection, or inserts at the caret. Returns where it ends. */
+    insert(text) {
+      const length = box.value.length;
+      const [at, to] = caret ?? [length, length];
+      const from = Math.min(at, length);
+      const until = Math.min(Math.max(to, from), length);
+      box.value = box.value.slice(0, from) + text + box.value.slice(until);
+      const after = from + text.length;
+      caret = [after, after];
+      box.focus();
+      box.setSelectionRange(after, after);
+      return after;
+    },
+    /** For a caller that replaced the whole value behind our back. */
+    reset() { caret = null; },
+  };
 }
 
 export function read(formNode) {

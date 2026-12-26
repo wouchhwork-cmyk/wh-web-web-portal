@@ -47,7 +47,7 @@ import { data } from '/shared/data/index.js';
 import { MOOD_TONE } from '/shared/gallery.js';
 import {
   el, mount, card, count, loading, badge, hours, pct, table, button,
-  select, toast, confirmDialog,
+  select, time, toast, confirmDialog,
 } from '/shared/ui.js';
 
 /* Mirrors WORKLOAD_PERIODS in the fixtures. Named here too because the
@@ -355,10 +355,27 @@ page(
       const others = w.people.filter(
         (p) => p.employeeRefId !== person.employeeRefId && p.status === 'active');
 
+      const tags = person.interactions?.items ?? [];
+
       return card(`${person.name}’s open work`, null, el('div', [
+        /*
+         * BOTH KINDS, IN TWO LISTS.
+         *
+         * This panel is headed "open work" and listed direct chats alone, so
+         * a person carrying four open tags had them counted in the row above
+         * and missing from the list of what they are carrying — a count with
+         * nothing behind it, which is the fault this product spends its time
+         * avoiding everywhere else.
+         *
+         * Two lists rather than one, because the units are not comparable
+         * and only one of them can be moved in bulk. Merging them would
+         * invent a queue nobody works that way, and put a Move checkbox
+         * against rows the verb does not reach.
+         */
         person.open
           ? movePanel(person, others, w.lanes)
-          : el('p.hint', { style: 'margin:0' }, 'Nothing open against their name.'),
+          : el('p.hint', { style: 'margin:0' }, 'No direct chat is open against their name.'),
+        tags.length ? tagList(person, tags) : null,
         canSeeRoles
           ? el('p.hint', { style: 'margin:16px 0 0' }, [
               'Changing what they may do is on ',
@@ -367,6 +384,37 @@ page(
             ])
           : null,
       ].filter(Boolean)));
+    }
+
+    /**
+     * THE TAGS AND STORIES AGAINST THEIR NAME, each one a way in.
+     *
+     * READ-ONLY, AND THAT IS NOT AN OVERSIGHT. A tag moves from the tag:
+     * open it and hand it on, with the reading and the comment section in
+     * front of you. A bulk mover here would be the one place in the product
+     * where somebody reassigns a complaint without having read it.
+     */
+    function tagList(person, items) {
+      const stories = items.filter((i) => i.story).length;
+      const mentions = items.length - stories;
+      return el('div', { style: 'margin-top:18px;padding-top:16px;border-top:1px solid var(--line)' }, [
+        el('p.varbar-ask', { style: 'margin:0 0 4px' }, 'Tags and stories against their name'),
+        el('p.hint', { style: 'margin:0 0 10px' },
+          `${mentions} tag${mentions === 1 ? '' : 's'} and ${stories} `
+          + `stor${stories === 1 ? 'y' : 'ies'} still open. These move one at a time, `
+          + 'from the tag itself — the reading and the comments are the half of the '
+          + 'decision that is not on this screen.'),
+        el('ul.wltags', items.map((item) => el('li', [
+          el('a', { href: item.link }, item.handle || 'Someone Instagram will not name'),
+          el('span.badge-wrap', [
+            badge(item.story ? 'story' : 'tag', null),
+            item.mood && MOOD_TONE[item.mood] ? badge(item.mood, MOOD_TONE[item.mood]) : null,
+            item.reopened ? badge('reopened', 'warn') : null,
+          ].filter(Boolean)),
+          item.subject ? el('span.hint', `“${item.subject}”`) : null,
+          el('span.hint', time(item.at)),
+        ].filter(Boolean)))),
+      ]);
     }
 
     /**

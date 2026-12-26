@@ -407,6 +407,21 @@ function page(items, cursor, limit = PAGE) {
     items: clone(slice),
     pagination: {
       limit,
+      /*
+       * WHERE YOU ARE, not only whether there is more.
+       *
+       * A pager that can say "show older" and not "21\u201340 of 143" leaves
+       * somebody walking a list with no idea how deep they are or how far is
+       * left, and on an append-only log that is the difference between
+       * reading it and scrolling it.
+       *
+       * `matched` is how many rows passed the FILTERS \u2014 which is not the
+       * size of the page and not the size of the table. Screens had only the
+       * page length to print and it read as the match count, which is true
+       * right up until the first list long enough to need paging.
+       */
+      start,
+      matched: items.length,
       nextCursor: next < items.length ? String(next) : null,
       hasMore: next < items.length,
     },
@@ -1293,8 +1308,15 @@ function replyTargets(row) {
     return [{
       key: 'comment_reply', where: 'nested',
       label: 'Reply to the comment',
-      audience: 'Published under their comment on our own post.',
-      line: 'Published under their comment on our own post.',
+      /*
+       * WHO READS IT, then WHERE IT LANDS. These two fields held the same
+       * sentence, and the composer prints both \u2014 so the one target that
+       * cannot be chosen said the same thing to somebody twice, in bold and
+       * then in grey, which reads as a rendering fault rather than emphasis.
+       * They are different facts and the first one is the stake.
+       */
+      audience: 'Them, and anybody who opens that comment',
+      line: 'Published under their comment, on your own post.',
     }];
   }
   if (ref.startsWith('mnt-')) {
@@ -1307,7 +1329,7 @@ function replyTargets(row) {
       return [{
         key: 'mention_comment_reply', where: 'nested',
         label: 'Reply to the comment',
-        audience: `Published under their comment, ${where}.`,
+        audience: 'Them, and anybody who opens that comment',
         line: `Published under their comment, ${where}.`,
       }];
     }
@@ -1477,8 +1499,30 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
       total: post?.commentCount ?? comments.length,
     };
   }
-  const held = F.MENTION_POST_COMMENTS[mention.refId];
-  if (!held) return null;
+  /*
+   * ──────────────────────────────────────────────────────────────────────
+   * THE SECTION EXISTS EVEN WHEN INSTAGRAM GIVES US NOTHING AROUND IT.
+   *
+   * This used to be `if (!held) return null`, and `held` is the bundle of
+   * OTHER PEOPLE'S comments the comment edge happened to hand over for this
+   * post. Five of the six tags on somebody else's post have no such bundle
+   * \u2014 so five of six opened with no comment section at all, and the reply
+   * somebody had just published appeared only as a grey line of prose on
+   * the right, in a product whose whole claim is that a public reply is a
+   * comment and is drawn as one.
+   *
+   * What we hold is never nothing. The comment that tagged us is a comment:
+   * we have its words, its author, its time, what we made of it. The reply
+   * we sent is a comment: we published it. Two rows is a comment section,
+   * and it is the only one that was ever being asked for here \u2014 what was
+   * said to us, and what we said back, in the shape the app would show it.
+   *
+   * `held` now only decides how much CONTEXT surrounds those rows, which is
+   * what it always was. Where there is none, the section says so rather
+   * than implying the post had two comments on it.
+   * ──────────────────────────────────────────────────────────────────────
+   */
+  const held = F.MENTION_POST_COMMENTS[mention.refId] ?? null;
 
   /*
    * ONE COMMENT SECTION, NOT A ROOM AND A SIBLING LIST BESIDE IT.
@@ -1491,7 +1535,7 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
    * carries what the anonymous ones cannot — a name, a state, an owner and a
    * reply.
    */
-  const anonymous = held.comments
+  const anonymous = (held?.comments ?? [])
     /* Text is optional on this edge and no field combination recovers it.
      * Dropped rather than drawn as an empty bubble, and counted. */
     .filter((c) => typeof c.text === 'string' && c.text.trim())
@@ -1636,6 +1680,11 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
   const comments = [...anonymous, ...ours, ...said]
     .sort((a, b) => new Date(a.at) - new Date(b.at));
 
+  /* Genuinely nothing: a caption tag on somebody else's post that we have
+   * not answered. There is no section to draw and no sentence worth saying
+   * about its absence. */
+  if (!comments.length) return null;
+
   return {
     ours: false,
     comments,
@@ -1643,13 +1692,24 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
      * caveat. `kept` counts what the platform handed over for this mention;
      * `total` is what it says the post has. */
     shown: comments.length,
-    withoutText: held.comments.length - anonymous.length,
-    kept: held.comments.length + ours.length,
-    total: held.total,
+    withoutText: held ? held.comments.length - anonymous.length : 0,
+    kept: (held?.comments.length ?? 0) + ours.length,
+    /*
+     * NULL IS NOT ZERO. With no bundle we do not know how many comments the
+     * post has, and `0` would be a claim. The section prints what it is
+     * showing and says nothing about a total it was never told.
+     */
+    total: held?.total ?? null,
     tagged: ours.length,
     /* True when Instagram holds more than we were given — not when we merely
      * dropped a textless one, which is a different loss and already counted. */
-    truncated: held.total > held.comments.length + ours.length,
+    truncated: held ? held.total > held.comments.length + ours.length : false,
+    /*
+     * AND WHY THE SECTION IS SHORT. Two rows under a post with four hundred
+     * comments reads as a quiet post unless something says otherwise, and
+     * what it would be saying is false.
+     */
+    onlyWhatTaggedUs: !held,
   };
 }
 
@@ -1767,7 +1827,15 @@ for (const row of [...state.mentions, ...Object.values(state.postComments).flat(
  * way" with the number silently dropped. That is worse than a brace: it
  * reads as correct and is not.
  */
-function validatedReply({ title, body, answers = null }) {
+function validatedScope(scope) {
+  if (scope === undefined || scope === null) return null;
+  if (!REPLY_SCOPES.includes(scope)) {
+    throw new FixtureError('VALIDATION_FAILED', 'Say whether this is yours alone or the team\u2019s.', 422);
+  }
+  return scope;
+}
+
+function validatedReply({ title, body, answers = null }, { refId = null } = {}) {
   const cleanTitle = String(title ?? '').trim();
   const cleanBody = String(body ?? '').trim();
   if (!cleanTitle) {
@@ -1792,12 +1860,92 @@ function validatedReply({ title, body, answers = null }) {
       422,
     );
   }
-  return { title: cleanTitle, body: cleanBody, answers };
+  /*
+   * WHICH QUESTION THIS ANSWERS, CHECKED \u2014 because nothing downstream does.
+   *
+   * `answers` is matched by string against the question keys on the
+   * Dashboard, and an unrecognised one does not fail: it simply never
+   * matches, so the question goes on showing "write one answer" beside a
+   * library that already holds the answer. A field whose only failure mode
+   * is silence has to be refused at the door.
+   */
+  const question = answers === null || answers === '' ? null : String(answers);
+  if (question && !F.UNANSWERED.some((q) => q.key === question)) {
+    throw new FixtureError('VALIDATION_FAILED', 'That is not a question we have counted.', 422);
+  }
+  /*
+   * AND ONLY ONE REPLY CAN BE THE ANSWER. The Dashboard resolves a question
+   * to a reply with `find`, so a second one claiming the same question is
+   * not a second answer \u2014 it is an answer nobody will ever be shown, chosen
+   * by array order. Refused here, naming the one that already holds it, so
+   * the fix is obvious rather than mysterious.
+   */
+  if (question) {
+    const taken = state.savedReplies.find((r) => r.answers === question && r.refId !== refId);
+    if (taken) {
+      throw new FixtureError(
+        'VALIDATION_FAILED',
+        `\u201c${taken.title}\u201d already answers that question. Change that one, or pick another question.`,
+        422,
+      );
+    }
+  }
+  return { title: cleanTitle, body: cleanBody, answers: question };
 }
 
 /** The variables a row uses, derived rather than stored — the body is the
  * only copy, and a stored list would drift the first time one is edited. */
 const withVariables = (row) => ({ ...row, variables: F.replyVariablesIn(row.body) });
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * WHOSE SAVED REPLY IT IS.
+ *
+ * Who is signed in, as an employee reference. A saved reply's owner is this
+ * and never the name printed on it: two people called Sam, or one person who
+ * changes theirs, and ownership would silently move.
+ * ────────────────────────────────────────────────────────────────────────── */
+const meRefId = () => F.ME.enterprise.employeeRefId ?? null;
+
+/** Written by whoever is asking. Decided here, never by the screen. */
+const isMine = (row) => Boolean(meRefId()) && row.authorRefId === meRefId();
+
+/**
+ * WHAT THIS PERSON MAY SEE: everything shared with the team, plus their own.
+ *
+ * Applied in every method that hands a reply out — the library AND the
+ * composer — because a filter on one of them is not a rule, it is a
+ * decoration on the screen that happens to have it.
+ */
+const visibleReplies = () => state.savedReplies.filter((r) => r.scope !== 'private' || isMine(r));
+
+/**
+ * ONLY THE AUTHOR MAY CHANGE OR DELETE ONE, WHATEVER THEY HOLD.
+ *
+ * This is not a permission check and must not be written as one.
+ * `replies.manage` answers "may this person keep saved replies at all"; it
+ * does not make anybody the editor of everybody else's words. An Owner with
+ * every permission in the product still cannot rewrite what Jo wrote under
+ * Jo's name — because the thing this product sells is that a form of words
+ * has one person's name against it, and a library an owner can silently
+ * rewrite is that claim withdrawn.
+ *
+ * The consequence is real and deliberate: a shared reply written by somebody
+ * who has since left cannot be edited by anyone. See the note in the API
+ * repo's future-implementations — handing an orphan on is a decision about
+ * authorship, not a bug to patch here.
+ */
+function mustOwn(row) {
+  if (!isMine(row)) {
+    throw new FixtureError(
+      'NOT_YOURS',
+      `\u201c${row.title}\u201d was written by ${row.author}. Only they can change or delete it.`,
+      403,
+    );
+  }
+  return row;
+}
+
+const REPLY_SCOPES = ['team', 'private'];
 
 /**
  * EVERYTHING WE KNOW ABOUT WHOEVER IS BEING ANSWERED.
@@ -1835,7 +1983,6 @@ function replyContext({ conversationRefId = null, interactionRefId = null } = {}
     name: displayName,
     handle,
     me: String(F.ME.enterprise.person.name).trim().split(/\s+/)[0],
-    business: F.ME.enterprise.enterprise?.name ?? null,
   };
 }
 
@@ -3459,14 +3606,28 @@ export const source = {
     async list() {
       await wait();
       return clone({
-        items: [...state.savedReplies]
+        /* Shared with the team, plus this person's own. Filtered here and
+         * not on the screen, because a page can only hide what it was given
+         * and a private reply handed to the wrong browser is already out. */
+        items: visibleReplies()
           .sort((a, b) => b.usedCount - a.usedCount)
-          .map(withVariables),
+          .map((row) => ({ ...withVariables(row), mine: isMine(row) })),
         /* The vocabulary travels with the list, for the same reason the
          * filter vocabulary does: it is a contract, and the same list
          * validates what comes back the other way. A screen holding its own
          * copy would eventually offer a variable the server refuses. */
         vocabulary: F.REPLY_VARIABLES,
+        /*
+         * AND THE QUESTIONS ONE CAN BE POINTED AT, with whoever already
+         * answers each. The chip on a row \u2014 answers \u201cshipping\u201d \u2014 was
+         * seeded in the fixtures and could not be set, changed or cleared by
+         * anybody using the screen, which made it decoration that only ever
+         * degraded. The editor offers the list; this is the list.
+         */
+        questions: F.UNANSWERED.map((q) => ({
+          key: q.key, label: q.label, count: q.count,
+          takenBy: state.savedReplies.find((r) => r.answers === q.key)?.refId ?? null,
+        })),
       });
     },
 
@@ -3482,12 +3643,15 @@ export const source = {
       await wait();
       const context = replyContext({ conversationRefId, interactionRefId });
       return clone({
-        items: [...state.savedReplies]
+        /* The same rule as the library. A composer offering somebody else's
+         * private wording is the rule not existing. */
+        items: visibleReplies()
           .sort((a, b) => b.usedCount - a.usedCount)
           .map((row) => {
             const filled = F.fillReply(row.body, context);
             return {
               ...withVariables(row),
+              mine: isMine(row),
               /* What this agent will actually send to this person. */
               filled: filled.text,
               /* And which parts of it were guessed, so the screen can say so
@@ -3501,17 +3665,30 @@ export const source = {
       });
     },
 
-    async create({ title, body, answers = null }) {
+    /*
+     * `scope` DEFAULTS TO THE TEAM, and that is the safe default rather than
+     * the loose one. A library is the point of the feature; one that starts
+     * private by default stays empty, because nobody promotes anything
+     * twice. Private is a deliberate act and the editor asks for it in
+     * words, so nothing lands shared by surprise.
+     */
+    async create({ title, body, answers = null, scope = 'team' }) {
       await wait();
       const row = {
         refId: `rep-${Math.random().toString(36).slice(2, 7)}`,
         ...validatedReply({ title, body, answers }),
+        scope: validatedScope(scope) ?? 'team',
         tags: [], usedCount: 0, lastUsed: null,
         author: F.ME.enterprise.person.name,
+        /* The owner, as a reference. The name beside it is for printing. */
+        authorRefId: meRefId(),
       };
       state.savedReplies.unshift(row);
-      recordAudit('Added a saved reply', row.title, { link: `/app/replies.html?r=${row.refId}` });
-      return clone(withVariables(row));
+      recordAudit('Added a saved reply', row.title, {
+        detail: row.scope === 'private' ? 'Kept to themselves' : 'Shared with the team',
+        link: `/app/replies.html?r=${row.refId}`,
+      });
+      return clone({ ...withVariables(row), mine: true });
     },
 
     /**
@@ -3521,13 +3698,26 @@ export const source = {
      * change what the whole team says under the business's name without
      * leaving a trace. Editable, and recorded.
      */
-    async update(refId, { title, body, answers = null } = {}) {
+    /*
+     * `answers` LEFT OUT IS NOT `answers` CLEARED, and conflating them cost
+     * this field its only job. The editor sent title and body, the parameter
+     * defaulted to null, and every edit to \u201cDelivery is running late\u201d
+     * quietly unhooked it from the shipping question \u2014 so the Dashboard went
+     * back to asking somebody to write an answer that was sitting in the
+     * library, and nothing anywhere said why. Omitted keeps it; null clears
+     * it; a key sets it.
+     */
+    async update(refId, { title, body, answers, scope } = {}) {
       await wait();
       const row = state.savedReplies.find((r) => r.refId === refId);
       if (!row) throw notFound('SAVED_REPLY');
-      Object.assign(row, validatedReply({ title, body, answers }));
+      mustOwn(row);
+      const keep = answers === undefined ? row.answers ?? null : answers;
+      Object.assign(row, validatedReply({ title, body, answers: keep }, { refId }), {
+        scope: validatedScope(scope) ?? row.scope ?? 'team',
+      });
       recordAudit('Changed a saved reply', row.title, { link: `/app/replies.html?r=${row.refId}` });
-      return clone(withVariables(row));
+      return clone({ ...withVariables(row), mine: true });
     },
 
     /**
@@ -3542,7 +3732,9 @@ export const source = {
      */
     async used(refId) {
       await wait();
-      const row = state.savedReplies.find((r) => r.refId === refId);
+      /* Found among what this person may see, so a reference guessed from
+       * somewhere else cannot confirm that a private reply exists. */
+      const row = visibleReplies().find((r) => r.refId === refId);
       if (!row) throw notFound('SAVED_REPLY');
       row.usedCount += 1;
       row.lastUsed = new Date().toISOString();
@@ -3553,6 +3745,7 @@ export const source = {
       await wait();
       const i = state.savedReplies.findIndex((r) => r.refId === refId);
       if (i === -1) throw notFound('SAVED_REPLY');
+      mustOwn(state.savedReplies[i]);
       const [gone] = state.savedReplies.splice(i, 1);
       /* No `?r=` on a delete: the row is gone, and a link that opens the
        * library with nothing highlighted is the honest end of that trail. */
@@ -4689,6 +4882,34 @@ export const source = {
           open: rows.filter(isOpenInteraction).length,
           reopened: rows.filter((r) => r.handled === 'reopened').length,
           closed: rows.filter(isClosedInteraction).length,
+          /*
+           * AND WHICH ONES, not only how many.
+           *
+           * The panel under this table is headed "somebody's open work" and
+           * listed direct chats alone, so a person carrying three tags and
+           * two stories had them counted in the row above and absent from
+           * the list of what they are carrying. A count with no list is the
+           * dashboard fault this product spends its time avoiding: a number
+           * you cannot act on or check.
+           *
+           * They stay a separate list and are never folded into the threads.
+           * A direct chat is a conversation that runs for days and a tagged
+           * story is usually a glance \u2014 one list of both would invent a
+           * queue nobody works that way.
+           */
+          items: rows.filter(isOpenInteraction).map((r) => ({
+            refId: r.refId,
+            story: r.refId.startsWith('stm-'),
+            handle: r.handle ?? null,
+            /* A story has no words of its own; a tag is the comment. */
+            subject: r.refId.startsWith('stm-') ? null : (r.caption ?? null),
+            mood: r.mood ?? null,
+            at: r.at,
+            reopened: r.handled === 'reopened',
+            link: r.refId.startsWith('stm-')
+              ? `/app/story-mentions.html?i=${r.refId}`
+              : `/app/mentions.html?i=${r.refId}`,
+          })),
         };
       };
 

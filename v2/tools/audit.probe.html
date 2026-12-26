@@ -55,24 +55,45 @@ say(/kind of activity/i.test(txt(selects[1])),'one for what kind');
 say(/\(\d+\)/.test(txt(selects[0])),'each option carries how many there are',
   txt(selects[0]).slice(0,60));
 
-const total=bodyRows().length;
-say(total>=10,'the log has enough in it to need narrowing', total+' rows');
+/* ════════════════════════════════════════════════════════════════════════
+   IT IS PAGED, AND THE PAGE IS NOT THE LIST.
+
+   Everything below turns on the difference between three numbers: how many
+   rows are ON SCREEN, how many MATCHED the filters, and how many are in the
+   log at all. A fifteen-row fixture let all three be the same number, so a
+   screen that confused them passed every check anybody ever wrote.
+   ════════════════════════════════════════════════════════════════════════ */
+/* "Showing 1-20 of 272 entries" / "Showing 1-20 of the 71 that match". */
+const matched=()=>Number(((all().match(/Showing [\d,\u2013-]+ of (?:the )?([\d,]+)/)||[])[1]||'0').replace(/,/g,''));
+const summary=()=>(all().match(/Showing [^.]+\./)||[''])[0];
+
+const page1=bodyRows().length;
+const everything=matched();
+say(everything>100,'the log is long enough that a page is not the list', everything+' entries');
+say(page1<everything,'so one screen holds only part of it', page1+' of '+everything);
+say(/newest first/.test(all()),'and it says which end it starts from', summary().slice(0,50));
 
 /* ── BY PERSON ───────────────────────────────────────────────────────── */
 selects[0].value='Jo Mara'; ev(selects[0],'change');
-for(let i=0;i<60;i++){await sleep(150); if(bodyRows().length && bodyRows().length<total) break;}
+for(let i=0;i<80;i++){await sleep(150); if(matched() && matched()<everything) break;}
 const jo=bodyRows();
-say(jo.length>0 && jo.length<total,'choosing a person narrows it', jo.length+' of '+total);
+/* THE MATCH COUNT, NOT THE ROW COUNT. Page one of Jo's rows is twenty and
+   page one of everybody's is twenty, so comparing what is on screen proves
+   nothing at all - which is exactly how this assertion used to pass. */
+say(matched()>0 && matched()<everything,'choosing a person narrows it',
+  matched()+' of '+everything);
 say(jo.every(r=>/Jo Mara/.test(txt(r))),'to only their rows');
-say(/\d+ of \d+ entries/.test(all()),'and the page says how much is hidden',
-  (all().match(/\d+ of \d+ entries/)||[''])[0]);
+say(/hidden by the filters/.test(all()),'and the page says how much is hidden',
+  summary().slice(0,70));
+say(/[\d,]+ more in the log/.test(all()),'naming the number it left out',
+  (all().match(/[\d,]+ more in the log/)||[''])[0]);
 
 /* THE WAY BACK EXISTS, and only when there is something to come back from. */
 const clear=[...D().querySelectorAll('button')].find(b=>/Clear all of that/.test(b.textContent));
 say(!!clear,'there is a way back to everything');
 clear.click();
-for(let i=0;i<60;i++){await sleep(150); if(bodyRows().length===total) break;}
-say(bodyRows().length===total,'and it gives everything back', bodyRows().length+'');
+for(let i=0;i<80;i++){await sleep(150); if(matched()===everything) break;}
+say(matched()===everything,'and it gives everything back', matched()+'');
 say(![...D().querySelectorAll('button')].some(b=>/Clear all of that/.test(b.textContent)),
   'then takes itself away, so an unfiltered screen does not look filtered');
 
@@ -81,9 +102,9 @@ const kindSel=[...D().querySelectorAll('.logfilters select')][1];
 const kinds=[...kindSel.options].map(o=>o.value).filter(Boolean);
 say(kinds.length>=4,'there are several kinds of activity', kinds.join(','));
 kindSel.value='moderated'; ev(kindSel,'change');
-for(let i=0;i<60;i++){await sleep(150); if(bodyRows().length && bodyRows().length<total) break;}
+for(let i=0;i<80;i++){await sleep(150); if(matched() && matched()<everything) break;}
 const mod=bodyRows();
-say(mod.length>0 && mod.length<total,'choosing a kind narrows it', mod.length+'');
+say(mod.length>0 && matched()<everything,'choosing a kind narrows it', matched()+'');
 say(mod.every(r=>/Hid a comment|Deleted a comment|Unhid a comment/.test(txt(r))),
   'to only that kind', mod.map(r=>txt(r).slice(0,28)).join(' | '));
 /* HIDING AND DELETING ARE THINGS THE PUBLIC SAW. They were marked internal,
@@ -96,7 +117,7 @@ say(mod.every(r=>r.classList.contains('asbrand')),
 await sleep(500);
 const box=D().querySelector('input[type=search]');
 box.value='oat'; ev(box,'input');
-for(let i=0;i<70;i++){await sleep(150); if(bodyRows().length && bodyRows().length<total) break;}
+for(let i=0;i<80;i++){await sleep(150); if(matched() && matched()<everything) break;}
 const found=bodyRows();
 say(found.length>0,'searching finds something', found.length+'');
 /* AND IT SEARCHED THE WORDS THAT WENT OUT, which is the point of searching.
@@ -114,7 +135,7 @@ say(!!D().querySelector('.empty'),'a search that matches nothing says so');
 say(/matches all of that/.test(all()),'and says it is the filters, not an empty log',
   txt(D().querySelector('.empty')));
 box.value=''; ev(box,'input');
-for(let i=0;i<70;i++){await sleep(150); if(bodyRows().length===total) break;}
+for(let i=0;i<80;i++){await sleep(150); if(matched()===everything) break;}
 
 /* ════════════════════════════════════════════════════════════════════════
    AND ANY LINE OPENS.
@@ -213,6 +234,60 @@ say(/\d+ tags? \u00b7 \d+ stor/.test(tagCell),'and tags come before stories, as 
   (tagCell.match(/\d+ tags? \u00b7 \d+ stor\w+/)||[''])[0]);
 
 /* ════════════════════════════════════════════════════════════════════════
+   THE PAGER.
+
+   A log that is append-only and grows forever has to be walkable, and the
+   button that was here appended the next page onto the rows it had and then
+   called draw(), which re-fetched page one and threw them away. It did
+   nothing. Nothing caught it because fifteen rows never produced a second
+   page, so the control never appeared.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/audit.html','tbody tr');
+await settle();
+
+const pager=()=>D().querySelector('.pager');
+const pageBtn=(re)=>[...(pager()?.querySelectorAll('button')||[])].find(b=>re.test(b.textContent));
+say(!!pager(),'a long log has a pager');
+say(/Page 1 of \d+/.test(txt(pager())),'that says where you are', txt(pager()));
+const pages=Number((txt(pager()).match(/of ([\d,]+)/)||[])[1].replace(/,/g,''));
+say(pages>1,'out of more than one', pages+' pages');
+say(pageBtn(/Newer/).disabled,'with no way back from the first page');
+say(!pageBtn(/Older/).disabled,'and a way on');
+
+const firstRow=txt(bodyRows()[0]);
+pageBtn(/Older/).click();
+for(let i=0;i<80;i++){await sleep(150); if(/Page 2 of/.test(txt(pager()))) break;}
+say(/Page 2 of/.test(txt(pager())),'older moves on one page', txt(pager()));
+say(/Showing 21/.test(all()),'and the count says which rows these are', summary().slice(0,40));
+say(txt(bodyRows()[0])!==firstRow,'with different rows on it');
+say(!pageBtn(/Newer/).disabled,'now there is a way back');
+
+pageBtn(/Newer/).click();
+for(let i=0;i<80;i++){await sleep(150); if(/Page 1 of/.test(txt(pager()))) break;}
+say(/Page 1 of/.test(txt(pager())),'newer comes back');
+say(txt(bodyRows()[0])===firstRow,'to the same rows it left');
+
+/* NARROWING RESETS THE PAGE, and this is the bug that bites every paged
+   list exactly once: filter to three matches while standing on page five
+   and the screen says nothing matches, which is false. */
+pageBtn(/Older/).click();
+for(let i=0;i<80;i++){await sleep(150); if(/Page 2 of/.test(txt(pager()))) break;}
+const kSel=[...D().querySelectorAll('.logfilters select')][1];
+kSel.value='moderated'; ev(kSel,'change');
+for(let i=0;i<80;i++){await sleep(150); if(matched()>0 && matched()<everything && bodyRows().length) break;}
+say(bodyRows().length>0,'narrowing from page two still shows rows', bodyRows().length+'');
+say(/Showing 1/.test(all()),'because it goes back to the first page', summary().slice(0,40));
+say(!pager() || !/Page [2-9]/.test(txt(pager())),'and the pager agrees');
+
+/* A SHORT LIST GETS NO PAGER. A control that teaches somebody the list is
+   longer than it is costs more than it gives. */
+const box2=D().querySelector('input[type=search]');
+box2.value='greenwash'; ev(box2,'input');
+for(let i=0;i<80;i++){await sleep(150); if(matched()>0 && matched()<20) break;}
+say(matched()>0 && matched()<20,'a narrow search fits on one page', matched()+'');
+say(!pager(),'so there is no pager at all');
+
+/* ════════════════════════════════════════════════════════════════════════
    "GO AND LOOK AT IT" HAS TO OPEN IT.
 
    Every link in this log used to name a SCREEN. "Jo hid @greenwash_watch_'s
@@ -225,7 +300,16 @@ say(/\d+ tags? \u00b7 \d+ stor/.test(tagCell),'and tags come before stories, as 
 await go('/app/audit.html','tbody tr');
 await settle();
 
-const openRow=async(re)=>{
+/* NARROW FIRST, THEN OPEN. A curated entry eight days old sits well past
+   page one of a log with three months of sign-ins in it, so without this
+   every test below would be testing the first twenty rows and nothing else.
+   Searching for it is also how somebody actually reaches it. */
+const openRow=async(re,term=null)=>{
+  if(term){
+    const box=D().querySelector('input[type=search]');
+    box.value=term; ev(box,'input');
+    for(let i=0;i<80;i++){await sleep(150); if(bodyRows().some(r=>re.test(txt(r)))) break;}
+  }
   const row=bodyRows().find(r=>re.test(txt(r)));
   if(!row) return null;
   row.click();
@@ -235,7 +319,7 @@ const openRow=async(re)=>{
 const closeDlg=async()=>{const b=[...D().querySelectorAll('dialog[open] button')][0]; b&&b.click(); await sleep(350);};
 
 /* ── THE MODERATION ROW POINTS AT THE COMMENT, not at the post ───────── */
-const hid=await openRow(/Hid a comment/);
+const hid=await openRow(/Hid a comment/,'Hid a comment');
 say(!!hid,'the hide entry opens');
 const hidHref=hid?.querySelector('a.btn-link')?.getAttribute('href')||'';
 say(/^\/app\/posts\.html\?p=pst-\d+&c=cmt-\d+$/.test(hidHref),
@@ -243,7 +327,7 @@ say(/^\/app\/posts\.html\?p=pst-\d+&c=cmt-\d+$/.test(hidHref),
 await closeDlg();
 
 /* ── THE REPLY ROW POINTS AT THE THREAD ──────────────────────────────── */
-const spoke=await openRow(/Replied on a thread/);
+const spoke=await openRow(/Replied on a thread/,'Replied on a thread');
 const spokeHref=spoke?.querySelector('a.btn-link')?.getAttribute('href')||'';
 say(/c=cnv-\d+/.test(spokeHref),'a reply names the thread it went out on', spokeHref);
 /* lane=all, because a closed thread is not in the lane it was closed out of
@@ -259,7 +343,7 @@ await closeDlg();
    anybody asks on reading it is WHICH three — which is the whole of what a
    handover is. A count is the half of it nobody can check.
    ════════════════════════════════════════════════════════════════════════ */
-const moved=await openRow(/Handed threads to somebody/);
+const moved=await openRow(/Handed threads to somebody/,'Handed threads');
 say(!!moved,'the handover entry opens');
 const list=moved?.querySelector('.logmoved');
 say(!!list,'and carries the threads themselves, not only how many');

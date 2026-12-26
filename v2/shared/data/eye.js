@@ -1907,6 +1907,19 @@ export const TIMEZONES = [
  * is ours to fill. A variable we cannot resolve is a promise the product
  * cannot keep, and the right place for that list is the backend's TODO, not
  * a dropdown.
+ *
+ * AND THE BUSINESS NAME IS GONE, which was resolvable and still wrong.
+ *
+ * It is the one value in a reply that never varies. Every message a template
+ * sends goes out from the same account, to somebody already reading it under
+ * that account's name and picture \u2014 so the variable spent a slot in the
+ * vocabulary to print, at the bottom of the message, the word at the top of
+ * it. Four variables somebody can hold in their head beats five where the
+ * fifth earns nothing.
+ *
+ * Worse, it read as a merge field to whoever wrote the template and as a
+ * signature to whoever got it: \u201c\u2014 Alex, Brew & Bloom\u201d is how a mail-merge
+ * signs off, not how the person you are already talking to does.
  * ──────────────────────────────────────────────────────────────────────────
  */
 export const REPLY_VARIABLES = [
@@ -1933,12 +1946,6 @@ export const REPLY_VARIABLES = [
     line: 'Whoever is sending it, not whoever wrote the template.',
     fallback: null,
     fallbackLine: 'The name on the account you are signed in with.',
-  },
-  {
-    key: 'business', label: 'The business name',
-    line: 'This account\u2019s name, as the customer knows it.',
-    fallback: null,
-    fallbackLine: 'Set in Settings. Never empty.',
   },
 ];
 
@@ -1999,6 +2006,28 @@ export function fillReply(body, context = {}) {
  * `usedCount` is shown so dead phrasings can be deleted rather than
  * accumulating until the list is useless, which is how these libraries die.
  */
+/**
+ * ──────────────────────────────────────────────────────────────────────────
+ * WHO IT BELONGS TO, AND WHO MAY USE IT.
+ *
+ * `scope` is 'team' or 'private'. A library everybody can write into is the
+ * point of the feature; a library where everybody's half-finished phrasing
+ * is immediately everybody's is how it fills with things nobody trusts. So
+ * somebody can keep one to themselves and promote it when it is good.
+ *
+ * `authorRefId` is the owner and it is an EMPLOYEE REFERENCE, not the name.
+ * `author` is still here because the row prints it, but a name cannot be an
+ * ownership key: two people called Sam, or one person who changes theirs,
+ * and the rule silently moves. Nothing decides anything from the name.
+ *
+ * ONLY THE AUTHOR MAY CHANGE OR DELETE ONE, and that is not a permission
+ * question. `replies.manage` says whether somebody may keep saved replies at
+ * all; it does not make them the editor of everybody else's words. An owner
+ * with every permission in the product still cannot rewrite what Jo wrote
+ * under Jo's name, because the activity log's whole claim is that a form of
+ * words has one person's name against it.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
 export const SAVED_REPLIES = [
   {
     refId: 'rep-0001', title: 'Delivery is running late',
@@ -2006,27 +2035,42 @@ export const SAVED_REPLIES = [
       + 'not with us. Yours is moving again and should be with you in two working days. If it is not, '
       + 'reply here and I will refund the postage. — {{me}}',
     tags: ['delivery', 'complaint'], usedCount: 38, lastUsed: ago(120), answers: 'shipping',
-    author: 'Alex Mehta',
+    author: 'Alex Mehta', authorRefId: 'emp-0001-aaaa', scope: 'team',
   },
   {
     refId: 'rep-0002', title: 'Trade and wholesale pricing',
     body: 'Thanks for asking, {{first_name}} — we do have trade pricing. The quickest route is our '
       + 'wholesale team: tell me roughly how many sites and I will put the right person onto it today.',
     tags: ['partnerships', 'price'], usedCount: 12, lastUsed: days(1), answers: 'price',
-    author: 'Alex Mehta',
+    author: 'Alex Mehta', authorRefId: 'emp-0001-aaaa', scope: 'team',
   },
   {
     refId: 'rep-0003', title: 'Opening hours, Bristol',
     body: 'Bristol is open 8–6 Monday to Saturday and 9–4 on Sundays. Kitchen stops an hour before close.',
     tags: ['hours'], usedCount: 4, lastUsed: ago(600), answers: 'hours',
-    author: 'Jo Mara',
+    /* Jo wrote this one. Alex is an Owner with every permission in the
+     * product and still gets no Edit on it. */
+    author: 'Jo Mara', authorRefId: 'emp-0003-cccc', scope: 'team',
   },
   {
     refId: 'rep-0004', title: 'Who handles partnerships',
     body: 'That would be us — send the brief and a rough budget and I will come back within two '
-      + 'working days. If it is time-sensitive, say so and I will move it up. — {{me}}, {{business}}',
+      + 'working days. If it is time-sensitive, say so and I will move it up. — {{me}}',
     tags: ['partnerships'], usedCount: 2, lastUsed: days(3), answers: 'partnership',
-    author: 'Alex Mehta',
+    author: 'Alex Mehta', authorRefId: 'emp-0001-aaaa', scope: 'private',
+  },
+  {
+    /*
+     * SAM'S OWN, AND NOBODY ELSE SEES IT. Not a demonstration of the filter
+     * \u2014 the filter is why this row is written down. A list that only ever
+     * contains rows the reader can see cannot be shown to be filtering, and
+     * a rule nobody can see working is a rule nobody believes.
+     */
+    refId: 'rep-0005', title: 'My wording for a refund',
+    body: 'That is not what we want you to be dealing with, {{first_name}} \u2014 I have put the '
+      + 'refund through and you will see it in three to five working days. Keep the box.',
+    tags: ['complaint'], usedCount: 6, lastUsed: days(2), answers: null,
+    author: 'Sam Okafor', authorRefId: 'emp-0002-bbbb', scope: 'private',
   },
 ];
 
@@ -2269,7 +2313,79 @@ export const AUDIT = [
     shows: { of: 'thread', refIds: ['cnv-0101', 'cnv-0105', 'cnv-0122'] },
     link: '/app/workload.html?p=emp-0001-aaaa', where: null,
   },
+  ...olderSignIns(),
 ];
+
+/**
+ * ──────────────────────────────────────────────────────────────────────────
+ * THE REST OF THE LOG — the part nobody reads, which is why it is here.
+ *
+ * Fifteen curated rows is not an audit log, it is an illustration of one,
+ * and every design decision this screen rests on is a decision about VOLUME.
+ * The search exists because nine hundred rows cannot be scanned. The person
+ * and kind facets exist because the question is always narrow. The public /
+ * internal split exists because nine rows where somebody spoke as the brand
+ * are buried in three hundred where nobody did. None of that can be seen to
+ * be working, or seen to be broken, against a list that fits on one screen —
+ * and a pager over fifteen rows is a control that never appears.
+ *
+ * WHAT MAKES A REAL ONE LONG IS SIGN-INS. Three people, most working days,
+ * for a few months. It is the most boring row in the table and the most
+ * common, and that is exactly the point: it is the noise the whole screen is
+ * designed to let somebody see past.
+ *
+ * NOTHING HERE IS INVENTED ABOUT A CUSTOMER. No fabricated handles, no
+ * fabricated messages, no claims about threads or comments that the rest of
+ * the fixtures would contradict. A sign-in involves nobody but the person
+ * signing in, which is why it is the one event that can be generated at
+ * volume without lying about anything.
+ *
+ * DETERMINISTIC, with no randomness anywhere: the same rows every load, so a
+ * probe can count them and a screenshot can be compared with yesterday's.
+ *
+ * D. HOULT STOPS. She left the business — see aud-0013 — and her rows end
+ * where her access did. The log's whole claim is that a name stays against
+ * what it did "whether or not they still work here", and a backfill where
+ * everybody signs in forever would quietly contradict it.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+function olderSignIns() {
+  const people = [
+    { name: 'Alex Mehta', role: 'Owner', employee: 'emp-0001-aaaa', from: 'Bristol, United Kingdom' },
+    { name: 'Sam Okafor', role: 'Agent', employee: 'emp-0002-bbbb', from: 'Bristol, United Kingdom' },
+    { name: 'Jo Mara', role: 'Agent', employee: 'emp-0003-cccc', from: 'Manchester, United Kingdom' },
+    /* Her last day was the Friday before aud-0013. Nothing after it. */
+    { name: 'D. Hoult', role: 'Agent', employee: null, from: 'Bristol, United Kingdom', leftDaysAgo: 6 },
+  ];
+  const rows = [];
+  let seq = 0;
+  for (let day = 2; day <= 92; day += 1) {
+    for (const [i, who] of people.entries()) {
+      if (who.leftDaysAgo && day < who.leftDaysAgo) continue;
+      /* Their own two days off, staggered so the log is not four identical
+       * columns with the same gaps in it. */
+      if ((day + i * 2) % 7 < 2) continue;
+      seq += 1;
+      rows.push({
+        refId: `aud-1${String(seq).padStart(3, '0')}`,
+        at: ago(day * 1440 - (8 * 60 + i * 37 + (day % 5) * 11)),
+        kind: 'access',
+        who: who.name, role: who.role,
+        what: 'Signed in', target: null,
+        asBrand: false, detail: null, body: null, note: null,
+        /*
+         * A SIGN-IN HAS NOTHING TO OPEN AND SAYS SO, except the person: who
+         * they are and what they may do is the only question anybody brings
+         * to one of these rows. Not for D. Hoult, whose employee record went
+         * when her access did \u2014 the honest end of that trail is a dead one.
+         */
+        link: who.employee ? `/app/team.html?e=${who.employee}` : null,
+        where: who.from,
+      });
+    }
+  }
+  return rows;
+}
 
 /* ══════════════════════════════════════════════════════════════════════════
  * PART SIX — THE DASHBOARD'S OWN DATA

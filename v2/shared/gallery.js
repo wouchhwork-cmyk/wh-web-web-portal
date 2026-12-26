@@ -27,7 +27,9 @@
  */
 import {
   el, mount, time, label, badge, compact, count, note, button, toast, confirmDialog, avatar,
+  caretTracker,
 } from './ui.js';
+import { EMOJI, EMOJI_FLAT } from './emoji.js';
 import { data } from './data/index.js';
 
 /* Exported because Workload shows a mood too, and a second copy of this is
@@ -1180,6 +1182,19 @@ export function commentSection(room, {
       ? el('p.igc-note', room.tagged
           ? `Instagram only tells us who wrote the ${room.tagged === 1 ? 'comment' : 'comments'} that tagged you. The rest of this section is unattributed.`
           : 'Instagram does not tell us who wrote these.')
+      : null,
+    /*
+     * WHY IT IS SHORT. On somebody else's post Instagram hands over the
+     * comment that tagged us and, usually, nothing else from under it \u2014 so
+     * a two-row section would read as a quiet post, which is a thing we do
+     * not know and probably false. Said once, above the rows.
+     */
+    room.onlyWhatTaggedUs
+      ? el('p.igc-note', room.tagged > 1
+          ? 'Instagram gives us the comments that tagged you and nothing else from under this post. '
+            + 'This is those, and what was said back \u2014 not the whole section.'
+          : 'Instagram gives us the comment that tagged you and nothing else from under this post. '
+            + 'This is that comment, and what was said back \u2014 not the whole section.')
       : null,
     el('ul.igc-list', room.comments.map((c) => commentRow(c, { meRefId, ...acts(c) }))),
     room.truncated
@@ -2356,6 +2371,11 @@ export function composer({
   const input = el('textarea.composer-input', { rows: '3', placeholder, maxlength: '2200' });
   const counter = el('span.hint');
   const field = el('div.composer-field', [mirror, input]);
+  /*
+   * THE BOX OWNS THE BORDER, so what goes inside it reads as inside it. The
+   * tool strip is mounted after `paint` exists, below.
+   */
+  const writing = el('div.composer-box', [field]);
 
   function paint() {
     const text = input.value;
@@ -2450,8 +2470,13 @@ export function composer({
       mount(targetRow, [
         el('p.targets-one', [
           el('strong', only.audience || only.label),
-          el('span.hint', only.line),
-        ]),
+          /* Never the same sentence twice. A target whose audience and
+           * placement are worded alike printed it in bold and again in grey,
+           * which reads as a bug rather than as emphasis. */
+          only.line && only.line !== (only.audience || only.label)
+            ? el('span.hint', only.line)
+            : null,
+        ].filter(Boolean)),
       ]);
       return;
     }
@@ -2567,31 +2592,36 @@ export function composer({
    * note now lives behind Send, in a dialog of its own, where the public
    * box is not on screen to be typed into by mistake.
    */
+  /*
+   * THE THINGS THAT GO INTO THE BOX, INSIDE THE BOX.
+   *
+   * The library used to sit in the footer row beside Send, which is where
+   * things you do TO a message live. It is not one of those: it fills the
+   * box, like the emoji beside it, and the direct-message composer already
+   * had it in the typing bar where that reads correctly. Same control, same
+   * place, in every composer now.
+   */
+  writing.append(...[composerTools({
+    box: input,
+    context: savedFor,
+    me,
+    /* Into the box, not through it. Appended rather than replacing, so
+     * somebody who has already typed half a reply does not lose it to a
+     * mis-click. */
+    append: (text) => {
+      input.value = input.value.trim() ? `${input.value.trim()}\n\n${text}` : text;
+      input.focus();
+      paint();
+    },
+    onInsert: paint,
+  })].filter(Boolean));
+
   const node = el('div.composer', [
     targetRow,
     commentRow,
     chipRow,
-    field,
+    writing,
     el('div.composer-foot', [
-      /*
-       * THE LIBRARY, BESIDE THE BOX IT IS FOR. On the left, away from Send,
-       * because putting a reply in the box and sending one are not the same
-       * act and should not be adjacent.
-       */
-      savedFor
-        ? savedReplyButton({
-            context: savedFor,
-            me,
-            into: (text) => {
-              /* Into the box, not through it. Appended rather than
-               * replacing, so somebody who has already typed half a reply
-               * does not lose it to a mis-click. */
-              input.value = input.value.trim() ? `${input.value.trim()}\n\n${text}` : text;
-              input.focus();
-              paint();
-            },
-          })
-        : null,
       el('span.hint', 'Send asks for a note before it goes.'),
       counter,
       send,
@@ -2696,6 +2726,123 @@ export function savedReplyButton({ context, into, me = null }) {
   return node;
 }
 
+/**
+ * ──────────────────────────────────────────────────────────────────────────
+ * EMOJI, BESIDE THE BOX, FOR THE PERSON WHO IS NOT ON A PHONE.
+ *
+ * The reason to have one has nothing to do with the characters. Every device
+ * already offers all of them: a phone has them on the keyboard, a Mac has
+ * them on ctrl-cmd-space, Windows has them on win-period. What none of those
+ * know is that this box publishes under a business's name \u2014 and the people
+ * who answer an Instagram account all day are on a desktop, where reaching
+ * them means a system shortcut most people do not know and a search field
+ * that offers two thousand characters including the flag of every country.
+ *
+ * So this is not a keyboard. It is the forty-odd characters this kind of
+ * message actually uses, in named groups, with a search over the names \u2014
+ * which is what makes it faster than the thing it duplicates rather than a
+ * worse copy of it. See `emoji.js` for what is in it and what is left out.
+ *
+ * IT INSERTS AT THE CARET and leaves the box focused, because somebody is
+ * mid-sentence. Appending to the end would make an emoji a thing you can
+ * only put at the end.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+export function emojiButton({ box, onInsert = () => {} } = {}) {
+  if (!box) return null;
+  const caret = caretTracker(box);
+
+  const open = el('button.emj-open', {
+    type: 'button', 'aria-label': 'Emoji', 'aria-expanded': 'false', title: 'Emoji',
+  }, '\u{1F642}');
+  const sheet = el('div.emj-sheet', { hidden: true });
+  const node = el('div.emj', [open, sheet]);
+
+  const close = () => {
+    node.classList.remove('open');
+    sheet.hidden = true;
+    open.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('click', away, true);
+    document.removeEventListener('keydown', esc, true);
+  };
+  const away = (event) => { if (!node.contains(event.target)) close(); };
+  const esc = (event) => { if (event.key === 'Escape') { close(); box.focus(); } };
+
+  /* Put one in, and stay open. Somebody sending "thanks!! \u{1F642}\u2728" should not
+   * have to reopen the panel between two characters \u2014 but the box keeps the
+   * caret, so typing carries on without a click. */
+  function put(entry) {
+    caret.insert(entry.char);
+    onInsert(entry.char);
+  }
+
+  function grid(items) {
+    return el('div.emj-grid', items.map((entry) => {
+      const pick = el('button.emj-one', {
+        type: 'button', title: entry.name, 'aria-label': entry.name,
+      }, entry.char);
+      pick.onclick = (event) => { event.preventDefault(); put(entry); };
+      return pick;
+    }));
+  }
+
+  function draw(term) {
+    const needle = String(term || '').trim().toLowerCase();
+    if (needle) {
+      const hits = EMOJI_FLAT.filter((e) => e.name.includes(needle));
+      return hits.length
+        ? [grid(hits)]
+        : [el('p.emj-none', 'Nothing by that name. Your keyboard has the rest \u2014 '
+            + 'ctrl-cmd-space on a Mac, Windows key and full stop on Windows.')];
+    }
+    return EMOJI.flatMap((g) => [el('p.emj-ask', g.group), grid(g.items)]);
+  }
+
+  open.onclick = (event) => {
+    event.stopPropagation();
+    if (!sheet.hidden) return close();
+    node.classList.add('open');
+    sheet.hidden = false;
+    open.setAttribute('aria-expanded', 'true');
+    const search = el('input.emj-search', {
+      type: 'search', placeholder: 'Search \u2014 sorry, thanks, parcel\u2026', 'aria-label': 'Search emoji',
+    });
+    const results = el('div.emj-results', draw(''));
+    search.oninput = () => mount(results, draw(search.value));
+    mount(sheet, [search, results]);
+    document.addEventListener('click', away, true);
+    document.addEventListener('keydown', esc, true);
+    search.focus();
+    return undefined;
+  };
+
+  return node;
+}
+
+/**
+ * ──────────────────────────────────────────────────────────────────────────
+ * ONE STRIP, ATTACHED TO THE BOX, IN EVERY COMPOSER.
+ *
+ * The library and the emoji are the same kind of thing: neither is a verb on
+ * the conversation, both put something INTO the box. The direct-message
+ * composer already had the library inside the typing bar, where it reads as
+ * part of the box; every other composer had it in a footer row beside Send,
+ * where it reads as a thing you do TO the message. Same control, two
+ * meanings, decided by which screen you happened to be on.
+ *
+ * One strip now, mounted the same way in all of them. Away from Send on
+ * purpose: putting a reply in the box and sending one are not the same act
+ * and should not be adjacent.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+export function composerTools({ box, context = null, me = null, append, onInsert = () => {} } = {}) {
+  const tools = [
+    context ? savedReplyButton({ context, me, into: append }) : null,
+    emojiButton({ box, onInsert }),
+  ].filter(Boolean);
+  return tools.length ? el('div.ctools', tools) : null;
+}
+
 /*
  * ──────────────────────────────────────────────────────────────────────────
  * THE THREE VERBS OF A DIRECT-MESSAGE THREAD, written once.
@@ -2788,18 +2935,20 @@ export function replyBox(conversation, {
   };
 
   /* Nothing under the composer. The thread's verbs sit in its header —
-   * except the library, which is not a verb on the thread but a way of
-   * filling this box, and belongs beside it. */
-  const saved = savedReplyButton({
+   * except the two that are not verbs on the thread at all but ways of
+   * filling this box, and belong beside it. */
+  const tools = composerTools({
+    box,
     context: { conversationRefId: conversation.refId },
     me,
-    into: (text) => {
+    append: (text) => {
       box.value = box.value.trim() ? `${box.value.trim()}\n\n${text}` : text;
       box.focus();
       fit();
     },
+    onInsert: fit,
   });
-  return el('div.chatbox', [saved, box, send].filter(Boolean));
+  return el('div.chatbox', [tools, box, send].filter(Boolean));
 }
 
 /**

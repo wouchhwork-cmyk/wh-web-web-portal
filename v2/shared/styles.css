@@ -24,6 +24,28 @@
 
   --accent: #2f5bd8;
   --accent-soft: #eaefff;
+  /*
+   * THE EDGE OF A SOFT TINT, because the tint alone is not an edge.
+   *
+   * --accent-soft sits 1.07 against a card, which is right for a FILL behind
+   * text and useless as a boundary: a variable chip in a sentence, a pill in
+   * a composer and a pick-one button all read as flat text until the pointer
+   * happened to be on them, and the pointer is not where somebody's eye
+   * starts. Stepped until it separates on its own \u2014 1.53 against a card,
+   * 1.47 against the page \u2014 which is a border's job and not a fill's.
+   */
+  --accent-edge: #c3d0f7;
+  /*
+   * AND A REAL CONTROL BORDER, which is a different requirement again.
+   *
+   * --accent-edge separates a tint from the surface under it, and for a
+   * chip sitting inside a sentence that is all it should do: a hard line
+   * around four words of prose shouts. A BUTTON is held to a different
+   * standard \u2014 its boundary is the only thing saying it can be pressed, and
+   * WCAG asks 3:1 of it against what it sits on. This clears that (3.29
+   * against a card, 3.15 against the page) and nothing softer does.
+   */
+  --accent-line: #6b8ae4;
   --good: #11794b;
   --good-soft: #e6f4ed;
   --warn: #8a5a00;
@@ -104,6 +126,8 @@
 [data-portal='staff'] {
   --accent: #6b3fa0;
   --accent-soft: #f1ebf9;
+  --accent-edge: #d6c6ea;
+  --accent-line: #9b79c4;
 }
 
 * { box-sizing: border-box; }
@@ -328,6 +352,10 @@ td.tight, th.tight { width: 1%; white-space: nowrap; }
   color: var(--ink-soft);
   border: 1px solid var(--line);
 }
+/* A chip that can explain itself says so before anybody tries. The cursor is
+   the whole signal: an underline or a mark would compete with the word, and
+   on these the word is the thing. */
+.badge[title] { cursor: help; }
 .badge.good { background: var(--good-soft); color: var(--good); border-color: transparent; }
 .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .badge.bad  { background: var(--bad-soft);  color: var(--bad);  border-color: transparent; }
@@ -738,6 +766,18 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .handlechip { padding: 4px 9px; font-size: 12px; line-height: 1; border: 1px solid var(--accent);
   border-radius: 999px; background: var(--accent-soft); color: var(--accent); cursor: pointer; }
 .handlechip:hover { background: var(--accent); color: #fff; }
+/* THE BOX OWNS THE BORDER so that what goes into the box can sit inside it.
+   The mirror and the input must keep identical metrics or the @tag wash
+   drifts off the words, so both keep their border and only lose its colour. */
+.composer-box { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.composer-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.composer-box > .ctools { padding: 0 8px 8px; }
+/* A plain textarea in the same shell — the saved-reply editor writes the
+   same kind of words into the same kind of box. Border kept and only
+   decoloured, so nothing about its metrics moves. */
+.composer-box > textarea { display: block; width: 100%; max-width: none; margin: 0;
+  border-color: transparent; background: none; resize: vertical; }
+.composer-box > textarea:focus { outline: 0; }
 .composer-field { position: relative; }
 .composer-mirror, .composer-input {
   width: 100%; min-height: 72px; max-height: 180px; margin: 0;
@@ -748,9 +788,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .composer-mirror { position: absolute; inset: 0; border-color: transparent; color: var(--ink);
   pointer-events: none; }
 .composer-input { position: relative; background: transparent; color: transparent;
-  caret-color: var(--ink); resize: vertical; }
+  caret-color: var(--ink); resize: vertical; border-color: transparent; }
 .composer-input::placeholder { color: var(--ink-faint); }
-.composer-input:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.composer-input:focus { outline: 0; }
 /* A wash, not a solid chip: it promises this reads as a tag, not that the
    account exists — see gallery.js. */
 .tagwash { background: var(--accent-soft); color: var(--accent); border-radius: 4px; }
@@ -786,7 +826,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   font-family: inherit; font-weight: 400; }
 .targetpick:hover { border-color: var(--ink-faint); }
 .targetpick strong { font-size: 13px; color: var(--ink); }
-.targetpick .hint { font-size: 11px; line-height: 1.4; color: var(--ink-faint); }
+/* 11px at --ink-faint is 3.2:1, under the 4.5 small text is held to, and
+   this is the line that says where a reply will be published. */
+.targetpick .hint { font-size: 11px; line-height: 1.4; color: var(--ink-soft); }
 .targetpick.is-comment .hint { display: -webkit-box; -webkit-line-clamp: 2;
   -webkit-box-orient: vertical; overflow: hidden; }
 .targetpick.on { border-color: var(--accent); background: var(--accent-soft);
@@ -2270,7 +2312,11 @@ nav .nav-group:first-child { margin-top: 2px; }
 .replyrow-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .replyrow-body { margin: 8px 0 0; font-size: 14px; color: var(--ink-soft); white-space: pre-wrap; }
 .replyrow-foot { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--ink-faint); }
-.replyrow.editing { border-color: var(--accent); background: var(--bg); }
+/* The open editor keeps the card's own white: it holds a preview box and a
+   row of chips that separate themselves against white and vanish against
+   --bg. The accent border and halo mark it instead of the fill. */
+.replyrow.editing { border-color: var(--accent); background: var(--surface);
+  box-shadow: 0 0 0 3px var(--accent-soft); }
 /* And the one a link named — marked, not opened. A read-only record must
    not drop somebody into a form that can change what it recorded. */
 .replyrow.here { border-color: var(--accent); box-shadow: inset 2px 0 0 var(--accent);
@@ -2282,8 +2328,8 @@ nav .nav-group:first-child { margin-top: 2px; }
 /* Tight padding on purpose: a chip in the middle of prose puts its own
    padding between the word and the comma after it, and "their first name ,"
    reads as a typo rather than as a marked-up template. */
-.varchip { display: inline-block; padding: 0 3px; border-radius: 3px;
-  background: var(--accent-soft); color: var(--accent);
+.varchip { display: inline-block; padding: 0 4px; border-radius: 3px;
+  background: var(--accent-soft); border: 1px solid var(--accent-edge); color: var(--accent);
   font-size: 12px; font-weight: 600; white-space: nowrap; }
 
 /* The vocabulary, with what each one fills from under it. Five bare tokens
@@ -2291,12 +2337,41 @@ nav .nav-group:first-child { margin-top: 2px; }
 .varbar { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .varbar-ask { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
 .varbar-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.varpick { display: block; text-align: left; max-width: 220px; padding: 7px 10px;
-  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
-  font: inherit; cursor: pointer; }
+/* A BUTTON AT REST, not only under the pointer. These carried a --line
+   border on the same white the card is, so four things you are meant to
+   click read as four paragraphs until you happen to hover one of them. The
+   edge separates, and the + says what clicking does before anybody tries. */
+.varpick { display: flex; gap: 8px; align-items: flex-start; text-align: left;
+  max-width: 220px; padding: 7px 10px;
+  border: 1px solid var(--accent-line); border-radius: var(--radius); background: var(--surface);
+  font: inherit; color: var(--ink); cursor: pointer;
+  transition: background .12s, border-color .12s, box-shadow .18s; }
+/* Solid, not a tint. This is the one mark on the chip that says what
+   clicking does, so it carries 5.8:1 rather than the 1.07 a soft fill gives
+   it \u2014 and it is the same mark at rest as it is under the pointer. */
+.varpick-add { flex: none; width: 17px; height: 17px; margin-top: 1px; border-radius: 5px;
+  background: var(--accent); color: #fff;
+  font-size: 12px; font-weight: 700; line-height: 17px; text-align: center; }
+.varpick-text { min-width: 0; }
 .varpick:hover { border-color: var(--accent); background: var(--accent-soft); }
+.varpick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* ALREADY IN THE MESSAGE, said in words with the fill as the second signal.
+   A chip that only changed colour tells a screenshot nothing, and tells
+   somebody who cannot see the tint nothing at all. */
+.varpick.on { background: var(--accent-soft); }
+.varpick.on { border-color: var(--accent); }
+/* It landed. The caret may be four lines up or scrolled out of the box, so
+   without this the click felt like nothing happening. */
+.varpick.just { border-color: var(--accent); background: var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--accent-soft); }
 .varpick strong { display: block; font-size: 12.5px; }
-.varpick .hint { display: block; margin-top: 2px; font-size: 11px; line-height: 1.4; }
+/* 11px at --ink-faint is 3.2:1, which is below the 4.5 small text is held
+   to and exactly the line somebody has to read to know what a variable
+   fills from. --ink-soft is 6.4:1 at the same size. */
+.varpick .hint { display: block; margin-top: 2px; font-size: 11px; line-height: 1.4;
+  color: var(--ink-soft); }
+.varpick-state:not(:empty) { display: block; margin-top: 3px;
+  font-size: 11px; font-weight: 600; color: var(--accent); }
 
 /* ─── What it comes out as ──────────────────────────────────────────────────
    BOTH ENDS OF THE RANGE, side by side. One line for a thread where we know
@@ -2304,7 +2379,7 @@ nav .nav-group:first-child { margin-top: 2px; }
    handle. The second is the line nobody writes a template against and the
    one that goes out at 2am, so it is not behind a toggle. */
 .replyprev { margin-top: 14px; padding: 12px 14px; border-radius: var(--radius);
-  background: var(--bg); border: 1px solid var(--line); }
+  background: var(--bg); border: 1px solid var(--track); }
 .replyprev-ask { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
 .replyprev-one + .replyprev-one { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .replyprev-who { display: block; font-size: 10px; letter-spacing: .04em;
@@ -2323,8 +2398,8 @@ nav .nav-group:first-child { margin-top: 2px; }
    already addressed to the person on the other side of that box. */
 .srb { position: relative; flex: 0 0 auto; }
 .composer-foot > .srb { margin-right: auto; }
-.srb-open { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px;
-  background: var(--surface); font: inherit; font-size: 12px; color: var(--ink-soft);
+.srb-open { padding: 5px 10px; border: 1px solid var(--accent-line); border-radius: 999px;
+  background: var(--surface); font: inherit; font-size: 12px; color: var(--ink);
   cursor: pointer; white-space: nowrap; }
 .srb-open:hover, .srb.open .srb-open { border-color: var(--accent); color: var(--accent);
   background: var(--accent-soft); }
@@ -2336,7 +2411,9 @@ nav .nav-group:first-child { margin-top: 2px; }
 .srb-list { list-style: none; margin: 0; padding: 0; }
 .srb-item { display: block; width: 100%; text-align: left; padding: 8px 10px;
   border: 0; border-radius: 6px; background: none; font: inherit; cursor: pointer; }
-.srb-item:hover { background: var(--bg); }
+.srb-list li + li { border-top: 1px solid var(--line); }
+.srb-item:hover, .srb-item:focus-visible { background: var(--accent-soft); outline: 0; }
+.srb-item:hover strong, .srb-item:focus-visible strong { color: var(--accent); }
 .srb-item strong { display: block; font-size: 12.5px; }
 /* THE RESOLVED TEXT, not the template. What is on this button is exactly
    what lands in the box. */
@@ -2345,6 +2422,52 @@ nav .nav-group:first-child { margin-top: 2px; }
 /* Where we guessed. "Hi there" instead of "Hi Priya" is correct behaviour
    and also what reads as carelessness when the name is two lines up. */
 .srb-guess { display: block; margin-top: 4px; font-size: 11px; color: var(--warn); }
+
+/* ─── What goes INTO the box, attached to the box ───────────────────────────
+   The library and the emoji are the same kind of thing: neither is a verb on
+   the conversation. They sat in the footer beside Send on one screen and in
+   the typing bar on another — same control, two meanings, decided by which
+   screen somebody happened to be on. */
+.ctools { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+
+.emj { position: relative; flex: 0 0 auto; }
+.emj-open { width: 28px; height: 28px; padding: 0; border: 1px solid var(--accent-line);
+  border-radius: 999px; background: var(--surface); font-size: 15px; line-height: 1;
+  cursor: pointer; }
+.emj-open:hover, .emj.open .emj-open { border-color: var(--accent); background: var(--accent-soft); }
+.emj-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.emj-sheet { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 30;
+  width: 290px; max-height: 320px; overflow: auto; padding: 8px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 14px 34px rgba(16, 18, 26, .18); }
+.emj-search { width: 100%; padding: 6px 9px; margin-bottom: 8px; border: 1px solid var(--line);
+  border-radius: 6px; font: inherit; font-size: 12px; }
+.emj-search:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.emj-ask { margin: 10px 0 5px; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.emj-results > .emj-ask:first-child { margin-top: 0; }
+.emj-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
+.emj-one { padding: 4px 0; border: 0; border-radius: 6px; background: none;
+  font-size: 18px; line-height: 1.25; cursor: pointer; }
+.emj-one:hover, .emj-one:focus-visible { background: var(--accent-soft); outline: 0; }
+.emj-none { margin: 0; padding: 8px 2px; font-size: 12px; color: var(--ink-faint); line-height: 1.5; }
+
+/* The tags and stories against somebody's name, under the chats they are
+   also carrying. One row per item, each one a door. */
+.wltags { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wltags li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); }
+.wltags li > a { font-weight: 600; }
+.wltags .badge-wrap { display: flex; gap: 6px; flex-wrap: wrap; }
+.wltags .hint { font-size: 12px; }
+.wltags li > .hint:last-child { margin-left: auto; }
+
+/* The pager. Position between the two verbs that change it, so the sentence
+   reads left to right in the order somebody thinks it. */
+.pager { display: flex; align-items: center; gap: 12px; margin-top: 16px;
+  padding-top: 14px; border-top: 1px solid var(--line); }
+.pager-at { font-size: 12.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.pager button:disabled { opacity: .45; cursor: default; }
 
 /* --- the activity log ----------------------------------------------------- */
 .logrow-brand { font-weight: 600; }
@@ -2642,15 +2765,16 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .chatnotes { padding: 10px 16px 0; }
 .chatfoot { flex: 0 0 auto; padding: 10px 16px 12px; border-top: 1px solid var(--line); }
 /* The composer as a pill, the way every one of these looks. */
-.chatbox > .srb { align-self: center; }
-.chatbox > .srb .srb-open { padding: 4px 9px; }
+.chatbox > .ctools { align-self: center; }
+.chatbox .srb-open { padding: 4px 9px; }
+.chatbox .emj-open { width: 26px; height: 26px; }
 .chatbox { display: flex; align-items: flex-end; gap: 8px; padding: 5px 5px 5px 10px;
   background: var(--bg); border: 1px solid var(--line); border-radius: 22px; }
 .chatbox textarea { flex: 1 1 auto; min-height: 22px; max-height: 120px; padding: 6px 0;
   font: inherit; font-size: 14px; line-height: 1.45; color: var(--ink);
   background: none; border: 0; resize: none; }
 .chatbox textarea:focus { outline: none; }
-.chatbox:focus-within { border-color: var(--accent); }
+.chatbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .chatsend { flex: 0 0 auto; padding: 7px 16px; font: inherit; font-size: 13px;
   font-weight: 600; color: #fff; background: var(--accent); border: 0;
   border-radius: 999px; cursor: pointer; }

@@ -15,7 +15,7 @@
 const KEY = (portal, name) => `wouchh.${portal}.${name}`;
 
 /**
- * Bump this when the stored `me` gains a field the chrome reads.
+ * Bump this when the stored `me` gains a field OR A VALUE the chrome reads.
  *
  * A SESSION IS A SNAPSHOT, and an old one does not grow new fields. When the
  * account menu started reading `me.person`, every tab already signed in kept
@@ -24,8 +24,21 @@ const KEY = (portal, name) => `wouchh.${portal}.${name}`;
  * shape. Rather than teach every screen to cope with every past shape, a
  * mismatched version signs you out: the sign-in is two fields and the
  * alternative is a portal that half-works until somebody thinks to clear it.
+ *
+ * AND A NEW VALUE IS THE SAME FAULT AS A NEW FIELD, which this rule did not
+ * say and cost an afternoon. Saved replies shipped with a permission and a
+ * feature flag, and the nav gates on both — so every tab holding a `me`
+ * written before they existed filtered the item out and showed a portal with
+ * no Saved replies in it. Nothing was broken and nothing looked broken:
+ * refreshing does not help, because `sessionStorage` survives a refresh, and
+ * the only cures were a new tab or signing out, neither of which anybody
+ * tries when the screen simply is not there.
+ *
+ * So: a new permission code, a new feature key, or any new value the chrome
+ * reads to decide what to SHOW counts. The shape of `me` did not change here.
+ * What changed is what a correct `me` is allowed to contain.
  */
-const SHAPE = 3;
+const SHAPE = 4;
 
 export function makeSession(portal) {
   const read = (name) => {

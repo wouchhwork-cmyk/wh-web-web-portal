@@ -56,6 +56,7 @@
  */
 import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
+import { emojiButton } from '/shared/gallery.js';
 import {
   el, mount, card, loading, badge, button, note, time, count,
   form, field, input, toast, confirmDialog,
@@ -89,25 +90,32 @@ page(
     await draw();
 
     async function draw() {
-      await loading(host2, () => data.replies.list(), ({ items, vocabulary }) => {
+      await loading(host2, () => data.replies.list(), ({ items, vocabulary, questions }) => {
         mount(host2, [
           card(
             'The library',
             items.length
+              /* WHAT THE RULE ACTUALLY IS. This said "anyone with the
+               * permission can change these", which stopped being true the
+               * moment only an author could: an Owner holding all seventeen
+               * permissions reads that line and then finds no Edit on half
+               * the list. */
               ? `${count(items.length)}, most used first. ${canWrite
-                ? 'Anyone with the permission can change these \u2014 every change is in the activity log.'
-                : 'You can use these when answering. Changing them needs a permission you do not hold.'}`
+                ? 'Everyone\u2019s shared ones are here, and your own. You can change the ones '
+                  + 'you wrote \u2014 every change is in the activity log.'
+                : 'You can use these when answering. Writing or changing one needs a '
+                  + 'permission you do not hold.'}`
               : null,
             el('div', [
               items.length
-                ? el('ul.replies', items.map((row) => rowNode(row, vocabulary)))
+                ? el('ul.replies', items.map((row) => rowNode(row, vocabulary, questions)))
                 : note('info', 'Nothing saved yet. Start with whatever is at the top of the '
                     + 'unanswered-questions list on the Dashboard \u2014 that is where the hours go.'),
               canWrite && editing !== 'new'
                 ? el('div.row', { style: 'margin-top:16px' },
                     button('Write a new one', () => { editing = 'new'; void draw(); }))
                 : null,
-              canWrite && editing === 'new' ? editor(null, vocabulary) : null,
+              canWrite && editing === 'new' ? editor(null, vocabulary, questions) : null,
             ].filter(Boolean)),
           ),
           whereTheyAre(),
@@ -130,27 +138,75 @@ page(
        template fits the person in front of them, and "Hi {{first_name}}" is
        a worse answer to that question than "Hi [their first name]".
        ────────────────────────────────────────────────────────────────────── */
-    function rowNode(row, vocabulary) {
+    function rowNode(row, vocabulary, questions) {
       if (editing === row.refId) {
-        return el('li.replyrow.editing', editor(row, vocabulary));
+        return el('li.replyrow.editing', editor(row, vocabulary, questions));
       }
       return el(`li.replyrow${row.refId === wanted ? '.here' : ''}`, { 'data-reply': row.refId }, [
         row.refId === wanted ? el('span.igc-flag', 'the one you opened') : null,
         el('div.replyrow-head', [
           el('strong', row.title),
           el('div.row', { style: 'gap:8px' }, [
-            row.answers ? badge(`answers \u201c${row.answers}\u201d`, 'good') : null,
-            canWrite ? button('Edit', () => { editing = row.refId; void draw(); }, 'quiet') : null,
-            canWrite ? button('Delete', () => remove(row), 'quiet') : null,
+            /*
+             * THE QUESTION, NOT ITS KEY. This chip read answers \u201cshipping\u201d \u2014
+             * a slug from the Dashboard's own data, shown to somebody who
+             * has never seen that data and has no way to find out what
+             * \u201cshipping\u201d is the name of. It says what it is the answer to,
+             * and carries the question in full on hover.
+             */
+            answersChip(row, questions),
+            /*
+             * WHOSE IT IS, said on the row that is not everybody's.
+             *
+             * Shared is the norm and gets no chip \u2014 a mark on every row is
+             * a mark that stops being read. The author's name is already in
+             * the foot, so \u201conly you\u201d plus \u201cby Alex Mehta\u201d is the whole
+             * sentence without either of them repeating the other.
+             */
+            row.scope === 'private' ? badge('only you', 'warn') : null,
+            /*
+             * EDIT AND DELETE ONLY ON YOUR OWN, AND NO PERMISSION CHANGES
+             * THAT. `replies.manage` says whether somebody may keep saved
+             * replies at all; it does not make them the editor of everybody
+             * else's words. The Owner reading this holds all 17 permissions
+             * and still gets no Edit on Jo's.
+             *
+             * Absent rather than disabled: a greyed button somebody can
+             * never earn is a promise of a permission that does not exist.
+             */
+            canWrite && row.mine ? button('Edit', () => { editing = row.refId; void draw(); }, 'quiet') : null,
+            canWrite && row.mine ? button('Delete', () => remove(row), 'quiet') : null,
           ].filter(Boolean)),
         ]),
         el('p.replyrow-body', bodyParts(row.body, vocabulary)),
         el('div.replyrow-foot', [
           el('span', `used ${count(row.usedCount)}\u00d7`),
           row.lastUsed ? el('span', ['last ', time(row.lastUsed)]) : el('span', 'never used'),
-          el('span', `by ${row.author}`),
-        ]),
+          el('span', row.mine ? 'yours' : `by ${row.author}`),
+          /* Why there is no Edit here, where somebody would look for one. */
+          canWrite && !row.mine ? el('span', `only ${row.author} can change it`) : null,
+        ].filter(Boolean)),
       ].filter(Boolean));
+    }
+
+    /**
+     * WHAT THIS ONE IS THE ANSWER TO.
+     *
+     * Where it comes from: the Dashboard counts the questions people asked
+     * and nobody answered \u2014 price, shipping, hours, allergens \u2014 and a saved
+     * reply can be pointed at one of them. The Dashboard then stops asking
+     * somebody to write an answer that is already written, and offers this
+     * one instead. `answers` holds the question's key and nothing else; the
+     * question itself is read from the live list, never copied onto the row.
+     */
+    function answersChip(row, questions) {
+      if (!row.answers) return null;
+      const question = questions?.find((q) => q.key === row.answers);
+      /* The key is a slug from somebody else's screen. Shown on its own it
+       * asks the reader to know what \u201cshipping\u201d is the name of. */
+      return el('span', { title: question ? question.label : 'This question is no longer counted.' },
+        badge(question ? `answers \u201c${question.label}\u201d` : 'answers a question we no longer count',
+          question ? 'good' : 'warn'));
     }
 
     /** The body with each `{{key}}` swapped for the chip that names it. */
@@ -179,7 +235,7 @@ page(
        but a handle. The second is the line nobody writes a template against
        and the one that goes out at 2am, so it is not hidden behind a toggle.
        ────────────────────────────────────────────────────────────────────── */
-    function editor(row, vocabulary) {
+    function editor(row, vocabulary, questions) {
       const body = el('textarea', {
         name: 'body', rows: '5', maxlength: '900', required: true,
         placeholder: 'Write it the way somebody on your team would actually say it.',
@@ -187,25 +243,143 @@ page(
       if (row) body.value = row.body;
 
       const preview = el('div.replyprev');
-      const paint = () => mount(preview, previewOf(body.value, vocabulary));
-      body.oninput = paint;
 
       /*
-       * INSERT AT THE CURSOR, NOT AT THE END. Somebody adds a greeting to a
+       * THE SAME STRIP AS EVERY COMPOSER, attached to the same kind of box.
+       * A template is written in the words a customer will read, so the
+       * things you put into a reply belong here too \u2014 and somebody who has
+       * learned where they are in the Inbox should not have to learn again.
+       */
+      const writing = el('div.composer-box', [
+        body,
+        el('div.ctools', [emojiButton({ box: body, onInsert: () => paint() })].filter(Boolean)),
+      ]);
+
+      /*
+       * WHERE THE CARET WAS, REMEMBERED RATHER THAN READ BACK.
+       *
+       * Asking the textarea at click time looks equivalent and is not: one
+       * that has never been focused reports a caret at 0, so the first thing
+       * anybody does to an existing reply \u2014 click a variable without
+       * clicking into the words first \u2014 landed it in front of their first
+       * word instead of after their last. Tracked here instead, and left
+       * null until they have genuinely put a caret somewhere, because null
+       * is the only state that can honestly mean \u201cthe end\u201d.
+       */
+      let caret = null;
+      const remember = () => { caret = [body.selectionStart, body.selectionEnd]; };
+      for (const event of ['focus', 'click', 'keyup', 'select']) {
+        body.addEventListener(event, remember);
+      }
+      const flashes = new Map();
+
+      /*
+       * INSERT AT THE CARET, NOT AT THE END. Somebody adds a greeting to a
        * reply they have already written, and a variable that always lands at
        * the end would make them cut and paste it back to the front every
        * time.
        */
-      const insert = (key) => {
-        const token = `{{${key}}}`;
-        const start = body.selectionStart ?? body.value.length;
-        const end = body.selectionEnd ?? start;
-        body.value = body.value.slice(0, start) + token + body.value.slice(end);
-        const to = start + token.length;
+      function insert(spec, chip, state) {
+        const token = `{{${spec.key}}}`;
+        const length = body.value.length;
+        const [at, to] = caret ?? [length, length];
+        const from = Math.min(at, length);
+        const until = Math.min(Math.max(to, from), length);
+        body.value = body.value.slice(0, from) + token + body.value.slice(until);
+        const after = from + token.length;
+        caret = [after, after];
         body.focus();
-        body.setSelectionRange(to, to);
+        body.setSelectionRange(after, after);
         paint();
+
+        /*
+         * AND SAY THAT IT LANDED.
+         *
+         * The token goes in somewhere the eye is not \u2014 the caret may be four
+         * lines up, or scrolled out of the box entirely \u2014 so clicking felt
+         * like nothing happening, and the second click came before the first
+         * one had been believed. The chip answers for itself for a moment,
+         * and then goes back to saying what is true for good: that it is in
+         * the message, and how many times.
+         */
+        chip.classList.add('just');
+        state.textContent = 'added';
+        clearTimeout(flashes.get(chip));
+        flashes.set(chip, setTimeout(() => {
+          chip.classList.remove('just');
+          refreshChips();
+        }, 1100));
+      }
+
+      /*
+       * WHICH OF THEM ARE ALREADY IN IT, kept true as somebody types and not
+       * only when they click. The vocabulary and the words were two separate
+       * things on this screen: you could read the body, read the list, and be
+       * told by neither that {{first_name}} was in the sentence twice \u2014
+       * which is the one mistake in a template that reads fine in the editor
+       * and badly to the customer.
+       */
+      let scope = row?.scope ?? 'team';
+      const scopeRow = el('div.targets');
+      const SCOPES = [
+        {
+          key: 'team', label: 'Everyone on the team',
+          line: 'Anybody who answers messages can pick it from their composer.',
+        },
+        {
+          key: 'private', label: 'Only you',
+          line: 'Nobody else sees it, in the library or in their composer.',
+        },
+      ];
+      const drawScope = () => mount(scopeRow, [
+        el('p.targets-ask', 'Who can use this?'),
+        el('div.targets-row', { role: 'radiogroup', 'aria-label': 'Who can use this' },
+          SCOPES.map((option) => {
+            const picked = scope === option.key;
+            const pick = el(`button.targetpick${picked ? '.on' : ''}`, {
+              type: 'button', role: 'radio', 'aria-checked': picked ? 'true' : 'false',
+            }, [
+              el('span.targetdot'),
+              el('strong', option.label),
+              el('span.hint', option.line),
+            ]);
+            pick.onclick = () => { scope = option.key; drawScope(); };
+            return pick;
+          })),
+      ]);
+      drawScope();
+
+      const chips = vocabulary.map((spec) => {
+        const state = el('span.varpick-state');
+        const chip = el('button.varpick', { type: 'button', title: spec.line }, [
+          el('span.varpick-add', '+'),
+          el('span.varpick-text', [
+            el('strong', spec.label),
+            el('span.hint', spec.fallbackLine),
+            state,
+          ]),
+        ]);
+        chip.onclick = () => insert(spec, chip, state);
+        return { spec, chip, state };
+      });
+
+      function refreshChips() {
+        for (const { spec, chip, state } of chips) {
+          const used = (body.value.match(new RegExp(`\\{\\{\\s*${spec.key}\\s*\\}\\}`, 'g')) || []).length;
+          chip.classList.toggle('on', used > 0);
+          /* THE WORD SETTLES IT and the tint is the second, redundant signal:
+           * a chip that is only tinted says nothing to somebody who cannot
+           * see the tint, and nothing at all in a screenshot. */
+          state.textContent = used === 0 ? ''
+            : used === 1 ? 'in the message' : `in the message ${used}\u00d7`;
+        }
+      }
+
+      const paint = () => {
+        mount(preview, previewOf(body.value, vocabulary));
+        refreshChips();
       };
+      body.oninput = paint;
 
       const node = form([
         el('h3', { style: 'margin:18px 0 10px;font-size:15px' },
@@ -215,7 +389,7 @@ page(
             placeholder: 'Delivery is running late', maxlength: 80, required: true,
             value: row ? row.title : '',
           })),
-        field('The reply itself', body,
+        field('The reply itself', writing,
           'Plain words. It gets sent as written, by a person, with their name against it '
           + 'in the activity log.'),
         /*
@@ -223,16 +397,39 @@ page(
          * WHEN IT CANNOT. A list of five tokens with no second line would
          * send somebody to the documentation that does not exist.
          */
+        /*
+         * NO CONTROL FOR WHICH QUESTION THIS ANSWERS \u2014 DELIBERATELY, FOR NOW.
+         *
+         * A reply can be the designated answer to one of the questions the
+         * Dashboard counts, and the chip on each row says when it is. Making
+         * that settable from here is a small control and a larger feature:
+         * it needs the question list to be something a business recognises
+         * rather than our five seeded keys, and it needs a view from the
+         * other end \u2014 the Dashboard offering to write the answer and landing
+         * you in this editor with the question already chosen. Half of that
+         * is a dropdown nobody would understand the point of.
+         *
+         * Written down rather than dropped: see `docs/future-implementations.md`
+         * in the API repo. What survives here is the part that had to: the
+         * field is validated, it is unique, and an edit no longer silently
+         * clears it \u2014 the three faults that made it decay.
+         */
+        /*
+         * WHO MAY USE IT.
+         *
+         * The same control and the same question as the composer's "who
+         * should see this?", because it is the same kind of decision and
+         * somebody should not have to recognise two shapes for it.
+         *
+         * SHARED IS THE DEFAULT and that is the safe one rather than the
+         * loose one: a library that starts private stays empty, because
+         * nobody promotes anything twice. Private is a deliberate act, asked
+         * for in words, so nothing is shared by surprise either.
+         */
+        scopeRow,
         el('div.varbar', [
-          el('p.varbar-ask', 'Drop in something we know about them'),
-          el('div.varbar-row', vocabulary.map((spec) => {
-            const chip = el('button.varpick', { type: 'button' }, [
-              el('strong', spec.label),
-              el('span.hint', spec.fallbackLine),
-            ]);
-            chip.onclick = () => insert(spec.key);
-            return chip;
-          })),
+          el('p.varbar-ask', 'Drop in something we know about them \u2014 click one and it goes in at the cursor'),
+          el('div.varbar-row', chips.map((c) => c.chip)),
         ]),
         preview,
         el('div.row', { style: 'gap:8px' }, [
@@ -241,8 +438,10 @@ page(
         ]),
       ], async (values) => {
         try {
-          if (row) await data.replies.update(row.refId, { title: values.title, body: values.body });
-          else await data.replies.create({ title: values.title, body: values.body });
+          /* `answers` is not sent, which is not the same as sending null:
+           * omitted leaves whatever the reply already answers alone. */
+          if (row) await data.replies.update(row.refId, { title: values.title, body: values.body, scope });
+          else await data.replies.create({ title: values.title, body: values.body, scope });
           toast(row ? 'Changed.' : 'Saved.');
           editing = null;
           await draw();
@@ -274,7 +473,7 @@ page(
           el('span.replyprev-who', 'to someone we know'),
           el('p', fill(value, {
             first_name: 'Priya', name: 'Priya Raman', handle: '@priya.r',
-            me: me.person.name.split(' ')[0], business: me.enterprise?.name || 'this business',
+            me: me.person.name.split(' ')[0],
           })),
         ]),
         used.length
@@ -282,7 +481,7 @@ page(
               el('span.replyprev-who', 'to a handle and nothing else'),
               el('p', fill(value, {
                 handle: '@slowbrewdaily',
-                me: me.person.name.split(' ')[0], business: me.enterprise?.name || 'this business',
+                me: me.person.name.split(' ')[0],
               })),
             ])
           : null,

@@ -41,7 +41,7 @@ import { fixtureChip, narrow } from './asrole.js';
  * the product is an inbox, and the whole pitch is that it is not — you are
  * meant to arrive at a thread having already been told why it matters.
  *
- * Everything below People is housekeeping and sits below a rule.
+ * Everything below the team is housekeeping and sits below a rule.
  */
 /**
  * The enterprise nav, in four groups.
@@ -54,11 +54,38 @@ import { fixtureChip, narrow } from './asrole.js';
  *   WORK          something is waiting for you. Changes hourly. Every row is
  *                 a door, and the person who lives here opens the tab six
  *                 times a day.
- *   INTERACTIONS  the raw material, as it arrived. Everything said to us and
- *                 about us, in the shape it was said in.
+ *   INTERACTIONS  the raw material, as it arrived \u2014 everything said to us and
+ *                 about us, in the shape it was said in \u2014 and the one tool
+ *                 you answer it with.
  *   MEASURE       nothing here needs you today. Changes weekly, compares
  *                 periods, and exists to be shown to somebody else.
+ *   YOUR TEAM     the three questions about people, which are one subject:
+ *                 what each person is carrying, what they may do, and what
+ *                 they did.
  *   SET UP        you touch it twice a year and need to find it instantly.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * TWO SCREENS WERE IN THE WRONG GROUP, AND THE GROUPS' OWN DEFINITIONS SAY SO.
+ *
+ * SAVED REPLIES WAS UNDER SET UP, which this comment defines as "you touch it
+ * twice a year". It is touched several times a day, from inside a composer,
+ * by the people who never open Set up at all. Nothing about it is
+ * configuration: it is the words a team answers with, and it belongs beside
+ * the four screens where those words get used. So Interactions is no longer
+ * only the raw material; it is the raw material and the thing you answer it
+ * with, which is what somebody standing in it is actually doing.
+ *
+ * TEAM AND WORKLOAD WERE IN DIFFERENT GROUPS and are one subject. Workload
+ * sat under Measure and Team under Set up, so "Sam is carrying twenty-three
+ * and I want to know what he is allowed to do" crossed a group boundary and
+ * a page — and the Workload screen's own closing line is a link to Team.
+ *
+ * ACTIVITY LOG CAME WITH THEM, for the same test. It was under Set up and it
+ * is not a setting: it is consulted when something has gone wrong, which is
+ * not a twice-a-year rhythm. With the other two it completes a triad that
+ * reads as one sentence — what each person is CARRYING, what they MAY DO,
+ * what they DID. It is also the screen that sells the permissions, and it was
+ * filed below Billing.
  *
  * INBOX MOVED OUT OF WORK AND INTO INTERACTIONS, which looks like a demotion
  * and is not. Work is the product's opinion about what matters — a briefing,
@@ -96,15 +123,21 @@ export const ENTERPRISE_NAV = [
   { href: 'app/mentions.html', text: 'Mentions', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
   { href: 'app/posts.html', text: 'Our posts', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
   { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
+  /* Last in the group, after the four screens it is used from. Somebody
+   * looks for it beside the box they put it in, not under Settings. */
+  { href: 'app/replies.html', text: 'Saved replies', need: 'replies.view', feature: 'saved_replies', group: 'Interactions' },
 
   { href: 'app/dashboard.html', text: 'Dashboard', need: 'conversations.view', feature: null, group: 'Measure' },
-  { href: 'app/workload.html', text: 'Workload', need: 'employees.view', feature: 'employees', group: 'Measure' },
   { href: 'app/account.html', text: 'Your account', need: 'connections.view', feature: null, group: 'Measure' },
 
+  /* CARRYING, MAY DO, DID \u2014 in that order, because that is the order the
+   * questions arrive in: somebody is overloaded, so what are they allowed to
+   * hand on, and what has already been done about it. */
+  { href: 'app/workload.html', text: 'Workload', need: 'employees.view', feature: 'employees', group: 'Your team' },
+  { href: 'app/team.html', text: 'Team', need: ['employees.view', 'roles.view'], feature: null, group: 'Your team' },
+  { href: 'app/audit.html', text: 'Activity log', need: 'enterprise.view', feature: null, group: 'Your team' },
+
   { href: 'app/connections.html', text: 'Connected accounts', need: 'connections.view', feature: null, group: 'Set up' },
-  { href: 'app/replies.html', text: 'Saved replies', need: 'replies.view', feature: 'saved_replies', group: 'Set up' },
-  { href: 'app/team.html', text: 'Team', need: ['employees.view', 'roles.view'], feature: null, group: 'Set up' },
-  { href: 'app/audit.html', text: 'Activity log', need: 'enterprise.view', feature: null, group: 'Set up' },
   { href: 'app/billing.html', text: 'Billing', need: 'billing.view', feature: null, group: 'Set up' },
   { href: 'app/settings.html', text: 'Settings', need: 'enterprise.view', feature: null, group: 'Set up' },
 ];

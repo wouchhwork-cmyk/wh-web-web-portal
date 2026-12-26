@@ -201,6 +201,94 @@ say(!!guess,'saying where it had to guess', txt(guess));
 say(!!guess && /name/.test(txt(guess)),'and which part that was');
 
 /* ════════════════════════════════════════════════════════════════════════
+   ONE STRIP, THE SAME WAY, IN EVERY COMPOSER.
+
+   The library and the emoji are the same kind of thing — neither is a verb
+   on the conversation, both put something INTO the box. One screen had the
+   library in the typing bar where that reads correctly, and the rest had it
+   in a footer row beside Send, where it reads as a thing you do TO the
+   message. Same control, two meanings, decided by which screen somebody
+   happened to be on.
+   ════════════════════════════════════════════════════════════════════════ */
+const surfaces = [
+  ['/app/inbox.html?lane=all','.chatbox','a direct-message thread'],
+  ['/app/mentions.html?i=mnt-0011','.composer','a tag on somebody else\u2019s post'],
+  ['/app/story-mentions.html?i=stm-0003','.composer','a story mention'],
+  ['/app/posts.html?p=pst-0003','.composer','a comment on our own post'],
+];
+for (const [url, host, what] of surfaces) {
+  await go(url, host + ', .igc-open, tbody tr');
+  if (host === '.composer' && !D().querySelector('.composer')) {
+    /* Our posts and the story grid need the reply box opening first. */
+    const b=[...D().querySelectorAll('.igc-open, .card button, .tile')].find(x=>/Reply/.test(x.textContent));
+    if (b) { b.click(); }
+    else { const t=D().querySelector('.tile, tbody tr'); t && t.click(); }
+    for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.composer')) break;}
+  }
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(host+' .ctools')) break;}
+  const tools=D().querySelector(host+' .ctools');
+  say(!!tools,'the strip is in the box on '+what);
+  say(!!tools && !!tools.querySelector('.srb-open'),'with the library on it', what);
+  say(!!tools && !!tools.querySelector('.emj-open'),'and the emoji beside it', what);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE EMOJI PICKER PUTS ONE IN AT THE CARET.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/inbox.html?lane=all','.chatbox');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.chatbox .emj-open')) break;}
+const chatBox=D().querySelector('.chatbox textarea');
+chatBox.value='thanks so much'; ev(chatBox,'input');
+chatBox.focus(); chatBox.setSelectionRange(6,6);
+ev(chatBox,'keyup');
+D().querySelector('.chatbox .emj-open').click();
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('.emj-one')) break;}
+say(!!D().querySelector('.emj-sheet'),'the emoji panel opens');
+say(D().querySelectorAll('.emj-one').length>20,'with a chosen set rather than all of them',
+  D().querySelectorAll('.emj-one').length+'');
+say(!!D().querySelector('.emj-search'),'and a search over what they are called');
+const srch=D().querySelector('.emj-search');
+srch.value='sorry'; ev(srch,'input');
+await sleep(400);
+const hits=[...D().querySelectorAll('.emj-one')];
+say(hits.length>0 && hits.length<20,'searching narrows it', hits.length+'');
+say(hits.every(h=>/sorry|apolog/.test(h.getAttribute('title')||'')),'to ones that mean it',
+  hits.map(h=>h.getAttribute('title')).join(' | '));
+hits[0].click();
+await sleep(300);
+say(chatBox.value.length>'thanks so much'.length,'picking one puts it in the box', chatBox.value);
+say(/^thanks/.test(chatBox.value) && !/^thanks so much.$/.test(chatBox.value),
+  'at the caret rather than at the end', JSON.stringify(chatBox.value));
+say(D().activeElement===chatBox || D().querySelector('.chatbox').contains(D().activeElement),
+  'and the box keeps the caret');
+
+/* ════════════════════════════════════════════════════════════════════════
+   WHOSE REPLY IT IS.
+
+   `replies.manage` says whether somebody may keep saved replies at all. It
+   does not make them the editor of everybody else's words — and the Owner
+   reading this holds every permission in the product.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/replies.html','.replyrow');
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('.replyrow')) break;}
+const libRows=[...D().querySelectorAll('.replyrow')];
+say(libRows.length>=4,'the library has several in it', libRows.length+'');
+const mine=libRows.filter(r=>/yours$/.test(txt(r)));
+const theirs=libRows.filter(r=>/by Jo Mara/.test(txt(r)));
+say(mine.length>0,'some of them are yours', mine.length+' of '+libRows.length);
+say(theirs.length>0,'and one of them is somebody else\u2019s', theirs.length+'');
+const hasVerb=(r)=>[...r.querySelectorAll('button')].some(b=>/^(Edit|Delete)$/.test(b.textContent));
+say(mine.every(hasVerb),'you can change your own');
+say(theirs.every(r=>!hasVerb(r)),'and cannot change theirs, holding every permission there is');
+say(theirs.every(r=>/only Jo Mara can change it/.test(txt(r))),
+  'with the reason on the row, where the button would have been');
+/* AND A PRIVATE ONE IS NOT IN SOMEBODY ELSE'S LIST AT ALL. Filtered by the
+   data layer: a page can only hide what it was given. */
+say(!/My wording for a refund/.test(all()),
+  'somebody else\u2019s private reply is not in the list');
+say(/Only you/.test(all()),'and your own private one says so on its face');
+
+/* ════════════════════════════════════════════════════════════════════════
    THE PERMISSION IS REAL. A reader who may not write cannot write.
    ════════════════════════════════════════════════════════════════════════ */
 /* The same key the "view as" chip writes. It can only ever subtract, so
@@ -216,7 +304,7 @@ say(![...D().querySelectorAll('button')].some(b=>/Write a new one/.test(b.textCo
   'and cannot write to it');
 say(![...D().querySelectorAll('button')].some(b=>/^Delete$/.test(b.textContent)),
   'nor delete from it');
-say(/Changing them needs a permission/.test(all()),'and is told why, not left guessing');
+say(/needs a permission you do not hold/.test(all()),'and is told why, not left guessing');
 f.contentWindow.sessionStorage.removeItem('wh.v2.viewas');
 }catch(e){ out.textContent+='THREW '+(e&&e.message)+'\n'; window.__f=(window.__f||0)+1; }
 out.textContent+='RESULT: '+(window.__f||0)+' fails\n';

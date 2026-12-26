@@ -52,6 +52,27 @@ page(
   { portal: 'enterprise', title: 'Activity log', subtitle: 'Who did what, and which of it the outside world saw.' },
   async ({ host }) => {
     const view = { asBrandOnly: false, who: null, kind: null, term: null };
+
+    /*
+     * ──────────────────────────────────────────────────────────────────────
+     * WHERE YOU ARE IN THE LOG, kept beside the filters rather than in them.
+     *
+     * The cursor is FORWARD-ONLY, because that is what a cursor is: the
+     * server can say what comes after this row and cannot, in general, say
+     * what came before it. So the way back is a stack of the cursors already
+     * visited — page one is no cursor, and every "older" pushes the one it
+     * came from. That works against a real cursor API and does not quietly
+     * assume the cursor is an offset in disguise.
+     *
+     * KEPT OUT OF `view` ON PURPOSE. `view` is what the list is filtered by,
+     * and `draw()` resets the paging unless a pager asked it not to. The
+     * alternative — remembering to reset in each of six filter handlers — is
+     * the bug where narrowing to three matches while on page five shows an
+     * empty screen saying nothing matches. Safe by default; the one caller
+     * that wants to keep its place says so.
+     * ──────────────────────────────────────────────────────────────────────
+     */
+    const paging = { cursor: null, back: [] };
     const controls = el('div.logcontrols');
     const body = el('div');
     mount(host, [
@@ -147,8 +168,9 @@ page(
       return term;
     }
 
-    async function draw({ keepFocus = false } = {}) {
-      await loading(body, () => data.audit.list(view), (result) => {
+    async function draw({ keepFocus = false, keepPage = false } = {}) {
+      if (!keepPage) { paging.cursor = null; paging.back = []; }
+      await loading(body, () => data.audit.list({ ...view, cursor: paging.cursor }), (result) => {
         const searchBox = drawControls(result);
         if (keepFocus) {
           searchBox.focus();
@@ -215,26 +237,90 @@ page(
 
         mount(body, [
           el('p.hint', { style: 'margin:0 0 12px' }, [
-            /* HOW MUCH IS HIDDEN, not only how much is shown. "12 entries"
-             * under four active filters is the kind of number somebody
-             * quotes in a meeting having forgotten what it excluded. */
-            result.items.length === result.total
-              ? `${count(result.total)} entries. `
-              : `${count(result.items.length)} of ${count(result.total)} entries. `,
+            whatIsShowing(result),
             'The log is append-only: nothing here can be edited or deleted, by anybody, '
             + 'including us. Open any line for the whole of it.',
           ]),
           rows,
-          result.pagination.hasMore
-            ? button('Show older entries', async () => {
-                const more = await data.audit.list({ ...view, cursor: result.pagination.nextCursor });
-                result.items.push(...more.items);
-                result.pagination = more.pagination;
-                await draw();
-              }, 'quiet')
-            : null,
+          pager(result),
         ].filter(Boolean));
       });
+    }
+
+    /**
+     * HOW MUCH IS SHOWN, HOW MUCH MATCHED, AND HOW MUCH IS HIDDEN.
+     *
+     * Three different numbers that a short list lets you conflate. This line
+     * used to read "12 of 143 entries", where 12 was the length of the PAGE
+     * — so the moment the log grew past one page it reported the page size
+     * as the number of matches, and somebody quoting it in a meeting would
+     * have been quoting a page length as a finding.
+     */
+    function whatIsShowing({ items, pagination, total }) {
+      const { start, matched } = pagination;
+      const from = count(start + 1);
+      const to = count(start + items.length);
+      const span = items.length === 1 ? from : `${from}\u2013${to}`;
+      if (matched === total) return `Showing ${span} of ${count(total)} entries, newest first. `;
+      return `Showing ${span} of the ${count(matched)} that match. `
+        + `${count(total - matched)} more in the log are hidden by the filters above. `;
+    }
+
+    /**
+     * ──────────────────────────────────────────────────────────────────────
+     * THE PAGER.
+     *
+     * PAGE AT A TIME, NOT AN APPENDING "SHOW MORE". This screen used to have
+     * a Show-older button that pushed the next page onto the rows it had and
+     * then called `draw()`, which re-fetched page one and threw the appended
+     * rows away: a button that did nothing, on a list short enough that it
+     * never appeared, so nothing ever caught it.
+     *
+     * And appending is the wrong shape for this list anyway. An audit log is
+     * evidence: "the third page of what Jo did" is a thing somebody says out
+     * loud, and an infinite scroll has no third page to point at. It is also
+     * the one list in the product that is explicitly append-only and grows
+     * forever, so a design whose memory use grows with how long you look at
+     * it is a design that fails on exactly the accounts that need it.
+     *
+     * NOT RENDERED AT ALL ON A SINGLE PAGE. A pager under fifteen rows is
+     * chrome that teaches somebody the list is longer than it is.
+     * ──────────────────────────────────────────────────────────────────────
+     */
+    function pager(result) {
+      const { start, matched, limit, hasMore, nextCursor } = result.pagination;
+      if (!start && !hasMore) return null;
+
+      const pageNow = paging.back.length + 1;
+      const pages = Math.max(1, Math.ceil(matched / limit));
+
+      const go = async (fn) => { fn(); await draw({ keepPage: true }); scrollToTop(); };
+
+      const newer = button('\u2190 Newer', () => void go(() => {
+        paging.cursor = paging.back.pop() ?? null;
+      }), 'quiet');
+      const older = button('Older \u2192', () => void go(() => {
+        paging.back.push(paging.cursor);
+        paging.cursor = nextCursor;
+      }), 'quiet');
+      /* A verb with nowhere to go is disabled rather than absent: the pair
+       * keeps its shape, so the row does not move under the pointer between
+       * page one and page two. */
+      newer.disabled = paging.back.length === 0;
+      older.disabled = !hasMore;
+
+      return el('div.pager', [
+        newer,
+        /* The position in words, between the two verbs that change it. */
+        el('span.pager-at', `Page ${count(pageNow)} of ${count(pages)}`),
+        older,
+      ]);
+    }
+
+    /* Back to the top of the list, because a new page under a scroll
+     * position from the last one starts somebody in the middle of it. */
+    function scrollToTop() {
+      body.scrollIntoView({ block: 'start', behavior: 'auto' });
     }
 
     /* ──────────────────────────────────────────────────────────────────────
