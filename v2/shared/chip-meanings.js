@@ -127,7 +127,6 @@ const PATTERNS = [
   [/^\d[\d,]* reopened$/, 'Marked finished and came back. Worth knowing why.'],
   [/^\d[\d,]* followers$/, 'What Instagram last told us this account has.'],
   [/^assigned: /, 'Whose name is on it.'],
-  [/^answers \u201c/, 'The Dashboard offers this reply for that question instead of asking somebody to write one.'],
 ];
 
 /** The sentence for a chip, or null where there is nothing worth adding. */

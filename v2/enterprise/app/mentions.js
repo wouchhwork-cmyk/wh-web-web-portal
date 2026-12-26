@@ -45,7 +45,7 @@ import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
   filterBar, handledChips, noteStrip, handleActions, composer, commentSection, menuButton,
   wayUp, placeHere,
-  standingPanel, showHistory,
+  standingBar, showHistory,
   correctReadingDialog,
 } from '/shared/gallery.js';
 
@@ -377,14 +377,15 @@ page(
               readingBlock(mention, { onCorrect: canHandle
                 ? () => correctReadingDialog(mention, filterSet, async () => { await reload(); await draw(); }) : null }),
               /*
-               * ONE BLOCK, NOT THREE. A note strip, a row of chips and a
-               * reopen paragraph used to stack here flush against each
+               * ONE LINE, NOT THREE BLOCKS. A note strip, a row of chips and
+               * a reopen paragraph used to stack here flush against each
                * other — everything on screen, nothing readable, three
                * fragments of one story in three voices. They are one story,
-               * so they are one block, and its last rows are drawn by the
-               * same function as the full history behind the button.
+               * and the story is now one line with its history behind a
+               * button, so the comment section below starts near the top of
+               * the panel rather than below five rows of bookkeeping.
                */
-              standingPanel(mention, {
+              standingBar(mention, {
                 meRefId: me.employeeRefId,
                 onHistory: () => showHistory(mention.refId),
               }),

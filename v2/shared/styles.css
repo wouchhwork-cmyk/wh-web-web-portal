@@ -354,8 +354,52 @@ td.tight, th.tight { width: 1%; white-space: nowrap; }
 }
 /* A chip that can explain itself says so before anybody tries. The cursor is
    the whole signal: an underline or a mark would compete with the word, and
-   on these the word is the thing. */
-.badge[title] { cursor: help; }
+   on these the word is the thing.
+
+   KEYED ON data-tip, NOT ON title, because `title` is taken off the chip for
+   as long as our own panel is open — keyed on that, the cursor would flick
+   back to an arrow at the moment the answer appeared. */
+[data-tip] { cursor: help; }
+
+/* The panel itself. In the top layer, so it is never clipped by the card,
+   the scroller or the detail pane it was opened from — all three of which
+   clip their children, and between them cover most of this product. */
+.chiptip {
+  position: fixed;
+  margin: 0;
+  max-width: 280px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: 0 8px 24px rgb(16 24 40 / 18%);
+  z-index: 60;
+}
+.chiptip::backdrop { background: transparent; }
+/* The notch, so the panel is tied to the word rather than floating near it. */
+.chiptip::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: var(--ink);
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transform: rotate(45deg);
+}
+.chiptip.below::after {
+  bottom: auto;
+  top: -5px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+}
 .badge.good { background: var(--good-soft); color: var(--good); border-color: transparent; }
 .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .badge.bad  { background: var(--bad-soft);  color: var(--bad);  border-color: transparent; }
@@ -2982,15 +3026,17 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .composer-foot > .hint:first-child { margin-right: auto; font-size: 12px; }
 
 /* ─── Where this stands ─────────────────────────────────────────────────────
-   One block with a name, in place of three unlabelled fragments stacked
-   flush. The caption is what makes it readable: it tells you what kind of
-   thing you are about to read before you read it. */
-.standing { margin: 10px 0 0; padding: 10px 12px; background: var(--bg);
-  border: 1px solid var(--line); border-radius: 7px; }
-.standing-cap { margin: 0 0 8px; font-size: 10px; font-weight: 600;
-  letter-spacing: .05em; text-transform: uppercase; color: var(--ink-faint); }
+   ONE LINE, AND THE REST BEHIND A BUTTON.
+
+   This was a captioned box with the last three steps of the trail inside it.
+   The caption earned its place while there was a block under it needing to
+   be named; with the trail gone the box is a border around a sentence, and
+   the heading is a label on a thing that already says what it is. The room
+   it was taking came off the comment section below — which is what somebody
+   opens this panel to read. */
 .standing-now { display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  padding-bottom: 9px; margin-bottom: 9px; border-bottom: 1px solid var(--line);
+  margin: 10px 0 0; padding: 9px 11px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 7px;
   font-size: 13.5px; }
 .standing-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint);
   flex: 0 0 auto; }
@@ -3004,16 +3050,16 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   color: var(--ink-faint); background: var(--surface); border: 1px solid var(--line);
   border-radius: 999px; }
 .standing-tag.good { color: var(--good); background: var(--good-soft); border-color: transparent; }
-/* Tighter than the dialog's trail — this is three rows, not a record. */
 /* Which object a pooled trail's row belongs to. */
 .trail-on { padding: 1px 7px; font-size: 11px; color: var(--ink-soft);
   background: var(--bg); border-radius: 999px; }
-.trail-tight { margin: 0; }
-.trail-tight .trail-row { padding-bottom: 10px; }
-.trail-tight .trail-row:last-child { padding-bottom: 0; }
-.standing-more { margin-top: 8px; padding: 0; font: inherit; font-size: 12px;
-  color: var(--accent); background: none; border: 0; cursor: pointer; }
-.standing-more:hover { text-decoration: underline; }
+/* A real button, not a text link: opening the record is the one thing you
+   can do on this line, and at 12px underlined it read as a footnote. */
+.standing-more { padding: 3px 9px; font: inherit; font-size: 12px; font-weight: 600;
+  color: var(--accent); background: var(--surface);
+  border: 1px solid var(--accent-line); border-radius: 999px; cursor: pointer; }
+.standing-more:hover { background: var(--accent-soft); }
+.standing-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ─── The way up, and the place it sits in ──────────────────────────
    Lives in `.postbar`, which spans the panel — so it can never scroll away,

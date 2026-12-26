@@ -362,7 +362,11 @@ say(!usRow.querySelector('.igc-state'),'no state chip on our own comment \u2014 
 const widths=[...D().querySelectorAll('.postleft .igc-list > li')].map(l=>Math.round(R(l).width));
 say(Math.max(...widths)-Math.min(...widths)<=2,'full width, level with everybody else\u2019s', widths.join(','));
 const order=[...D().querySelectorAll('.postleft .igc-list > li')];
-say(order.indexOf(usRow)===order.length-1,'and last, because it is the newest thing under the post');
+/* FIRST, not last. The section is newest-first like every other list here,
+   and our own reply is always the newest thing in it — which was the whole
+   argument for drawing it as a comment at all. */
+say(order.indexOf(usRow)===0,'and first, because it is the newest thing under the post',
+  String(order.indexOf(usRow))+' of '+order.length);
 
 /* ════════════════════════════════════════════════════════════════════════
    SOMEBODY ELSE'S POST IS UNCHANGED — it still gets the stripped section.

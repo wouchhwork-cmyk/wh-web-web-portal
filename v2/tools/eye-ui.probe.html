@@ -15,6 +15,7 @@ const D=()=>f.contentDocument;
 const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
   for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
 const vis=(n)=>{const r=n.getBoundingClientRect(); return r.width>1&&r.height>1;};
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
 
 await go('/app/mentions.html','.gtile');
 say(!!D().querySelector('.gtile'),'mentions grid renders');
@@ -23,16 +24,29 @@ say(!!D().querySelector('.gtile'),'mentions grid renders');
 const cards=[...D().querySelectorAll('.gtile')];
 const target=cards.find(c=>/priyacooks/.test(c.textContent));
 target.querySelector('button').click();
-for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postwrap .standing')) break;}
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postwrap .standing-now')) break;}
 
-const st=D().querySelector('.standing');
-say(!!st,'the detail shows one standing block');
+/* ONE LINE, AND THE RECORD BEHIND A BUTTON. This used to assert a captioned
+   box with three trail rows inside it. The trail is in the dialog now: three
+   rows of bookkeeping were taking five lines off the comment section, which
+   is the thing somebody opens this panel to read. */
+const st=D().querySelector('.standing-now');
+say(!!st,'the detail says where it stands, in one line');
 say(!!st && vis(st),'and it is actually visible');
-say(!!D().querySelector('.standing-cap'),'it is labelled, so you know what you are reading');
-say(!!D().querySelector('.standing-now strong'),'it says the state in one line',
-  D().querySelector('.standing-now')?.textContent.trim().replace(/\s+/g,' '));
-say(!!D().querySelector('.standing .trail-row'),'and how it got there, as attributed steps',
-  String(D().querySelectorAll('.standing .trail-row').length)+' rows');
+say(!!st && !!st.querySelector('strong'),'it says the state in a word',
+  st?.textContent.trim().replace(/\s+/g,' '));
+say(!D().querySelector('.postleft .trail-row'),'the trail is not stacked inline any more',
+  String(D().querySelectorAll('.postleft .trail-row').length)+' rows');
+const hist=D().querySelector('.standing-more');
+say(!!hist && vis(hist),'the record is behind a button on that line', hist?txt(hist):'(none)');
+say(!!hist && /\(\d+\)/.test(txt(hist)),'and the button says how much is behind it', hist?txt(hist):'');
+hist.click();
+for(let i=0;i<60;i++){await sleep(100); if(D().querySelector('dialog[open] .trail-row')) break;}
+say(!!D().querySelector('dialog[open] .trail-row'),'clicking it opens the whole account',
+  String(D().querySelectorAll('dialog[open] .trail-row').length)+' steps');
+const dlg=D().querySelector('dialog[open]');
+dlg?.querySelector('button')?.click();
+await sleep(400);
 say(!D().querySelector('.postleft .lastnote'),'the old loose note strip is gone from the detail');
 say(!D().querySelector('.postleft .reopened'),'and so is the loose reopen paragraph');
 
@@ -99,8 +113,8 @@ say(!!D().querySelector('.postleft .igc'),'with the comment section beside them'
 const pm=D().querySelector('.pmrow');
 say(vis(pm),'the tag rows are visible');
 pm.click();
-for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postwrap .standing')) break;}
-say(!!D().querySelector('.postwrap .standing'),'and clicking one goes back down into it');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postwrap .standing-now')) break;}
+say(!!D().querySelector('.postwrap .standing-now'),'and clicking one goes back down into it');
 
 out.textContent += (window.__f ? 'RESULT: FAIL ('+window.__f+')' : 'RESULT: PASS') + '\n';
 }catch(e){out.textContent+='THREW '+(e&&e.message||e)+'\n'}

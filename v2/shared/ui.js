@@ -147,6 +147,163 @@ export function count(n) {
 
 /* --- primitives ---------------------------------------------------------- */
 
+/* --- the panel a chip opens ---------------------------------------------- */
+
+/*
+ * ──────────────────────────────────────────────────────────────────────────
+ * THE EXPLANATION HAS TO BE SOMETHING SOMEBODY CAN SEE.
+ *
+ * This was the `title` attribute, which is the correct mechanism for the
+ * wrong reasons: it is one line of code, it is read by screen readers, and
+ * it costs nothing. What it is not is a thing that appears. The browser
+ * decides when — roughly a second of holding still — decides where, decides
+ * how it looks, shows nothing at all on a touch screen, and on a word two
+ * centimetres long inside a dense row of other words, "hold still for a
+ * second" is a thing almost nobody does by accident. The cursor changed to a
+ * question mark and that was the entire visible result, which is a product
+ * promising an answer and then not giving one.
+ *
+ * ONE PANEL FOR THE WHOLE PAGE, not one per chip. A screen here draws
+ * upwards of sixty chips; sixty popovers and three hundred listeners is a
+ * cost for a thing that is, by definition, shown once at a time.
+ *
+ * THE CHIP'S SHAPE DOES NOT CHANGE. The panel lives on `document.body`, so
+ * `badge()` still returns one span with one word in it. A wrapper would have
+ * changed the layout of every row in the product and the text content of
+ * every assertion that reads one.
+ *
+ * `title` IS STILL SET, and taken off while ours is open. It is what a
+ * screen reader announces and what a browser without a top layer falls back
+ * to; leaving it on would show the native tooltip over ours a second later,
+ * which is two tooltips on one word.
+ *
+ * AND THE WORD STILL HAS TO STAND ON ITS OWN. This is the second layer under
+ * a label that already works, never the first layer under one that does not.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+
+const TIP = { panel: null, on: null, held: null, timer: null };
+
+/** Attach the explanation. Returns the node, so it wraps a call site. */
+export function explain(node, text) {
+  if (!node || !text) return node;
+  node.setAttribute('data-tip', text);
+  node.setAttribute('title', text);
+  return node;
+}
+
+function tipPanel() {
+  if (TIP.panel && TIP.panel.isConnected) return TIP.panel;
+  TIP.panel = el('div.chiptip', { popover: 'manual', role: 'tooltip' });
+  document.body.append(TIP.panel);
+  return TIP.panel;
+}
+
+/*
+ * Measured after it is shown, because a closed popover has no size. Above the
+ * chip where there is room and below where there is not — a chip in the first
+ * row of a card is near the top of the window, and a panel clamped to y=8
+ * would cover the word it is explaining.
+ */
+function placeTip(target, panel) {
+  const at = target.getBoundingClientRect();
+  const wide = panel.offsetWidth;
+  const tall = panel.offsetHeight;
+  const left = Math.min(Math.max(8, at.left + at.width / 2 - wide / 2), window.innerWidth - wide - 8);
+  const above = at.top - tall - 8;
+  panel.classList.toggle('below', above < 8);
+  panel.style.left = `${Math.round(left)}px`;
+  panel.style.top = `${Math.round(above < 8 ? at.bottom + 8 : above)}px`;
+}
+
+function hideTip() {
+  clearTimeout(TIP.timer);
+  if (TIP.on) {
+    /* Put back what we took, so the fallback and the screen reader still
+     * have it the moment the pointer leaves. */
+    if (TIP.held !== null) TIP.on.setAttribute('title', TIP.held);
+    TIP.on = null;
+    TIP.held = null;
+  }
+  const panel = TIP.panel;
+  if (panel && panel.isConnected && panel.matches(':popover-open')) panel.hidePopover();
+}
+
+function showTip(target) {
+  const text = target.getAttribute('data-tip');
+  if (!text) return;
+  if (TIP.on === target) return;
+  hideTip();
+  const panel = tipPanel();
+  /* No top layer in this browser: the native tooltip is the fallback and it
+   * is already on the element. Nothing else to do. */
+  if (typeof panel.showPopover !== 'function') return;
+  panel.textContent = text;
+  TIP.on = target;
+  TIP.held = target.getAttribute('title');
+  target.removeAttribute('title');
+  panel.showPopover();
+  placeTip(target, panel);
+}
+
+/*
+ * ONE SET OF LISTENERS FOR THE DOCUMENT, so a chip costs nothing to draw and
+ * a chip drawn after this ran still works — which matters on every screen
+ * here, where a filter redraws the list under you.
+ */
+if (typeof document !== 'undefined') {
+  const chipAt = (event) => (event.target instanceof Element
+    ? event.target.closest('[data-tip]')
+    : null);
+
+  /* A short delay, not the browser's second: long enough that dragging the
+   * pointer across a row of chips does not flash six panels, short enough
+   * that stopping on one is not a wait. */
+  document.addEventListener('pointerover', (event) => {
+    const chip = chipAt(event);
+    clearTimeout(TIP.timer);
+    if (!chip) { if (TIP.on) hideTip(); return; }
+    if (TIP.on === chip) return;
+    TIP.timer = setTimeout(() => showTip(chip), 140);
+  });
+  document.addEventListener('pointerout', (event) => {
+    const chip = chipAt(event);
+    if (chip && chip === TIP.on && event.relatedTarget instanceof Node && chip.contains(event.relatedTarget)) return;
+    clearTimeout(TIP.timer);
+    if (chip) hideTip();
+  });
+
+  /* TAP. The whole reason this is not a `title`: on a touch screen there is
+   * no hover, and a chip somebody taps should answer rather than do nothing.
+   * A second tap, or a tap anywhere else, closes it. */
+  document.addEventListener('click', (event) => {
+    const chip = chipAt(event);
+    if (!chip) { hideTip(); return; }
+    if (TIP.on === chip) hideTip();
+    else showTip(chip);
+  });
+
+  /* KEYBOARD. Chips are not focusable — making sixty spans per screen into
+   * tab stops is a worse keyboard experience, not a better one — so this is
+   * for a chip that is inside something focusable, and for Escape. */
+  document.addEventListener('focusin', (event) => {
+    const chip = chipAt(event);
+    if (chip) showTip(chip);
+    else if (TIP.on) hideTip();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && TIP.on) hideTip();
+  });
+
+  /*
+   * SCROLLING CLOSES IT. The top layer does not scroll with the page, so a
+   * panel left open floats over a row it no longer belongs to — which is
+   * worse than no panel, because it reads as that row's explanation.
+   */
+  window.addEventListener('scroll', () => { if (TIP.on) hideTip(); }, true);
+  window.addEventListener('resize', () => { if (TIP.on) hideTip(); });
+}
+
 /*
  * One place that decides what a status looks like. Scattering this is how
  * 'active' ends up green on one screen and grey on the next.
@@ -180,8 +337,7 @@ export function badge(value, tone) {
   const resolved =
     tone || Object.keys(TONES).find((name) => TONES[name].includes(key)) || '';
   const says = chipMeaning(value);
-  return el(`span.badge${resolved ? '.' + resolved : ''}`,
-    says ? { title: says } : {}, label(value));
+  return explain(el(`span.badge${resolved ? '.' + resolved : ''}`, {}, label(value)), says);
 }
 
 /**
@@ -698,16 +854,16 @@ export function windowChip(w) {
    * Saying otherwise is a claim the first person to test it would disprove.
    */
   if (w.state === 'closed') {
-    return el('span.wchip.bad', { title: w.fallback }, [el('span.wdot'), 'Not from here']);
+    return explain(el('span.wchip.bad', [el('span.wdot'), 'Not from here']), w.fallback);
   }
   if (w.state === 'closing') {
-    return el('span.wchip.warn', {
-      title: `We can send from here for about ${hours(w.hoursLeft)} more. After that the account `
-        + 'can still reply in the Instagram app.',
-    }, [el('span.wdot'), `${hours(w.hoursLeft)} to send from here`]);
+    return explain(el('span.wchip.warn', [el('span.wdot'), `${hours(w.hoursLeft)} to send from here`]),
+      `We can send from here for about ${hours(w.hoursLeft)} more. After that the account `
+      + 'can still reply in the Instagram app.');
   }
-  return el('span.wchip.flat', { title: `About ${hours(w.hoursLeft)} left to send this from here.` },
-    [el('span.wdot'), `${hours(w.hoursLeft)} left`]);
+  return explain(el('span.wchip.flat', [el('span.wdot'), `${hours(w.hoursLeft)} left`]),
+    `About ${hours(w.hoursLeft)} left to send this from here. The 24 hours run from their last `
+    + 'message, not from your last reply.');
 }
 
 /**

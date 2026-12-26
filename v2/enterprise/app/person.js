@@ -18,8 +18,9 @@ import { setTitle } from '/shared/shell.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, loading, badge, time, stamp, compact, count, avatar, note, label,
-  button, toast,
+  button, toast, explain,
 } from '/shared/ui.js';
+import { chipMeaning } from '/shared/chip-meanings.js';
 /* `replyBox`, `resolveAction` and `handAction` are the Inbox's own three,
    shared rather than copied. See the block at the foot of gallery.js. */
 import {
@@ -29,6 +30,22 @@ import {
 } from '/shared/gallery.js';
 
 const MOOD_TONE = { happy: 'good', unhappy: 'bad', neutral: 'flat', unclear: 'unknown' };
+
+/*
+ * A COUNTED CHIP MEANS TWO THINGS AND HAS ROOM TO SAY ONE.
+ *
+ * "Complaint 4" carries the word, which `chip-meanings.js` already explains
+ * everywhere else, and the number, which is this screen's own and means
+ * something narrower than it looks: four of this person's messages, pooled
+ * across tags, comments and stories \u2014 not four complaints about one order
+ * and not four on this surface. Both halves, or the panel is explaining the
+ * half nobody was asking about.
+ */
+function tally(meaning, n, what) {
+  const counted = `${n} of what they have sent ${n === 1 ? 'was' : 'were'} ${what}, `
+    + 'across every tag, comment and story.';
+  return meaning ? `${meaning} ${counted}` : counted;
+}
 const STANDING = {
   champion: { label: 'Champion', tone: 'good', line: 'They keep saying good things about you, unprompted.' },
   critic: { label: 'Critic', tone: 'warn', line: 'They keep running into problems. That is not the same as disliking you.' },
@@ -328,7 +345,14 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
       el('div.grid.cols-2', [
         card('What they keep coming about', 'The model\u2019s own words.',
           person.topics.length
-            ? el('ul.topicchips', person.topics.map((topic) => el('li', el('span.chip', topic))))
+            ? el('ul.topicchips', person.topics.map((topic) => el('li',
+                /* THE SAME ANSWER FOR EVERY ONE OF THEM, because the chip is
+                 * the model's own word and we cannot explain a word we did
+                 * not choose. What needs saying is what the row IS \u2014 a
+                 * summary of their history, not a label anybody applied. */
+                explain(el('span.chip', topic),
+                  `Something the model saw them come back to. Drawn from everything `
+                  + `this person has sent, not from one message.`))))
             : el('p.hint', { style: 'margin:0' }, 'Nothing recorded yet.')),
 
         /*
@@ -344,18 +368,18 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
                   el('p.dialog-sub', 'What it was'),
                   el('ul.topicchips', Object.entries(person.categories)
                     .sort((a, b) => b[1] - a[1])
-                    .map(([key, n]) => el('li', el('span.chip', [
+                    .map(([key, n]) => el('li', explain(el('span.chip', [
                       CATEGORY_WORD[key] || key, ' ', el('strong', String(n)),
-                    ])))),
+                    ]), tally(chipMeaning(CATEGORY_WORD[key] || key), n, 'read that way'))))),
                 ]),
                 el('div.spread-half', [
                   el('p.dialog-sub', 'How it sounded'),
                   el('ul.topicchips', Object.entries(person.moods)
                     .sort((a, b) => b[1] - a[1])
-                    .map(([key, n]) => el('li', el('span.chip', [
+                    .map(([key, n]) => el('li', explain(el('span.chip', [
                       el(`span.meter-dot.${MOOD_TONE[key] || 'unknown'}`), ' ',
                       label(key === 'unknown' ? 'unclear' : key), ' ', el('strong', String(n)),
-                    ])))),
+                    ]), tally(chipMeaning(key === 'unknown' ? 'unclear' : key), n, 'sounded that way'))))),
                 ]),
               ]))
           : null,

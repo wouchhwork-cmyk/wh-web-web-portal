@@ -90,7 +90,7 @@ page(
     await draw();
 
     async function draw() {
-      await loading(host2, () => data.replies.list(), ({ items, vocabulary, questions }) => {
+      await loading(host2, () => data.replies.list(), ({ items, vocabulary }) => {
         mount(host2, [
           card(
             'The library',
@@ -108,14 +108,14 @@ page(
               : null,
             el('div', [
               items.length
-                ? el('ul.replies', items.map((row) => rowNode(row, vocabulary, questions)))
+                ? el('ul.replies', items.map((row) => rowNode(row, vocabulary)))
                 : note('info', 'Nothing saved yet. Start with whatever is at the top of the '
                     + 'unanswered-questions list on the Dashboard \u2014 that is where the hours go.'),
               canWrite && editing !== 'new'
                 ? el('div.row', { style: 'margin-top:16px' },
                     button('Write a new one', () => { editing = 'new'; void draw(); }))
                 : null,
-              canWrite && editing === 'new' ? editor(null, vocabulary, questions) : null,
+              canWrite && editing === 'new' ? editor(null, vocabulary) : null,
             ].filter(Boolean)),
           ),
           whereTheyAre(),
@@ -138,23 +138,15 @@ page(
        template fits the person in front of them, and "Hi {{first_name}}" is
        a worse answer to that question than "Hi [their first name]".
        ────────────────────────────────────────────────────────────────────── */
-    function rowNode(row, vocabulary, questions) {
+    function rowNode(row, vocabulary) {
       if (editing === row.refId) {
-        return el('li.replyrow.editing', editor(row, vocabulary, questions));
+        return el('li.replyrow.editing', editor(row, vocabulary));
       }
       return el(`li.replyrow${row.refId === wanted ? '.here' : ''}`, { 'data-reply': row.refId }, [
         row.refId === wanted ? el('span.igc-flag', 'the one you opened') : null,
         el('div.replyrow-head', [
           el('strong', row.title),
           el('div.row', { style: 'gap:8px' }, [
-            /*
-             * THE QUESTION, NOT ITS KEY. This chip read answers \u201cshipping\u201d \u2014
-             * a slug from the Dashboard's own data, shown to somebody who
-             * has never seen that data and has no way to find out what
-             * \u201cshipping\u201d is the name of. It says what it is the answer to,
-             * and carries the question in full on hover.
-             */
-            answersChip(row, questions),
             /*
              * WHOSE IT IS, said on the row that is not everybody's.
              *
@@ -189,26 +181,6 @@ page(
       ].filter(Boolean));
     }
 
-    /**
-     * WHAT THIS ONE IS THE ANSWER TO.
-     *
-     * Where it comes from: the Dashboard counts the questions people asked
-     * and nobody answered \u2014 price, shipping, hours, allergens \u2014 and a saved
-     * reply can be pointed at one of them. The Dashboard then stops asking
-     * somebody to write an answer that is already written, and offers this
-     * one instead. `answers` holds the question's key and nothing else; the
-     * question itself is read from the live list, never copied onto the row.
-     */
-    function answersChip(row, questions) {
-      if (!row.answers) return null;
-      const question = questions?.find((q) => q.key === row.answers);
-      /* The key is a slug from somebody else's screen. Shown on its own it
-       * asks the reader to know what \u201cshipping\u201d is the name of. */
-      return el('span', { title: question ? question.label : 'This question is no longer counted.' },
-        badge(question ? `answers \u201c${question.label}\u201d` : 'answers a question we no longer count',
-          question ? 'good' : 'warn'));
-    }
-
     /** The body with each `{{key}}` swapped for the chip that names it. */
     function bodyParts(body, vocabulary) {
       const parts = [];
@@ -235,7 +207,7 @@ page(
        but a handle. The second is the line nobody writes a template against
        and the one that goes out at 2am, so it is not hidden behind a toggle.
        ────────────────────────────────────────────────────────────────────── */
-    function editor(row, vocabulary, questions) {
+    function editor(row, vocabulary) {
       const body = el('textarea', {
         name: 'body', rows: '5', maxlength: '900', required: true,
         placeholder: 'Write it the way somebody on your team would actually say it.',
@@ -389,6 +361,28 @@ page(
             placeholder: 'Delivery is running late', maxlength: 80, required: true,
             value: row ? row.title : '',
           })),
+        /*
+         * WHO MAY USE IT, ASKED SECOND.
+         *
+         * It sat below the body, the variable list and the preview, which is
+         * the order the form was built in rather than the order the decision
+         * is made in. Somebody writing a private note to themselves writes it
+         * differently from one six colleagues will send under the business's
+         * name, so asking after the words are written is asking after it
+         * matters \u2014 and on a long form it was below the fold, where it read
+         * as a setting rather than a question. It is the second of two short
+         * questions about the reply, before the reply itself.
+         *
+         * The same control and the same words as the composer's "who should
+         * see this?", because it is the same kind of decision and nobody
+         * should have to recognise two shapes for it.
+         *
+         * SHARED IS THE DEFAULT and that is the safe one rather than the
+         * loose one: a library that starts private stays empty, because
+         * nobody promotes anything twice. Private is a deliberate act, asked
+         * for in words, so nothing is shared by surprise either.
+         */
+        scopeRow,
         field('The reply itself', writing,
           'Plain words. It gets sent as written, by a person, with their name against it '
           + 'in the activity log.'),
@@ -398,35 +392,30 @@ page(
          * send somebody to the documentation that does not exist.
          */
         /*
-         * NO CONTROL FOR WHICH QUESTION THIS ANSWERS \u2014 DELIBERATELY, FOR NOW.
+         * NOTHING HERE ABOUT WHICH QUESTION THIS ANSWERS, AND NOTHING ON THE
+         * ROW EITHER \u2014 DELIBERATELY, FOR NOW.
          *
          * A reply can be the designated answer to one of the questions the
-         * Dashboard counts, and the chip on each row says when it is. Making
-         * that settable from here is a small control and a larger feature:
-         * it needs the question list to be something a business recognises
-         * rather than our five seeded keys, and it needs a view from the
-         * other end \u2014 the Dashboard offering to write the answer and landing
-         * you in this editor with the question already chosen. Half of that
-         * is a dropdown nobody would understand the point of.
+         * Dashboard counts. The control for setting it went first; the chip
+         * that reported it has now gone too, and the second half is the
+         * clearer deletion of the two. An attribute nobody can set, read
+         * back on a row as though somebody had decided it, is a screen
+         * reporting a fixture to the person who would have made the choice
+         * \u2014 and the one place it would have been acted on is the Dashboard,
+         * not this list, so it was being shown where it could not be used.
+         *
+         * What the feature still needs, when it comes: a question list a
+         * business recognises rather than our five seeded keys, and the
+         * approach from the other end \u2014 the Dashboard offering to write the
+         * answer and landing you in this editor with the question already
+         * chosen.
          *
          * Written down rather than dropped: see `docs/future-implementations.md`
          * in the API repo. What survives here is the part that had to: the
-         * field is validated, it is unique, and an edit no longer silently
-         * clears it \u2014 the three faults that made it decay.
+         * field is validated, it is unique, an edit no longer silently
+         * clears it, and the Dashboard still reads it \u2014 the three faults
+         * that made it decay, and the one caller that was using it.
          */
-        /*
-         * WHO MAY USE IT.
-         *
-         * The same control and the same question as the composer's "who
-         * should see this?", because it is the same kind of decision and
-         * somebody should not have to recognise two shapes for it.
-         *
-         * SHARED IS THE DEFAULT and that is the safe one rather than the
-         * loose one: a library that starts private stays empty, because
-         * nobody promotes anything twice. Private is a deliberate act, asked
-         * for in words, so nothing is shared by surprise either.
-         */
-        scopeRow,
         el('div.varbar', [
           el('p.varbar-ask', 'Drop in something we know about them \u2014 click one and it goes in at the cursor'),
           el('div.varbar-row', chips.map((c) => c.chip)),

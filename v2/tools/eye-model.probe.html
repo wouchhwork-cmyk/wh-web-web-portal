@@ -86,10 +86,17 @@ say(hereRow.handle === own.mention.handle, 'and it is the same person who tagged
   hereRow.handle + ' / ' + own.mention.handle);
 say(own.room.comments.every(c => 'replies' in c),
   'every row carries what we said back under it');
-/* OLDEST FIRST. The section is context, and context is read in the order it
-   happened — not newest-first the way a queue is. */
+/* NEWEST FIRST AT THE TOP LEVEL, as everywhere else in this product. The
+   argument for oldest-first holds for a reply chain — two people talking —
+   and those are still oldest-first, asserted below. It does not hold here:
+   the top level is N people each saying one thing, and the only one still
+   worth acting on is the newest. */
 const times = own.room.comments.map(c => +new Date(c.at));
-say(times.every((t, i) => i === 0 || t >= times[i - 1]), 'the section runs oldest first');
+say(times.every((t, i) => i === 0 || t <= times[i - 1]), 'the section runs newest first');
+const chain = own.room.comments.find(c => (c.replies || []).length > 1);
+const chainAt = chain ? chain.replies.map(r => +new Date(r.at)) : [];
+say(!chain || chainAt.every((t, i) => i === 0 || t >= chainAt[i - 1]),
+  'and a reply chain under one comment still runs oldest first');
 
 const beforeTwin = (await data.interactions.post('pst-0003', {})).comments
   .find(c => c.refId === 'cmt-3002');

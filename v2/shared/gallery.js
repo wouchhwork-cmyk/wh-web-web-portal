@@ -1599,9 +1599,8 @@ export async function showThreadHistory(refId) {
   });
 }
 
-export function standingPanel(item, { meRefId = null, onHistory = null } = {}) {
+export function standingBar(item, { meRefId = null, onHistory = null } = {}) {
   const history = [...(item.history || [])].reverse();
-  const recent = history.slice(0, 3);
   const closed = CLOSED.includes(item.handled);
 
   const state = item.handled === 'reopened' ? { word: 'Reopened', tone: 'warn' }
@@ -1613,37 +1612,53 @@ export function standingPanel(item, { meRefId = null, onHistory = null } = {}) {
 
   const isMine = meRefId && item.assignedTo?.refId === meRefId;
 
-  return el('section.standing', [
-    el('h4.standing-cap', 'Where this stands'),
-    el(`div.standing-now.${state.tone}`, [
-      el('span.standing-dot'),
-      el('strong', state.word),
-      /* WHOSE IT IS, only while that means something. On a closed item the
-       * owner is history and printing it reads as work still outstanding. */
-      closed && item.assignedTo?.name === item.handledBy
-        ? el('span.standing-who', `by ${item.handledBy}`)
-        : item.assignedTo
-        ? el('span.standing-who', isMine ? 'yours' : `${item.assignedTo.name} has it`)
-        : el('span.standing-who.none', closed ? '' : 'nobody has it'),
-      /* Answered is a separate fact from closed and both can be absent.
-       * Closed-but-never-answered is real and common. */
-      (item.replied ?? item.answered)
-        ? el('span.standing-tag.good', 'answered')
-        : el('span.standing-tag', 'no reply sent'),
-    ].filter(Boolean)),
+  /*
+   * THE HISTORY IS BEHIND A BUTTON, with its length on the button.
+   *
+   * This block used to print the last three steps of the trail inline under
+   * a "Where this stands" heading, with a link to the rest. Three rows of
+   * bookkeeping \u2014 given to, replied, reopened \u2014 are five lines of vertical
+   * space on the one panel where the thing underneath them is the comment
+   * section, which is what somebody opened this to read. So the trail pushed
+   * the conversation off the bottom of the screen in order to answer a
+   * question almost nobody has open: how did this get to the state the line
+   * above already names.
+   *
+   * THE COUNT IS ON THE BUTTON because a button that might be empty is a
+   * button nobody presses twice. "History (7)" says there is something
+   * behind it and roughly how much.
+   *
+   * And it is the same dialog the card's overflow menu opens \u2014 one account
+   * of what happened, reachable from both places, rather than a short copy
+   * here and the real one somewhere else.
+   */
+  const trail = onHistory && history.length
+    ? (() => {
+        const seeAll = el('button.standing-more', {
+          type: 'button',
+          'aria-haspopup': 'dialog',
+        }, `History (${history.length})`);
+        seeAll.onclick = onHistory;
+        return seeAll;
+      })()
+    : null;
 
-    recent.length
-      ? el('ol.trail.trail-tight', recent.map(trailRow))
-      : el('p.hint', { style: 'margin:0' }, 'Nothing has happened to this one yet.'),
-
-    onHistory && history.length > recent.length
-      ? (() => {
-          const more = el('button.standing-more', { type: 'button' },
-            `See all ${history.length} steps \u2192`);
-          more.onclick = onHistory;
-          return more;
-        })()
-      : null,
+  return el(`div.standing-now.${state.tone}`, [
+    el('span.standing-dot'),
+    el('strong', state.word),
+    /* WHOSE IT IS, only while that means something. On a closed item the
+     * owner is history and printing it reads as work still outstanding. */
+    closed && item.assignedTo?.name === item.handledBy
+      ? el('span.standing-who', `by ${item.handledBy}`)
+      : item.assignedTo
+      ? el('span.standing-who', isMine ? 'yours' : `${item.assignedTo.name} has it`)
+      : el('span.standing-who.none', closed ? '' : 'nobody has it'),
+    /* Answered is a separate fact from closed and both can be absent.
+     * Closed-but-never-answered is real and common. */
+    (item.replied ?? item.answered)
+      ? el('span.standing-tag.good', 'answered')
+      : el('span.standing-tag', 'no reply sent'),
+    trail,
   ].filter(Boolean));
 }
 

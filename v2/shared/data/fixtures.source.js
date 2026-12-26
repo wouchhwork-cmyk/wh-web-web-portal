@@ -1469,13 +1469,22 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
      */
     const marked = here === null ? null : (mention.commentRefId ?? null);
     /*
-     * OLDEST FIRST, against the house rule and with the Our posts screen's
-     * own default, because this one is not a queue. The grid is newest-first
-     * everywhere because the newest row is the one needing work; a comment
-     * section read newest-first is people answering questions before they
-     * are asked. Our posts offers the choice because clearing a backlog is
-     * what that screen is for. Here there is no choice to offer: the section
-     * is context, and context is read in the order it happened.
+     * NEWEST FIRST AT THE TOP LEVEL, the same way round as every other list
+     * in this product and the same way round as the grid somebody arrived
+     * from.
+     *
+     * This read oldest-first on the argument that a comment section is a
+     * conversation rather than a queue. The argument holds for a reply under
+     * a comment \u2014 two people talking, where backwards is nonsense \u2014 and
+     * those are still oldest-first below. It does not hold for the top
+     * level, which is not one conversation: it is N people each saying one
+     * thing, and the only one that can still be acted on is the newest. Read
+     * oldest-first, the thing somebody opened this section to find is at the
+     * bottom of it, under however many comments arrived before it.
+     *
+     * It also made our own reply, which is always the newest thing here,
+     * the last row on the screen \u2014 on the screen whose whole point is that
+     * what we published is a comment and is drawn as one.
      */
     const comments = commentsWithReplies(postRefId)
       .map((row) => ({
@@ -1485,7 +1494,7 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
          * without anybody closing anything. Derived, never stored twice. */
         mentionRefId: state.mentions.find((m) => m.commentRefId === row.refId)?.refId ?? null,
       }))
-      .sort((a, b) => new Date(a.at) - new Date(b.at));
+      .sort((a, b) => new Date(b.at) - new Date(a.at));
     return {
       ours: true,
       postRefId,
@@ -1568,7 +1577,13 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
 
   /* Under the comment it answers, wherever it was sent from. A caption tag
    * and a comment tag on the same post can both reply under the same
-   * comment, and the thread is the thread. */
+   * comment, and the thread is the thread.
+   *
+   * OLDEST FIRST HERE, and newest first above it. These are not the same
+   * list read two ways: the top level is N people each saying one thing, so
+   * the newest is the one still worth acting on; a reply chain is two people
+   * talking, and talk read backwards is not talk. Every app that has both
+   * does both, which is why neither needs explaining to anybody. */
   const nestedUnder = (commentRefId) => published
     .filter((r) => r.target === 'mention_comment_reply' && r.commentRefId === commentRefId)
     .map((r) => ({
@@ -1670,15 +1685,19 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
     }));
 
   /*
-   * OLDEST FIRST, against the house rule, because this is the one list on the
-   * product that is a conversation rather than a queue. Every other grid here
-   * is newest-first because the newest item is the one needing work; a comment
-   * section read newest-first is people answering questions before they are
-   * asked. It is also the order the app itself uses, and this list is meant to
-   * be recognised rather than learned.
+   * NEWEST FIRST, the same as the section on our own post and the same as
+   * the grid somebody came from. One order for one component: this section
+   * and that one are drawn by the same code, and sorting them opposite ways
+   * would mean the same screen taught two habits depending on whose post
+   * the tag was on.
+   *
+   * What it buys here specifically: the tag that was opened is usually among
+   * the newest things on the post, and the reply we published is always the
+   * newest. Both were at the bottom, under every anonymous comment the
+   * platform happened to hand over.
    */
   const comments = [...anonymous, ...ours, ...said]
-    .sort((a, b) => new Date(a.at) - new Date(b.at));
+    .sort((a, b) => new Date(b.at) - new Date(a.at));
 
   /* Genuinely nothing: a caption tag on somebody else's post that we have
    * not answered. There is no section to draw and no sentence worth saying
@@ -3618,16 +3637,14 @@ export const source = {
          * copy would eventually offer a variable the server refuses. */
         vocabulary: F.REPLY_VARIABLES,
         /*
-         * AND THE QUESTIONS ONE CAN BE POINTED AT, with whoever already
-         * answers each. The chip on a row \u2014 answers \u201cshipping\u201d \u2014 was
-         * seeded in the fixtures and could not be set, changed or cleared by
-         * anybody using the screen, which made it decoration that only ever
-         * degraded. The editor offers the list; this is the list.
+         * NO QUESTION LIST ON THIS RESPONSE ANY MORE. It was here for one
+         * reader \u2014 the chip that said which counted question a reply was
+         * the designated answer to \u2014 and that chip is gone, because nothing
+         * on this screen could set it and nothing on this screen acts on it.
+         * `answers` still travels on the row and the Dashboard still reads
+         * it; when the control is built, the list comes back with it rather
+         * than sitting here unread in the meantime.
          */
-        questions: F.UNANSWERED.map((q) => ({
-          key: q.key, label: q.label, count: q.count,
-          takenBy: state.savedReplies.find((r) => r.answers === q.key)?.refId ?? null,
-        })),
       });
     },
 

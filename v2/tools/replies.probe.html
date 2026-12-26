@@ -14,6 +14,7 @@ for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.in
 const D=()=>f.contentDocument;
 const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
   for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const R=(n)=>n.getBoundingClientRect();
 const vis=(n)=>{const r=n.getBoundingClientRect(); return r.width>1&&r.height>1;};
 const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
 const all=()=>txt(D().body);
@@ -306,6 +307,69 @@ say(![...D().querySelectorAll('button')].some(b=>/^Delete$/.test(b.textContent))
   'nor delete from it');
 say(/needs a permission you do not hold/.test(all()),'and is told why, not left guessing');
 f.contentWindow.sessionStorage.removeItem('wh.v2.viewas');
+
+/* ═════════════════════════════════════════════════════════════════════════
+   THE CHIP THAT COULD NOT BE SET IS NOT REPORTED EITHER.
+
+   `answers` was seeded in the fixtures, unsettable from any screen, and
+   printed on the row as though somebody had decided it.
+   ═════════════════════════════════════════════════════════════════════════ */
+await go('/app/replies.html','.replyrow');
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('.replyrow')) break;}
+say(!/answers \u201c/i.test(all()),'no chip reporting which question a reply answers');
+say(!/no longer count/i.test(all()),'and no chip reporting that it answers one we dropped');
+
+/* ═════════════════════════════════════════════════════════════════════════
+   WHO CAN USE THIS IS ASKED SECOND, not after the words are written.
+   ═════════════════════════════════════════════════════════════════════════ */
+[...D().querySelectorAll('button')].find(b=>/Write a new one/.test(b.textContent)).click();
+for(let i=0;i<60;i++){await sleep(100); if(D().querySelector('.targets-ask')) break;}
+const ask=D().querySelector('.targets-ask');
+const titleField=D().querySelector('input[name=title]');
+const bodyField=D().querySelector('textarea[name=body]');
+say(!!ask && /Who can use this/.test(txt(ask)),'the editor asks who can use it', txt(ask));
+say(!!ask && !!titleField && R(ask).top > R(titleField).top,'below the name field');
+say(!!ask && !!bodyField && R(ask).top < R(bodyField).top,'and above the reply itself',
+  'ask '+Math.round(R(ask).top)+' vs body '+Math.round(R(bodyField).top));
+
+/* ═════════════════════════════════════════════════════════════════════════
+   A CHIP ANSWERS, AND THE ANSWER IS SOMETHING YOU CAN SEE.
+
+   The explanation was the `title` attribute, which changed the cursor to a
+   question mark and then, on a short word in a dense row, showed nothing
+   anybody waited for. This asserts the product's own panel: that it opens,
+   that it carries the sentence, that it has real geometry on the screen,
+   and that the native tooltip is taken off while it is up so there are
+   never two.
+   ═════════════════════════════════════════════════════════════════════════ */
+await go('/app/mentions.html','.gtile');
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('.badge[data-tip]')) break;}
+const tipped=[...D().querySelectorAll('.badge')];
+const withTip=tipped.filter(b=>b.hasAttribute('data-tip'));
+say(withTip.length>0,'chips on the grid carry an explanation',
+  String(withTip.length)+' of '+tipped.length+' badges');
+const chip=withTip[0];
+const W=f.contentWindow;
+chip.dispatchEvent(new W.PointerEvent('pointerover',{bubbles:true}));
+for(let i=0;i<40;i++){await sleep(50); if(D().querySelector('.chiptip')) break;}
+const tip=D().querySelector('.chiptip');
+say(!!tip,'hovering one opens the panel');
+say(!!tip && vis(tip),'and the panel has real size on the screen',
+  tip?Math.round(R(tip).width)+'x'+Math.round(R(tip).height):'0x0');
+say(!!tip && txt(tip).length>12,'carrying the sentence, not the word again', txt(tip).slice(0,70));
+say(!!tip && txt(tip)===chip.getAttribute('data-tip'),'the same sentence the chip holds');
+/* TWO TOOLTIPS ON ONE WORD is what keeping `title` on would have given. */
+say(!chip.hasAttribute('title'),'the native tooltip is off while ours is up');
+const tipBox=R(tip);
+const onChip=R(chip);
+say(tipBox.width<=300,'it is a panel, not a paragraph across the screen', String(Math.round(tipBox.width)));
+say(Math.abs((tipBox.left+tipBox.width/2)-(onChip.left+onChip.width/2))<tipBox.width,
+  'and it is over the chip it belongs to');
+chip.dispatchEvent(new W.PointerEvent('pointerout',{bubbles:true}));
+await sleep(200);
+say(!D().querySelector('.chiptip:popover-open'),'moving off closes it');
+say(chip.getAttribute('title')===chip.getAttribute('data-tip'),
+  'and the fallback is put back for the screen reader');
 }catch(e){ out.textContent+='THREW '+(e&&e.message)+'\n'; window.__f=(window.__f||0)+1; }
 out.textContent+='RESULT: '+(window.__f||0)+' fails\n';
 document.title=(window.__f?'FAIL ':'PASS ')+(window.__f||0);

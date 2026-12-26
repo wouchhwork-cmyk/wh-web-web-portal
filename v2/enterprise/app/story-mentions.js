@@ -36,7 +36,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, chatThread, readingBlock,
   filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, menuButton,
-  standingPanel, showHistory, placeHere,
+  standingBar, showHistory, placeHere,
   correctReadingDialog,
 } from '/shared/gallery.js';
 
@@ -195,9 +195,10 @@ page(
               el('p', story.caption ? `“${story.caption}”` : el('span.hint', 'No text on the story.')),
               readingBlock(story, { onCorrect: canHandle
                 ? () => correctReadingDialog(story, filterSet, async () => { await reload(); await draw(); }) : null }),
-              /* One block, as on a mention: the state, whose it is, and how
-               * it got there — not three fragments stacked flush. */
-              standingPanel(story, {
+              /* One line, as on a mention: the state, whose it is, and the
+               * way to how it got there — not three fragments stacked flush,
+               * and not a trail taking the room the story needs. */
+              standingBar(story, {
                 meRefId: me.employeeRefId,
                 onHistory: () => showHistory(story.refId),
               }),
