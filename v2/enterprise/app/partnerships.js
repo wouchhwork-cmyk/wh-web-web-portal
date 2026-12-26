@@ -21,7 +21,7 @@ import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, count, compact, loading, badge, button, note, time, stamp,
-  money, avatar, toast, confirmDialog, select, hours,
+  money, avatar, toast, confirmDialog, select, hours, explain, stampFull,
 } from '/shared/ui.js';
 
 page(
@@ -86,16 +86,16 @@ page(
              */
             const valued = rows.some((p) => p.value !== null && p.value !== undefined);
             return el(`div.pipecol${rows.length ? '.on' : ''}`, [
-              el('div.pipehead', { title: stage.line }, [
+              explain(el('div.pipehead', [
                 el('strong', stage.label),
                 el('span', !rows.length
                   ? '—'
                   : valued
                     ? `${rows.length} · ${money(value, t.currency)}`
                     : `${rows.length} · not valued`),
-              ]),
+              ]), stage.line),
               rows.length
-                ? el('div', { style: 'display:grid;gap:10px' }, rows.map((row) => pipeCard(row, t.currency)))
+                ? el('div.pipecards', rows.map((row) => pipeCard(row, t.currency)))
                 : el('div.pipe-empty', stage.line),
             ]);
           }))),
@@ -123,10 +123,10 @@ page(
          * claim. The tilde carries it at a glance, the chip says it in a
          * word, and the full reasoning stays on hover for whoever wants it.
          */
-        el('span', { class: `pipecard-v${row.value === null ? ' unknown' : ''}`, title: row.valueNote }, [
+        explain(el('span', { class: `pipecard-v${row.value === null ? ' unknown' : ''}` }, [
           row.valueEstimated ? '~' : '',
           money(row.value, currency),
-        ]),
+        ]), row.valueNote),
         row.valueEstimated ? badge('our estimate', 'warn') : null,
 
         el('p', row.summary),
@@ -135,11 +135,12 @@ page(
           el('span', `${compact(row.followerCount)} followers`),
           /* Age in the pipeline, not age of the message — the thing that
            * kills a deal is how long since they asked and heard nothing. */
-          /* `stamp`, not `time`: a tooltip is a string and `time` returns a
-           * node, so this read "First asked [object HTMLSpanElement]" to
-           * anybody who hovered it. Same trap, four places now. */
-          el('span', { title: `First asked ${stamp(row.firstAskedAt)}` },
-            `waiting ${hours(waiting)}`),
+          /* `stamp`, not `time`: the panel takes a string and `time`
+           * returns a node, so this read "First asked [object
+           * HTMLSpanElement]" to anybody who saw it. Same trap, four places
+           * now. */
+          explain(el('span', `waiting ${hours(waiting)}`),
+            `First asked ${stampFull(row.firstAskedAt)}`),
           row.owner ? el('span', `→ ${row.owner.name}`) : badge('nobody on it', 'warn'),
         ]),
 

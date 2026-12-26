@@ -499,7 +499,7 @@ page(
       return card('Where these show up',
         'Pick one from the composer and it arrives filled in, ready to read before you send it.',
         el('ul.wherelist', [
-          ['/app/inbox.html', 'Inbox', 'Under every direct-message thread.'],
+          ['/app/inbox.html', 'Inbox', 'Under every direct-message conversation.'],
           ['/app/mentions.html', 'Mentions', 'When you reply to a tag, on your post or theirs.'],
           ['/app/posts.html', 'Our posts', 'Under any comment on something you published.'],
           ['/app/story-mentions.html', 'Story mentions', 'In the direct message a story tag arrives in.'],

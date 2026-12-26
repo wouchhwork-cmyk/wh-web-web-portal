@@ -221,5 +221,63 @@ if (owner) {
   } else say(true,'(only owner already unticked \u2014 invariant untested)');
 } else say(true,'(no owner row found \u2014 invariant untested)');
 
+/* ═════════════════════════════════════════════════════════════════════════
+   THE INBOX PAGES, AND SAYS SO.
+
+   It used to append: "Show more of this lane" fetched the next page, pushed
+   it onto the rows and redrew only the <ul>, leaving the button itself in
+   place after there was nothing more to fetch. A second click sent a null
+   cursor, got page one, and appended twenty rows that were already on the
+   screen — duplicated tick boxes, in the one list where ticking rows hands
+   somebody's work to a colleague. The count above it went stale on the
+   first click.
+   ═════════════════════════════════════════════════════════════════════════ */
+await go('/app/inbox.html?lane=all','.thread');
+await wait('.pager');
+const rows1=()=>[...D().querySelectorAll('.threadlist > li')];
+const ids=()=>rows1().map(r=>r.querySelector('strong')?.textContent).join('|');
+const showing=()=>D().querySelector('.listshowing')?.textContent.replace(/\s+/g,' ').trim()||'';
+say(!!D().querySelector('.pager'),'a lane longer than a page has a pager');
+say(/Showing 1\u201320 of 26/.test(showing()),'and says what is on screen against what the lane holds', showing());
+say(!D().querySelector('.threadlist ~ button, .listcontrols ~ button.quiet[data-more]'),'no appending button');
+const page1=ids();
+const page1set=rows1().map(r=>r.textContent.replace(/\s+/g,' ').trim());
+const nPage1=rows1().length;
+const older=[...D().querySelectorAll('.pager button')].find(b=>/Older/.test(b.textContent));
+const newer=[...D().querySelectorAll('.pager button')].find(b=>/Newer/.test(b.textContent));
+say(!!older && !!newer,'both directions are present');
+say(newer.disabled,'and Newer is disabled on page one rather than missing');
+older.click();
+for(let i=0;i<60;i++){await sleep(130); if(/Showing 21/.test(showing())) break;}
+say(/Showing 21/.test(showing()),'Older moves to the next page', showing());
+say(rows1().length<nPage1,'which is shorter, because the lane ends there', rows1().length+' rows');
+say(ids()!==page1,'and holds different conversations');
+/* THE DUPLICATE. Appending put the same twenty rows on screen twice; a page
+   replaces them, so nothing from page one is still here. Keyed on the whole
+   row, not the handle — one person with two complaints open is two
+   conversations and belongs on screen twice. */
+const key=(r)=>r.textContent.replace(/\s+/g,' ').trim();
+const page2keys=rows1().map(key);
+say(new Set(page2keys).size===page2keys.length,'no conversation is listed twice on a page',
+  page2keys.length+' rows');
+const page1keys=new Set(page1set);
+say(!page2keys.some(k=>page1keys.has(k)),'and nothing from page one is still on page two');
+const newer2=[...D().querySelectorAll('.pager button')].find(b=>/Newer/.test(b.textContent));
+newer2.click();
+for(let i=0;i<60;i++){await sleep(130); if(/Showing 1\u2013/.test(showing())) break;}
+say(ids()===page1,'and Newer comes back to exactly the rows it left');
+/* CHANGING THE QUESTION STARTS AGAIN. A filter applied on page two that
+   kept the cursor would show an empty screen with rows behind it. */
+const olderAgain=[...D().querySelectorAll('.pager button')].find(b=>/Older/.test(b.textContent));
+olderAgain.click();
+for(let i=0;i<60;i++){await sleep(130); if(/Showing 21/.test(showing())) break;}
+const sortBox=D().querySelector('.listcontrols select');
+if(sortBox){
+  sortBox.value=[...sortBox.options].map(o=>o.value).find(v=>v!==sortBox.value)||sortBox.value;
+  sortBox.dispatchEvent(new f.contentWindow.Event('change',{bubbles:true}));
+  for(let i=0;i<60;i++){await sleep(130); if(/Showing 1\u2013/.test(showing())) break;}
+  say(/Showing 1\u2013/.test(showing()),'asking a different question starts at page one', showing());
+} else say(true,'(no sort control \u2014 reset untested)');
+
 document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
 </script></body></html>

@@ -155,7 +155,7 @@ function roleCell(roles, me) {
  * vanish.
  */
 const GROUP_NAMES = {
-  conversations: 'Inbox and threads',
+  conversations: 'Inbox',
   employees: 'Team',
   roles: 'Roles',
   connections: 'Connected accounts',

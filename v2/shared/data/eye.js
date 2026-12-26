@@ -223,7 +223,7 @@ export const BRIEF = [
       + 'Nobody\u2019s name is against it, so nobody has read either message. Replying '
       + 'from here closes this afternoon — after that it has to be done in the Instagram app.',
     metric: { value: '2.1M', unit: 'followers', change: null },
-    action: { text: 'Open the thread', href: '/app/inbox.html?c=cnv-0101' },
+    action: { text: 'Open the conversation', href: '/app/inbox.html?c=cnv-0101' },
   },
   {
     key: 'brigade',
@@ -262,11 +262,11 @@ export const BRIEF = [
     key: 'team-load',
     tone: 'info',
     toneLabel: 'For you to decide',
-    headline: 'Sam is carrying 23 threads. Everyone else is under ten.',
+    headline: 'Sam is carrying 23 conversations. Everyone else is under ten.',
     detail:
       'The oldest thing in their queue has been open 31 hours. Nothing is wrong with the work; '
       + 'there is just too much of it on one person.',
-    metric: { value: '23', unit: 'threads', change: null },
+    metric: { value: '23', unit: 'conversations', change: null },
     action: { text: 'Even out the queues', href: '/app/inbox.html?lane=needs_you&sort=waiting' },
   },
 ];
@@ -1651,7 +1651,7 @@ export const RESPONSES = [
      */
     actions: [
       { at: days(4), by: 'Sam Okafor', kind: 'noted', what: 'Chased the courier for every order placed on the 28th.' },
-      { at: days(3), by: 'Alex Mehta', kind: 'recorded', what: 'Sent a saved reply with the real delay on 38 threads.' },
+      { at: days(3), by: 'Alex Mehta', kind: 'recorded', what: 'Sent a saved reply with the real delay on 38 conversations.' },
       { at: days(1), by: 'Alex Mehta', kind: 'noted', what: 'Posted a note on the grid so people stopped having to ask.' },
     ],
     countAtOpen: 61,
@@ -2100,7 +2100,7 @@ export const SAVED_REPLIES = [
 export const AUDIT_KINDS = [
   { key: 'said', label: 'Said in public', line: 'Replies and comments published under the business\u2019s name.' },
   { key: 'moderated', label: 'Hidden or deleted', line: 'Comments taken down, or put back, on your own posts.' },
-  { key: 'assigned', label: 'Work moved', line: 'Handing threads and tags between people.' },
+  { key: 'assigned', label: 'Work moved', line: 'Handing conversations and tags between people.' },
   { key: 'decided', label: 'Closed or reopened', line: 'Saying how something ended, and bringing it back.' },
   { key: 'access', label: 'Access and people', line: 'Signing in, permissions, who may do what.' },
   { key: 'settings', label: 'Settings and saved replies', line: 'Business settings, and the reply library.' },
@@ -2164,7 +2164,7 @@ export const AUDIT = [
    */
   {
     refId: 'aud-0001', at: ago(12), kind: 'said',
-    who: 'Sam Okafor', role: 'Agent', what: 'Replied on a thread', target: '@priyacooks',
+    who: 'Sam Okafor', role: 'Agent', what: 'Replied in a conversation', target: '@priyacooks',
     asBrand: true, detail: 'Instagram DM ' + '\u00b7' + ' sent',
     body: 'We do \u2014 oat, soy and almond, no extra charge. See you Saturday.',
     note: 'She asked twice last month, worth remembering.',
@@ -2210,11 +2210,11 @@ export const AUDIT = [
   },
   {
     refId: 'aud-0004', at: ago(180), kind: 'assigned',
-    who: 'Alex Mehta', role: 'Owner', what: 'Assigned 5 threads', target: 'Sam Okafor',
+    who: 'Alex Mehta', role: 'Owner', what: 'Assigned 5 conversations', target: 'Sam Okafor',
     asBrand: false, detail: 'The complaint queue from the 28th',
     body: null,
     note: 'One cause and one person, so nobody answers the same courier twice.',
-    shows: { of: 'thread', refIds: ['cnv-0102', 'cnv-0103', 'cnv-0108', 'cnv-0118', 'cnv-0119'] },
+    shows: { of: 'conversation', refIds: ['cnv-0102', 'cnv-0103', 'cnv-0108', 'cnv-0118', 'cnv-0119'] },
     link: '/app/workload.html?p=emp-0002-bbbb', where: null,
   },
   {
@@ -2275,7 +2275,7 @@ export const AUDIT = [
    */
   {
     refId: 'aud-0011', at: days(4), kind: 'decided',
-    who: 'Sam Okafor', role: 'Agent', what: 'Closed a thread', target: '@s.ferreira',
+    who: 'Sam Okafor', role: 'Agent', what: 'Closed a conversation', target: '@s.ferreira',
     asBrand: false, detail: 'Dealt with',
     body: null,
     note: 'Wrong grind went out, the right one went next day. Nothing outstanding.',
@@ -2283,7 +2283,7 @@ export const AUDIT = [
   },
   {
     refId: 'aud-0012', at: days(5), kind: 'decided',
-    who: 'Alex Mehta', role: 'Owner', what: 'Reopened a thread', target: '@h_okonjo',
+    who: 'Alex Mehta', role: 'Owner', what: 'Reopened a conversation', target: '@h_okonjo',
     asBrand: false, detail: 'Closed as nothing needed, and it was not',
     body: null,
     note: 'The box genuinely does not fit her letterbox. That is a product fault, not a complaint to close.',
@@ -2294,7 +2294,7 @@ export const AUDIT = [
     who: 'Alex Mehta', role: 'Owner', what: 'Took away access', target: 'D. Hoult',
     asBrand: false, detail: 'Left the business',
     body: null,
-    note: 'Last day was Friday. Her open threads went to Sam.',
+    note: 'Last day was Friday. Her open conversations went to Sam.',
     link: '/app/team.html', where: null,
   },
   {
@@ -2306,11 +2306,11 @@ export const AUDIT = [
   },
   {
     refId: 'aud-0015', at: days(8), kind: 'assigned',
-    who: 'Jo Mara', role: 'Agent', what: 'Handed threads to somebody', target: 'Alex Mehta',
-    asBrand: false, detail: '3 threads',
+    who: 'Jo Mara', role: 'Agent', what: 'Handed conversations to somebody', target: 'Alex Mehta',
+    asBrand: false, detail: '3 conversations',
     body: null,
     note: 'All three are wholesale and I cannot price them.',
-    shows: { of: 'thread', refIds: ['cnv-0101', 'cnv-0105', 'cnv-0122'] },
+    shows: { of: 'conversation', refIds: ['cnv-0101', 'cnv-0105', 'cnv-0122'] },
     link: '/app/workload.html?p=emp-0001-aaaa', where: null,
   },
   ...olderSignIns(),
@@ -2518,7 +2518,7 @@ export const COVERAGE = {
   secondsEach: 8,
   get hoursSaved() { return Math.round(((this.read - this.opened) * this.secondsEach) / 3600); },
   flaggedCorrectly: 0.94,
-  flaggedNote: 'Of the threads put in front of a person, the share a person agreed needed one.',
+  flaggedNote: 'Of the conversations put in front of a person, the share a person agreed needed one.',
 };
 
 /**

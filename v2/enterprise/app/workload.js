@@ -47,7 +47,7 @@ import { data } from '/shared/data/index.js';
 import { MOOD_TONE } from '/shared/gallery.js';
 import {
   el, mount, card, count, loading, badge, hours, pct, table, button,
-  select, time, toast, confirmDialog,
+  select, time, toast, confirmDialog, explain,
 } from '/shared/ui.js';
 
 /* Mirrors WORKLOAD_PERIODS in the fixtures. Named here too because the
@@ -322,11 +322,15 @@ page(
 
       const top = counts.reduce((a, b) => (b.n > a.n ? b : a));
       const share = top.n / total;
+      /* THE REST OF THE BAR, said when asked. The cell names the biggest
+       * lane and its share; the other four were drawn as a grey remainder
+       * and listed in a `title`, so the only way to read a chart this
+       * screen draws for every person was a tooltip nobody is shown. */
       return el('div.lanecell', [
-        el('span.lanebar', { title: counts.filter((c) => c.n).map((c) => `${c.lane.name} ${c.n}`).join(' · ') }, [
+        explain(el('span.lanebar', [
           el(`span.${laneTone(top.lane)}`, { style: `width:${share * 100}%` }),
           el('span.lanerest', { style: `width:${(1 - share) * 100}%` }),
-        ]),
+        ]), counts.filter((c) => c.n).map((c) => `${c.lane.name} ${c.n}`).join(' · ')),
         el('div.lanecell-say', [el('strong', top.lane.name), ` ${top.n} of ${total}`]),
       ]);
     }

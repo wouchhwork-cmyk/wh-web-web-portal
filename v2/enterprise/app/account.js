@@ -46,7 +46,7 @@ import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, loading, badge, note, count, compact, time, label,
-  meter, lineChart, delta, dayLabel,
+  meter, lineChart, delta, dayLabel, explain,
 } from '/shared/ui.js';
 
 const MOODS = [
@@ -164,10 +164,10 @@ function postRow(post) {
       el('div', [el('strong', compact(post.likeCount)), el('span', 'likes')]),
       el('div', [el('strong', compact(post.commentCount)), el('span', 'comments')]),
       /* The column Instagram's own app does not have. */
-      el('div', { title: 'People who commented and never got a reply from you.' }, [
+      explain(el('div', [
         el('strong', { class: post.unanswered > 0 ? 'bad' : '' }, count(post.unanswered)),
         el('span', 'unanswered'),
-      ]),
+      ]), 'People who commented on this post and never got a reply from you.'),
     ]),
   ]);
 }

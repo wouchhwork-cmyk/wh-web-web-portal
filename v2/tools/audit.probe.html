@@ -144,7 +144,7 @@ for(let i=0;i<80;i++){await sleep(150); if(matched()===everything) break;}
    anybody actually arrives with, which is always a version of "what exactly
    happened, and can I show it to somebody who will not take my word for it".
    ════════════════════════════════════════════════════════════════════════ */
-const first=bodyRows().find(r=>/Replied on a thread/.test(txt(r))) || bodyRows()[0];
+const first=bodyRows().find(r=>/Replied in a conversation/.test(txt(r))) || bodyRows()[0];
 say(first.classList.contains('clickable'),'rows are openable');
 first.click();
 for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('dialog[open] .logentry')) break;}
@@ -326,30 +326,30 @@ say(/^\/app\/posts\.html\?p=pst-\d+&c=cmt-\d+$/.test(hidHref),
   'and names the comment, not just the post it is under', hidHref);
 await closeDlg();
 
-/* ── THE REPLY ROW POINTS AT THE THREAD ──────────────────────────────── */
-const spoke=await openRow(/Replied on a thread/,'Replied on a thread');
+/* ── THE REPLY ROW POINTS AT THE CONVERSATION ──────────────────────────────── */
+const spoke=await openRow(/Replied in a conversation/,'Replied in a conversation');
 const spokeHref=spoke?.querySelector('a.btn-link')?.getAttribute('href')||'';
-say(/c=cnv-\d+/.test(spokeHref),'a reply names the thread it went out on', spokeHref);
-/* lane=all, because a closed thread is not in the lane it was closed out of
-   and a link that opens an empty list beside the right thread is the same
+say(/c=cnv-\d+/.test(spokeHref),'a reply names the conversation it went out in', spokeHref);
+/* lane=all, because a closed conversation is not in the lane it was closed
+   out of and a link that opens an empty list beside the right conversation is the same
    confusion in a smaller font. */
-say(/lane=all/.test(spokeHref),'and asks for the lane that holds every thread');
+say(/lane=all/.test(spokeHref),'and asks for the lane that holds every conversation');
 await closeDlg();
 
 /* ════════════════════════════════════════════════════════════════════════
    AND A HANDOVER SAYS WHICH ONES.
 
-   "Handed threads to somebody · 3 threads" is a count, and the only question
+   "Handed conversations to somebody · 3 conversations" is a count, and the only question
    anybody asks on reading it is WHICH three — which is the whole of what a
    handover is. A count is the half of it nobody can check.
    ════════════════════════════════════════════════════════════════════════ */
-const moved=await openRow(/Handed threads to somebody/,'Handed threads');
+const moved=await openRow(/Handed conversations to somebody/,'Handed conversations');
 say(!!moved,'the handover entry opens');
 const list=moved?.querySelector('.logmoved');
-say(!!list,'and carries the threads themselves, not only how many');
+say(!!list,'and carries the conversations themselves, not only how many');
 const items=[...(list?.querySelectorAll('li')||[])];
 say(items.length===3,'all three of them', items.length+'');
-say(/Which 3 threads/i.test(txt(list)),'said in the unit the row counted', txt(list).slice(0,40));
+say(/Which 3 conversations/i.test(txt(list)),'said in the unit the row counted', txt(list).slice(0,46));
 say(items.every(li=>/@/.test(txt(li))),'each one named by the person it is with',
   items.map(txt).join(' | ').slice(0,90));
 say(items.every(li=>li.querySelector('a[href*="c=cnv-"]')),'and each one is a door');
@@ -359,12 +359,12 @@ say(items.some(li=>txt(li).length>20),'with what it was about under it');
 const firstMoved=items[0]?.querySelector('a')?.getAttribute('href')||'';
 await closeDlg();
 
-/* ── FOLLOW ONE, AND THE EXACT THREAD IS OPEN ────────────────────────── */
+/* ── FOLLOW ONE, AND THE EXACT CONVERSATION IS OPEN ────────────────────────── */
 if(firstMoved){
   await go(firstMoved,'.chatpane');
   await sleep(600);
   const want=(firstMoved.match(/c=(cnv-\d+)/)||[])[1];
-  say(!!D().querySelector('.chatpane'),'following it opens a thread', want||'');
+  say(!!D().querySelector('.chatpane'),'following it opens a conversation', want||'');
   /* The one it named, and not whichever the default lane happened to hold. */
   const whoRe=new RegExp('@');
   say(whoRe.test(all()) && !/Pick a conversation/i.test(txt(D().querySelector('.chatpane'))),

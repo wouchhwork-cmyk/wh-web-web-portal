@@ -855,7 +855,7 @@ function dayWord(at) {
  */
 export function conversationWord(conversation) {
   return conversation?.conversationKind === 'comment_thread'
-    ? 'Comment thread'
+    ? 'Comments'
     : 'Direct message';
 }
 

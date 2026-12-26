@@ -45,7 +45,7 @@ import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, loading, badge, time, stamp, note, table, count, button,
-  input, select, confirmDialog,
+  input, select, confirmDialog, pageState, pager, showingLine,
 } from '/shared/ui.js';
 
 page(
@@ -72,7 +72,7 @@ page(
      * that wants to keep its place says so.
      * ──────────────────────────────────────────────────────────────────────
      */
-    const paging = { cursor: null, back: [] };
+    const paging = pageState();
     const controls = el('div.logcontrols');
     const body = el('div');
     mount(host, [
@@ -237,12 +237,21 @@ page(
 
         mount(body, [
           el('p.hint', { style: 'margin:0 0 12px' }, [
-            whatIsShowing(result),
+            showingLine({
+              shown: result.items.length,
+              start: result.pagination.start,
+              matched: result.pagination.matched,
+              total: result.total,
+              unit: 'entries',
+              order: 'newest first',
+              whole: 'in the log',
+            }) + ' ',
             'The log is append-only: nothing here can be edited or deleted, by anybody, '
             + 'including us. Open any line for the whole of it.',
           ]),
           rows,
-          pager(result),
+          pager(result.pagination, paging,
+            () => { void draw({ keepPage: true }).then(scrollToTop); }),
         ].filter(Boolean));
       });
     }
@@ -256,66 +265,11 @@ page(
      * as the number of matches, and somebody quoting it in a meeting would
      * have been quoting a page length as a finding.
      */
-    function whatIsShowing({ items, pagination, total }) {
-      const { start, matched } = pagination;
-      const from = count(start + 1);
-      const to = count(start + items.length);
-      const span = items.length === 1 ? from : `${from}\u2013${to}`;
-      if (matched === total) return `Showing ${span} of ${count(total)} entries, newest first. `;
-      return `Showing ${span} of the ${count(matched)} that match. `
-        + `${count(total - matched)} more in the log are hidden by the filters above. `;
-    }
-
-    /**
-     * ──────────────────────────────────────────────────────────────────────
-     * THE PAGER.
-     *
-     * PAGE AT A TIME, NOT AN APPENDING "SHOW MORE". This screen used to have
-     * a Show-older button that pushed the next page onto the rows it had and
-     * then called `draw()`, which re-fetched page one and threw the appended
-     * rows away: a button that did nothing, on a list short enough that it
-     * never appeared, so nothing ever caught it.
-     *
-     * And appending is the wrong shape for this list anyway. An audit log is
-     * evidence: "the third page of what Jo did" is a thing somebody says out
-     * loud, and an infinite scroll has no third page to point at. It is also
-     * the one list in the product that is explicitly append-only and grows
-     * forever, so a design whose memory use grows with how long you look at
-     * it is a design that fails on exactly the accounts that need it.
-     *
-     * NOT RENDERED AT ALL ON A SINGLE PAGE. A pager under fifteen rows is
-     * chrome that teaches somebody the list is longer than it is.
-     * ──────────────────────────────────────────────────────────────────────
-     */
-    function pager(result) {
-      const { start, matched, limit, hasMore, nextCursor } = result.pagination;
-      if (!start && !hasMore) return null;
-
-      const pageNow = paging.back.length + 1;
-      const pages = Math.max(1, Math.ceil(matched / limit));
-
-      const go = async (fn) => { fn(); await draw({ keepPage: true }); scrollToTop(); };
-
-      const newer = button('\u2190 Newer', () => void go(() => {
-        paging.cursor = paging.back.pop() ?? null;
-      }), 'quiet');
-      const older = button('Older \u2192', () => void go(() => {
-        paging.back.push(paging.cursor);
-        paging.cursor = nextCursor;
-      }), 'quiet');
-      /* A verb with nowhere to go is disabled rather than absent: the pair
-       * keeps its shape, so the row does not move under the pointer between
-       * page one and page two. */
-      newer.disabled = paging.back.length === 0;
-      older.disabled = !hasMore;
-
-      return el('div.pager', [
-        newer,
-        /* The position in words, between the two verbs that change it. */
-        el('span.pager-at', `Page ${count(pageNow)} of ${count(pages)}`),
-        older,
-      ]);
-    }
+    /* The sentence and the pager are `ui.js`'s now, used here and on the
+     * Inbox, which had the same list and none of the fix. What stays here is
+     * what is particular to a log: the unit is an entry, the order is newest
+     * first, and the hidden ones are still IN the log \u2014 an audit log never
+     * loses a row, it only stops showing you one. */
 
     /* Back to the top of the list, because a new page under a scroll
      * position from the last one starts somebody in the middle of it. */
@@ -430,7 +384,7 @@ page(
      * quiet edit to an append-only log.
      */
     function movedList(shows) {
-      const noun = shows.of === 'thread' ? 'thread' : shows.of;
+      const noun = shows.of;
       const n = shows.rows.length;
       return el('div.logmoved', [
         el('span.logsaid-ask', `Which ${n === 1 ? noun : `${n} ${noun}s`}`),

@@ -128,10 +128,39 @@ export function stamp(value) {
   });
 }
 
+/**
+ * THE EXACT TIME, AND THE ZONE IT IS IN.
+ *
+ * `when()` prints "2h ago", which is the right thing on a row and is never
+ * enough on its own: the question under it is always WHICH two hours, and
+ * the answer has to name a zone or it starts the support call it was meant
+ * to end. `stamp()` prints neither zone nor the fact that it is the
+ * reader's own — two people in two countries reading the same row saw two
+ * different times, each believing it was the other's.
+ */
+export function stampFull(value) {
+  if (!value) return '\u2014';
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) return String(value);
+  return at.toLocaleString('en-GB', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
+  }) + ', your own time';
+}
+
+/**
+ * EVERY RELATIVE TIME IN THIS PRODUCT ANSWERS WHEN ASKED.
+ *
+ * This set `title`, which meant the exact time existed and was shown to
+ * nobody — the browser's tooltip wants a second of stillness, gives nothing
+ * at all on a touch screen, and is the single most common thing in this
+ * product somebody would want to check. It goes through the same panel as
+ * the chips, which is also the point: one explanation mechanism, so hovering
+ * anything that can say more says more.
+ */
 export function time(value) {
   const node = el('span', { text: when(value) });
-  if (value) node.title = stamp(value);
-  return node;
+  return value ? explain(node, stampFull(value)) : node;
 }
 
 /** 'needs_human' -> 'Needs human'. The API speaks snake_case; people do not. */
@@ -146,6 +175,91 @@ export function count(n) {
 }
 
 /* --- primitives ---------------------------------------------------------- */
+
+/* --- paging ---------------------------------------------------------------- */
+
+/*
+ * ════════════════════════════════════════════════════════════════════════
+ * ONE PAGER, BECAUSE THE BUG WAS IDENTICAL IN TWO PLACES.
+ *
+ * The Activity log got a real pager and an honest count. The Inbox, written
+ * the same way by the same hand, kept the half-version: it asked for a page,
+ * printed "showing 20" in a fragment beside a different number, and offered
+ * nothing that could reach page two. The Everything lane holds 26 and six of
+ * them could not be got to from the screen at all.
+ *
+ * That is what a copied pattern does when it is copied rather than shared —
+ * the fix lands on one of them. So the pager is a component, and so is the
+ * sentence that goes with it: a list that pages has to say so in words, or
+ * the page length gets read as the finding.
+ * ════════════════════════════════════════════════════════════════════════
+ */
+
+/** Forward-only cursor, plus the stack that makes "Newer" possible. */
+export function pageState() {
+  return { cursor: null, back: [] };
+}
+
+/**
+ * THREE NUMBERS A SHORT LIST LETS YOU CONFLATE: what is on screen, what
+ * matched, and what the collection holds. They are equal only while the
+ * list is short, which is exactly when nobody is checking.
+ *
+ * `unit` is the noun being counted — entries, conversations — and `whole`
+ * names the place the hidden ones are still in.
+ */
+export function showingLine({
+  shown, start = 0, matched, total, unit = 'entries', order = null,
+  whole = 'in the list', hiddenBy = 'the filters above',
+}) {
+  if (!shown) return '';
+  const from = count(start + 1);
+  const to = count(start + shown);
+  const span = shown === 1 ? from : `${from}\u2013${to}`;
+  const tail = order ? `, ${order}.` : '.';
+  if (matched >= total) return `Showing ${span} of ${count(total)} ${unit}${tail}`;
+  return `Showing ${span} of the ${count(matched)} that match${tail} `
+    + `${count(total - matched)} more ${whole} are hidden by ${hiddenBy}.`;
+}
+
+/**
+ * PAGE AT A TIME, NOT AN APPENDING "SHOW MORE".
+ *
+ * Appending is the wrong shape for a list somebody is working through: "the
+ * third page of what Jo did" is a thing people say out loud, and an infinite
+ * scroll has no third page to point at. It also grows memory with how long
+ * you look, which fails worst on the accounts that need it most.
+ *
+ * NOT RENDERED AT ALL ON A SINGLE PAGE — a pager under fifteen rows teaches
+ * somebody the list is longer than it is. A verb with nowhere to go is
+ * disabled rather than absent, so the row keeps its shape between page one
+ * and page two and does not move under the pointer.
+ */
+export function pager(pagination, state, go) {
+  const { start, matched, limit, hasMore, nextCursor } = pagination;
+  if (!start && !hasMore) return null;
+
+  const pageNow = state.back.length + 1;
+  const pages = Math.max(1, Math.ceil(matched / limit));
+
+  const newer = button('\u2190 Newer', () => {
+    state.cursor = state.back.pop() ?? null;
+    go();
+  }, 'quiet');
+  const older = button('Older \u2192', () => {
+    state.back.push(state.cursor);
+    state.cursor = nextCursor;
+    go();
+  }, 'quiet');
+  newer.disabled = state.back.length === 0;
+  older.disabled = !hasMore;
+
+  return el('div.pager', [
+    newer,
+    el('span.pager-at', `Page ${count(pageNow)} of ${count(pages)}`),
+    older,
+  ]);
+}
 
 /* --- the panel a chip opens ---------------------------------------------- */
 

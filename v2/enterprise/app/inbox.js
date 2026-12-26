@@ -29,7 +29,7 @@ import { data } from '/shared/data/index.js';
 import {
   el, mount, card, table, badge, time, label, loading, button, note, toast, select,
   compact, count, avatar, confirmDialog,
-  windowChip, hours,
+  windowChip, hours, explain, pageState, pager, showingLine,
 } from '/shared/ui.js';
 /* `replyBox`, `resolveAction` and `handAction` are one composer and one pair
    of verbs for the whole product — the person page mounts the same three.
@@ -81,6 +81,11 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
   async ({ host, me }) => {
     const canAssign = me.permissions.includes('conversations.assign');
 
+    /* Beside the view, not beside `drawList`: the first draw runs before
+     * the function declarations below it are reached, and a `const` in
+     * between is in its dead zone when that call lands. */
+    const paging = pageState();
+
     const view = {
       lane: param('lane') || 'needs_you',
       sort: param('sort') || 'reach',
@@ -122,14 +127,17 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
          * no tab is current. Marking one would claim the rows below belong
          * to it, and they are picked by topic across every lane. */
         const here = !view.signal && lane.key === view.lane;
-        const tab = el(`button.lanetab${here ? '.on' : ''}${lane.tone ? '.' + lane.tone : ''}`, {
+        /* WHAT THE LANE IS, said when asked. Each lane has a definition
+         * — what lands in it and what does not — and it was in a `title`,
+         * which on a tab somebody is about to click is the one place a
+         * browser tooltip never gets the second of stillness it needs. */
+        const tab = explain(el(`button.lanetab${here ? '.on' : ''}${lane.tone ? '.' + lane.tone : ''}`, {
           type: 'button',
           'aria-current': here ? 'true' : null,
-          title: lane.line || '',
         }, [
           el('span.lanetab-name', lane.name),
           el('span.lanetab-n', count(lane.count)),
-        ]);
+        ]), lane.line || null);
         tab.onclick = () => {
           view.lane = lane.key;
           view.signal = null;      /* choosing a lane is leaving the cohort */
@@ -144,8 +152,31 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
 
     /* --- the list --------------------------------------------------------- */
 
-    async function drawList() {
-      await loading(listHost, () => data.inbox.list(view), (result) => {
+    /*
+     * ═══════════════════════════════════════════════════════════════════
+     * A PAGE AT A TIME, THE SAME WAY THE ACTIVITY LOG DOES IT.
+     *
+     * This appended. "Show more of this lane" fetched the next page, pushed
+     * it onto the rows already drawn and redrew only the `<ul>` — which left
+     * the button itself untouched, holding no state of its own, after
+     * `hasMore` had become false. A second click sent `cursor: null`, got
+     * page one back, and pushed twenty rows that were already on the screen
+     * onto the end of the list. Twenty duplicate conversations, each with its
+     * own tick box, in the one list in this product where ticking rows hands
+     * somebody else's work to a colleague.
+     *
+     * The count above it went stale on the first click too: "showing 20"
+     * over twenty-six rows.
+     *
+     * Appending is also wrong for a list you select in. A tick on page one
+     * that scrolls out of sight while you tick page two is a handover
+     * somebody did not mean to make. Pages keep the selection and the
+     * screenful in step.
+     * ═══════════════════════════════════════════════════════════════════
+     */
+    async function drawList({ keepPage = false } = {}) {
+      if (!keepPage) { paging.cursor = null; paging.back = []; }
+      await loading(listHost, () => data.inbox.list({ ...view, cursor: paging.cursor }), (result) => {
         const lane = LANE_COPY[view.lane] || LANE_COPY.all;
         const showing = result.items.length;
 
@@ -168,9 +199,13 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
               : el('div', [el('h2', lane.name), el('p.hint', lane.line)]),
             el('div.listhead-n', [
               el('strong', count(result.total)),
+              /* THE LANE'S SIZE, AND NOTHING ABOUT THIS PAGE. What is on
+               * screen is said underneath, in a sentence, because "282" and
+               * "showing 20" side by side read as one number somebody got
+               * wrong. */
               el('span', topic
                 ? (showing === 1 ? 'conversation here' : 'conversations here')
-                : `in seven days · showing ${showing}`),
+                : 'in seven days'),
             ]),
           ]),
 
@@ -221,16 +256,23 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
             ? el('p.empty', 'Nothing here matches.')
             : el('ul.threadlist', result.items.map(threadRow)),
 
+          /* WHAT IS ON SCREEN, SAID IN WORDS. `matched` is what this lane
+           * holds once the controls above have been applied; `sampled` is
+           * what it holds before them. */
+          showing > 0
+            ? el('p.hint.listshowing', showingLine({
+                shown: showing,
+                start: result.pagination.start,
+                matched: result.pagination.matched,
+                total: result.sampled,
+                unit: result.sampled === 1 ? 'conversation' : 'conversations',
+                whole: 'in this lane',
+              }))
+            : null,
+
           canAssign && showing > 0 ? bulkBar() : null,
 
-          result.pagination.hasMore
-            ? button('Show more of this lane', async () => {
-                const more = await data.inbox.list({ ...view, cursor: result.pagination.nextCursor });
-                result.items.push(...more.items);
-                result.pagination = more.pagination;
-                redrawRows(result);
-              }, 'quiet')
-            : null,
+          pager(result.pagination, paging, () => { void drawList({ keepPage: true }); }),
         ].filter(Boolean)));
 
         /*
@@ -249,12 +291,6 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
 
     /* Only the rows, so "show more" does not reset the controls or lose a
      * half-made selection. */
-    function redrawRows(result) {
-      const list = listHost.querySelector('.threadlist');
-      if (!list) return void drawList();
-      mount(list, result.items.map(threadRow));
-    }
-
     /**
      * One thread.
      *
@@ -667,7 +703,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                   customer.handle
                     ? el('a.wholink', {
                         href: `/app/person.html?h=${encodeURIComponent(customer.handle)}`,
-                        title: 'Everything they have sent you',
+                        'aria-label': 'Everything they have sent you',
                       }, el('strong', customer.handle))
                     : el('strong', customer.displayName || 'Unnamed customer'),
                   el('span.hint', `${conversationWord(c)} on ${label(c.platform)}`),

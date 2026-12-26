@@ -32,22 +32,46 @@ for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.in
 const D=()=>f.contentDocument;
 line('signed in');
 
-const BAD=[/\[object [A-Za-z]+\]/, /\bundefined\b/, /\bNaN\b/, /Invalid Date/, /^\s*null\s*$/];
+const BAD=[/\[object [A-Za-z]+\]/, /\bundefined\b/, /\bNaN\b/, /\bInvalid Date\b/, /^\s*null\s*$/];
+
+/*
+ * AND WORDS THIS PRODUCT DOES NOT SAY.
+ *
+ * A vocabulary rule that lives in somebody's head is a rule that comes back
+ * the first time a string is written somewhere nobody re-reads. "Thread" was
+ * taken off the screens and stayed in the places that write the screens'
+ * words: a permission description on Team, two audit entries, a notification
+ * on the first screen anybody sees, the unit on a handover dialog, the error
+ * toast when a reply window has closed. Twenty-eight of them, all customer-
+ * facing, none of them on a screen anybody would have thought to check.
+ *
+ * On this product everything is a mention, a story mention or a direct
+ * message, and the collective is a conversation. A platform's word for its
+ * own data model is not the customer's word for their work.
+ *
+ * Same walk, same text nodes: it costs nothing to keep.
+ */
+const BANNED=[
+  [/\bthreads?\b/i, 'conversation / mention / story mention / direct message'],
+];
 const findings=[];
+const vocab=[];
 function scan(where){
   const walk=D().createTreeWalker(D().body, NodeFilter.SHOW_TEXT);
   const seen=new Set();
   for(let n=walk.nextNode(); n; n=walk.nextNode()){
     const t=n.nodeValue;
     if(!t || !t.trim()) continue;
-    const hit=BAD.find(re=>re.test(t));
-    if(!hit) continue;
     const host=n.parentElement;
     const key=where+'|'+(host?.className||host?.tagName)+'|'+t.trim().slice(0,30);
-    if(seen.has(key)) continue;
-    seen.add(key);
-    findings.push({where, cls:(host?.className||host?.tagName||'?'), text:t.trim().slice(0,60),
-      path:(host?.closest('[class]')?.className||'')});
+    const say=(into,extra)=>{
+      if(seen.has(key+extra)) return;
+      seen.add(key+extra);
+      into.push({where, cls:(host?.className||host?.tagName||'?'), text:t.trim().slice(0,70), extra});
+    };
+    if(BAD.find(re=>re.test(t))) say(findings,'');
+    const banned=BANNED.find(([re])=>re.test(t));
+    if(banned) say(vocab,' \u2014 say '+banned[1]);
   }
 }
 const btnIn=(root,re)=>[...(root||D()).querySelectorAll('button')].find(b=>re.test(b.textContent.trim()));
@@ -113,5 +137,12 @@ else {
   line('\u2500\u2500 rendered text that is a mistake, not copy \u2500\u2500 '+findings.length);
   for(const x of findings) line('   '+x.where+'  ['+x.cls+']  '+JSON.stringify(x.text));
 }
-document.title = findings.length ? ('probe:FAIL:'+findings.length) : 'probe:PASS';
+line('');
+if(!vocab.length){ line('\u2014\u2014 and nothing said in a word this product does not use \u2014\u2014'); }
+else {
+  line('\u2500\u2500 a word this product does not say \u2500\u2500 '+vocab.length);
+  for(const x of vocab) line('   '+x.where+'  ['+x.cls+']  '+JSON.stringify(x.text)+x.extra);
+}
+const bad=findings.length+vocab.length;
+document.title = bad ? ('probe:FAIL:'+bad) : 'probe:PASS';
 </script></body></html>

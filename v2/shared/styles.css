@@ -2272,8 +2272,20 @@ nav .nav-group:first-child { margin-top: 2px; }
 .qrow-fix .hint { font-size: 12px; }
 
 /* --- the pipeline --------------------------------------------------------- */
-.pipeline { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; align-items: start; }
+/* A COLUMN THAT IS NARROWER THAN ITS CARD IS NOT A COLUMN.
+
+   `minmax(0, 1fr)` let the five columns shrink to 213px, and the cards —
+   grid items, so `min-width: auto`, so at least their max-content width —
+   stayed 262px and were drawn straight over the column to their right. Two
+   of the five stages were unreadable at 1440px: a handle cut off mid-word
+   by somebody else's card, a description with its last line behind one.
+   `min-width: 0` on the card was missing; `minmax(230px, 1fr)` is the other
+   half, because a card squeezed to 213px is legible and useless. Below five
+   columns' worth of room the board scrolls, which is what a board does. */
+.pipeline { display: grid; grid-template-columns: repeat(5, minmax(205px, 1fr));
+  gap: 10px; align-items: start; overflow-x: auto; padding-bottom: 4px; }
 .pipecol { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pipecards { display: grid; gap: 10px; min-width: 0; }
 .pipehead {
   display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
   padding: 0 2px 8px; border-bottom: 2px solid var(--line);
@@ -2281,6 +2293,7 @@ nav .nav-group:first-child { margin-top: 2px; }
 .pipehead strong { font-size: 13px; }
 .pipehead span { font-size: 12px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .pipecol.on .pipehead { border-bottom-color: var(--accent); }
+.pipecard { min-width: 0; }
 .pipecard {
   display: block; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--surface); text-decoration: none; color: inherit;
@@ -2512,6 +2525,10 @@ nav .nav-group:first-child { margin-top: 2px; }
   padding-top: 14px; border-top: 1px solid var(--line); }
 .pager-at { font-size: 12.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .pager button:disabled { opacity: .45; cursor: default; }
+/* The sentence that goes with it, wherever a list pages. Above the pager and
+   under the rows, because it describes what has just been read rather than
+   what the buttons will do next. */
+.listshowing { margin: 10px 0 0; font-size: 12.5px; }
 
 /* --- the activity log ----------------------------------------------------- */
 .logrow-brand { font-weight: 600; }
@@ -2607,6 +2624,12 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 }
 .periods button:last-child { border-right: 0; }
 .periods button.on { background: var(--accent); color: #fff; font-weight: 600; }
+/* THE WRAPPER IS THERE TO SCROLL, so it scrolls. This div held nothing but
+   descendant rules, and at 1280px — a 13-inch laptop — the table's own
+   minimum width was 957px inside a 951px card, so six pixels of the last
+   column were painted outside the card's border. Six pixels is not the
+   point: the table has eleven columns and gets wider with the team. */
+.slatable { overflow-x: auto; }
 .slatable td .bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; width: 120px; flex: none; }
 .slatable td .bar span { display: block; height: 100%; border-radius: 3px; background: var(--good); }
 .slatable td .bar span.warn { background: var(--warn); }

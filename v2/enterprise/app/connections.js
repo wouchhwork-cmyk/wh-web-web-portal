@@ -23,7 +23,10 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import { CONFIG } from '/shared/config.js';
-import { el, mount, card, table, badge, time, stamp, loading, button, toast, note, label, confirmDialog } from '/shared/ui.js';
+import {
+  el, mount, card, table, badge, time, stamp, loading, button, toast, note, label,
+  confirmDialog, explain, stampFull,
+} from '/shared/ui.js';
 
 page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The accounts people reach you on.' }, async ({ host, me }) => {
   const canManage = me.permissions.includes('connections.manage');
@@ -112,9 +115,9 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
    */
   function expiryCell(at) {
     const days = Math.ceil((new Date(at) - Date.now()) / 86400000);
-    if (days <= 0) return el('span.bad', { text: 'Lapsed', title: stamp(at) });
+    if (days <= 0) return explain(el('span.bad', { text: 'Lapsed' }), `It lapsed ${stampFull(at)}.`);
     const text = days === 1 ? 'Tomorrow' : `In ${days} days`;
-    return el(days <= 14 ? 'span.warn' : 'span', { text, title: stamp(at) });
+    return explain(el(days <= 14 ? 'span.warn' : 'span', { text }), `It lapses ${stampFull(at)}.`);
   }
 
   /*

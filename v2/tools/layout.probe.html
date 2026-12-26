@@ -1,0 +1,129 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe:RUN</title></head><body><pre id=out></pre>
+<script type="module">
+/*
+ * ──────────────────────────────────────────────────────────────────────────
+ * A BOX THAT IS WIDER THAN THE BOX IT IS IN.
+ *
+ * The Partnerships board had five columns of 213px holding cards of 262px.
+ * The cards were grid items, so their automatic minimum size was their
+ * max-content width, and `min-width: 0` was on the column but not on them.
+ * Nothing clipped, nothing scrolled: each card was simply painted over the
+ * column to its right, so two of the five stages were unreadable — a handle
+ * cut off mid-word by somebody else's card, a description with its last line
+ * behind one.
+ *
+ * Every probe in this kit walked that screen and passed. The elements were
+ * there, the text was right, the links worked. What was wrong was where the
+ * pixels landed, and no assertion about the DOM can see that.
+ *
+ * So: walk every screen and compare each element's box against the box of
+ * the parent that is supposed to contain it. A parent that scrolls or clips
+ * is allowed to be smaller — that is what those properties mean. A parent
+ * with visible overflow is not: whatever sticks out of it is being drawn on
+ * top of something else.
+ *
+ * WHAT IS EXCLUDED, AND WHY: anything taken out of flow (absolute, fixed,
+ * sticky, the top layer) is positioned against something else by design, and
+ * a negative margin is somebody saying "outside, on purpose" in the one place
+ * the stylesheet can say it.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+const out=document.getElementById('out');
+const line=(t)=>{out.textContent+=t+'\n';};
+window.onerror=(m,src,l)=>{line('UNCAUGHT '+m+'  @'+(src||'').split('/').pop()+':'+l);};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+line('start');
+
+const f=document.createElement('iframe');
+f.style.cssText='width:1440px;height:1000px;border:0';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+let email=null;
+for(let i=0;i<80;i++){await sleep(120); email=f.contentDocument?.querySelector('input[name=email]'); if(email)break;}
+email.value='a@a.com'; f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const W=()=>f.contentWindow;
+line('signed in');
+
+/* A pixel of rounding is not a bug. Half a word is. */
+const SLACK=2;
+const spills=[];
+
+function containable(node, style){
+  if(style.position==='absolute'||style.position==='fixed'||style.position==='sticky') return false;
+  if(node.matches('dialog, [popover], .chiptip, .modal')) return false;
+  /* "Outside, on purpose", said in the stylesheet. */
+  for(const side of ['marginLeft','marginRight']){
+    if(parseFloat(style[side])<0) return false;
+  }
+  return true;
+}
+
+function scan(where){
+  const seen=new Set();
+  for(const node of D().querySelectorAll('.card *, .postwrap *, .pipeline *')){
+    const parent=node.parentElement;
+    if(!parent || parent===D().body) continue;
+    const style=W().getComputedStyle(node);
+    if(style.display==='none'||style.visibility==='hidden') continue;
+    if(!containable(node, style)) continue;
+    const ps=W().getComputedStyle(parent);
+    /* A parent that scrolls or clips is allowed to be smaller than its
+       contents — that is the whole meaning of the property. */
+    if(ps.overflowX!=='visible'||ps.overflow==='hidden'||ps.overflow==='auto'||ps.overflow==='scroll') continue;
+    const r=node.getBoundingClientRect();
+    const p=parent.getBoundingClientRect();
+    if(!r.width||!p.width) continue;
+    const over=Math.max(r.right-p.right, p.left-r.left);
+    if(over<=SLACK) continue;
+    const key=(node.className||node.tagName)+'|'+(parent.className||parent.tagName);
+    if(seen.has(key)) continue;
+    seen.add(key);
+    spills.push({where, node:(node.className||node.tagName), parent:(parent.className||parent.tagName),
+      over:Math.round(over), w:Math.round(r.width), pw:Math.round(p.width),
+      text:(node.textContent||'').replace(/\s+/g,' ').trim().slice(0,40)});
+  }
+}
+
+const go=async(url)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<70;i++){await sleep(130);
+    if(D().querySelector('.card,.empty,.note,.gtile')&&!D().querySelector('.spinner,.loading'))break;}
+  await sleep(500);};
+const waitFor=async(sel,n=70)=>{for(let i=0;i<n;i++){await sleep(130); if(D().querySelector(sel))return true;} return false;};
+
+const PAGES=['today','dashboard','signals','inbox','partnerships','account','connections',
+  'replies','team','audit','billing','settings','workload','mentions','story-mentions','posts'];
+let n=0;
+for(const p of PAGES){ await go('/app/'+p+'.html'); scan(p); n++; }
+/* And the one width where a five-column board has least room to work. */
+f.style.width='1280px';
+for(const p of ['partnerships','workload','inbox']){ await go('/app/'+p+'.html'); scan(p+' @1280'); n++; }
+f.style.width='1440px';
+line('measured '+n+' screens');
+
+/* The detail panels, where the columns are narrowest. */
+const opened=[];
+for(const [page,label] of [['posts.html','posts \u2192 one post'],['mentions.html','mentions \u2192 one mention'],
+                           ['story-mentions.html','story-mentions \u2192 one story']]){
+  await go('/app/'+page);
+  const tile=D().querySelector('.gtile');
+  const b=tile&&[...tile.querySelectorAll('button')].find(x=>/^Open/.test(x.textContent.trim()));
+  if(!b) continue;
+  b.click(); await waitFor('.postwrap'); await sleep(700);
+  scan(label); opened.push(label);
+}
+line('opened '+opened.length+' panels');
+
+line('');
+if(!spills.length){ line('\u2014\u2014 nothing is painted outside the box that holds it \u2014\u2014'); }
+else {
+  line('\u2500\u2500 drawn over its neighbour \u2500\u2500 '+spills.length);
+  for(const s of spills){
+    line('   '+s.where+'  .'+s.node+' is '+s.w+'px inside .'+s.parent+' at '+s.pw
+      +'px \u2014 over by '+s.over+'  '+JSON.stringify(s.text));
+  }
+}
+document.title = spills.length ? ('probe:FAIL:'+spills.length) : 'probe:PASS';
+</script></body></html>

@@ -213,7 +213,7 @@ function describeRef(refId) {
     /* STILL LISTED WHEN IT IS GONE. A handover of three that shows two is a
      * quiet edit to an append-only record; saying the third cannot be opened
      * any more is the honest version of the same line. */
-    if (!conversation) return { refId, text: 'A thread that is no longer here', hint: null, link: null, gone: true };
+    if (!conversation) return { refId, text: 'A conversation that is no longer here', hint: null, link: null, gone: true };
     return {
       refId,
       text: conversation.customer?.handle || conversation.customer?.displayName || refId,
@@ -243,7 +243,7 @@ function describeRef(refId) {
 
 function resolveShows(shows) {
   if (!shows?.refIds?.length) return null;
-  return { of: shows.of ?? 'thread', rows: shows.refIds.map(describeRef).filter(Boolean) };
+  return { of: shows.of ?? 'conversation', rows: shows.refIds.map(describeRef).filter(Boolean) };
 }
 
 function whereToSee(row) {
@@ -1301,7 +1301,7 @@ function replyTargets(row) {
       key: 'dm', where: 'dm',
       label: 'Reply in the DM',
       audience: 'Only them',
-      line: 'Goes to them as a direct message, in the thread the story arrived in.',
+      line: 'Goes to them as a direct message, in the conversation the story arrived in.',
     }];
   }
   if (ref.startsWith('cmt-')) {
@@ -1360,7 +1360,7 @@ function replyTargets(row) {
         key: 'mention_comment_reply', where: 'nested',
         label: tagged.length === 1 ? `Mainly ${who}` : `One of the ${who}`,
         audience: tagged.length === 1 ? `Mainly ${who}` : `One of the ${who}`,
-        line: 'Sits under their comment, in a thread most readers will not open.',
+        line: 'Sits under their comment, where most readers never expand the replies.',
       });
     }
     return targets;
@@ -1813,7 +1813,7 @@ function replyHandles(row) {
   for (const comment of taggedCommentsFor(row)) add(comment.handle, 'tagged you under it');
   if (row.conversationRefId) {
     const conversation = findConversation(row.conversationRefId);
-    add(conversation?.customer?.handle, 'in this thread');
+    add(conversation?.customer?.handle, 'in this conversation');
   }
   return out;
 }
@@ -2838,7 +2838,7 @@ export const source = {
         const owner = state.employees.find((e) => e.refId === defaultOwnerRefId);
         if (!owner) throw notFound('EMPLOYEE');
         if (owner.status !== 'active') {
-          throw new FixtureError('VALIDATION_FAILED', 'That person cannot pick up threads yet.', 422);
+          throw new FixtureError('VALIDATION_FAILED', 'That person cannot pick up conversations yet.', 422);
         }
       }
       const before = { ...state.settings };
@@ -2848,7 +2848,7 @@ export const source = {
       }
       if (before.defaultOwnerRefId !== state.settings.defaultOwnerRefId) {
         const owner = state.employees.find((e) => e.refId === state.settings.defaultOwnerRefId);
-        recordAudit('Changed who unowned threads go to', owner ? owner.name : 'nobody',
+        recordAudit('Changed who unowned conversations go to', owner ? owner.name : 'nobody',
           { link: '/app/settings.html' });
       }
       return clone(state.settings);
@@ -2986,7 +2986,7 @@ export const source = {
         if (!conversation.canReply) {
           throw new FixtureError(
             conversation.replyBlockedReason || 'REPLY_NOT_ALLOWED',
-            'The window on this thread has closed, so a direct message cannot be sent.',
+            'The window on this conversation has closed, so a direct message cannot be sent.',
             409,
           );
         }
@@ -3865,7 +3865,8 @@ export const source = {
         ...row,
         kindLabel: F.AUDIT_KINDS.find((k) => k.key === row.kind)?.label ?? null,
         /*
-         * WHICH ONES. "Handed threads to somebody \u00b7 3 threads" is a count,
+         * WHICH ONES. "Handed conversations to somebody \u00b7 3 conversations" is a
+         * count,
          * and the only question anybody asks on reading it is which three \u2014
          * which is the whole of what a handover is. A count is the half of
          * a handover that cannot be checked.
@@ -3916,8 +3917,8 @@ export const source = {
         at: new Date().toISOString(), action, count: rows.length,
         by: F.ME.enterprise.person.name, where: 'Inbox selection',
       });
-      recordAudit(`${verb.label} applied`, `${rows.length} ${rows.length === 1 ? 'thread' : 'threads'}`,
-        { asBrand: true, shows: { of: 'thread', refIds: rows.map((r) => r.refId) } });
+      recordAudit(`${verb.label} applied`, `${rows.length} ${rows.length === 1 ? 'conversation' : 'conversations'}`,
+        { asBrand: true, shows: { of: 'conversation', refIds: rows.map((r) => r.refId) } });
       return clone({ changed: rows.length, action });
     },
   },
@@ -4226,7 +4227,7 @@ export const source = {
             ...entry, on: whatItWas(row),
           }))),
           ...everyThread.flatMap((c) => threadTrail(c).map((entry) => ({
-            ...entry, on: c.topic?.subject || c.subject || 'a thread',
+            ...entry, on: c.topic?.subject || c.subject || 'a conversation',
           }))),
         ].sort((a, b) => new Date(a.at) - new Date(b.at)),
         moods: tally('mood'),
@@ -4453,7 +4454,7 @@ export const source = {
     async assignMany(refIds, employeeRefId, { note = null } = {}) {
       await wait();
       if (!Array.isArray(refIds) || refIds.length === 0) {
-        throw new FixtureError('VALIDATION_FAILED', 'Pick at least one thread.', 422);
+        throw new FixtureError('VALIDATION_FAILED', 'Pick at least one conversation.', 422);
       }
       if (refIds.length > MAX_BULK) {
         throw new FixtureError('VALIDATION_FAILED', `At most ${MAX_BULK} at a time.`, 422);
@@ -4473,11 +4474,11 @@ export const source = {
         }
       }
       if (moved.length === 0) throw notFound('CONVERSATION');
-      recordAudit('Handed threads to somebody', employee.name, {
+      recordAudit('Handed conversations to somebody', employee.name, {
         detail: `${moved.length} thread${moved.length === 1 ? '' : 's'}` + (why ? ` — ${why}` : ''),
         /* WHICH ONES, not how many. The count is the half of a handover
          * that cannot be checked, and it is the half this used to keep. */
-        shows: { of: 'thread', refIds: moved },
+        shows: { of: 'conversation', refIds: moved },
         link: `/app/workload.html?p=${employee.refId}`,
       });
       return { assigned: moved.length, to: employee.name };
@@ -4542,7 +4543,7 @@ export const source = {
       if (!conversation.canReply) {
         throw new FixtureError(
           conversation.replyBlockedReason || 'REPLY_NOT_ALLOWED',
-          'This thread cannot be replied to.',
+          'This conversation cannot be replied to.',
           409,
         );
       }
@@ -4591,7 +4592,7 @@ export const source = {
       const conversation = findConversation(refId);
       if (!conversation) throw notFound('CONVERSATION');
       if (status !== 'open' && status !== 'resolved') {
-        throw new FixtureError('VALIDATION_FAILED', 'A thread is either open or resolved.', 422);
+        throw new FixtureError('VALIDATION_FAILED', 'A conversation is either open or resolved.', 422);
       }
       const from = conversation.status;
       conversation.status = status;
@@ -4620,7 +4621,7 @@ export const source = {
           by: F.ME.enterprise.person.name,
           from, to: status,
         });
-        recordAudit(status === 'open' ? 'Reopened a thread' : 'Resolved a thread',
+        recordAudit(status === 'open' ? 'Reopened a conversation' : 'Resolved a conversation',
           conversation.customer?.handle || conversation.refId,
           {
             detail: conversation.topic?.subject || conversation.subject || null,
@@ -4652,9 +4653,9 @@ export const source = {
         : null;
       if (employeeRefId && !employee) throw notFound('EMPLOYEE');
       const from = handOver(conversation, employee, { note: why });
-      recordAudit('Handed threads to somebody', employee ? employee.name : 'nobody', {
+      recordAudit('Handed conversations to somebody', employee ? employee.name : 'nobody', {
         detail: (from ? `from ${from}` : 'was unassigned') + (why ? ` — ${why}` : ''),
-        shows: { of: 'thread', refIds: [conversation.refId] },
+        shows: { of: 'conversation', refIds: [conversation.refId] },
         link: whereToSee(conversation),
       });
       return clone(conversation);
@@ -5054,7 +5055,7 @@ export const source = {
       if (refIds !== null) {
         const picked = [...new Set(refIds)];
         if (!picked.length) {
-          throw new FixtureError('VALIDATION_FAILED', 'Pick at least one thread to move.', 422);
+          throw new FixtureError('VALIDATION_FAILED', 'Pick at least one conversation to move.', 422);
         }
         if (picked.length > MAX_BULK) {
           throw new FixtureError('VALIDATION_FAILED', `At most ${MAX_BULK} at a time.`, 422);
@@ -5076,7 +5077,7 @@ export const source = {
       recordAudit('Moved somebody\u2019s open work', from.name, {
         detail: `${moving.length} to ${to ? to.name : 'nobody'}`
           + (why ? ` — ${why}` : ''),
-        shows: { of: 'thread', refIds: moving.map((c) => c.refId) },
+        shows: { of: 'conversation', refIds: moving.map((c) => c.refId) },
         link: `/app/workload.html?p=${to ? to.refId : from.refId}`,
       });
       return clone({ moved: moving.length, to: to ? { refId: to.refId, name: to.name } : null });

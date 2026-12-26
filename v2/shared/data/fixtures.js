@@ -40,9 +40,9 @@ export const ENTERPRISES = [
 
 /** Every permission code the catalogue seeds, as /roles/permissions returns it. */
 export const PERMISSIONS = [
-  { code: 'conversations.view', description: 'See the inbox and read threads', scope: 'enterprise' },
+  { code: 'conversations.view', description: 'See the inbox and read conversations', scope: 'enterprise' },
   { code: 'conversations.reply', description: 'Send replies to customers', scope: 'enterprise' },
-  { code: 'conversations.assign', description: 'Assign threads to colleagues', scope: 'enterprise' },
+  { code: 'conversations.assign', description: 'Assign conversations to colleagues', scope: 'enterprise' },
   { code: 'conversations.moderate', description: 'Hide or delete comments', scope: 'enterprise' },
   { code: 'employees.view', description: 'See the team', scope: 'enterprise' },
   { code: 'employees.manage', description: 'Invite and deactivate colleagues', scope: 'enterprise' },
@@ -208,7 +208,7 @@ export const NOTIFICATIONS = {
       refId: 'ntf-0002',
       tone: 'warn',
       toneLabel: 'Needs you',
-      title: 'Two threads have nobody on them',
+      title: 'Two conversations have nobody on them',
       body: 'Nobody has replied, and nobody\u2019s name is against them.',
       action: { href: '/app/inbox.html', text: 'Open the inbox' },
       dismissible: true,
@@ -346,7 +346,7 @@ export const ENQUIRIES = [
     link: '',
     message: 'A comment reply failed with "reply window expired" but the comment was from this morning.',
     status: 'answered',
-    answer: 'Instagram closes the reply window 7 days after the LAST customer message, not the first. That thread had been quiet since the 2nd.',
+    answer: 'Instagram closes the reply window 7 days after the LAST customer message, not the first. That conversation had been quiet since the 2nd.',
     receivedAt: ago(8600),
     answeredAt: ago(8300),
   },
@@ -677,7 +677,7 @@ export const PRODUCTS = [
     free: true,
     freeLine: 'Free with The Eye, always. Not a trial, not a tier.',
   },
-  { key: 'crm', name: 'CRM', line: 'The customer, kept — not just the thread they are in.', features: null, since: null },
+  { key: 'crm', name: 'CRM', line: 'The customer, kept — not just the conversation they are in.', features: null, since: null },
   { key: 'helpdesk', name: 'Helpdesk', line: 'Tickets for the things a conversation turns into.', features: null, since: null },
   { key: 'interactions', name: 'Interactions', line: 'Everything said about you, not only what was said to you.', features: null, since: null },
   { key: 'retention', name: 'Retention', line: 'Keeping the people you have already earned.', features: null, since: null },

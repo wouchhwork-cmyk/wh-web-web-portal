@@ -240,7 +240,11 @@ page(
 );
 
 function hero(value, unit, why, href, tone) {
-  return el(`a.hero${tone ? '.' + tone : ''}`, { href, title: why }, [
+  /* NO `title`. It carried the same sentence `.hero-why` prints two lines
+   * down — the identical string, set twice, one of the copies invisible.
+   * On a link it is worse than redundant: it puts a tooltip over a thing
+   * whose whole job is to be clicked. */
+  return el(`a.hero${tone ? '.' + tone : ''}`, { href }, [
     el('span.hero-n', value),
     el('span.hero-k', unit),
     el('span.hero-why', why),
