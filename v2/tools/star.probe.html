@@ -49,26 +49,94 @@ say([...D().querySelectorAll('.igc-row .star')].length>=3,'every comment under o
 /* ════════════════════════════════════════════════════════════════════════
    WHAT WAS ALREADY STARRED, AND WHOSE IT IS.
    ════════════════════════════════════════════════════════════════════════ */
-await go('/app/starred.html','.starlist, .note');
-const rows=()=>[...D().querySelectorAll('.starrow')];
-say(rows().length===4,'the four seeded stars are listed', rows().length+'');
-/* ALL FOUR KINDS. The one thing this screen has to prove on sight is that it
-   is not a fifth copy of one of the screens it collects from. */
-const kinds=rows().map(r=>txt(r.querySelector('.badge')));
-say(new Set(kinds).size===4,'and they are four different kinds', kinds.join(' / '));
-say(kinds.includes('Direct message')&&kinds.includes('Mention')
-  &&kinds.includes('Story mention')&&kinds.includes('Comment'),'one of each', kinds.join(' / '));
+await go('/app/starred.html','.card .gtile, .card .thread, .note');
+await sleep(400);
+/* A section is a card whose heading names a kind. Finding them by heading
+   rather than by nth-child is deliberate: the screen drops a section that is
+   empty, so position says nothing about which kind you are holding. */
+const sections=()=>[...D().querySelectorAll('section.card')]
+  .map(c=>({node:c, head:txt(c.querySelector('h2'))}));
+const section=(name)=>sections().find(x=>x.head.startsWith(name));
+const heads=()=>sections().map(x=>x.head);
+/* Everything starred. One shape now, in every section. */
+const kept=()=>[...D().querySelectorAll('section.card .gtile')];
+
+for(const name of ['Stories','Mentions and captions','Comments','Direct messages'])
+  say(!!section(name),'there is a section for '+name, heads().join(' | '));
+say(kept().length===4,'the four seeded stars are listed, one in each', kept().length+'');
+
+/* ════════════════════════════════════════════════════════════════════════
+   EACH SECTION DRAWS THE CARD ITS OWN SCREEN DRAWS.
+
+   This is the whole point of the rewrite. If this screen renders its own
+   thinner row for everything, a starred story loses the clock and a starred
+   DM loses the wait — the two facts that were the reason to keep them.
+   Checking the CLASS checks that `gallery.js` drew it, not a copy of it.
+   ════════════════════════════════════════════════════════════════════════ */
+say(!!section('Stories').node.querySelector('.gtile .gtile-media'),
+  'a starred story is the picture card, not a line of text');
+say(!!section('Mentions and captions').node.querySelector('.gtile .gtile-media'),
+  'a starred mention is the mention card');
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND THE TWO WITH NO PICTURE ARE STILL CARDS.
+
+   A comment and a conversation have no media anywhere, and the wrong answer
+   is a grey square saying so: a third of the card given over to the absence
+   of a photo, and one grid that looks like four cards where two failed to
+   load. They drop the media block and keep everything else.
+   ════════════════════════════════════════════════════════════════════════ */
+const cmt=section('Comments').node.querySelector('.gtile');
+const dm=section('Direct messages').node.querySelector('.gtile');
+say(!!cmt,'a starred comment is a card');
+say(!!dm,'a starred direct message is a card');
+say(!cmt.querySelector('.gtile-media')&&!dm.querySelector('.gtile-media'),
+  'and neither of them reserves a square for a picture that does not exist');
+
+/* ONE FAMILY OF CARD, not four dialects: same grid, so same width. */
+const widths=kept().map(k=>Math.round(k.getBoundingClientRect().width));
+say(new Set(widths).size===1,'every card in every section is the same width', widths.join(' / '));
+say(kept().every(k=>k.getBoundingClientRect().height>120),'and every one of them has real height',
+  kept().map(k=>Math.round(k.getBoundingClientRect().height)).join(' / '));
+
+/* WHAT EACH ONE WOULD HAVE LOST IN A FLAT ROW. The clock on the story, the
+   words on the comment, the window and the wait on the conversation. */
+say(/left|gone from Instagram|only copy|expired/i.test(txt(section('Stories').node)),
+  'the story still says how long it has');
+say(/waiting on an order/.test(txt(cmt)),'the comment still carries what was actually said');
+say(/[Rr]ead as/.test(txt(cmt)),'and what we read it as');
+say(/waiting/.test(txt(dm))&&/message/.test(txt(dm)),'the DM still says how long and how many',
+  [(txt(dm).match(/\d+ messages?/)||[''])[0], (txt(dm).match(/\S+ waiting/)||[''])[0]].join(' + '));
+say(/from here|Not from here|reply/i.test(txt(dm)),'and whether it can still be answered from here');
 
 /* PRIVATE MEANS PRIVATE. A colleague's star is in the fixture precisely so
    that its absence here is tested rather than assumed. */
 say(!/m.castellano|cnv-0106/.test(all()),"somebody else's star is not on this screen");
 
-say(rows().every(r=>/starred/.test(txt(r))),'every row says when it was starred');
+/* THE ORDER IS BY WHEN IT WAS STARRED, so every card has to say when — each
+   of them already carries a different time (when the customer wrote), and a
+   list sorted on a date it does not show looks shuffled. */
+say(kept().every(k=>/starred\s+\S/.test(txt(k))),'every starred thing says when it was starred',
+  kept().map(k=>(txt(k).match(/starred[^·]*/)||['—'])[0].trim()).join(' | '));
 /* The field was `pinnedAt` once and the screen read `starredAt`, which drew
    "starred —" with nothing after it. An empty date is the shape that bug has. */
-say(!/starred\s*[—-]\s*(·|$|\n)/.test(rows().map(txt).join('\n')),'and the date is not empty');
-say(rows().every(r=>{const a=r.querySelector('a[href]'); return a && /\/app\/[\w-]+\.html\?/.test(a.getAttribute('href'));}),
-  'and every row has a way back to the thing itself');
+say(!/starred\s*[—-]\s*(·|$|\n)/.test(all()),'and the date is not empty');
+
+/* A WAY BACK, FROM EVERY ONE OF THEM. On the grid cards it is an anchor
+   rather than a button on purpose — see the note at the top of starred.js —
+   so this also checks the element, not only that something is clickable. */
+const backs=[...D().querySelectorAll('section.card a[href*="/app/"]')]
+  .map(a=>a.getAttribute('href')).filter(h=>/\/app\/[\w-]+\.html\?/.test(h));
+say(backs.length>=4,'every starred thing has a way back to itself', backs.length+' links');
+say([...D().querySelectorAll('.gtile a.actbtn')].length===kept().length,
+  'and on every card it is a link, so it can be opened in a new tab',
+  D().querySelectorAll('.gtile a.actbtn').length+' of '+kept().length);
+/* An <a> styled as a button must actually look like one; the base rule was
+   written for `button` alone, so an unstyled anchor is the shape of that miss. */
+const ab=D().querySelector('.gtile a.actbtn');
+const abs=f.contentWindow.getComputedStyle(ab);
+say(parseFloat(abs.paddingLeft)>=8 && abs.borderStyle!=='none','and it is painted like one',
+  abs.padding+' / '+abs.borderStyle);
 
 /* NOT A SECOND ASSIGNMENT SYSTEM, and the screen says so where somebody
    deciding whether to press it will read it. */
@@ -86,15 +154,21 @@ for(let i=0;i<40;i++){await sleep(120); if(on(first)) break;}
 say(on(first),'pressing it turns it on');
 say(first.textContent!==before,'and the mark itself changes, not only the colour', before+' -> '+first.textContent);
 
-await go('/app/starred.html','.starlist');
-say(rows().length===5,'the new one is on the starred screen', rows().length+'');
+await go('/app/starred.html','section.card .gtile');
+await sleep(400);
+say(kept().length===5,'the new one is on the starred screen', kept().length+'');
+/* It landed in the section for its own kind, not in a general heap. */
+say(section('Mentions and captions').node.querySelectorAll('.gtile').length===2,
+  'and it is in the Mentions section, with the one already there',
+  section('Mentions and captions').node.querySelectorAll('.gtile').length+'');
 
-/* TAKING IT OFF, FROM THE LIST. */
-const off=[...D().querySelectorAll('.starrow button')].find(b=>/star off/i.test(b.textContent));
-say(!!off,'a starred row can be unstarred from here');
-off.click();
-for(let i=0;i<50;i++){await sleep(140); if(rows().length===4) break;}
-say(rows().length===4,'and the row goes', rows().length+'');
+/* TAKING IT OFF, FROM THE LIST. The control here is the same star, already
+   on — there is no second "remove" verb to learn. */
+const lit=[...D().querySelectorAll('section.card .star')].filter(on);
+say(lit.length===5,'every starred thing shows its star lit', lit.length+'');
+lit[0].click();
+for(let i=0;i<50;i++){await sleep(140); if(kept().length===4) break;}
+say(kept().length===4,'and pressing one takes it off the screen', kept().length+'');
 
 /* IDEMPOTENT ON THE SOURCE SCREEN TOO: off, then on, then off again. */
 await go('/app/mentions.html','.gtile-acts');

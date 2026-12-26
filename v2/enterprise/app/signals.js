@@ -21,7 +21,7 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, count, delta, columns, stacked, loading, button, badge,
+  el, mount, card, count, delta, columns, loading, button, badge,
   form, input, toast, note, confirmDialog, dayLabel, time,
 } from '/shared/ui.js';
 
@@ -84,12 +84,6 @@ page(
           ),
 
           card(
-            'How the week felt, day by day',
-            'Every message on the account this week, inbound and outbound.',
-            stacked(signals.moodByDay, MOODS, { unit: 'messages' }),
-          ),
-
-          card(
             'Moments',
             'A spike with the explanation attached. An alarm with no cause is just a worse mood.',
             signals.moments.length
@@ -105,7 +99,22 @@ page(
                 ? el('ul.watchlist', watchlist.watching.map(watchRow))
                 : note('info', 'Nothing watched yet. Add a product name, a campaign tag, or a word you are worried about.'),
               canWatch ? watchForm() : null,
-              watchlist.paused.length ? pausedSection(watchlist.paused) : null,
+              /*
+               * TWO ARCHIVES, NOT ONE, because the two say different things.
+               * Paused is "I will want this back"; removed is "I am done
+               * with it" — and a business that cannot tell its stopped
+               * terms from its finished ones has one list with two meanings
+               * in it.
+               */
+              watchlist.paused.length
+                ? archive('paused', watchlist.paused,
+                    'Nothing is being counted for these. What they counted while they ran is kept.')
+                : null,
+              watchlist.removed.length
+                ? archive('removed', watchlist.removed,
+                    'Off the list. Still here, because what a term found is worth more '
+                    + 'than the row it sat in — and any of them can come back.')
+                : null,
             ].filter(Boolean)),
           ),
         ]);
@@ -219,12 +228,12 @@ page(
     }
 
     /**
-     * THE PAUSED ONES, FOLDED AWAY.
+     * AN ARCHIVE, FOLDED AWAY. Paused and removed are the same shape.
      *
-     * A paused term is not live work and does not belong in the live list,
-     * but throwing it out was worse: the old version deleted the row, and
-     * with it the only record that the business ever watched the word, what
-     * it counted while it ran, and who stopped it. Folded shut, it costs one
+     * Neither is live work and neither belongs in the live list, but throwing
+     * either out was worse: the old version deleted the row, and with it the
+     * only record that the business ever watched the word, what it counted
+     * while it ran, and who stopped it. Folded shut, an archive costs one
      * line; opened, it is the whole history.
      *
      * NATIVE DISCLOSURE, NOT A BUILT ONE. `details` is open and shut by
@@ -232,16 +241,18 @@ page(
      * in-page search even while closed, and survives the redraw without this
      * screen holding a flag for it.
      */
-    function pausedSection(rows) {
-      return el('details.paused', [
-        el('summary', `Paused (${rows.length})`),
-        el('p.hint.paused-why',
-          'Nothing is being counted for these. What they counted while they ran is kept.'),
-        el('ul.watchlist.watchlist-paused', rows.map(pausedRow)),
+    function archive(kind, rows, why) {
+      return el(`details.paused.arch-${kind}`, [
+        el('summary', `${kind === 'paused' ? 'Paused' : 'Off the list'} (${rows.length})`),
+        el('p.hint.paused-why', why),
+        el('ul.watchlist.watchlist-paused', rows.map((row) => archiveRow(kind, row))),
       ]);
     }
 
-    function pausedRow(row) {
+    function archiveRow(kind, row) {
+      const stoppedAt = kind === 'paused' ? row.pausedAt : row.removedAt;
+      const stoppedBy = (kind === 'paused' ? row.pausedBy : row.removedBy) ?? 'somebody';
+
       return el('li', el('details.pausedterm', [
         el('summary', [
           el('span.watchterm', [
@@ -259,8 +270,11 @@ page(
         ]),
         el('div.pausedbody', [
           el('p', ['Added by ', el('strong', row.addedBy), ' ', time(row.addedAt), '.']),
-          el('p', ['Paused by ', el('strong', row.pausedBy ?? 'somebody'), ' ', time(row.pausedAt),
-            '. Nothing has been counted for it since.']),
+          el('p', [
+            kind === 'paused' ? 'Paused by ' : 'Taken off the list by ',
+            el('strong', stoppedBy), ' ', time(stoppedAt),
+            '. Nothing has been counted for it since.',
+          ]),
           row.count === null
             ? null
             : el('p', [
@@ -268,11 +282,11 @@ page(
                 row.previous === null ? '.' : `, against ${count(row.previous)} the week before.`,
               ]),
           el('div.pausedacts', [
-            button('Resume', () => resume(row)),
-            /* The only control here that destroys anything, and it is two
-             * clicks and a question away from a live row. */
-            button('Remove', () => remove(row), 'quiet'),
-          ]),
+            button(kind === 'paused' ? 'Resume' : 'Watch it again', () => resume(row)),
+            /* Removing is a move, not a deletion — so it is offered only
+             * where there is somewhere to move to. */
+            kind === 'paused' ? button('Take off the list', () => remove(row), 'quiet') : null,
+          ].filter(Boolean)),
         ].filter(Boolean)),
       ]));
     }
@@ -399,7 +413,7 @@ page(
     async function resume(row) {
       try {
         await data.signals.resume(row.key);
-        toast(`Watching “${row.term}” again. Nothing was counted while it was paused.`);
+        toast(`Watching “${row.term}” again. Nothing was counted while it was off.`);
         void draw();
       } catch (error) {
         toast(error.message || 'That did not go through.', 'bad');
@@ -407,24 +421,30 @@ page(
     }
 
     /**
-     * The only thing on this card that destroys anything, so it is the only
-     * one that asks — and it says what survives, because what survives is
-     * the part people get wrong.
+     * It still asks, and what it asks about has changed.
+     *
+     * The question used to be "destroy this?" and the honest answer to the
+     * new one is smaller: it moves out of the list of things waiting to come
+     * back and into the list of things that are done. Saying "for good" when
+     * nothing is lost would be the dialog lying to make itself sound
+     * important, which is how people learn to click through dialogs.
      */
     async function remove(row) {
       const ok = await confirmDialog({
-        title: `Remove “${row.term}”?`,
+        title: `Take “${row.term}” off the list?`,
         body: [
-          'This takes the term and its history off the list for good.',
-          'What it already matched stays on the conversations it was found in. Pausing keeps the history; this does not.',
+          'It stops being something you are waiting to resume.',
+          'Nothing is lost: it keeps what it counted and who added it, it stays readable '
+          + 'under "Off the list", and you can put it back to work from there.',
         ],
-        confirmText: 'Remove it',
+        confirmText: 'Take it off',
         cancelText: 'Keep it paused',
+        tone: '',
       });
       if (!ok) return;
       try {
         await data.signals.remove(row.key);
-        toast('Removed.');
+        toast(`“${row.term}” is off the list. It is still readable under "Off the list".`);
         void draw();
       } catch (error) {
         toast(error.message || 'That did not go through.', 'bad');

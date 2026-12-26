@@ -36,7 +36,7 @@ import {
    See the block at the foot of gallery.js for why they are shared. */
 import {
   chatThread, conversationWord, atBottom, noteBox, showThreadHistory,
-  replyBox, resolveAction, handAction, starButton,
+  replyBox, resolveAction, handAction, starButton, waited,
 } from '/shared/gallery.js';
 
 const SORTS = [
@@ -901,10 +901,5 @@ const LANE_COPY = {
 };
 
 /** "31h waiting". Hours up to two days, then days — nobody counts past 48. */
-function waited(since) {
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(since)) / 60000));
-  if (minutes < 60) return `${minutes}m waiting`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 48) return `${hours}h waiting`;
-  return `${Math.round(hours / 24)}d waiting`;
-}
+/* `waited` moved to gallery.js — the conversation card on Starred prints
+ * the same wait, and it has to round it the same way. */

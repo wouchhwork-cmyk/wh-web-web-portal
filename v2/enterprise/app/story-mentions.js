@@ -36,7 +36,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, chatThread, readingBlock,
   filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, menuButton,
-  starButton,
+  starButton, storyTile, storyLeft,
   standingBar, showHistory, placeHere,
   correctReadingDialog,
 } from '/shared/gallery.js';
@@ -128,33 +128,17 @@ page(
         });
     }
 
+    /*
+     * THE CARD ITSELF LIVES IN gallery.js, because Starred draws the same
+     * one. What stays here is what belongs to this page rather than to a
+     * story: who may reply, where "open" goes, and the controls beside it.
+     */
     function tile(item) {
-      const left = item.expired ? null : msLeft(item.expiresAt);
-      return el(`div.gtile${item.expired ? '.gone' : ''}`, [
-        authorHead(item, { at: item.at }),
-        /* The corner carries the story's own clock: how long is left, or that
-         * it has run out and this is the copy nobody else still has. */
-        mediaTile(item, {
-          /* `msLeft` already ends in "left" — adding it again read "23h left left". */
-          label: item.expired ? 'gone from Instagram' : left,
-          onclick: () => open(item.refId),
-        }),
-        item.caption ? el('p.gtile-cap', `“${item.caption}”`) : null,
-        readingBlock(item, { compactLine: true }),
-        noteStrip(item),
-        el('div.gtile-state', handledChips(item, me.employeeRefId)),
-        /*
-         * EXPIRED IS NOT A FAILURE STATE AND IS NOT TONED LIKE ONE. "Gone
-         * from Instagram" is the product working: the account cannot see this
-         * any more and we can. It sits on the media corner, where a live
-         * story carries its countdown, so the two read as one clock rather
-         * than as a badge appearing from nowhere halfway down the card.
-         */
-        item.actuallyVideo ? cardFoot([el('span.hint', 'video')]) : null,
-        cardActions([
-          /* Quiet, not primary. Nine filled buttons down a grid is nine
-           * things shouting equally, and opening a card commits to nothing. */
-          button(canReply ? 'Open and reply' : 'Open', () => open(item.refId), 'quiet'),
+      return storyTile(item, {
+        me: me.employeeRefId,
+        canReply,
+        onOpen: () => open(item.refId),
+        acts: [
           /* A story is gone from Instagram in a day. Starring one is the only
            * way anybody keeps hold of it, which makes this the surface the
            * control matters most on. */
@@ -165,8 +149,8 @@ page(
               ? [{ label: 'Open the conversation', href: `/app/inbox.html?c=${item.conversationRefId}` }]
               : [],
           })),
-        ]),
-      ].filter(Boolean));
+        ],
+      });
     }
 
     /**
@@ -204,7 +188,7 @@ page(
           el('div.postleft.tall', [
             /* The same words as the grid corner, so opening a card does not
              * rename the state somebody just read. */
-            mediaTile(story, { label: story.expired ? 'gone from Instagram' : msLeft(story.expiresAt) }),
+            mediaTile(story, { label: story.expired ? 'gone from Instagram' : storyLeft(story.expiresAt) }),
             el('div.postmeta', [
               authorHead(story),
               el('p', story.caption ? `“${story.caption}”` : el('span.hint', 'No text on the story.')),
@@ -332,11 +316,9 @@ page(
       });
     }
 
-    function msLeft(at) {
-      const minutes = (new Date(at).getTime() - Date.now()) / 60000;
-      if (minutes <= 0) return 'expiring';
-      return `${hours(minutes / 60)} left`;
-    }
+    /* `msLeft` moved to gallery.js as `storyLeft`, because the card that
+     * reads it moved there and two copies of a clock is how one of them ends
+     * up a minute behind the other. */
 
   },
 );

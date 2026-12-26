@@ -116,7 +116,9 @@ say(/Paused \(2\)/.test(txt(fold.querySelector('summary'))),'and it says how man
 say(!shown(D().querySelector('.pausedterm')),'nothing inside it is shown while it is shut');
 
 fold.open=true; await sleep(300);
-const terms=[...D().querySelectorAll('.pausedterm')];
+/* SCOPED TO THIS ARCHIVE. There are two of them now, and a document-wide
+   query counts the removed terms as paused ones. */
+const terms=[...fold.querySelectorAll('.pausedterm')];
 say(terms.length===2,'opening it lists them', terms.length+'');
 say(terms.every(t=>/last counted|never counted/.test(txt(t.querySelector('summary')))),
   'each saying what it last counted');
@@ -147,7 +149,32 @@ say(/Nothing has been counted/.test(txt(body)),'and that nothing has been counte
 
 const acts=[...body.querySelectorAll('button')].map(b=>b.textContent);
 say(acts.includes('Resume'),'it can be started again', acts.join(' / '));
-say(acts.includes('Remove'),'and it can be thrown away', acts.join(' / '));
+say(acts.some(a=>/off the list/i.test(a)),'and it can be taken off the list', acts.join(' / '));
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND "OFF THE LIST" IS A PLACE, NOT A DELETION.
+
+   The terms a business eventually stops watching are the ones it watched
+   hardest. Deleting them loses exactly the history anybody would come back
+   for, so removal moves a term between two archives that mean different
+   things \u2014 waiting to come back, and done with \u2014 and neither is empty space.
+   ════════════════════════════════════════════════════════════════════════ */
+const gone=D().querySelector('details.arch-removed');
+say(!!gone,'there is a second archive for what came off the list');
+say(!gone.open,'folded shut as well');
+say(/Off the list \(2\)/.test(txt(gone.querySelector('summary'))),'saying how many', txt(gone.querySelector('summary')));
+say(!/\bRemoved\b/.test(txt(gone.querySelector('summary'))),'and not calling them removed, because they are not gone');
+gone.open=true; await sleep(350);
+const goneRows=[...gone.querySelectorAll('.pausedterm')];
+say(goneRows.length===2,'it lists them', goneRows.length+'');
+goneRows[0].open=true; await sleep(350);
+const goneBody=goneRows[0].querySelector('.pausedbody');
+say(/Taken off the list by/.test(txt(goneBody)),'each saying who took it off', txt(goneBody).slice(0,80));
+say(/last counted|never counted/.test(txt(goneRows[0])),'and what it last counted, which is the point of keeping it');
+const goneActs=[...goneBody.querySelectorAll('button')].map(b=>b.textContent);
+say(goneActs.some(a=>/Watch it again/.test(a)),'it can be put back to work', goneActs.join(' / '));
+say(!goneActs.some(a=>/off the list/i.test(a)),'and offers no further place to send it', goneActs.join(' / '));
+gone.open=false;
 
 /* ════════════════════════════════════════════════════════════════════════
    PAUSE AND RESUME, END TO END.
@@ -162,7 +189,7 @@ D().querySelector('details.paused').open=true; await sleep(300);
 say(txt(D().querySelector('details.paused')).includes(firstTerm),
   'and puts it in the paused one', firstTerm);
 
-const back=[...D().querySelectorAll('.pausedterm')].find(t=>txt(t).includes(firstTerm));
+const back=[...D().querySelector('details.paused').querySelectorAll('.pausedterm')].find(t=>txt(t).includes(firstTerm));
 back.open=true; await sleep(250);
 [...back.querySelectorAll('button')].find(b=>/Resume/.test(b.textContent)).click();
 for(let i=0;i<60;i++){await sleep(150); if(live().length===liveBefore) break;}
@@ -178,8 +205,8 @@ say(/last reached/.test(txt(resumed)),'while still saying what it reached before
 /* REMOVING ASKS, BECAUSE REMOVING DESTROYS. Pausing does not, and a
    confirmation on a reversible act teaches people to click through them. */
 const stillLive=live()[0];
-say(![...stillLive.querySelectorAll('button')].some(b=>/Remove/.test(b.textContent)),
-  'a live term offers no way to destroy itself in one press');
+say(![...stillLive.querySelectorAll('button')].some(b=>/off the list/i.test(b.textContent)),
+  'a live term offers no way off the list in one press');
 
 /* ════════════════════════════════════════════════════════════════════════
    AND THE ROW THAT CONTRADICTED ITSELF.
@@ -200,7 +227,22 @@ say(!d.classList.contains('bad') && !d.classList.contains('good'),
 const slot=D().querySelector('.signal-chart .chart-slot');
 say(slot.hasAttribute('data-tip'),'every sparkline column says its day and its value', slot.getAttribute('data-tip'));
 say(!D().querySelector('.chart-col[title]'),'and not through a tooltip nobody is shown');
+/*
+ * THE STACKED CHART MOVED OFF THIS SCREEN, SO THE CHECK FOLLOWED IT.
+ *
+ * "How the week felt, day by day" was dropped from Signals — every message
+ * on the account, counted by mood, next to seven rows already counting
+ * things by mood, and the page was answering a question nobody had asked by
+ * the time they had read the rows above it. The same chart is still on
+ * the dashboard, where the day IS the subject, and the thing
+ * this assertion is really about — that a stacked day gives its whole
+ * breakdown through our own hover and not a native `title` — is still worth
+ * holding, so it is held where the chart now lives.
+ */
+say(!D().querySelector('.chart.tall'),'Signals no longer repeats the day-by-day chart');
+await go('/app/dashboard.html','.chart.tall .chart-slot');
 const dayslot=D().querySelector('.chart.tall .chart-slot');
+say(!!dayslot,'and the dashboard still has it, where the day is the subject');
 say(/\u2014/.test(dayslot.getAttribute('data-tip')||''),"the week's chart gives the day's whole breakdown",
   dayslot.getAttribute('data-tip'));
 

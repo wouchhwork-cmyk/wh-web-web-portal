@@ -44,7 +44,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
   filterBar, handledChips, noteStrip, handleActions, composer, commentSection, menuButton,
-  starButton,
+  starButton, mentionTile,
   wayUp, placeHere,
   standingBar, showHistory,
   correctReadingDialog,
@@ -171,50 +171,18 @@ page(
       return node;
     }
 
+    /*
+     * THE CARD ITSELF LIVES IN gallery.js, because Starred draws the same
+     * one. What stays here is everything that is about this page rather than
+     * about a mention: who may do what, where "open" goes, and the two
+     * controls that sit beside it.
+     */
     function tile(item) {
-      return el('div.gtile', [
-        /*
-         * The time and the reach live in the head with the handle, the way
-         * the app puts them, instead of in a footer three blocks down. The
-         * card reads top to bottom as one thing said by one person.
-         */
-        authorHead(item, { at: item.at, likeCount: item.likeCount }),
-        /*
-         * ONE LABEL FOR WHERE IT HAPPENED, not two. The corner used to say
-         * "their post"/"a comment" while a badge in the footer said "on
-         * theirs"/"on our post" — the same fact, in two vocabularies, eight
-         * centimetres apart. The corner carries it; the footer no longer
-         * repeats it.
-         */
-        mediaTile(item, {
-          label: `${item.kind === 'post' ? 'in a caption' : 'in a comment'} · ${item.ours ? 'our post' : 'theirs'}`,
-          onclick: () => open(item.refId),
-        }),
-        /*
-         * WITHHELD, NOT PRINTED. Same rule as the abuse lane: somebody opened
-         * a mentions gallery, which is consent to know it happened, not
-         * consent to read it on the way past.
-         */
-        item.withheld
-          ? el('p.gtile-cap', el('span.hint', `Held back — ${item.withheld}.`))
-          : (item.caption ? el('p.gtile-cap', `“${item.caption}”`) : null),
-        /* Under their words, never above them: the caption is what was said,
-         * this is what we made of it, and that order is the claim. */
-        readingBlock(item, { compactLine: true }),
-        /* What a colleague said about it, without having to open anything. */
-        noteStrip(item),
-        el('div.gtile-state', handledChips(item, me.employeeRefId)),
-        /*
-         * ONE BUTTON AND ONE MENU. Four buttons in a wrapping row broke at a
-         * different word on every card, so the same control sat in four
-         * places across one grid. What somebody does forty times a day is on
-         * the card; everything rare, destructive or navigational is behind
-         * the menu, where it cannot be hit by accident either.
-         */
-        cardActions([
-          /* Quiet, not primary. Nine filled buttons down a grid is nine
-           * things shouting equally, and opening a card commits to nothing. */
-          button(canReply ? 'Open and reply' : 'Open', () => open(item.refId), 'quiet'),
+      return mentionTile(item, {
+        me: me.employeeRefId,
+        canReply,
+        onOpen: () => open(item.refId),
+        acts: [
           /* No redraw after it: the button repaints itself, and rebuilding
            * ninety cards to fill one star would lose the reader's place. */
           starButton(item.refId, { starred: starred.has(item.refId) }),
@@ -225,7 +193,7 @@ page(
              * does not belong in a menu. */
             moderate: item.ours === true,
             links: [
-              /* NOT "Open the thread". A tag in a post has no thread — it is
+              /* NOT "Open the thread". A tag in a post has no thread \u2014 it is
                * readable under that post and nowhere else, and it is not in
                * the DM inbox. What a person actually wants from here is the
                * rest of this handle's history with us, which is a page that
@@ -236,8 +204,8 @@ page(
                 : null,
             ],
           })),
-        ]),
-      ].filter(Boolean));
+        ],
+      });
     }
 
     /**

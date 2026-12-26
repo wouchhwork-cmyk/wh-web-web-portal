@@ -380,21 +380,31 @@ export const SIGNALS = [
  *   watching ── pause ─→ paused ── resume ─→ watching
  *                          └─ remove ─→ gone
  *
+ * AND REMOVED IS A THIRD STATE, NOT AN ABSENCE. Taking a term off the list
+ * used to delete it \u2014 the same mistake pausing used to make, one step
+ * further along, and worse: the terms a business eventually takes off are
+ * the ones it watched hardest, so deleting them loses exactly the history
+ * anybody would come back for.
+ *
  * A RESUMED TERM COUNTS FROM TODAY. Nothing was counted while it slept, so
  * `count` goes back to null — the same honest state a brand-new term is in —
  * and what it last reached is kept in `lastCount` rather than left on screen
  * pretending to be this week's.
  */
 export const WATCHLIST = [
-  { key: 'wat-1', term: 'new packaging', match: 'phrase', state: 'watching', count: 140, previous: 31, addedBy: 'Alex Mehta', addedAt: days(9), pausedAt: null, pausedBy: null, lastCount: null, lastCountedAt: null },
-  { key: 'wat-2', term: 'refund', match: 'phrase', state: 'watching', count: 28, previous: 31, addedBy: 'Alex Mehta', addedAt: days(40), pausedAt: null, pausedBy: null, lastCount: null, lastCountedAt: null },
-  { key: 'wat-3', term: 'bristol', match: 'phrase', state: 'watching', count: 19, previous: 2, addedBy: 'Sam Okafor', addedAt: days(5), pausedAt: null, pausedBy: null, lastCount: null, lastCountedAt: null },
-  { key: 'wat-4', term: 'oat milk', match: 'all', state: 'watching', count: 44, previous: 38, addedBy: 'Alex Mehta', addedAt: days(120), pausedAt: null, pausedBy: null, lastCount: null, lastCountedAt: null },
+  { key: 'wat-1', term: 'new packaging', match: 'phrase', state: 'watching', count: 140, previous: 31, addedBy: 'Alex Mehta', addedAt: days(9), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
+  { key: 'wat-2', term: 'refund', match: 'phrase', state: 'watching', count: 28, previous: 31, addedBy: 'Alex Mehta', addedAt: days(40), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
+  { key: 'wat-3', term: 'bristol', match: 'phrase', state: 'watching', count: 19, previous: 2, addedBy: 'Sam Okafor', addedAt: days(5), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
+  { key: 'wat-4', term: 'oat milk', match: 'all', state: 'watching', count: 44, previous: 38, addedBy: 'Alex Mehta', addedAt: days(120), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
   /* Paused. `count` and `previous` are frozen at `pausedAt` and are the last
    * week this term was actually counted for, which is why the screen dates
    * them instead of calling them "this week". */
-  { key: 'wat-5', term: 'black friday', match: 'phrase', state: 'paused', count: 212, previous: 180, addedBy: 'Sam Okafor', addedAt: days(74), pausedAt: days(23), pausedBy: 'Sam Okafor', lastCount: 212, lastCountedAt: days(23) },
-  { key: 'wat-6', term: 'gift card', match: 'any', state: 'paused', count: 6, previous: 9, addedBy: 'Alex Mehta', addedAt: days(190), pausedAt: days(96), pausedBy: 'Alex Mehta', lastCount: 6, lastCountedAt: days(96) },
+  { key: 'wat-5', term: 'black friday', match: 'phrase', state: 'paused', count: 212, previous: 180, addedBy: 'Sam Okafor', addedAt: days(74), pausedAt: days(23), pausedBy: 'Sam Okafor', removedAt: null, removedBy: null, lastCount: 212, lastCountedAt: days(23) },
+  { key: 'wat-6', term: 'gift card', match: 'any', state: 'paused', count: 6, previous: 9, addedBy: 'Alex Mehta', addedAt: days(190), pausedAt: days(96), pausedBy: 'Alex Mehta', removedAt: null, removedBy: null, lastCount: 6, lastCountedAt: days(96) },
+  /* Off the list, and still readable. A term stops earning its row long
+   * before the business stops wanting to know what it found. */
+  { key: 'wat-7', term: 'old lid', match: 'phrase', state: 'removed', count: 88, previous: 140, addedBy: 'Jo Mara', addedAt: days(400), pausedAt: null, pausedBy: null, removedAt: days(150), removedBy: 'Jo Mara', lastCount: 88, lastCountedAt: days(150) },
+  { key: 'wat-8', term: 'bag seal', match: 'all', state: 'removed', count: 3, previous: 2, addedBy: 'Alex Mehta', addedAt: days(320), pausedAt: null, pausedBy: null, removedAt: days(260), removedBy: 'Alex Mehta', lastCount: 3, lastCountedAt: days(260) },
 ];
 
 /**

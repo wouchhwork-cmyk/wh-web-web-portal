@@ -27,7 +27,7 @@
  */
 import {
   el, mount, time, label, badge, compact, count, note, button, toast, confirmDialog, avatar,
-  caretTracker, explain,
+  caretTracker, explain, hours, windowChip,
 } from './ui.js';
 import { EMOJI, EMOJI_FLAT } from './emoji.js';
 import { data } from './data/index.js';
@@ -422,6 +422,264 @@ export function starButton(refId, { starred = false, after = null } = {}) {
 export function cardActions(parts) {
   const kept = parts.filter(Boolean);
   return kept.length ? el('div.gtile-acts', kept) : null;
+}
+
+/*
+ * ═══ THE TWO GRID CARDS, AND WHY THEY LIVE HERE ═════════════════════════
+ *
+ * Starred shows the same things Mentions and Story mentions show, and the one
+ * thing it must not do is draw them a second way. A collected item that reads
+ * differently from the item it collects is a screen somebody has to learn
+ * twice, and the two copies drift the first time either is improved.
+ *
+ * WHAT THE PAGE SUPPLIES is everything that is about the page rather than the
+ * item: who is reading, what they may do, where "open" goes, and whatever
+ * controls belong beside it. The card itself has no opinion about any of
+ * that, which is what makes it the same card on both screens.
+ *
+ * `onOpen` OR `openHref`, NEVER BOTH. On its own grid, opening is a panel
+ * over the list; from a collection it is a navigation to the screen the thing
+ * lives on. The difference is a button versus a link, and a link is what a
+ * navigation has to be — middle-click, open-in-new-tab and "where does this
+ * go" in the status bar are not features a button can fake.
+ */
+function openControl({ onOpen, openHref, label: text }) {
+  if (onOpen) return button(text, onOpen, 'quiet');
+  if (openHref) return el('a.actbtn.quiet', { href: openHref }, text);
+  return null;
+}
+
+/** A tag in somebody's caption or comment, as the Mentions grid draws it. */
+export function mentionTile(item, {
+  me = null, onOpen = null, openHref = null, canReply = false, acts = [],
+} = {}) {
+  const open = onOpen || (openHref ? () => { location.href = openHref; } : null);
+  return el('div.gtile', [
+    /*
+     * The time and the reach live in the head with the handle, the way the
+     * app puts them, instead of in a footer three blocks down. The card reads
+     * top to bottom as one thing said by one person.
+     */
+    authorHead(item, { at: item.at, likeCount: item.likeCount }),
+    /*
+     * ONE LABEL FOR WHERE IT HAPPENED, not two. The corner used to say
+     * "their post"/"a comment" while a badge in the footer said "on
+     * theirs"/"on our post" — the same fact, in two vocabularies, eight
+     * centimetres apart.
+     */
+    mediaTile(item, {
+      label: `${item.kind === 'post' ? 'in a caption' : 'in a comment'} · ${item.ours ? 'our post' : 'theirs'}`,
+      onclick: open,
+    }),
+    /*
+     * WITHHELD, NOT PRINTED. Same rule as the abuse lane: somebody opened a
+     * mentions gallery, which is consent to know it happened, not consent to
+     * read it on the way past.
+     */
+    item.withheld
+      ? el('p.gtile-cap', el('span.hint', `Held back — ${item.withheld}.`))
+      : (item.caption ? el('p.gtile-cap', `“${item.caption}”`) : null),
+    /* Under their words, never above them: the caption is what was said,
+     * this is what we made of it, and that order is the claim. */
+    readingBlock(item, { compactLine: true }),
+    /* What a colleague said about it, without having to open anything. */
+    noteStrip(item),
+    el('div.gtile-state', handledChips(item, me)),
+    /*
+     * ONE BUTTON AND ONE MENU. Four buttons in a wrapping row broke at a
+     * different word on every card, so the same control sat in four places
+     * across one grid. What somebody does forty times a day is on the card;
+     * everything rare, destructive or navigational is behind the menu.
+     */
+    cardActions([
+      /* Quiet, not primary. Nine filled buttons down a grid is nine things
+       * shouting equally, and opening a card commits to nothing. */
+      openControl({ onOpen, openHref, label: canReply ? 'Open and reply' : 'Open' }),
+      ...acts,
+    ]),
+  ].filter(Boolean));
+}
+
+/** Somebody's story, as the Story mentions grid draws it. */
+export function storyTile(item, {
+  me = null, onOpen = null, openHref = null, canReply = false, acts = [],
+} = {}) {
+  const open = onOpen || (openHref ? () => { location.href = openHref; } : null);
+  return el(`div.gtile${item.expired ? '.gone' : ''}`, [
+    authorHead(item, { at: item.at }),
+    /* The corner carries the story's own clock: how long is left, or that it
+     * has run out and this is the copy nobody else still has. */
+    mediaTile(item, {
+      /* `storyLeft` already ends in "left" — adding it again read
+       * "23h left left". */
+      label: item.expired ? 'gone from Instagram' : storyLeft(item.expiresAt),
+      onclick: open,
+    }),
+    item.caption ? el('p.gtile-cap', `“${item.caption}”`) : null,
+    readingBlock(item, { compactLine: true }),
+    noteStrip(item),
+    el('div.gtile-state', handledChips(item, me)),
+    /*
+     * EXPIRED IS NOT A FAILURE STATE AND IS NOT TONED LIKE ONE. "Gone from
+     * Instagram" is the product working: the account cannot see this any more
+     * and we can. It sits on the media corner, where a live story carries its
+     * countdown, so the two read as one clock.
+     */
+    item.actuallyVideo ? cardFoot([el('span.hint', 'video')]) : null,
+    cardActions([
+      openControl({ onOpen, openHref, label: canReply ? 'Open and reply' : 'Open' }),
+      ...acts,
+    ]),
+  ].filter(Boolean));
+}
+
+/*
+ * ═══ THE TWO CARDS WITH NOTHING TO SHOW ══════════════════════════
+ *
+ * A mention and a story mention are pictures with words attached, so their
+ * cards are built around the picture. A comment under our own post and a
+ * direct message are words with no picture at all — and the first instinct,
+ * a grey square where the photo would be, is the worst of the options: it
+ * reserves a third of the card for the statement that there is nothing to
+ * see, and it makes four cards in one grid look like four cards where one
+ * failed to load.
+ *
+ * So these two drop the media block and keep everything else: the same head,
+ * the same quoted words, the same reading, the same state chips, the same
+ * acts row. Side by side in one grid they read as the same family of card
+ * — one kind simply has a picture in it and the other does not, which is
+ * the truth about the two things.
+ *
+ * WHY THEY EXIST AT ALL. Nowhere else draws a comment or a conversation as
+ * a card; both have a list row on their own screen, and the list row is
+ * right there, because a queue is read down a column. A collection is not a
+ * queue. It is four kinds of thing with no order between them, and a row
+ * shape says "work down me" about a list that has no next item.
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+
+/** A comment under one of our own posts, as a card. */
+export function commentTile(item, {
+  me = null, onOpen = null, openHref = null, acts = [],
+} = {}) {
+  return el(`div.gtile.gtile-words${item.deleted ? '.gone' : ''}`, [
+    authorHead(item, { at: item.at, likeCount: item.likeCount }),
+    /*
+     * THE WORDS GO WHERE THE PICTURE WOULD HAVE BEEN, and they are the
+     * reason the card is here, so they are not clamped to one line the way
+     * a caption under a photo is.
+     */
+    el('p.gtile-cap.gtile-said', item.deleted
+      ? el('span.hint', 'Deleted from Instagram. What was said is kept here.')
+      : `“${item.body}”`),
+    readingBlock(item, { compactLine: true }),
+    noteStrip(item),
+    el('div.gtile-state', [
+      /* Hidden is a thing WE did to it and is not in `handledChips`; on a
+       * card away from the post it is the fact that explains why nobody can
+       * find the comment under the post any more. */
+      item.hidden ? badge('hidden on the post', 'warn') : null,
+      ...handledChips(item, me),
+    ].filter(Boolean)),
+    cardActions([openControl({ onOpen, openHref, label: 'Open' }), ...acts]),
+  ].filter(Boolean));
+}
+
+/** An inbox conversation, as a card. */
+export function conversationTile(c, {
+  me = null, onOpen = null, openHref = null, acts = [],
+} = {}) {
+  const customer = c.customer || {};
+  const mine = me && c.assignedTo?.refId === me;
+  return el('div.gtile.gtile-words', [
+    /*
+     * `authorHead` is written for an item that carries its own handle; a
+     * conversation keeps the person one level down, so the person is handed
+     * to it rather than the conversation. The `refId` is the customer's,
+     * because the head's colour wash is a per-person thing and the same
+     * person must not change colour between a card and a card.
+     */
+    authorHead({
+      handle: customer.handle,
+      displayName: customer.displayName,
+      followerCount: customer.followerCount,
+      refId: customer.refId,
+    }, { at: c.lastMessageAt }),
+    /*
+     * NOT QUOTED. Everywhere else on these cards the quoted line is what the
+     * customer actually typed; a conversation's subject is OUR one-line
+     * summary of several messages, and dressing it in quotation marks would
+     * attribute our sentence to them.
+     */
+    el('p.gtile-cap.gtile-said', c.topic?.subject || c.subject || '—'),
+    el('div.gtile-state', [
+      customer.isVerified ? badge('verified', 'info') : null,
+      customer.standing === 'champion' ? badge('champion', 'good') : null,
+      customer.standing === 'critic' ? badge('critic', 'warn') : null,
+      moodChip(c.reading?.mood),
+      c.reading?.trajectory === 'escalating' ? badge('escalating', 'bad') : null,
+      /*
+       * THE WINDOW KEEPS RUNNING WHILE IT SITS HERE. It is the one fact on
+       * this card that decides whether the thing can still be answered from
+       * this product at all, so it travels with the card wherever the card
+       * goes.
+       */
+      windowChip(c.window),
+      c.assignedTo
+        ? (mine ? badge('yours', 'info') : el('span.hint', `→ ${c.assignedTo.name}`))
+        : el('span.hint.unassigned', 'nobody has it'),
+    ].filter(Boolean)),
+    cardFoot([
+      el('span.hint', `${count(c.messageCount || 0)} ${c.messageCount === 1 ? 'message' : 'messages'}`),
+      c.waitingSince ? el('span.hint', waited(c.waitingSince)) : null,
+    ].filter(Boolean)),
+    cardActions([
+      openControl({ onOpen, openHref, label: c.canReply ? 'Open and reply' : 'Open' }),
+      ...acts,
+    ]),
+  ].filter(Boolean));
+}
+
+/*
+ * THE MOOD, AS A DOT AND A WORD.
+ *
+ * `MOOD_TONE` above maps neutral and unclear to null, which is right for a
+ * badge — there is no colour for "fine" and none for "we could not tell".
+ * A dot is not a badge: it has to be SOMETHING, and falling through to the
+ * 'unknown' hatch would draw "we could not read this" on a conversation we
+ * read perfectly well and found unremarkable. Hence the second, four-way
+ * map, which is the one the inbox has always kept.
+ */
+const MOOD_DOT = { happy: 'good', unhappy: 'bad', neutral: 'flat', unclear: 'unknown' };
+
+export function moodChip(mood) {
+  if (!mood) return null;
+  return el('span.moodchip', [
+    el(`span.meter-dot.${MOOD_DOT[mood] || 'unknown'}`),
+    mood === 'unclear' ? 'Could not tell' : label(mood),
+  ]);
+}
+
+/**
+ * How long somebody has been waiting, in the inbox's words.
+ *
+ * Here rather than in inbox.js because the conversation card says it too,
+ * and two copies of this is how one screen rounds to hours and the other to
+ * days for the same conversation.
+ */
+export function waited(from) {
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(from)) / 60000));
+  if (minutes < 60) return `${minutes}m waiting`;
+  const hrs = Math.round(minutes / 60);
+  if (hrs < 48) return `${hrs}h waiting`;
+  return `${Math.round(hrs / 24)}d waiting`;
+}
+
+/** How long a story has left, in the words the grid uses. */
+export function storyLeft(at) {
+  const minutes = (new Date(at).getTime() - Date.now()) / 60000;
+  if (minutes <= 0) return 'expiring';
+  return `${hours(minutes / 60)} left`;
 }
 
 export function when(at) {

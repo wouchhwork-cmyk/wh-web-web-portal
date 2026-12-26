@@ -50,13 +50,22 @@ function termWords(term) {
 function restart(row) {
   if (row.count !== null) {
     row.lastCount = row.count;
-    row.lastCountedAt = row.pausedAt ?? new Date().toISOString();
+    row.lastCountedAt = row.pausedAt ?? row.removedAt ?? new Date().toISOString();
   }
   row.state = 'watching';
   row.count = null;
   row.previous = null;
   row.pausedAt = null;
   row.pausedBy = null;
+  /* Cleared too, so a term that comes back from the removed list does not
+   * keep saying who took it off. */
+  row.removedAt = null;
+  row.removedBy = null;
+}
+
+/** The signed-in person's name, for the "who did this" fields. */
+function meRefName() {
+  return F.ME.enterprise.person.name;
 }
 
 /**
@@ -2781,17 +2790,26 @@ export const source = {
       return clone(mine.map((star) => {
         const found = findStarrable(star.refId);
         if (!found) {
-          return { refId: star.refId, starredAt: star.at, gone: true, of: null, handle: null, what: null, at: null, href: null };
+          return { refId: star.refId, starredAt: star.at, gone: true, of: null, href: null, item: null };
         }
         return {
           refId: star.refId, starredAt: star.at, gone: false,
-          of: found.of, handle: found.handle, what: found.what, at: found.at, href: found.href,
-          /* What the thing says about itself now, so a starred row carries
-           * the same reading and the same state as the row it came from. */
-          mood: found.item.reading?.mood ?? found.item.mood ?? null,
-          category: found.item.topic?.category ?? found.item.category ?? null,
-          handled: found.item.handled ?? null,
-          assignedTo: found.item.assignedTo ?? null,
+          of: found.of, href: found.href,
+          /*
+           * THE WHOLE ROW, NOT A SUMMARY OF IT.
+           *
+           * This used to hand back five flattened fields \u2014 handle, text,
+           * mood, category \u2014 which was enough for a list and nothing like
+           * enough for the card the thing wears on its own screen. A
+           * collected item drawn a second, thinner way is a screen somebody
+           * has to learn twice, and the two drift the first time either is
+           * improved. The screens share one renderer now, so this shares one
+           * shape with what that renderer reads everywhere else.
+           *
+           * Resolved live, so a starred row says what the thing says NOW
+           * rather than what it said the day somebody flagged it.
+           */
+          item: found.of === 'conversation' ? { ...found.item, window: F.windowFor(found.item) } : found.item,
         };
       }));
     },
@@ -2850,19 +2868,21 @@ export const source = {
     },
 
     /**
-     * BOTH LISTS IN ONE ANSWER. A paused term is still the business's term,
-     * and a screen that has to ask twice to draw one card is a screen that
-     * can draw half of it.
+     * ALL THREE LISTS IN ONE ANSWER. A paused term is still the business's
+     * term and so is a removed one, and a screen that has to ask three times
+     * to draw one card is a screen that can draw a third of it.
      */
     async watchlist() {
       await wait();
+      const of = (name, at) => state.watchlist
+        .filter((row) => row.state === name)
+        /* Most recently changed first, in both archives: the one you stopped
+         * yesterday is the one you are most likely to want back. */
+        .sort((a, b) => new Date(b[at]) - new Date(a[at]));
       return clone({
         watching: state.watchlist.filter((row) => row.state === 'watching'),
-        /* Most recently paused first: the one you stopped yesterday is the
-         * one you are most likely to want back. */
-        paused: state.watchlist
-          .filter((row) => row.state === 'paused')
-          .sort((a, b) => new Date(b.pausedAt) - new Date(a.pausedAt)),
+        paused: of('paused', 'pausedAt'),
+        removed: of('removed', 'removedAt'),
       });
     },
 
@@ -2985,13 +3005,17 @@ export const source = {
       }
       row.state = 'paused';
       row.pausedAt = new Date().toISOString();
-      row.pausedBy = F.ME.enterprise.person.name;
+      row.pausedBy = meRefName();
       row.lastCount = row.count;
       row.lastCountedAt = row.pausedAt;
       return clone(row);
     },
 
-    /** Start counting again. Idempotent: resuming a live term changes nothing. */
+    /**
+     * Start counting again, from either archive. A term taken off the list in
+     * March and wanted again in June is the same term, with the record of
+     * what it found last time \u2014 not a new row that knows nothing.
+     */
     async resume(key) {
       await wait();
       const row = state.watchlist.find((r) => r.key === key);
@@ -3002,18 +3026,32 @@ export const source = {
     },
 
     /**
-     * The one that destroys. Only reachable from `paused`, so nothing is ever
-     * one click from gone, and the screen asks before calling it.
+     * Take it off the list \u2014 AND NOTHING IS DESTROYED BY IT.
+     *
+     * This used to delete the row, which is the same mistake pausing used to
+     * make, one state further along: the business ends up unable to answer
+     * "did we ever watch this, and what did it find" about the terms it
+     * cared about most, because caring about one is what eventually gets it
+     * taken off a list. Removed is a third state, not an absence. It is off
+     * the live list, out of the paused list \u2014 where everything is waiting to
+     * come back and this is not \u2014 and still readable.
+     *
+     * ONLY FROM PAUSED, so a term is never one press from leaving the screen.
      */
     async remove(key) {
       await wait();
       const row = state.watchlist.find((r) => r.key === key);
       if (!row) throw notFound('WATCHED_TERM');
-      if (row.state !== 'paused') {
-        throw new FixtureError('STILL_WATCHING', 'Pause a term before removing it.', 409);
+      if (row.state === 'removed') {
+        throw new FixtureError('ALREADY_REMOVED', 'That term is already off the list.', 409);
       }
-      state.watchlist = state.watchlist.filter((r) => r.key !== key);
-      return { removed: true };
+      if (row.state !== 'paused') {
+        throw new FixtureError('STILL_WATCHING', 'Pause a term before taking it off the list.', 409);
+      }
+      row.state = 'removed';
+      row.removedAt = new Date().toISOString();
+      row.removedBy = meRefName();
+      return clone(row);
     },
 
     async moment(refId) {

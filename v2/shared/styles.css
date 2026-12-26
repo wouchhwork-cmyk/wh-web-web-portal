@@ -445,7 +445,20 @@ input, select, textarea {
 }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 
-button {
+/*
+ * A CONTROL THAT NAVIGATES IS AN ANCHOR, AND IT STILL LOOKS LIKE A BUTTON.
+ *
+ * `a.actbtn` is the one place the two meet. On a card's own screen "Open"
+ * is a button, because opening is a panel sliding in beside the list and
+ * nothing about the address changes. Reached from a collection — Starred,
+ * and whatever follows it — the same word means go to another screen, and
+ * middle-click, open-in-new-tab, copy-link and "where does this go" in the
+ * status bar are all things a <button> silently fails to do.
+ *
+ * So the element changes and the appearance does not: somebody should not
+ * have to notice which of the two they are looking at.
+ */
+button, a.actbtn {
   font: inherit;
   font-weight: 550;
   padding: 8px 14px;
@@ -455,7 +468,8 @@ button {
   color: #fff;
   cursor: pointer;
 }
-button.quiet { background: var(--surface); color: var(--ink); border-color: var(--line); }
+a.actbtn { display: inline-block; text-decoration: none; }
+button.quiet, a.actbtn.quiet { background: var(--surface); color: var(--ink); border-color: var(--line); }
 button.danger { background: var(--bad); border-color: var(--bad); }
 /*
  * A DESTRUCTIVE ACTION THAT REPEATS ON EVERY ROW IS NOT AN EMPHASIS.
@@ -574,6 +588,18 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .gtile-badge { position: absolute; right: 8px; top: 8px; background: var(--surface); color: var(--ink-soft); border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 600; }
 .gtile-cap { margin: 0; padding: 10px 12px 0; font-size: 13px; color: var(--ink-soft); }
+/*
+ * A CARD WITH NO PICTURE IN IT.
+ *
+ * The media block is a square, so a mention card gets a third of its height
+ * for free and the words sit under it. With no media the words ARE the card,
+ * and at the caption's 13px grey they read as a footnote to a head — the
+ * card looks like a label for something missing. So on these two the said
+ * line takes the body ink and a little more room, which is the same weight
+ * the words have on the screens these things come from.
+ */
+.gtile-words .gtile-said { padding: 2px 12px 10px; font-size: 14px; color: var(--ink); }
+.gtile-words .gtile-head { padding-bottom: 6px; }
 /* WHICHEVER BLOCK IS LAST TAKES THE SLACK, and only one of them does. The
    `margin-top: auto` lived on the footer, so once the mention card dropped
    its footer for an action row nothing pushed the buttons down and every
@@ -1908,6 +1934,28 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border-bottom: 1px solid var(--line);
   cursor: pointer; border-radius: 6px;
 }
+/*
+ * THE FIRST COLUMN IS THE TICK BOX, AND THE TICK BOX IS NOT ALWAYS THERE.
+ *
+ * Four columns were written for the inbox as its author sees it, with the
+ * bulk-handover checkbox leading each row. Two cases drop it: somebody with
+ * `conversations.view` but not `conversations.assign`, who is offered no
+ * bulk action and so gets no box; and the Starred screen, which lists
+ * conversations to return to rather than a queue to work through.
+ *
+ * In both, three children fell into a four-column grid: the text took the
+ * narrow `auto` track meant for an avatar and the follower count took the
+ * flexible one, so the row read as a squeezed sentence beside a large
+ * number. Asking the row what it actually contains fixes the Starred screen
+ * and the view-only inbox in the same line, and leaves the ordinary case
+ * untouched.
+ */
+.thread:not(:has(input[type="checkbox"])) { grid-template-columns: auto minmax(0, 1fr) auto; }
+/* A ROW THAT DOES NOT OPEN MUST NOT OFFER TO. The hand cursor and the hover
+ * wash are a promise that clicking anywhere does something; where the only
+ * targets are the star and the link, they promise a click that is swallowed. */
+.thread.still { cursor: default; }
+.thread.still:hover { background: transparent; }
 .threadlist li:last-child { border-bottom: 0; }
 .thread:hover { background: var(--bg); }
 .thread.on { background: var(--accent-soft); }
@@ -2161,6 +2209,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
    survives greyscale; the colour is the third, redundant one. */
 .star.on { color: var(--warn); }
 .star-i { display: block; }
+/* The star and "starred 2h ago", kept together wherever they are dropped in
+   as one node — the comment row joins its meta with middots, and a middot
+   between a mark and its own date would read as two separate facts. */
+.starwhen { display: inline-flex; align-items: center; gap: 6px; }
+.starwhen-t { white-space: nowrap; }
 
 /* A row of controls in a panel header, where only the menu used to sit. */
 .headacts { display: flex; align-items: center; gap: 2px; }
@@ -2280,7 +2333,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .loadrow { grid-template-columns: 1fr; gap: 4px; }
   .watchrow { grid-template-columns: minmax(0, 1fr) auto; }
   .watchwho { display: none; }
-  .thread { grid-template-columns: auto minmax(0, 1fr); }
+  .thread, .thread:not(:has(input[type="checkbox"])) { grid-template-columns: auto minmax(0, 1fr); }
   .thread-right { grid-column: 2; text-align: left; }
   .personsplit { grid-template-columns: 1fr; }
   .personsplit-side { position: static; }
