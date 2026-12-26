@@ -22,8 +22,39 @@ import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, count, delta, columns, stacked, loading, button, badge,
-  form, field, input, toast, note, confirmDialog, dayLabel,
+  form, input, toast, note, confirmDialog, dayLabel, time,
 } from '/shared/ui.js';
+
+/**
+ * HOW THE TYPED WORDS ARE READ, and why the screen asks.
+ *
+ * TWO WORDS ARE A QUESTION, NOT A TERM. “new packaging” can mean the phrase,
+ * or both words anywhere in the same message, or either word on its own, and
+ * those are three different watches with wildly different volumes. A product
+ * that picks one silently either misses what the business asked for or buries
+ * them in what they did not — and they cannot tell which, because nothing on
+ * the screen ever said which reading it took.
+ *
+ * NARROWEST FIRST, AND NARROWEST BY DEFAULT. Of the two ways to be wrong,
+ * catching too little is fixed by widening it; catching everything teaches
+ * somebody to stop opening the screen, and that one is not fixed at all.
+ *
+ * ONE WORD IS NOT A QUESTION, so the chooser does not appear for one. A
+ * question whose only honest answer is already selected is furniture.
+ */
+const MATCH_WORDS = {
+  phrase: 'The exact phrase',
+  all: 'All the words',
+  any: 'Any of the words',
+};
+
+/** The reading, said back in the business's own typed words. */
+function matchLine(match, words) {
+  const q = (word) => `“${word}”`;
+  if (match === 'phrase') return `${q(words.join(' '))} — those words together, in that order.`;
+  if (match === 'all') return `${words.map(q).join(' and ')}, anywhere in the same message, in any order.`;
+  return `${words.map(q).join(' or ')} — whichever of them turns up.`;
+}
 
 const MOODS = [
   { key: 'happy', label: 'Happy', tone: 'good' },
@@ -70,10 +101,11 @@ page(
             'Your watchlist',
             'Your words, not our categories. Counted the same way, against the same baseline.',
             el('div', [
-              watchlist.length
-                ? el('ul.watchlist', watchlist.map(watchRow))
+              watchlist.watching.length
+                ? el('ul.watchlist', watchlist.watching.map(watchRow))
                 : note('info', 'Nothing watched yet. Add a product name, a campaign tag, or a word you are worried about.'),
               canWatch ? watchForm() : null,
+              watchlist.paused.length ? pausedSection(watchlist.paused) : null,
             ].filter(Boolean)),
           ),
         ]);
@@ -119,7 +151,12 @@ page(
         el('div.signal-main', [
           el('div.signal-head', [
             el('strong', topic.label),
-            delta(topic.count, topic.previous, { goodWhen: tone === 'good' ? 'up' : 'down' }),
+            /* The bar's tone decides this too, so the number and the bar
+             * beside it can never disagree: a topic nobody is happy or
+             * unhappy about moves without a verdict attached. */
+            delta(topic.count, topic.previous, {
+              goodWhen: tone === 'good' ? 'up' : tone === 'bad' ? 'down' : null,
+            }),
           ]),
           el('div.signal-sub', [
             `${count(topic.count)} this week · ${count(topic.previous)} the week before`,
@@ -154,49 +191,240 @@ page(
 
     function watchRow(row) {
       return el('li.watchrow', [
-        el('span.watchterm', [el('span.watchquote', '“'), row.term, el('span.watchquote', '”')]),
+        el('span.watchterm', [
+          el('span.watchquote', '“'), row.term, el('span.watchquote', '”'),
+          /* THE READING IS PART OF THE TERM. The same word watched two ways
+           * is two rows counting two different things, and without this they
+           * are the same row printed twice. */
+          badge(MATCH_WORDS[row.match] ?? row.match),
+        ]),
         el('span.watchn', row.count === null
-          /* A term added today has no history. Printing 0 would read as
-           * "nobody has ever said this" rather than "we started looking an
-           * hour ago", which are opposite facts. */
-          ? el('span.hint', 'watching from today')
+          /*
+           * A term added today has no history, and so does one resumed today.
+           * Printing 0 would read as "nobody has ever said this" rather than
+           * "we started looking an hour ago", which are opposite facts.
+           */
+          ? el('span.hint', row.lastCount === null
+              ? 'watching from today'
+              : `watching from today · last reached ${count(row.lastCount)}`)
           : [el('strong', count(row.count)), ' ', delta(row.count, row.previous, { goodWhen: 'up' })]),
         el('span.watchwho', `${row.addedBy}`),
         canWatch
-          ? button('Stop watching', () => stopWatching(row), 'quiet')
+          /* No confirmation: pausing destroys nothing and the row is one
+           * click from coming back. Asking before a reversible thing is how
+           * a product teaches people to click through its questions. */
+          ? button('Pause', () => pause(row), 'quiet')
           : null,
       ].filter(Boolean));
     }
 
+    /**
+     * THE PAUSED ONES, FOLDED AWAY.
+     *
+     * A paused term is not live work and does not belong in the live list,
+     * but throwing it out was worse: the old version deleted the row, and
+     * with it the only record that the business ever watched the word, what
+     * it counted while it ran, and who stopped it. Folded shut, it costs one
+     * line; opened, it is the whole history.
+     *
+     * NATIVE DISCLOSURE, NOT A BUILT ONE. `details` is open and shut by
+     * keyboard, announced as expandable, findable by the browser's own
+     * in-page search even while closed, and survives the redraw without this
+     * screen holding a flag for it.
+     */
+    function pausedSection(rows) {
+      return el('details.paused', [
+        el('summary', `Paused (${rows.length})`),
+        el('p.hint.paused-why',
+          'Nothing is being counted for these. What they counted while they ran is kept.'),
+        el('ul.watchlist.watchlist-paused', rows.map(pausedRow)),
+      ]);
+    }
+
+    function pausedRow(row) {
+      return el('li', el('details.pausedterm', [
+        el('summary', [
+          el('span.watchterm', [
+            el('span.watchquote', '“'), row.term, el('span.watchquote', '”'),
+            badge(MATCH_WORDS[row.match] ?? row.match),
+          ]),
+          /*
+           * DATED, NOT CALLED "THIS WEEK". The count froze when the term did,
+           * so presenting it the way a live row presents its number would be
+           * the screen asserting something it stopped being able to know.
+           */
+          el('span.hint.pausedlast', row.count === null
+            ? 'never counted'
+            : [`last counted ${count(row.count)} in the week to `, time(row.lastCountedAt)]),
+        ]),
+        el('div.pausedbody', [
+          el('p', ['Added by ', el('strong', row.addedBy), ' ', time(row.addedAt), '.']),
+          el('p', ['Paused by ', el('strong', row.pausedBy ?? 'somebody'), ' ', time(row.pausedAt),
+            '. Nothing has been counted for it since.']),
+          row.count === null
+            ? null
+            : el('p', [
+                'In that last week it reached ', el('strong', count(row.count)),
+                row.previous === null ? '.' : `, against ${count(row.previous)} the week before.`,
+              ]),
+          el('div.pausedacts', [
+            button('Resume', () => resume(row)),
+            /* The only control here that destroys anything, and it is two
+             * clicks and a question away from a live row. */
+            button('Remove', () => remove(row), 'quiet'),
+          ]),
+        ].filter(Boolean)),
+      ]));
+    }
+
+    /**
+     * ADD A TERM, AND SAY HOW IT SHOULD BE READ.
+     *
+     * THE CHOOSER IS REDRAWN ON EVERY KEYSTROKE AND THE INPUT IS NOT. A form
+     * rebuilt under a typing cursor loses the caret, and the caret is where
+     * the person is looking — so the preview owns one node of its own and
+     * nothing else on this card is touched until something is saved.
+     */
     function watchForm() {
-      return form([
+      const box = el('div.watchpreview');
+      const term = input('term', {
+        placeholder: 'A word, a tag, a product name',
+        maxlength: 60, required: true, autocomplete: 'off',
+        'aria-label': 'Term to watch',
+      });
+
+      /* The reading the person last chose, kept across keystrokes. Snapping
+       * back to the default every time they typed another letter would undo
+       * a decision they had already made. */
+      let chosen = 'phrase';
+      /*
+       * TYPING OUTRUNS THE ROUND TRIP, so answers can land out of order. The
+       * token means a slow answer for "new pack" cannot paint itself over a
+       * fast one for "new packaging" — the preview would then describe a
+       * term that is no longer in the box.
+       */
+      let seq = 0;
+      let timer = null;
+
+      async function refresh() {
+        const mine = ++seq;
+        const result = await data.signals.preview(term.value);
+        if (mine !== seq) return;
+        box.replaceChildren(...previewNodes(result));
+      }
+
+      function previewNodes(result) {
+        if (!result.words.length) return [];
+        if (result.problem) return [el('p.hint.watchproblem', result.problem)];
+
+        const already = (match) => result.watching.some((row) => row.term === result.term
+          && row.match === match && row.state === 'watching');
+
+        /* One word reads the same all three ways. Nothing to ask. */
+        if (result.words.length === 1) {
+          const one = result.options[0];
+          return [el('p.watchest', already('phrase')
+            ? [`You already watch “${result.term}”.`]
+            : [`About `, el('strong', count(one.count)), ` a week match “${result.term}”.`])];
+        }
+
+        if (!result.options.some((option) => option.match === chosen)) chosen = 'phrase';
+
+        return [
+          el('p.watchask', `How should “${result.term}” be read?`),
+          el('ul.watchmatch', result.options.map((option) => {
+            const id = `m-${option.match}`;
+            const pick = el('input', {
+              type: 'radio', name: 'match', id, value: option.match,
+              checked: option.match === chosen,
+              onchange: () => { chosen = option.match; void refresh(); },
+            });
+            return el(`li${already(option.match) ? '.taken' : ''}`, [
+              pick,
+              el('label', { for: id }, [
+                el('span.watchmatch-h', MATCH_WORDS[option.match]),
+                el('span.watchmatch-l', matchLine(option.match, result.words)),
+              ]),
+              /* The number is the whole reason this is a choice rather than
+               * a setting: three readings of two words differ by an order of
+               * magnitude, and nobody can guess by how much. */
+              el('span.watchmatch-n', already(option.match)
+                ? 'already watched'
+                : [el('strong', count(option.count)), ' a week']),
+            ]);
+          })),
+        ];
+      }
+
+      const node = form([
         el('div.row', { style: 'margin-top:14px' }, [
-          input('term', { placeholder: 'A word, a tag, a product name', maxlength: 60, required: true, 'aria-label': 'Term to watch' }),
+          term,
           el('button', { type: 'submit', text: 'Watch it' }),
         ]),
-      ], async (values, formNode) => {
+        box,
+      ], async (values) => {
         try {
-          const result = await data.signals.watch(values.term);
-          toast(result.alreadyWatched ? `You already watch “${result.term}”.` : `Watching “${result.term}”.`);
-          formNode.reset();
+          const result = await data.signals.watch(values.term, { match: chosen });
+          toast(result.alreadyWatched
+            ? `You already watch “${result.term}”, read that way.`
+            : result.resumed
+              ? `Watching “${result.term}” again. Nothing was counted while it was paused.`
+              : `Watching “${result.term}”.`);
           void draw();
         } catch (error) {
           toast(error.message || 'That did not save.', 'bad');
         }
       });
+
+      /* Debounced, because the answer is worth one round trip per pause in
+       * typing and not one per letter. */
+      term.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { void refresh(); }, 200);
+      });
+
+      return node;
     }
 
-    async function stopWatching(row) {
+    async function pause(row) {
+      try {
+        await data.signals.pause(row.key);
+        toast(`Paused “${row.term}”. It is in the paused list, with what it counted.`);
+        void draw();
+      } catch (error) {
+        toast(error.message || 'That did not go through.', 'bad');
+      }
+    }
+
+    async function resume(row) {
+      try {
+        await data.signals.resume(row.key);
+        toast(`Watching “${row.term}” again. Nothing was counted while it was paused.`);
+        void draw();
+      } catch (error) {
+        toast(error.message || 'That did not go through.', 'bad');
+      }
+    }
+
+    /**
+     * The only thing on this card that destroys anything, so it is the only
+     * one that asks — and it says what survives, because what survives is
+     * the part people get wrong.
+     */
+    async function remove(row) {
       const ok = await confirmDialog({
-        title: `Stop watching “${row.term}”?`,
-        body: ['The counts stop here. What was already matched stays on the conversations it was found in.'],
-        confirmText: 'Stop watching',
-        cancelText: 'Keep watching',
+        title: `Remove “${row.term}”?`,
+        body: [
+          'This takes the term and its history off the list for good.',
+          'What it already matched stays on the conversations it was found in. Pausing keeps the history; this does not.',
+        ],
+        confirmText: 'Remove it',
+        cancelText: 'Keep it paused',
       });
       if (!ok) return;
       try {
-        await data.signals.unwatch(row.key);
-        toast('Stopped.');
+        await data.signals.remove(row.key);
+        toast('Removed.');
         void draw();
       } catch (error) {
         toast(error.message || 'That did not go through.', 'bad');

@@ -743,10 +743,10 @@ export function meter(segments) {
       total === 0
         ? [el('div.meter-seg.flat', { style: 'flex:1' })]
         : segments.filter((s) => s.count > 0).map((s) =>
-            el(`div.meter-seg.${s.tone || 'flat'}`, {
-              style: `flex:${s.count}`,
-              title: `${s.label}: ${s.count} of ${total}`,
-            }))),
+            /* Through the same panel as everything else, for the same
+             * reason: a `title` here was an explanation shown to nobody. */
+            explain(el(`div.meter-seg.${s.tone || 'flat'}`, { style: `flex:${s.count}` }),
+              `${s.label}: ${s.count} of ${total}`))),
 
     el('ul.meter-key', segments.map((s) =>
       el('li', [
@@ -793,7 +793,22 @@ export function delta(count, previous, { goodWhen = 'up' } = {}) {
   const change = Math.round(((count - previous) / previous) * 100);
   if (change === 0) return el('span.delta.flat', 'level');
   const up = change > 0;
-  const tone = up === (goodWhen === 'up') ? 'good' : 'bad';
+  /*
+   * A MOVEMENT WITH NO VERDICT IS PRINTED WITHOUT ONE.
+   *
+   * This had two answers, good and bad, so a caller with nothing to claim
+   * had to pick one anyway — and on Signals the fallback was `down`, which
+   * painted a rise in the alarm red. "Oat milk, up 16%" was drawn in the
+   * colour of a fire, two centimetres from its own bar, which was grey
+   * because no mood dominates it. One row saying both things at once.
+   *
+   * `goodWhen: null` is the caller saying up and down carry no verdict here.
+   * The number still moves and still says which way; it just stops claiming
+   * that the direction is good news or bad.
+   */
+  const tone = goodWhen === null || goodWhen === 'neither'
+    ? 'plain'
+    : up === (goodWhen === 'up') ? 'good' : 'bad';
   return el(`span.delta.${tone}`, [
     el('span', { 'aria-hidden': 'true' }, up ? '▲' : '▼'),
     `${up ? '+' : ''}${change}%`,
@@ -820,14 +835,21 @@ export function columns(values, { days = [], tone = 'accent', unit = '', axis = 
   return el('div.chart', [
     el('div.chart-cols', values.map((value, i) => {
       const height = Math.max((value / peak) * 100, value > 0 ? 3 : 0);
-      const column = el(`div.chart-col.${tone}`, {
-        style: `height:${height}%`,
-        title: `${days[i] ? dayLabel(days[i]) : `Day ${i + 1}`}: ${value}${unit ? ` ${unit}` : ''}`,
-      });
-      return el('div.chart-slot', [
+      const column = el(`div.chart-col.${tone}`, { style: `height:${height}%` });
+      /*
+       * THE HOVER IS ON THE SLOT, NOT THE BAR, AND IT IS OURS.
+       *
+       * Two faults, and this chart is where they cost the most: a sparkline
+       * carries no axis and no numbers but the peak, so the hover is the
+       * ONLY way to read a day. It was a `title`, which wants a second of
+       * stillness and gives nothing at all on a touch screen — and it was on
+       * the BAR, which on a quiet day is three pixels tall. The reading for
+       * the quietest day was the hardest one in the week to point at.
+       */
+      return explain(el('div.chart-slot', [
         i === peakAt ? el('span.chart-peak', String(value)) : null,
         column,
-      ].filter(Boolean));
+      ].filter(Boolean)), `${days[i] ? dayLabel(days[i]) : `Day ${i + 1}`}: ${value}${unit ? ` ${unit}` : ''}`);
     })),
     /*
      * A STACK OF SPARKLINES SHARES ONE AXIS, PRINTED ONCE.
@@ -880,12 +902,24 @@ export function stacked(rows, series, { unit = '' } = {}) {
         series.map((s) => {
           const value = row[s.key] ?? 0;
           if (value === 0) return null;
-          return el(`div.chart-seg.${s.tone}`, {
-            style: `flex:${value}`,
-            title: `${dayLabel(row.day)} · ${s.label}: ${value}${unit ? ` ${unit}` : ''}`,
-          });
+          return el(`div.chart-seg.${s.tone}`, { style: `flex:${value}` });
         }).filter(Boolean));
-      return el('div.chart-slot', stack);
+      /*
+       * ONE ANSWER PER DAY, NOT ONE PER SEGMENT.
+       *
+       * Per-segment was the wrong unit twice over. Nothing on this chart
+       * prints a number — not the axis, not the columns — so the day's TOTAL
+       * was the one fact it never gave anybody, and the way to ask for a
+       * slice was to hit a two-pixel sliver with a pointer. The slot is the
+       * full height of the column and the breakdown comes with it.
+       */
+      const breakdown = series
+        .map((s) => ({ s, value: row[s.key] ?? 0 }))
+        .filter((part) => part.value > 0)
+        .map((part) => `${part.s.label} ${part.value}`)
+        .join(', ');
+      return explain(el('div.chart-slot', stack),
+        `${dayLabel(row.day)} · ${total}${unit ? ` ${unit}` : ''} — ${breakdown}`);
     })),
     el('div.chart-axis', rows.map((row, i) =>
       el('span', i === 0 || i === rows.length - 1 ? dayLabel(row.day) : ''))),

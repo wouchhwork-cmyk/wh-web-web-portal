@@ -34,7 +34,7 @@ import {
 import {
   mediaTile, cardFoot, cardActions, when, openDetail, detailHead,
   filterBar, handleActions, kindStrip, workStrip,
-  composer, menuButton, placeHere, commentSection,
+  composer, menuButton, placeHere, commentSection, starButton,
 } from '/shared/gallery.js';
 
 /**
@@ -78,6 +78,18 @@ page(
     const canReply = me.permissions.includes('conversations.reply');
     const canHandle = canReply || canAssign;
 
+    /*
+     * Which comments this person has starred, one call per draw rather than
+     * one per row. Held here so every renderer below can ask the same set.
+     *
+     * ABOVE `draw()`, NOT BESIDE THE OTHER SETUP FURTHER DOWN. `let` has a
+     * temporal dead zone: declared below the first `await draw()`, the very
+     * first render reads it before it exists and the whole screen renders as
+     * one line of error text. The screen below was blank for exactly this
+     * reason once already, on a different variable.
+     */
+    let starred = new Set();
+
     await draw();
 
     /*
@@ -101,7 +113,11 @@ page(
     if (wanted) openPost(wanted, param('c'));
 
     async function draw() {
-      await loading(body, () => data.interactions.ourPosts(), (result) => {
+      await loading(body, async () => {
+        const [result, keys] = await Promise.all([data.interactions.ourPosts(), data.starred.keys()]);
+        return { ...result, starred: new Set(keys) };
+      }, (result) => {
+        starred = result.starred;
         const unanswered = result.items.reduce((sum, p) => sum + p.unansweredComments, 0);
         mount(body, [
           el('div.heroes', [
@@ -446,6 +462,9 @@ page(
       }), { drop: 'down' });
       return {
         menu,
+        /* On every comment, answered or not, ours or theirs, hidden or not:
+         * what somebody wants to find again is not a function of its state. */
+        star: starButton(comment.refId, { starred: starred.has(comment.refId) }),
         onReply: !comment.withheld && canReply
           ? () => openReply(comment, reload)
           : null,

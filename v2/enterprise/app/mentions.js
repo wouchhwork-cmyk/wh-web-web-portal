@@ -44,6 +44,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
   filterBar, handledChips, noteStrip, handleActions, composer, commentSection, menuButton,
+  starButton,
   wayUp, placeHere,
   standingBar, showHistory,
   correctReadingDialog,
@@ -62,6 +63,13 @@ page(
      * split that decides far more and could not be filtered on at all.
      */
     const view = { filters: [], moreFilters: false };
+    /*
+     * WHICH OF THESE THIS PERSON HAS STARRED, fetched once per draw beside
+     * the list itself. Held here rather than threaded through `tile` because
+     * every screen with a star needs the same thing in the same shape, and a
+     * second argument on every row renderer is how one of them gets missed.
+     */
+    let starred = new Set();
     const [people, filterSet] = await Promise.all([
       data.team.employees({}), data.interactions.filters(),
     ]);
@@ -102,7 +110,16 @@ page(
     }
 
     async function draw() {
-      await loading(body, () => data.interactions.mentions({ filters: view.filters }), (result) => {
+      await loading(body, async () => {
+        /* One call for the whole grid, not one per card. The stars are a set
+         * of ids; every card asks the set rather than the server. */
+        const [result, starred] = await Promise.all([
+          data.interactions.mentions({ filters: view.filters }),
+          data.starred.keys(),
+        ]);
+        return { ...result, starred: new Set(starred) };
+      }, (result) => {
+        starred = result.starred;
         drawFilters(result.counts);
         mount(body, [
           /*
@@ -198,6 +215,9 @@ page(
           /* Quiet, not primary. Nine filled buttons down a grid is nine
            * things shouting equally, and opening a card commits to nothing. */
           button(canReply ? 'Open and reply' : 'Open', () => open(item.refId), 'quiet'),
+          /* No redraw after it: the button repaints itself, and rebuilding
+           * ninety cards to fill one star would lose the reader's place. */
+          starButton(item.refId, { starred: starred.has(item.refId) }),
           menuButton(handleActions(item, {
             people: people.items, canAssign, canHandle, after: draw, vocab: filterSet,
             /* ONLY ON OUR OWN MEDIA. On somebody else's post Instagram gives
@@ -278,9 +298,15 @@ page(
                * same question. What a row may offer is the way to itself,
                * and only when it is a tag in its own right.
                */
-              acts: (c) => (c.mentionRefId && !c.here
-                ? { onOpen: () => { close(); open(c.mentionRefId); } }
-                : {}),
+              acts: (c) => ({
+                /* Every comment in the section can be kept, including the
+                 * ones Instagram will not name an author for \u2014 the row is
+                 * still the thing somebody wants to find again. */
+                star: starButton(c.refId, { starred: starred.has(c.refId) }),
+                ...(c.mentionRefId && !c.here
+                  ? { onOpen: () => { close(); open(c.mentionRefId); } }
+                  : {}),
+              }),
               postHref: room?.postRefId ? `/app/posts.html?p=${room.postRefId}` : null,
             }),
           ]),
@@ -429,9 +455,15 @@ page(
                * same question. What a row may offer is the way to itself,
                * and only when it is a tag in its own right.
                */
-              acts: (c) => (c.mentionRefId && !c.here
-                ? { onOpen: () => { close(); open(c.mentionRefId); } }
-                : {}),
+              acts: (c) => ({
+                /* Every comment in the section can be kept, including the
+                 * ones Instagram will not name an author for \u2014 the row is
+                 * still the thing somebody wants to find again. */
+                star: starButton(c.refId, { starred: starred.has(c.refId) }),
+                ...(c.mentionRefId && !c.here
+                  ? { onOpen: () => { close(); open(c.mentionRefId); } }
+                  : {}),
+              }),
               postHref: room?.postRefId ? `/app/posts.html?p=${room.postRefId}` : null,
             }),
           ]),
@@ -443,6 +475,10 @@ page(
              * links differ because a tag in a post has no thread to open —
              * what there is instead is everything else from that handle. */
             detailHead('Your reply',
+              el('div.headacts', [
+                /* The same control as the card, because deciding to keep
+                 * something is what reading it leads to. */
+                starButton(mention.refId, { starred: starred.has(mention.refId) }),
               menuButton(handleActions(mention, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
                 moderate: mention.ours === true,
@@ -453,7 +489,8 @@ page(
                     ? { label: 'See it on Instagram', href: mention.permalink, external: true }
                     : null,
                 ],
-              }), { drop: 'down' })),
+              }), { drop: 'down' }),
+              ])),
             /*
              * THIS COLUMN NO LONGER DRAWS A DM THREAD, because a mention
              * does not have one.

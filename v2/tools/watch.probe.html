@@ -1,0 +1,209 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); /* ON SCREEN, NOT PARKED AT left:-5000px. Chrome drives the `content-visibility`
+   on a `details` only for a frame it is actually rendering, so an offscreen
+   iframe reports an OPENED disclosure as still hidden \u2014 the probe would then
+   fail on the one state the screenshot shows working. */
+f.style.cssText='width:1400px;height:1200px;border:0;position:absolute;top:0;left:0';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const vis=(n)=>{const r=n.getBoundingClientRect(); return r.width>1&&r.height>1;};
+/* A RECT IS NOT ENOUGH FOR A DISCLOSURE. Chrome hides a shut `details` with
+   `content-visibility` on its content, which stops it PAINTING but still
+   reports a laid-out box \u2014 so `getBoundingClientRect` says 1086x138 for
+   something the screenshot shows as absent. `checkVisibility` is the one that
+   agrees with the screenshot, and the screenshot is the authority. */
+const shown=(n)=>!!n && n.checkVisibility({contentVisibilityAuto:true,opacityProperty:true,visibilityProperty:true});
+/* The term, without the reading chip that sits inside the same element. */
+const termOf=(n)=>(txt(n).match(/\u201c([^\u201d]+)\u201d/)||[])[1]||'';
+const R=(n)=>n.getBoundingClientRect();
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const all=()=>txt(D().body);
+const live=()=>[...D().querySelectorAll('.watchrow')];
+/* WAIT FOR THE ANSWER TO THIS TERM, not merely for the box to be non-empty.
+   The preview is debounced and then takes a round trip, so a loop that exits
+   on "there is some text" reads the PREVIOUS term's answer and calls it this
+   one's \u2014 which is the same race the screen itself has to beat. */
+const type=async(v,want)=>{const b=D().querySelector('input[name=term]'); b.value=v;
+  b.dispatchEvent(new f.contentWindow.Event('input',{bubbles:true}));
+  for(let i=0;i<80;i++){await sleep(120);
+    const t=txt(D().querySelector('.watchpreview'));
+    if(v==='' ? !t : (want ? want(t) : t)) break;}
+  await sleep(200);};
+
+await go('/app/signals.html','.watchlist');
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE READING IS PART OF THE TERM.
+
+   The same word watched two ways is two counters. Without the chip the two
+   rows are the same row printed twice, and nobody can tell which one they
+   are about to pause.
+   ════════════════════════════════════════════════════════════════════════ */
+say(live().length>=4,'the live terms are listed', live().length+'');
+say(live().every(r=>/exact phrase|All the words|Any of the words/.test(txt(r))),
+  'every one says how it is read', live().map(r=>txt(r.querySelector('.badge'))).join(' / '));
+say(live().some(r=>/All the words/.test(txt(r))),'and they are not all the same reading');
+
+/* ════════════════════════════════════════════════════════════════════════
+   TWO WORDS ARE A QUESTION. ONE WORD IS NOT.
+   ════════════════════════════════════════════════════════════════════════ */
+say(!D().querySelector('.watchmatch'),'nothing is asked before anything is typed');
+
+await type('bristol', t=>/bristol/.test(t));
+say(!D().querySelector('.watchmatch'),'one word is not a question');
+say(/already watch|a week match/.test(txt(D().querySelector('.watchpreview'))),
+  'but it still says what it would catch', txt(D().querySelector('.watchpreview')));
+
+await type('new opening', t=>/How should/.test(t));
+const opts=[...D().querySelectorAll('.watchmatch li')];
+say(opts.length===3,'two words asks how they should be read', opts.length+'');
+say(opts.every(vis),'and the chooser is actually on screen');
+say(/How should/.test(txt(D().querySelector('.watchask'))),'asked as a question');
+
+/* EVERY OPTION CARRIES A COUNT, AND THEY DIFFER.
+   A chooser whose three options read the same number tells somebody the
+   choice does not matter, which is the one thing it is there to deny. */
+const ns=opts.map(o=>Number(txt(o.querySelector('.watchmatch-n')).replace(/[^\d]/g,'')));
+say(ns.every(n=>n>0),'every reading says how many it would catch', ns.join(' / '));
+say(ns[0]<ns[1] && ns[1]<ns[2],'and they get strictly wider down the list', ns.join(' < '));
+
+/* NARROWEST IS THE DEFAULT. Of the two ways to be wrong, catching too little
+   is fixed by widening; catching everything is not fixed at all. */
+const picks=[...D().querySelectorAll('.watchmatch input[type=radio]')];
+say(picks[0].checked,'the narrowest reading is the one already chosen');
+say(/exact phrase/i.test(txt(opts[0])),'and the narrowest is the exact phrase');
+
+/* THE READINGS ARE SAID IN THE TYPED WORDS, not in the abstract. */
+say(opts.every(o=>/new/.test(txt(o))&&/opening/.test(txt(o))),
+  'each reading is spelled out in the words that were typed');
+
+/* THE CARET IS NOT LOST. The input must survive every keystroke, because a
+   form rebuilt under a typing cursor throws the person out of the box. */
+const box=D().querySelector('input[name=term]');
+box.focus();
+await type('new opening h', t=>/opening h/.test(t));
+say(D().activeElement===D().querySelector('input[name=term]'),
+  'the box is still the focused element after the preview redraws');
+say(D().querySelector('input[name=term]')===box,'and it is the same box, not a rebuilt one');
+
+/* A TERM TOO LONG IS SAID QUIETLY, NOT THROWN. The preview runs on every
+   keystroke; half a typed word is not an error. */
+await type('a b c d e f g', t=>/at most 6 words/.test(t));
+say(/at most 6 words/.test(all()),'too many words is said in the preview', txt(D().querySelector('.watchpreview')));
+say(!D().querySelector('.watchmatch'),'and nothing is offered to choose');
+
+/* ════════════════════════════════════════════════════════════════════════
+   PAUSED, NOT DELETED.
+   ════════════════════════════════════════════════════════════════════════ */
+await type('');
+const fold=D().querySelector('details.paused');
+say(!!fold,'there is a paused section');
+say(!fold.open,'folded shut, because paused terms are not live work');
+say(/Paused \(2\)/.test(txt(fold.querySelector('summary'))),'and it says how many are in it',
+  txt(fold.querySelector('summary')));
+say(!shown(D().querySelector('.pausedterm')),'nothing inside it is shown while it is shut');
+
+fold.open=true; await sleep(300);
+const terms=[...D().querySelectorAll('.pausedterm')];
+say(terms.length===2,'opening it lists them', terms.length+'');
+say(terms.every(t=>/last counted|never counted/.test(txt(t.querySelector('summary')))),
+  'each saying what it last counted');
+/* DATED, NOT CALLED "THIS WEEK". The count froze when the term did. */
+say(terms.every(t=>/in the week to/.test(txt(t.querySelector('summary')))),
+  'and over which week, because the number stopped being about this one');
+
+/* A GRID SUMMARY HAS NO ::marker. Without an explicit one the row reads as a
+   plain row with nothing to say it opens. */
+const mark=f.contentWindow.getComputedStyle(terms[0].querySelector('summary'),'::before').content;
+say(mark && mark!=='none' && mark!=='normal','a paused row shows that it opens', mark);
+
+/* OPENED, MEASURED THE OTHER WAY ROUND.
+   `checkVisibility` is the right test for SHUT and is used for it above. It
+   is not usable for OPEN here: under --virtual-time-budget the content-
+   visibility transition on ::details-content never settles, so it reports a
+   disclosure the screenshot plainly shows as painted as still hidden. What
+   is unambiguous either way is the attribute, the laid-out height and the
+   text \u2014 and the painting is covered by the shut assertion above, which
+   proves the mechanism is doing its job at all. */
+terms[0].open=true; await sleep(400);
+const body=terms[0].querySelector('.pausedbody');
+say(terms[0].open && !!body && body.getBoundingClientRect().height>40,
+  'clicking one opens its history', Math.round(body.getBoundingClientRect().height)+'px');
+say(/Added by/.test(txt(body)) && /Paused by/.test(txt(body)),
+  'which says who added it and who stopped it', txt(body).slice(0,90));
+say(/Nothing has been counted/.test(txt(body)),'and that nothing has been counted since');
+
+const acts=[...body.querySelectorAll('button')].map(b=>b.textContent);
+say(acts.includes('Resume'),'it can be started again', acts.join(' / '));
+say(acts.includes('Remove'),'and it can be thrown away', acts.join(' / '));
+
+/* ════════════════════════════════════════════════════════════════════════
+   PAUSE AND RESUME, END TO END.
+   ════════════════════════════════════════════════════════════════════════ */
+const liveBefore=live().length;
+const firstTerm=termOf(live()[0].querySelector('.watchterm'));
+say(firstTerm.length>2,'the first live term reads as a word', firstTerm);
+[...live()[0].querySelectorAll('button')].find(b=>/Pause/.test(b.textContent)).click();
+for(let i=0;i<60;i++){await sleep(150); if(live().length===liveBefore-1) break;}
+say(live().length===liveBefore-1,'pausing takes it out of the live list', live().length+'');
+D().querySelector('details.paused').open=true; await sleep(300);
+say(txt(D().querySelector('details.paused')).includes(firstTerm),
+  'and puts it in the paused one', firstTerm);
+
+const back=[...D().querySelectorAll('.pausedterm')].find(t=>txt(t).includes(firstTerm));
+back.open=true; await sleep(250);
+[...back.querySelectorAll('button')].find(b=>/Resume/.test(b.textContent)).click();
+for(let i=0;i<60;i++){await sleep(150); if(live().length===liveBefore) break;}
+say(live().length===liveBefore,'resuming brings it back', live().length+'');
+
+/* NOTHING WAS COUNTED WHILE IT SLEPT. A resumed row must not print the count
+   it froze at as though it were this week's. */
+const resumed=live().find(r=>txt(r).includes(firstTerm));
+say(/watching from today/.test(txt(resumed)),'and it counts from today, not from where it stopped',
+  txt(resumed));
+say(/last reached/.test(txt(resumed)),'while still saying what it reached before', txt(resumed));
+
+/* REMOVING ASKS, BECAUSE REMOVING DESTROYS. Pausing does not, and a
+   confirmation on a reversible act teaches people to click through them. */
+const stillLive=live()[0];
+say(![...stillLive.querySelectorAll('button')].some(b=>/Remove/.test(b.textContent)),
+  'a live term offers no way to destroy itself in one press');
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND THE ROW THAT CONTRADICTED ITSELF.
+
+   A topic nobody is happy or unhappy about is drawn with a grey bar. The
+   number beside it used to be red, because the only two answers were good
+   and bad. One row saying both things at once.
+   ════════════════════════════════════════════════════════════════════════ */
+const oat=[...D().querySelectorAll('.signal')].find(s=>/Oat milk/.test(txt(s)));
+say(!!oat,'the mixed-mood row is on the screen');
+const bar=oat.querySelector('.chart-col');
+const d=oat.querySelector('.delta');
+say(bar.classList.contains('flat'),'its bar is the neutral grey', bar.className);
+say(!d.classList.contains('bad') && !d.classList.contains('good'),
+  'and its number carries no verdict either', d.className+' '+txt(d));
+
+/* EVERY COLUMN ANSWERS WHEN ASKED, and through the panel people can see. */
+const slot=D().querySelector('.signal-chart .chart-slot');
+say(slot.hasAttribute('data-tip'),'every sparkline column says its day and its value', slot.getAttribute('data-tip'));
+say(!D().querySelector('.chart-col[title]'),'and not through a tooltip nobody is shown');
+const dayslot=D().querySelector('.chart.tall .chart-slot');
+say(/\u2014/.test(dayslot.getAttribute('data-tip')||''),"the week's chart gives the day's whole breakdown",
+  dayslot.getAttribute('data-tip'));
+
+}catch(e){ say(false,'threw', e && (e.stack||e.message)); }
+document.title = window.__f ? ('FAIL '+window.__f) : 'PASS';
+</script></body></html>

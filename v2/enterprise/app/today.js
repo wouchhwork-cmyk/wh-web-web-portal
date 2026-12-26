@@ -265,7 +265,9 @@ function finding(item) {
             el('strong', item.metric.value),
             el('span', item.metric.unit),
             item.metric.change !== null && item.metric.change !== undefined
-              ? delta(100 + item.metric.change, 100, { goodWhen: item.tone === 'good' ? 'up' : 'down' })
+              ? delta(100 + item.metric.change, 100, {
+        goodWhen: item.tone === 'good' ? 'up' : item.tone === 'bad' ? 'down' : null,
+      })
               : null,
           ].filter(Boolean))
         : null,
@@ -338,7 +340,11 @@ function laneRow(lane) {
       ]),
       el('span.lanerow-n', [
         el('strong', count(lane.count)),
-        delta(lane.count, lane.previous, { goodWhen: lane.tone === 'good' ? 'up' : 'down' }),
+        /* A lane with no good or bad about it moves without a verdict,
+         * rather than defaulting into the alarm colour. */
+        delta(lane.count, lane.previous, {
+          goodWhen: lane.tone === 'good' ? 'up' : lane.tone === 'bad' ? 'down' : null,
+        }),
       ]),
     ]),
   ]);

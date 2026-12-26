@@ -36,6 +36,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, chatThread, readingBlock,
   filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, menuButton,
+  starButton,
   standingBar, showHistory, placeHere,
   correctReadingDialog,
 } from '/shared/gallery.js';
@@ -44,6 +45,9 @@ page(
   { portal: 'enterprise', title: 'Story mentions', subtitle: 'Who put you on their story.' },
   async ({ host, me }) => {
     const view = { includeExpired: true, filters: [], moreFilters: false };
+    /* Starred by this person, one call per draw. See the same note on
+     * Mentions \u2014 the set is held here so no row renderer can be missed. */
+    let starred = new Set();
     const [people, filterSet] = await Promise.all([
       data.team.employees({}), data.interactions.filters(),
     ]);
@@ -81,10 +85,17 @@ page(
     }
 
     async function draw() {
-      await loading(body, () => data.interactions.storyMentions({
-        includeExpired: view.includeExpired, filters: view.filters,
-      }),
+      await loading(body, async () => {
+        const [result, keys] = await Promise.all([
+          data.interactions.storyMentions({
+            includeExpired: view.includeExpired, filters: view.filters,
+          }),
+          data.starred.keys(),
+        ]);
+        return { ...result, starred: new Set(keys) };
+      },
         (result) => {
+          starred = result.starred;
           drawFilters(result.counts);
           mount(body, [
             /*
@@ -144,6 +155,10 @@ page(
           /* Quiet, not primary. Nine filled buttons down a grid is nine
            * things shouting equally, and opening a card commits to nothing. */
           button(canReply ? 'Open and reply' : 'Open', () => open(item.refId), 'quiet'),
+          /* A story is gone from Instagram in a day. Starring one is the only
+           * way anybody keeps hold of it, which makes this the surface the
+           * control matters most on. */
+          starButton(item.refId, { starred: starred.has(item.refId) }),
           menuButton(handleActions(item, {
             people: people.items, canAssign, canHandle, after: draw, vocab: filterSet,
             links: item.conversationRefId
@@ -233,6 +248,8 @@ page(
              * with a hole in it is worse than one with a repeat.
              */
             detailHead(story.replied ? 'The conversation' : 'The conversation · not answered',
+              el('div.headacts', [
+                starButton(story.refId, { starred: starred.has(story.refId) }),
               menuButton(handleActions(story, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
                 /* Both, and in this order: the panel is redrawn in place so
@@ -243,7 +260,8 @@ page(
                 links: story.conversationRefId
                   ? [{ label: 'Open the conversation', href: `/app/inbox.html?c=${story.conversationRefId}` }]
                   : [],
-              }), { drop: 'down' })),
+              }), { drop: 'down' }),
+              ])),
             messages.length
               /*
                * THE SAME CHAT SCREEN AS THE INBOX, because it is the same

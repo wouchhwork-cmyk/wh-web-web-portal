@@ -26,7 +26,133 @@ const MIN_PASSWORD = CONFIG.minPasswordLength;
 const ALERT_RULE_LIMIT = 12;
 const MAX_ADDRESS_LINES = 6;
 const MAX_TERM = 60;
+/* Three ways to read the same typed words, narrowest first. A watched term
+ * carries one of them; the screen makes the business pick when the words are
+ * ambiguous and never asks when they are not. */
+const MATCHES = ['phrase', 'all', 'any'];
+const MAX_TERM_WORDS = 6;
 const MAX_BULK = 200;
+
+/* --- watched terms -------------------------------------------------------- */
+
+/** One shape for the word-splitting, so preview and watch can never disagree. */
+function termWords(term) {
+  return String(term ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+/**
+ * Put a paused term back to work.
+ *
+ * NOTHING WAS COUNTED WHILE IT SLEPT, so the live count goes back to null and
+ * the row reads "watching from today" — the same honest state a brand-new term
+ * is in. What it reached last time is kept, dated, beside it.
+ */
+function restart(row) {
+  if (row.count !== null) {
+    row.lastCount = row.count;
+    row.lastCountedAt = row.pausedAt ?? new Date().toISOString();
+  }
+  row.state = 'watching';
+  row.count = null;
+  row.previous = null;
+  row.pausedAt = null;
+  row.pausedBy = null;
+}
+
+/**
+ * How many this would have caught in the last seven days.
+ *
+ * THE REAL ONE COUNTS THE INDEX. This stands in for it, and has two jobs a
+ * random number could not do. It has to be STABLE — the same word gives the
+ * same answer on every keystroke, or the preview flickers while you type —
+ * and it has to sit in the SAME SCALE as the counts already on this screen,
+ * so a preview reading 3 never appears above a row reading 140.
+ */
+function termWeight(word) {
+  let hash = 0;
+  for (const ch of word) hash = (hash * 31 + ch.charCodeAt(0)) % 9973;
+  return 6 + (hash % 170);
+}
+
+/**
+ * The three counts, and they are MONOTONIC BY CONSTRUCTION: an exact phrase
+ * can never catch more than all-the-words, which can never catch more than
+ * any-of-them. A preview where "exact phrase" outnumbers "any word" is a
+ * preview nobody can reason about, so the shape is built rather than hoped
+ * for.
+ */
+function estimateTerm(words, anchor) {
+  if (!words.length) return { phrase: 0, all: 0, any: 0 };
+  const each = words.map(termWeight);
+  if (words.length === 1) {
+    const only = anchor ?? each[0];
+    return { phrase: only, all: only, any: only };
+  }
+  const phrase = anchor ?? Math.max(1, Math.round(Math.min(...each) * 0.45));
+  const all = Math.max(phrase + 1, Math.round(phrase / 0.45));
+  /* STRICTLY WIDER, not merely not-narrower. Clamping `any` to `all` let the
+   * two read the same number, and a chooser whose options carry identical
+   * counts tells the business the choice does not matter \u2014 which is the one
+   * thing it is there to deny. */
+  const any = Math.max(all + 1, Math.round(all * 1.6), each.reduce((sum, n) => sum + n, 0));
+  return { phrase, all, any };
+}
+
+/**
+ * ANYTHING A PIN CAN POINT AT, found by its id alone.
+ *
+ * The id carries the kind, which is why one argument is enough: a pin does
+ * not have to record what it pinned, so it cannot record it WRONGLY and
+ * cannot go stale when something is reclassified. What comes back is the
+ * live row, so a pinned list shows what the thing says NOW \u2014 not what it
+ * said the day somebody flagged it.
+ */
+function findStarrable(refId) {
+  const conversation = state.conversations.find((c) => c.refId === refId)
+    ?? state.eyeConversations.find((c) => c.refId === refId);
+  if (conversation) {
+    return {
+      of: 'conversation', item: conversation,
+      handle: conversation.customer?.handle ?? null,
+      what: conversation.topic?.subject ?? conversation.subject ?? null,
+      at: conversation.lastMessageAt ?? conversation.at ?? null,
+      href: `/app/inbox.html?c=${refId}`,
+    };
+  }
+
+  const mention = state.mentions.find((m) => m.refId === refId);
+  if (mention) {
+    return {
+      of: 'mention', item: mention, handle: mention.handle,
+      what: mention.caption ?? null, at: mention.at,
+      href: `/app/mentions.html?i=${refId}`,
+    };
+  }
+
+  const story = state.storyMentions.find((m) => m.refId === refId);
+  if (story) {
+    return {
+      of: 'story mention', item: story, handle: story.handle,
+      what: story.caption ?? null, at: story.at,
+      href: `/app/story-mentions.html?i=${refId}`,
+    };
+  }
+
+  for (const [postRefId, comments] of Object.entries(state.postComments)) {
+    const comment = comments.find((c) => c.refId === refId);
+    if (comment) {
+      return {
+        of: 'comment', item: comment, handle: comment.handle,
+        what: comment.body ?? null, at: comment.at,
+        /* Both halves: the comment is only readable inside the section it
+         * sits in, and the section is only reachable through its post. */
+        href: `/app/posts.html?p=${postRefId}&c=${refId}`,
+      };
+    }
+  }
+
+  return null;
+}
 
 /** One conversation, from whichever list holds it. */
 const findConversation = (refId) =>
@@ -529,6 +655,12 @@ const state = {
   demoRequests: clone(F.DEMO_REQUESTS),
   invoices: clone(F.INVOICES),
   watchlist: clone(F.WATCHLIST),
+  /*
+   * WHAT ONE PERSON STARRED. Keyed by the employee who starred it, so a
+   * star is theirs and nobody else's \u2014 see the `pinned` block below for why
+   * that is the whole design rather than a detail of it.
+   */
+  stars: clone(F.STARS),
   eyeConversations: clone(F.EYE_CONVERSATIONS),
   audience: clone(F.AUDIENCE),
   billing: clone(F.BILLING),
@@ -560,6 +692,46 @@ const state = {
   /* Seeded below, once state exists — see seedHistory. */
   settings: clone(F.BUSINESS_SETTINGS),
 };
+
+/* --- the one thing that outlives a page load ------------------------------ */
+
+/*
+ * ───────────────────────────────────────────────────────────
+ * STARS SURVIVE A NAVIGATION. EVERYTHING ELSE HERE DOES NOT, DELIBERATELY.
+ *
+ * Every other write in this file is invented business data, and it reseeds on
+ * each page load so that a prototype can be clicked through without drifting
+ * into a state nobody designed. A star is a different kind of thing: it is one
+ * person's own mark, and the whole feature is "put it here, find it there" —
+ * two screens with a navigation between them. In memory it would be a control
+ * that visibly does nothing, which is worse than not shipping it.
+ *
+ * SAME SCOPE AS THE REST OF WHAT IS THEIRS. The sign-in, the dismissed
+ * notices and the as-role control already live in `sessionStorage` for
+ * exactly this reason: it is the honest lifetime for something that belongs
+ * to the person rather than to the account. This joins them rather than
+ * inventing a fifth place to keep things.
+ * ───────────────────────────────────────────────────────────
+ */
+const STARS_KEY = 'v2.stars';
+
+function saveStars() {
+  try {
+    globalThis.sessionStorage?.setItem(STARS_KEY, JSON.stringify(state.stars));
+  } catch {
+    /* Swallowed on purpose: storage throws in private browsing and when the
+     * quota is full, and a star that fails to persist is a star that lasts
+     * one page instead of one session. That is a worse screen, not a broken
+     * one, and taking the page down over it would be the broken one. */
+  }
+}
+
+try {
+  const held = globalThis.sessionStorage?.getItem(STARS_KEY);
+  if (held) state.stars = JSON.parse(held);
+} catch {
+  /* Same reason, and the seeded stars are a correct fallback. */
+}
 
 /**
  * ONE FILTER VOCABULARY FOR EVERYTHING IN A GRID.
@@ -2562,6 +2734,104 @@ export const source = {
   },
 
   /**
+   * PINS \u2014 one person's own flag on anything they want to find again.
+   *
+   * THIS IS NOT A SECOND ASSIGNMENT SYSTEM, and keeping it from becoming one
+   * is the entire design. Assigning says whose job it is; handling says it is
+   * finished; a pin says nothing about the work at all. It is "I want this
+   * back in front of me", and it is PRIVATE \u2014 a colleague cannot see it, so
+   * nobody can pin something at somebody, and nobody has to wonder whether an
+   * unexplained flag on their conversation was a request.
+   *
+   * A product with four ways to mark a thing has no ways to mark a thing. The
+   * line held here is that this one is personal, carries no state, changes no
+   * count on any other screen, and appears in no audit entry.
+   *
+   * ONE ID, NO KIND. The refId says what it is, so a pin cannot disagree with
+   * the thing it points at, and a pinned list is resolved live rather than
+   * copied at the moment somebody pressed the button.
+   */
+  starred: {
+    /**
+     * Just the ids, for a screen that is about to draw forty rows and needs
+     * to know which of them wear a filled star. One call, not forty.
+     */
+    async keys() {
+      await wait();
+      return state.stars
+        .filter((star) => star.by === meRefId())
+        .map((star) => star.refId);
+    },
+
+    /**
+     * NEWEST STAR FIRST, not newest conversation. The order is the order they
+     * were set aside in, because that is the order the person put them in and
+     * the only one they can predict.
+     *
+     * A STAR WHOSE TARGET IS GONE IS STILL SHOWN. Dropping it silently would
+     * leave somebody looking for a row they remember starring and finding
+     * nothing, with no way to tell a deleted thing from a bug in the list.
+     */
+    async list() {
+      await wait();
+      const mine = state.stars
+        .filter((star) => star.by === meRefId())
+        .sort((a, b) => new Date(b.at) - new Date(a.at));
+
+      return clone(mine.map((star) => {
+        const found = findStarrable(star.refId);
+        if (!found) {
+          return { refId: star.refId, starredAt: star.at, gone: true, of: null, handle: null, what: null, at: null, href: null };
+        }
+        return {
+          refId: star.refId, starredAt: star.at, gone: false,
+          of: found.of, handle: found.handle, what: found.what, at: found.at, href: found.href,
+          /* What the thing says about itself now, so a starred row carries
+           * the same reading and the same state as the row it came from. */
+          mood: found.item.reading?.mood ?? found.item.mood ?? null,
+          category: found.item.topic?.category ?? found.item.category ?? null,
+          handled: found.item.handled ?? null,
+          assignedTo: found.item.assignedTo ?? null,
+        };
+      }));
+    },
+
+    /** Idempotent, and returns the state it left things in. */
+    async star(refId) {
+      await wait();
+      if (!findStarrable(refId)) throw notFound('STARRABLE');
+      const me = meRefId();
+      const already = state.stars.find((p) => p.refId === refId && p.by === me);
+      if (already) return clone({ ...already, starred: true, added: false });
+      const row = { refId, by: me, at: new Date().toISOString() };
+      state.stars.push(row);
+      saveStars();
+      return clone({ ...row, starred: true, added: true });
+    },
+
+    /** Also idempotent: unstarring what was never starred is not an error. */
+    async unstar(refId) {
+      await wait();
+      const me = meRefId();
+      const before = state.stars.length;
+      state.stars = state.stars.filter((p) => !(p.refId === refId && p.by === me));
+      saveStars();
+      return { refId, starred: false, removed: state.stars.length !== before };
+    },
+
+    /**
+     * What the button actually does. One round trip rather than a read and a
+     * write, so two fast clicks cannot cross and leave the star on when the
+     * icon says off.
+     */
+    async toggle(refId) {
+      const me = meRefId();
+      const on = state.stars.some((p) => p.refId === refId && p.by === me);
+      return on ? this.unstar(refId) : this.star(refId);
+    },
+  },
+
+  /**
    * SIGNALS. Everything carries its own baseline, because "up" is the claim
    * and a count on its own cannot make it.
    */
@@ -2579,44 +2849,170 @@ export const source = {
       });
     },
 
+    /**
+     * BOTH LISTS IN ONE ANSWER. A paused term is still the business's term,
+     * and a screen that has to ask twice to draw one card is a screen that
+     * can draw half of it.
+     */
     async watchlist() {
       await wait();
-      return clone(state.watchlist);
+      return clone({
+        watching: state.watchlist.filter((row) => row.state === 'watching'),
+        /* Most recently paused first: the one you stopped yesterday is the
+         * one you are most likely to want back. */
+        paused: state.watchlist
+          .filter((row) => row.state === 'paused')
+          .sort((a, b) => new Date(b.pausedAt) - new Date(a.pausedAt)),
+      });
     },
 
     /**
-     * Watching a term is idempotent by the normalised term, so adding one
-     * twice does not give the business two rows counting the same thing.
+     * What the typed words would catch, before anything is saved.
+     *
+     * TWO WORDS ARE A QUESTION, NOT A TERM. "new packaging" can mean the
+     * phrase, or both words anywhere in the same message, or either word on
+     * its own, and those are three different watches with wildly different
+     * volumes. Guessing is how a business ends up with a term that catches
+     * every message they receive and a screen they stop opening. So the
+     * counts are shown and the choice is theirs.
+     *
+     * ONE WORD IS NOT A QUESTION. There is nothing to choose, so the three
+     * readings collapse to one and the screen asks nothing \u2014 asking anyway
+     * would be a question whose only honest answer is already selected.
+     *
+     * THIS NEVER THROWS. It runs on every keystroke, and half a typed word is
+     * not an error. Anything wrong with the input comes back as `problem`,
+     * for the screen to say quietly; `watch` is where it is refused.
      */
-    async watch(term) {
+    async preview(term) {
       await wait();
-      const clean = String(term ?? '').trim().toLowerCase();
+      const raw = String(term ?? '').trim();
+      const words = termWords(raw);
+      const clean = words.join(' ');
+      const problem = !clean ? null
+        : raw.length > MAX_TERM ? `A watched term can be at most ${MAX_TERM} characters.`
+        : words.length > MAX_TERM_WORDS ? `Watch at most ${MAX_TERM_WORDS} words at a time.`
+        : null;
+
+      /* Anchored to what this screen already says where we know it, so the
+       * preview for "oat milk" and the row for "oat milk" agree. */
+      const known = state.watchlist.find((row) => row.term === clean && row.count !== null);
+      const counts = estimateTerm(words, known?.count ?? null);
+
+      return clone({
+        term: clean,
+        words,
+        problem,
+        /* Narrowest first, and the narrowest is the default: a term that
+         * over-matches floods the list, and a flooded list is abandoned. */
+        options: MATCHES.map((match) => ({ match, count: counts[match] })),
+        /* So the screen can say "you already watch this" instead of letting
+         * them pick a reading and then refusing it. */
+        watching: clone(state.watchlist.filter((row) => row.term === clean)),
+      });
+    },
+
+    /**
+     * Watching a term is idempotent by the normalised term AND its match, so
+     * adding one twice does not give the business two rows counting the same
+     * thing \u2014 while still letting them watch "new packaging" as a phrase and
+     * as either word, which are two different questions.
+     *
+     * AND TYPING A PAUSED TERM RESUMES IT. Somebody who pauses "black friday"
+     * in January and types it again in November wants the row they had, with
+     * the record of what it did last time \u2014 not a second row counting the
+     * same word while the first sits in the paused list counting nothing.
+     */
+    async watch(term, { match = 'phrase' } = {}) {
+      await wait();
+      const raw = String(term ?? '').trim();
+      const words = termWords(raw);
+      const clean = words.join(' ');
       if (!clean) throw new FixtureError('VALIDATION_FAILED', 'Type something to watch.', 422);
-      if (clean.length > MAX_TERM) {
+      if (raw.length > MAX_TERM) {
         throw new FixtureError('VALIDATION_FAILED', `A watched term can be at most ${MAX_TERM} characters.`, 422);
       }
-      const already = state.watchlist.find((row) => row.term === clean);
-      if (already) return clone({ ...already, alreadyWatched: true });
+      if (words.length > MAX_TERM_WORDS) {
+        throw new FixtureError('VALIDATION_FAILED', `Watch at most ${MAX_TERM_WORDS} words at a time.`, 422);
+      }
+      /* A reading the screen never offered is a bug in the screen, not a
+       * thing to quietly coerce into the widest one. */
+      if (!MATCHES.includes(match)) {
+        throw new FixtureError('VALIDATION_FAILED', 'Pick how the words should match.', 422);
+      }
+      /* One word reads the same all three ways, so it is stored as the one
+       * that says so rather than as whichever the screen happened to send. */
+      const stored = words.length === 1 ? 'phrase' : match;
+
+      const already = state.watchlist.find((row) => row.term === clean && row.match === stored);
+      if (already && already.state === 'watching') return clone({ ...already, alreadyWatched: true });
+      if (already) {
+        restart(already);
+        return clone({ ...already, alreadyWatched: false, resumed: true });
+      }
 
       const row = {
         key: `wat-${Math.random().toString(36).slice(2, 7)}`,
         term: clean,
+        match: stored,
+        state: 'watching',
         /* A new term has no history yet, and saying 0 would read as "nobody
          * has ever said this" rather than "we started looking today". */
         count: null,
         previous: null,
         addedBy: F.ME.enterprise.person.name,
         addedAt: new Date().toISOString(),
+        pausedAt: null,
+        pausedBy: null,
+        lastCount: null,
+        lastCountedAt: null,
       };
       state.watchlist.unshift(row);
-      return clone({ ...row, alreadyWatched: false });
+      return clone({ ...row, alreadyWatched: false, resumed: false });
     },
 
-    async unwatch(key) {
+    /**
+     * Stop counting, keep everything. The counts freeze where they are and
+     * get dated, because "212" with no date on a row that stopped counting
+     * three weeks ago is the screen asserting something it cannot know.
+     */
+    async pause(key) {
       await wait();
-      const before = state.watchlist.length;
-      state.watchlist = state.watchlist.filter((row) => row.key !== key);
-      if (state.watchlist.length === before) throw notFound('WATCHED_TERM');
+      const row = state.watchlist.find((r) => r.key === key);
+      if (!row) throw notFound('WATCHED_TERM');
+      if (row.state === 'paused') {
+        throw new FixtureError('ALREADY_PAUSED', 'That term is already paused.', 409);
+      }
+      row.state = 'paused';
+      row.pausedAt = new Date().toISOString();
+      row.pausedBy = F.ME.enterprise.person.name;
+      row.lastCount = row.count;
+      row.lastCountedAt = row.pausedAt;
+      return clone(row);
+    },
+
+    /** Start counting again. Idempotent: resuming a live term changes nothing. */
+    async resume(key) {
+      await wait();
+      const row = state.watchlist.find((r) => r.key === key);
+      if (!row) throw notFound('WATCHED_TERM');
+      if (row.state === 'watching') return clone({ ...row, resumed: false });
+      restart(row);
+      return clone({ ...row, resumed: true });
+    },
+
+    /**
+     * The one that destroys. Only reachable from `paused`, so nothing is ever
+     * one click from gone, and the screen asks before calling it.
+     */
+    async remove(key) {
+      await wait();
+      const row = state.watchlist.find((r) => r.key === key);
+      if (!row) throw notFound('WATCHED_TERM');
+      if (row.state !== 'paused') {
+        throw new FixtureError('STILL_WATCHING', 'Pause a term before removing it.', 409);
+      }
+      state.watchlist = state.watchlist.filter((r) => r.key !== key);
       return { removed: true };
     },
 

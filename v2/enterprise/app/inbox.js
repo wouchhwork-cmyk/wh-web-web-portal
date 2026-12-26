@@ -36,7 +36,7 @@ import {
    See the block at the foot of gallery.js for why they are shared. */
 import {
   chatThread, conversationWord, atBottom, noteBox, showThreadHistory,
-  replyBox, resolveAction, handAction,
+  replyBox, resolveAction, handAction, starButton,
 } from '/shared/gallery.js';
 
 const SORTS = [
@@ -85,6 +85,9 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
      * the function declarations below it are reached, and a `const` in
      * between is in its dead zone when that call lands. */
     const paging = pageState();
+    /* Starred by this person, refreshed with the list. See the same note on
+     * Mentions: one call for the page, asked by every row. */
+    let starred = new Set();
 
     const view = {
       lane: param('lane') || 'needs_you',
@@ -176,7 +179,14 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
      */
     async function drawList({ keepPage = false } = {}) {
       if (!keepPage) { paging.cursor = null; paging.back = []; }
-      await loading(listHost, () => data.inbox.list({ ...view, cursor: paging.cursor }), (result) => {
+      await loading(listHost, async () => {
+        const [result, keys] = await Promise.all([
+          data.inbox.list({ ...view, cursor: paging.cursor }),
+          data.starred.keys(),
+        ]);
+        return { ...result, starred: new Set(keys) };
+      }, (result) => {
+        starred = result.starred;
         const lane = LANE_COPY[view.lane] || LANE_COPY.all;
         const showing = result.items.length;
 
@@ -330,6 +340,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
           ].filter(Boolean)),
         ]),
         el('div.thread-right', [
+          starButton(c.refId, { starred: starred.has(c.refId) }),
           el('span.thread-reach', compact(customer.followerCount)),
           el('span.hint', 'followers'),
           c.waitingSince ? el('span.thread-wait', waited(c.waitingSince)) : el('span.hint', time(c.lastMessageAt)),
@@ -338,6 +349,9 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
 
       row.onclick = (event) => {
         if (event.target.closest('input[type=checkbox]')) return;
+        /* The star is inside a row whose whole surface opens the thread.
+         * It stops its own event, and this is the belt to that braces. */
+        if (event.target.closest('.star')) return;
         selected = c.refId;
         push();
         void drawList();
@@ -718,6 +732,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                    * each the LAST value of a field, with nothing saying who
                    * set it, when, or what they said while doing it.
                    */
+                  starButton(c.refId, { starred: starred.has(c.refId) }),
                   button('History', () => { void showThreadHistory(c.refId); }, 'quiet'),
                   resolveAction(c, { onChanged: refresh }),
                   handAction(c, { canAssign, onChanged: refresh }),

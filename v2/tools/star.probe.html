@@ -1,0 +1,127 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const vis=(n)=>{const r=n.getBoundingClientRect(); return r.width>1&&r.height>1;};
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const all=()=>txt(D().body);
+const stars=()=>[...D().querySelectorAll('.star')];
+const on=(n)=>n.getAttribute('aria-pressed')==='true';
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE CONTROL IS ON EVERY SURFACE THAT SHOWS AN INTERACTION.
+
+   This is the whole claim of the feature. A bookmark that works on three of
+   the four screens is worse than none: somebody learns to reach for it and
+   then finds it missing on the one they are standing on, and stops trusting
+   it everywhere. So every surface is checked, by name.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/mentions.html','.gtile-acts');
+say(stars().length>=8,'every mention card carries one', stars().length+' on '+D().querySelectorAll('.gtile').length+' cards');
+say(stars().every(vis),'and every one of them is actually drawn');
+say(stars().every(s=>(s.getAttribute('aria-label')||'').length>6),
+  'each says in words what it does, because a fill is not a word');
+
+await go('/app/story-mentions.html','.gtile-acts');
+say(stars().length>=4,'every story mention card carries one', stars().length+'');
+
+await go('/app/inbox.html?lane=all','.thread');
+const rowStars=[...D().querySelectorAll('.thread .star')];
+say(rowStars.length>=10,'every inbox row carries one', rowStars.length+'');
+say(!!D().querySelector('.chatpane .star, .threadhead .star, .star'),'and the opened conversation does too');
+
+await go('/app/posts.html?p=pst-0001','.igc-row');
+say([...D().querySelectorAll('.igc-row .star')].length>=3,'every comment under our own post carries one',
+  D().querySelectorAll('.igc-row .star').length+'');
+
+/* ════════════════════════════════════════════════════════════════════════
+   WHAT WAS ALREADY STARRED, AND WHOSE IT IS.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/starred.html','.starlist, .note');
+const rows=()=>[...D().querySelectorAll('.starrow')];
+say(rows().length===4,'the four seeded stars are listed', rows().length+'');
+/* ALL FOUR KINDS. The one thing this screen has to prove on sight is that it
+   is not a fifth copy of one of the screens it collects from. */
+const kinds=rows().map(r=>txt(r.querySelector('.badge')));
+say(new Set(kinds).size===4,'and they are four different kinds', kinds.join(' / '));
+say(kinds.includes('Direct message')&&kinds.includes('Mention')
+  &&kinds.includes('Story mention')&&kinds.includes('Comment'),'one of each', kinds.join(' / '));
+
+/* PRIVATE MEANS PRIVATE. A colleague's star is in the fixture precisely so
+   that its absence here is tested rather than assumed. */
+say(!/m.castellano|cnv-0106/.test(all()),"somebody else's star is not on this screen");
+
+say(rows().every(r=>/starred/.test(txt(r))),'every row says when it was starred');
+/* The field was `pinnedAt` once and the screen read `starredAt`, which drew
+   "starred —" with nothing after it. An empty date is the shape that bug has. */
+say(!/starred\s*[—-]\s*(·|$|\n)/.test(rows().map(txt).join('\n')),'and the date is not empty');
+say(rows().every(r=>{const a=r.querySelector('a[href]'); return a && /\/app\/[\w-]+\.html\?/.test(a.getAttribute('href'));}),
+  'and every row has a way back to the thing itself');
+
+/* NOT A SECOND ASSIGNMENT SYSTEM, and the screen says so where somebody
+   deciding whether to press it will read it. */
+say(/[Oo]nly you/.test(all()),'the screen says a star is private');
+
+/* ════════════════════════════════════════════════════════════════════════
+   PRESSING IT, AND FINDING IT AGAIN.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/mentions.html','.gtile-acts');
+const first=stars().find(s=>!on(s));
+say(!!first,'there is an unstarred card to press');
+const before=first.textContent;
+first.click();
+for(let i=0;i<40;i++){await sleep(120); if(on(first)) break;}
+say(on(first),'pressing it turns it on');
+say(first.textContent!==before,'and the mark itself changes, not only the colour', before+' -> '+first.textContent);
+
+await go('/app/starred.html','.starlist');
+say(rows().length===5,'the new one is on the starred screen', rows().length+'');
+
+/* TAKING IT OFF, FROM THE LIST. */
+const off=[...D().querySelectorAll('.starrow button')].find(b=>/star off/i.test(b.textContent));
+say(!!off,'a starred row can be unstarred from here');
+off.click();
+for(let i=0;i<50;i++){await sleep(140); if(rows().length===4) break;}
+say(rows().length===4,'and the row goes', rows().length+'');
+
+/* IDEMPOTENT ON THE SOURCE SCREEN TOO: off, then on, then off again. */
+await go('/app/mentions.html','.gtile-acts');
+const t=stars()[0];
+const started=on(t);
+t.click(); for(let i=0;i<40;i++){await sleep(100); if(on(t)!==started) break;}
+say(on(t)!==started,'it toggles the other way too');
+t.click(); for(let i=0;i<40;i++){await sleep(100); if(on(t)===started) break;}
+say(on(t)===started,'and back, leaving it as it was');
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE STAR IS NOT THE ROW.
+
+   On the inbox the whole row opens the conversation. A star that also opened
+   it would make keeping something and reading it the same gesture, which is
+   the one thing it must not be.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/inbox.html?lane=all','.thread');
+await sleep(500);
+const openedBefore=txt(D().querySelector('.chatpane, .emptypane'));
+const rowStar=[...D().querySelectorAll('.thread .star')][2];
+say(!!rowStar,'there is a row star to press');
+rowStar.click();
+await sleep(900);
+const openedAfter=txt(D().querySelector('.chatpane, .emptypane'));
+say(openedBefore===openedAfter,'pressing it did not also open the conversation');
+
+}catch(e){ say(false,'threw', e && (e.stack||e.message)); }
+document.title = window.__f ? ('FAIL '+window.__f) : 'PASS';
+</script></body></html>

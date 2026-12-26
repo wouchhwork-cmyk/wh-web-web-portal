@@ -27,7 +27,7 @@
  */
 import {
   el, mount, time, label, badge, compact, count, note, button, toast, confirmDialog, avatar,
-  caretTracker,
+  caretTracker, explain,
 } from './ui.js';
 import { EMOJI, EMOJI_FLAT } from './emoji.js';
 import { data } from './data/index.js';
@@ -355,6 +355,70 @@ export function cardFoot(parts) {
  * same control sat in four different places across one grid and the eye had
  * to find it again each time. Facts wrap; controls do not.
  */
+/**
+ * ─── THE STAR ──────────────────────────────────────────────────
+ *
+ * One control, on every surface that shows an interaction, so that the thing
+ * somebody wants to come back to is one press away from wherever they found
+ * it. A bookmark that only works on the screen you happened to be standing on
+ * is a bookmark nobody learns to trust.
+ *
+ * IT IS NOT A FIFTH WAY TO MARK WORK. Assigning says whose job it is;
+ * handling says it is finished; a note says something to the next person. A
+ * star says only "I want this back in front of me", it is PRIVATE, and it
+ * moves no number on anybody else's screen. The moment it means anything to a
+ * colleague it has become a second assignment system with none of the rules.
+ *
+ * WHY "STARRED" AND NOT "SAVED". This product already has Saved replies, one
+ * line away in the same nav group, and they are unrelated. Two items starting
+ * with the same word in the same menu is the collision the vocabulary rules
+ * here exist to stop — so the word changed and the icon changed with it. The
+ * word and the mark have to agree or neither is readable.
+ *
+ * THE STAR IS NOT THE ROW. Half of these sit inside something clickable, so
+ * the click stops here — starring a conversation must never also open it.
+ */
+export function starButton(refId, { starred = false, after = null } = {}) {
+  let on = Boolean(starred);
+  const node = el('button.star', { type: 'button' });
+
+  const paint = () => {
+    node.classList.toggle('on', on);
+    node.setAttribute('aria-pressed', on ? 'true' : 'false');
+    /*
+     * A LABEL, BECAUSE THE SHAPE IS NOT A WORD. A filled star and a hollow
+     * one differ by a fill, which is nothing at all to a screen reader and
+     * very little at the end of a long row.
+     */
+    node.setAttribute('aria-label', on ? 'Starred. Press to take the star off.' : 'Star this');
+    node.replaceChildren(el('span.star-i', { 'aria-hidden': 'true' }, on ? '★' : '☆'));
+    explain(node, on
+      ? 'Starred. It is on your Starred screen, and only you can see it there.'
+      : 'Keep this where you can find it again. Only you see what you star.');
+  };
+  paint();
+
+  node.onclick = async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    /* Two fast clicks would otherwise race and leave the icon disagreeing
+     * with what was stored. */
+    node.disabled = true;
+    try {
+      const result = await data.starred.toggle(refId);
+      on = result.starred;
+      paint();
+      if (after) await after();
+    } catch (error) {
+      toast(error.message || 'That did not go through.', 'bad');
+    } finally {
+      node.disabled = false;
+    }
+  };
+
+  return node;
+}
+
 export function cardActions(parts) {
   const kept = parts.filter(Boolean);
   return kept.length ? el('div.gtile-acts', kept) : null;
@@ -990,6 +1054,9 @@ export function commentRow(comment, {
   menu = null,
   onReply = null,
   onOpen = null,
+  /* Beside Reply and Open rather than inside the menu: it is a one-press
+     act somebody does while reading, not a decision behind a disclosure. */
+  star = null,
 } = {}) {
   const named = !comment.anonymous;
   const mine = Boolean(meRefId) && comment.assignedTo?.refId === meRefId;
@@ -1036,6 +1103,7 @@ export function commentRow(comment, {
     node.onclick = onOpen;
     acts.push(node);
   }
+  if (star) acts.push(star);
 
   return el(
     `li.igc-row${named ? '.named' : '.anon'}${mine ? '.mine' : ''}${here ? '.here' : ''}`

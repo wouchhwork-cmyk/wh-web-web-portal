@@ -971,7 +971,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .postright-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
 /* No close in here any more — it is in `.postbar`, where it belongs to the
    panel rather than to this column. The menu takes the free space. */
-.postright-head .menu { margin-left: auto; }
+/* THE ROW TAKES THE FREE SPACE, NOT THE MENU INSIDE IT. Once the star joined
+   the menu in a `.headacts` row, `margin-left:auto` on the menu pushed it to
+   the right end of that two-button row rather than of the header — so the
+   pair sat stranded mid-header, 270px short of the edge. */
+.postright-head .menu,
+.postright-head .headacts { margin-left: auto; }
+.postright-head .headacts .menu { margin-left: 0; }
 .postright-head .menu-open { font-weight: 400; }
 /*
  * THE COMMENT ROW IS `.igc-row` EVERYWHERE NOW, and the work-item row it
@@ -1666,6 +1672,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .delta.bad { color: var(--bad); }
 .delta.flat, .delta.new { color: var(--ink-faint); font-weight: 500; }
 .delta.up { color: var(--ink-soft); font-weight: 500; }
+/* A movement the caller makes no claim about. Readable, and not a verdict. */
+.delta.plain { color: var(--ink-soft); }
 
 /* --- lanes on Today ------------------------------------------------------ */
 
@@ -2139,6 +2147,44 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .topicchips { list-style: none; margin: 0; padding: 0; display: flex; gap: 7px; flex-wrap: wrap; }
 .topicchips .chip { cursor: default; }
 
+/* --- the star, and what it collects -------------------------------------- */
+
+.star {
+  background: none; border: 0; padding: 2px 4px; margin: 0; cursor: pointer;
+  line-height: 1; border-radius: 6px; color: var(--ink-faint);
+  font-size: 17px; align-self: center;
+}
+.star:hover { color: var(--warn); background: var(--warn-soft); }
+.star:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.star[disabled] { opacity: .5; cursor: default; }
+/* Filled AND coloured AND a different glyph. The fill is the signal that
+   survives greyscale; the colour is the third, redundant one. */
+.star.on { color: var(--warn); }
+.star-i { display: block; }
+
+/* A row of controls in a panel header, where only the menu used to sit. */
+.headacts { display: flex; align-items: center; gap: 2px; }
+
+.starlist { list-style: none; margin: 0; padding: 0; }
+.starrow {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px;
+  align-items: start; padding: 14px 2px; border-bottom: 1px solid var(--line);
+}
+.starlist li:last-child { border-bottom: 0; }
+.starrow.gone { opacity: .7; }
+.starrow-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.starrow-what { margin: 6px 0 0; font-size: 14.5px; }
+.starrow-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+.starrow-right {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .starrow { grid-template-columns: minmax(0, 1fr); }
+  .starrow-right { flex-direction: row; align-items: center; }
+}
+
 /* --- the watchlist ------------------------------------------------------- */
 
 .watchlist { list-style: none; margin: 0; padding: 0; }
@@ -2153,6 +2199,71 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .watchn { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .watchn strong { font-size: 15px; }
 .watchwho { font-size: 12px; color: var(--ink-faint); text-align: right; }
+.watchterm .badge { margin-left: 8px; vertical-align: 1px; }
+
+/* The reading chooser, under the box it is about. */
+.watchpreview:not(:empty) {
+  margin-top: 10px; padding: 12px 14px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+}
+.watchask { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.watchest { margin: 0; font-size: 13.5px; }
+.watchproblem { margin: 0; color: var(--bad); }
+.watchmatch { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.watchmatch li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start; gap: 10px;
+  padding: 7px 8px; border-radius: 8px;
+}
+.watchmatch li:hover { background: var(--surface); }
+/* Already watched that way: still shown, because its absence would read as
+   "this reading is not available" rather than "you have it". */
+.watchmatch li.taken { opacity: .55; }
+.watchmatch input { margin: 3px 0 0; }
+.watchmatch label { display: grid; gap: 1px; cursor: pointer; }
+.watchmatch-h { font-size: 13.5px; font-weight: 600; }
+.watchmatch-l { font-size: 12.5px; color: var(--ink-soft); }
+.watchmatch-n {
+  font-size: 12.5px; color: var(--ink-soft); white-space: nowrap;
+  font-variant-numeric: tabular-nums; padding-top: 1px;
+}
+
+/* --- paused terms, folded away ------------------------------------------- */
+
+.paused { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 10px; }
+.paused > summary {
+  cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-soft);
+  padding: 4px 2px; border-radius: 6px; list-style-position: inside;
+}
+.paused > summary:hover { color: var(--ink); }
+.paused > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.paused-why { margin: 6px 2px 2px; }
+/* A GRID SUMMARY HAS NO MARKER. `display: grid` drops ::marker entirely, so
+   the row read as a plain row with nothing to say it opened. The triangle is
+   drawn as a real grid column instead of hoped for. */
+.pausedterm > summary {
+  cursor: pointer; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center; gap: 12px; padding: 10px 2px;
+  border-bottom: 1px solid var(--line); list-style: none;
+}
+.pausedterm > summary::-webkit-details-marker { display: none; }
+.pausedterm > summary::before {
+  content: '\25B8'; color: var(--ink-faint); font-size: 11px;
+  transition: transform .12s ease; transform-origin: 40% 50%;
+}
+.pausedterm[open] > summary::before { transform: rotate(90deg); }
+.pausedterm[open] > summary { border-bottom: 0; }
+.pausedterm > summary:hover { background: var(--bg); }
+.pausedterm > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pausedlast { text-align: right; white-space: nowrap; }
+.pausedbody {
+  padding: 2px 10px 14px 24px; border-bottom: 1px solid var(--line);
+  font-size: 13.5px; color: var(--ink-soft);
+}
+.pausedbody p { margin: 0 0 6px; }
+.pausedacts { display: flex; gap: 8px; margin-top: 10px; }
+.watchlist-paused li:last-child .pausedbody,
+.watchlist-paused li:last-child .pausedterm > summary { border-bottom: 0; }
 
 @media (max-width: 1100px) {
   .heroes { grid-template-columns: repeat(2, minmax(0, 1fr)); }

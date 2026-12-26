@@ -114,6 +114,11 @@ export const CHIP_MEANINGS = {
   'built in': 'Comes with the product. It cannot be deleted or renamed.',
   'no role yet': 'Signed in and allowed to do nothing until somebody says otherwise.',
   'gone from instagram \u00b7 we kept it': 'Deleted on Instagram. We hold what we were given before it went.',
+
+  /* --- how a watched term is read ----------------------------------------- */
+  'the exact phrase': 'Those words together and in that order, and nothing else.',
+  'all the words': 'Every word somewhere in the same message, in any order.',
+  'any of the words': 'Any one of the words is enough. Catches the most, and the most that is not about you.',
 };
 
 /**

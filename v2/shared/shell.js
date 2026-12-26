@@ -123,6 +123,17 @@ export const ENTERPRISE_NAV = [
   { href: 'app/mentions.html', text: 'Mentions', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
   { href: 'app/posts.html', text: 'Our posts', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
   { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
+  /*
+   * AFTER THE FOUR SCREENS IT COLLECTS FROM, before the one it is most
+   * likely to be confused with.
+   *
+   * NOT CALLED "SAVED". Saved replies is one line below this and is a
+   * completely different thing \u2014 a library of text to send. Two items in one
+   * group opening with the same word is the collision the naming rules here
+   * exist to stop, so this is Starred and its control is a star. The word and
+   * the mark agree, and neither collides with anything else in the product.
+   */
+  { href: 'app/starred.html', text: 'Starred', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
   /* Last in the group, after the four screens it is used from. Somebody
    * looks for it beside the box they put it in, not under Settings. */
   { href: 'app/replies.html', text: 'Saved replies', need: 'replies.view', feature: 'saved_replies', group: 'Interactions' },

@@ -370,12 +370,51 @@ export const SIGNALS = [
  * which is the question a marketing team actually has the week it opens. A
  * watched term is theirs: a plain string, counted the same way, with the same
  * baseline, sitting beside the categories rather than inside them.
+ *
+ * A TERM IS PAUSED, NOT DELETED. The campaign ends, the word stops earning
+ * its row, and the old version threw the row away — which also threw away
+ * the only record anybody had that the business ever watched it, what it
+ * counted while it ran, and who decided to stop. Three states, and the only
+ * one that destroys anything is reached from `paused`, never in one click:
+ *
+ *   watching ── pause ─→ paused ── resume ─→ watching
+ *                          └─ remove ─→ gone
+ *
+ * A RESUMED TERM COUNTS FROM TODAY. Nothing was counted while it slept, so
+ * `count` goes back to null — the same honest state a brand-new term is in —
+ * and what it last reached is kept in `lastCount` rather than left on screen
+ * pretending to be this week's.
  */
 export const WATCHLIST = [
-  { key: 'wat-1', term: 'new packaging', count: 140, previous: 31, addedBy: 'Alex Mehta', addedAt: days(9) },
-  { key: 'wat-2', term: 'refund', count: 28, previous: 31, addedBy: 'Alex Mehta', addedAt: days(40) },
-  { key: 'wat-3', term: 'bristol', count: 19, previous: 2, addedBy: 'Sam Okafor', addedAt: days(5) },
-  { key: 'wat-4', term: 'oat milk', count: 44, previous: 38, addedBy: 'Alex Mehta', addedAt: days(120) },
+  { key: 'wat-1', term: 'new packaging', match: 'phrase', state: 'watching', count: 140, previous: 31, addedBy: 'Alex Mehta', addedAt: days(9), pausedAt: null, pausedBy: null, lastCount: null, lastCountedAt: null },
+  { key: 'wat-2', term: 'refund', match: 'phrase', state: 'watching', count: 28, previous: 31, addedBy: 'Alex Mehta', addedAt: days(40), pausedAt: null, pausedBy: null, lastCount: null, lastCountedAt: null },
+  { key: 'wat-3', term: 'bristol', match: 'phrase', state: 'watching', count: 19, previous: 2, addedBy: 'Sam Okafor', addedAt: days(5), pausedAt: null, pausedBy: null, lastCount: null, lastCountedAt: null },
+  { key: 'wat-4', term: 'oat milk', match: 'all', state: 'watching', count: 44, previous: 38, addedBy: 'Alex Mehta', addedAt: days(120), pausedAt: null, pausedBy: null, lastCount: null, lastCountedAt: null },
+  /* Paused. `count` and `previous` are frozen at `pausedAt` and are the last
+   * week this term was actually counted for, which is why the screen dates
+   * them instead of calling them "this week". */
+  { key: 'wat-5', term: 'black friday', match: 'phrase', state: 'paused', count: 212, previous: 180, addedBy: 'Sam Okafor', addedAt: days(74), pausedAt: days(23), pausedBy: 'Sam Okafor', lastCount: 212, lastCountedAt: days(23) },
+  { key: 'wat-6', term: 'gift card', match: 'any', state: 'paused', count: 6, previous: 9, addedBy: 'Alex Mehta', addedAt: days(190), pausedAt: days(96), pausedBy: 'Alex Mehta', lastCount: 6, lastCountedAt: days(96) },
+];
+
+/**
+ * STARS \u2014 what one person set aside to come back to.
+ *
+ * Seeded across four kinds on purpose, because the one thing a pinned list
+ * has to prove on sight is that it holds all of them: a bookmark that only
+ * works on the screen you were standing on is a bookmark nobody trusts.
+ *
+ * `by` IS AN EMPLOYEE, NOT AN ACCOUNT. A pin is one person's, and the only
+ * seeded pins belong to the signed-in fixture so that opening the screen as
+ * somebody else correctly shows an empty one.
+ */
+export const STARS = [
+  { refId: 'cnv-0101', by: 'emp-0001-aaaa', at: ago(50) },
+  { refId: 'mnt-0004', by: 'emp-0001-aaaa', at: ago(220) },
+  { refId: 'stm-0001', by: 'emp-0001-aaaa', at: ago(600) },
+  { refId: 'cmt-1006', by: 'emp-0001-aaaa', at: ago(1400) },
+  /* Somebody else's. It must never show on Alex's screen. */
+  { refId: 'cnv-0106', by: 'emp-0003-cccc', at: ago(30) },
 ];
 
 /** Mood across the week, drawn as a stacked column per day. */
