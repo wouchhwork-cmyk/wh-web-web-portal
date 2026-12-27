@@ -223,6 +223,34 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   and is gone by the next frame, so polling for it would pass or fail by
   luck.
 
+- `chart.probe.html` — **what happened on Tuesday.** The chart printed
+  three y labels, three x labels, two totals and one figure inside the
+  band — and the question somebody actually brings to a chart could not be
+  answered from it. The shape was all there was, and the shape is the part
+  you can already see from across the room.
+
+  Covers the readout and the five things that are easy to get wrong about
+  one. It is not there until it is asked for, and it goes when the pointer
+  leaves — a crosshair left standing on a screen nobody is reading is a
+  mark that looks like data. The arrow keys drive the SAME readout as the
+  pointer, off one index, because a hover implementation and a separate
+  keyboard one are two features that disagree the first time either is
+  touched. The ends are walls and not wrap-arounds. The gap between the
+  two lines is IN the readout, because the band is what this chart is
+  about and leaving the subtraction to the reader answers the easy half.
+  And the readout is a live region, which is the only way the figures are
+  reachable without a pointer at all.
+
+  THE TWO GEOMETRY BUGS IT WAS WRITTEN AGAINST. The plot is a viewBox that
+  scales to whatever width the card gives it, so a readout placed in the
+  chart's own coordinates is in the right place at exactly one width — it
+  is positioned in rendered pixels, and the probe checks it stays inside
+  the chart at both ends of the week. And centred on the crosshair it
+  covered the very points it was describing; dropping it to the floor only
+  swapped WHICH line it hid, because between them the two lines use the
+  whole height. It now stands beside the crosshair's column, and the probe
+  walks both charts across the week asserting no dot is ever under it.
+
 - `crash.probe.html` — **what a screen does when it cannot do the thing.**
   Thirty-two screens fetch through one function, and when the fetch threw
   that function drew a red paragraph and stopped. The only move left was to

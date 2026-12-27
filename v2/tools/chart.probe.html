@@ -1,0 +1,146 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=70,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+const key=(node,name)=>node.dispatchEvent(new (W().KeyboardEvent)('keydown',{key:name,bubbles:true,cancelable:true}));
+
+/* ════════════════════════════════════════════════════════════════════════
+   WHAT HAPPENED ON TUESDAY.
+
+   The chart printed three y labels, three x labels, two totals and one
+   figure inside the band — and the question somebody actually brings to a
+   chart was unanswerable. The shape was all there was, and the shape is
+   the part you can already see from across the room.
+   ════════════════════════════════════════════════════════════════════════ */
+
+await go('/app/dashboard.html','.linechart');
+say(await until(()=>D().querySelectorAll('.chartwrap').length>=2),'the dashboard draws its charts',
+    D().querySelectorAll('.chartwrap').length+'');
+const wrap=D().querySelector('.chartwrap');
+const svg=wrap.querySelector('.linechart');
+const tip=()=>wrap.querySelector('.chart-tip');
+const read=()=>txt(tip());
+
+say(!tip().classList.contains('on'),'and shows no readout until it is asked for one');
+say(wrap.getAttribute('tabindex')==='0','the chart itself takes focus');
+say(/arrow keys/i.test(wrap.getAttribute('aria-label')||''),'and says how to read it',wrap.getAttribute('aria-label'));
+say(tip().getAttribute('aria-live')==='polite','the readout is a live region, so it is spoken and not only drawn');
+
+/* --- THE POINTER ------------------------------------------------------- */
+const box=svg.getBoundingClientRect();
+const at=(frac)=>svg.dispatchEvent(new (W().PointerEvent||W().MouseEvent)('pointermove',
+  {bubbles:true,cancelable:true,clientX:box.left+box.width*frac,clientY:box.top+box.height/2}));
+at(0.5);
+await sleep(120);
+say(tip().classList.contains('on'),'moving over the plot opens a readout');
+const mid=read();
+say(/\d/.test(mid),'with figures in it',mid);
+say(wrap.querySelector('.lc-read').classList.contains('on'),'and a crosshair on the day it is reading');
+say(wrap.querySelectorAll('.lc-marks circle').length>=2,'with a dot on each line, not only one',
+    wrap.querySelectorAll('.lc-marks circle').length+'');
+
+/*
+ * THE GAP IS IN IT. The band is this chart's whole subject; a readout that
+ * gave the two lines and left the distance between them to mental
+ * arithmetic would answer the easy half of the question.
+ */
+say(!!wrap.querySelector('.chart-tip-gap'),'and the gap between the lines, which is what the chart is about',
+    txt(wrap.querySelector('.chart-tip-gap')));
+
+/* IT IS A DIFFERENT DAY AT A DIFFERENT PLACE \u2014 the one thing that proves
+   the readout is reading rather than printing a constant. */
+at(0.1);
+await sleep(120);
+const early=read();
+say(early!==mid,'a different place on the plot reads a different day',early.slice(0,46)+' \u2260 '+mid.slice(0,46));
+
+/* --- AND IT GETS OUT OF THE WAY ---------------------------------------- */
+svg.dispatchEvent(new (W().PointerEvent||W().MouseEvent)('pointerleave',{bubbles:true}));
+await sleep(120);
+say(!tip().classList.contains('on'),'leaving the plot takes the readout away');
+say(!wrap.querySelector('.lc-read').classList.contains('on'),'and the crosshair with it \u2014 a mark left standing looks like data');
+
+/* --- THE KEYBOARD READS THE SAME THING --------------------------------- */
+wrap.focus();
+key(wrap,'Home');
+await sleep(120);
+const first=read();
+say(tip().classList.contains('on'),'the arrow keys open the same readout');
+key(wrap,'ArrowRight');
+await sleep(120);
+say(read()!==first,'and right moves it along a day',first.slice(0,40)+' \u2192 '+read().slice(0,40));
+key(wrap,'ArrowLeft');
+await sleep(120);
+say(read()===first,'and left comes back to the one before');
+/* The ends are walls, not wraps: a week that loops round to Monday from
+   Sunday is a week nobody can count along. */
+key(wrap,'Home'); await sleep(80);
+key(wrap,'ArrowLeft'); await sleep(120);
+say(read()===first,'the first day is a wall rather than a wrap-around');
+key(wrap,'End'); await sleep(120);
+const last=read();
+key(wrap,'ArrowRight'); await sleep(120);
+say(read()===last,'and so is the last');
+key(wrap,'Escape'); await sleep(120);
+say(!tip().classList.contains('on'),'Escape clears it');
+
+/* --- IT IS POSITIONED IN RENDERED PIXELS, NOT SVG UNITS ----------------
+   The plot is a viewBox that scales to whatever width the card gives it,
+   so a readout placed with the chart's own coordinates lands in the right
+   place at exactly one width. ---------------------------------------- */
+wrap.focus(); key(wrap,'End'); await sleep(150);
+const tb=tip().getBoundingClientRect(), sb=svg.getBoundingClientRect();
+say(tb.left>=sb.left-2 && tb.right<=sb.right+2,'at the last day the readout stays inside the chart',
+    Math.round(tb.left-sb.left)+'px from the left edge, '+Math.round(sb.right-tb.right)+'px from the right');
+key(wrap,'Home'); await sleep(150);
+const tb2=tip().getBoundingClientRect();
+say(tb2.left>=sb.left-2,'and at the first day too',Math.round(tb2.left-sb.left)+'px from the left edge');
+
+/* --- AND IT NEVER COVERS THE POINT IT IS DESCRIBING -------------------
+   Pinned to the top it sat over the very dot it was explaining on any day
+   the lines ran high — which is the day somebody is most likely to be
+   asking about. The axis starts at zero and the ceiling is rounded up, so
+   the floor of the plot is empty exactly when the top is not. --------- */
+const overlaps=(a,b)=>!(a.right<b.left||a.left>b.right||a.bottom<b.top||a.top>b.bottom);
+const hidden=[];
+for(const w of D().querySelectorAll('.chartwrap')){
+  const t=w.querySelector('.chart-tip'), sv=w.querySelector('.linechart');
+  for(const k of ['Home','ArrowRight','ArrowRight','ArrowRight','End']){
+    w.focus(); key(w,k); await sleep(130);
+    const tr=t.getBoundingClientRect();
+    for(const dot of w.querySelectorAll('.lc-marks circle')){
+      if(overlaps(tr,dot.getBoundingClientRect())) hidden.push(txt(t.querySelector('.chart-tip-d'))+' on '+(sv.getAttribute('aria-label')||'').slice(0,22));
+    }
+  }
+}
+say(hidden.length===0,'the readout never sits on top of a point it is describing',
+    hidden.length?hidden.join(' | '):'checked both charts across the week');
+
+/* It is a real choice and not a constant: the two charts on this page run
+   at different heights in their own range, and they put it in different
+   places. */
+const a=D().querySelectorAll('.chartwrap')[0], b=D().querySelectorAll('.chartwrap')[1];
+a.focus(); key(a,'End'); await sleep(160);
+const aTop=a.querySelector('.chart-tip').getBoundingClientRect().top-a.querySelector('.linechart').getBoundingClientRect().top;
+b.focus(); key(b,'End'); await sleep(160);
+const bTop=b.querySelector('.chart-tip').getBoundingClientRect().top-b.querySelector('.linechart').getBoundingClientRect().top;
+say(Math.abs(aTop-bTop)>20,'and where it goes depends on where the lines are',
+    'arrived/answered '+Math.round(aTop)+'px down, the ratio '+Math.round(bTop)+'px down');
+
+}catch(e){ say(false,'threw: '+(e&&e.message||e), (e&&e.stack||'').split('\n')[1]||''); }
+out.textContent+= (window.__f?('\n'+window.__f+' FAILED\n'):'\nall passed\n');
+</script></body></html>

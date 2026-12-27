@@ -1564,7 +1564,135 @@ export function lineChart(series, { days = [], unit = '', gap = null } = {}) {
     }
   }
 
-  return el('div.chartwrap', [
+  /*
+   * ══════════════════════════════════════════════════════════════════════
+   *  AND A WAY TO READ ONE DAY OFF IT.
+   * ══════════════════════════════════════════════════════════════════════
+   *
+   * The chart printed three y labels, three x labels, two totals and one
+   * figure inside the band — and the question somebody actually brings to
+   * it is "what happened on Tuesday". That was unanswerable: the shape was
+   * all there was, and the shape is the part you can already see from
+   * across the room.
+   *
+   * ONE READOUT FOR BOTH HANDS. The same index drives the pointer and the
+   * arrow keys, so there is one piece of state and one thing drawn — a
+   * hover implementation and a separate keyboard implementation are two
+   * features that disagree the first time either is changed.
+   *
+   * AND THE GAP IS IN IT. The band is the subject of this chart; a readout
+   * that gave the two lines and left the distance between them to mental
+   * arithmetic would answer the easy half of the question.
+   */
+  const tip = el('div.chart-tip', { role: 'status', 'aria-live': 'polite' });
+  const cross = svg('line', { class: 'lc-cross', y1: PAD.top, y2: PAD.top + plotH, x1: 0, x2: 0 });
+  const marks = svg('g', { class: 'lc-marks' });
+  const layer = svg('g', { class: 'lc-read' }, [cross, marks]);
+  layer.setAttribute('aria-hidden', 'true');
+  root.appendChild(layer);
+
+  let showing = null;
+
+  const clear = () => {
+    showing = null;
+    layer.classList.remove('on');
+    tip.classList.remove('on');
+    tip.replaceChildren();
+  };
+
+  const showAt = (i) => {
+    const at = Math.max(0, Math.min(n - 1, i));
+    if (at === showing) return;
+    showing = at;
+
+    cross.setAttribute('x1', x(at));
+    cross.setAttribute('x2', x(at));
+    marks.replaceChildren(...series
+      .filter((srs) => srs.values[at] !== undefined)
+      .map((srs) => svg('circle', { cx: x(at), cy: y(srs.values[at]), r: 4.5, class: `lc-dot ${srs.tone}` })));
+    layer.classList.add('on');
+
+    const rows = series
+      .filter((srs) => srs.values[at] !== undefined)
+      .map((srs) => el('div.chart-tip-row', [
+        el(`span.legend-swatch.${srs.tone}`),
+        el('span.chart-tip-l', srs.label),
+        el('strong', count(srs.values[at])),
+      ]));
+    if (gap && gap.label && series.length >= 2
+        && series[0].values[at] !== undefined && series[1].values[at] !== undefined) {
+      rows.push(el('div.chart-tip-gap', typeof gap.label === 'function'
+        ? gap.label(series[0].values[at], series[1].values[at], at)
+        : gap.label));
+    }
+    tip.replaceChildren(el('div.chart-tip-d', days[at] ? dayLabel(days[at]) : `Point ${at + 1}`), ...rows);
+    tip.classList.add('on');
+
+    /*
+     * POSITIONED IN PIXELS, FROM THE RENDERED BOX. The plot is a viewBox
+     * that scales to whatever width the card gives it, so the SVG's own
+     * coordinates are not pixels and a tooltip placed with them lands in
+     * the wrong place at every width but one.
+     */
+    const box = root.getBoundingClientRect();
+    if (box.width) {
+      const px = (x(at) / W) * box.width;
+      tip.style.left = `${px}px`;
+      /*
+       * BESIDE THE CROSSHAIR, NEVER ACROSS IT.
+       *
+       * Centred on the line it was reading, the readout covered the very
+       * points it was describing — and dropping it to the floor only
+       * swapped which of the two lines it hid, because between them they
+       * use the whole height. Moving it off the crosshair's own column
+       * leaves that column clear whatever the values do.
+       */
+      tip.classList.toggle('flip', px + tip.offsetWidth + 24 > box.width);
+
+      /*
+       * AND IT STILL DROPS OVER A PEAK, for the days it does cover: it
+       * stands beside one day and over the three or four after it. The
+       * axis starts at zero and the ceiling is rounded up, so the floor of
+       * the plot is empty in exactly the charts whose top is not.
+       */
+      const peak = Math.max(...series.map((srs) => srs.values[at] ?? 0)) / top;
+      const floor = ((PAD.top + plotH) / H) * box.height;
+      tip.style.top = peak > 0.55 ? `${Math.max(0, floor - tip.offsetHeight)}px` : '0px';
+    }
+  };
+
+  /*
+   * ONE TRANSPARENT RECT OVER THE PLOT. Hit-testing the lines themselves
+   * would mean aiming at a 2px stroke, which is not a target — anywhere
+   * above a day is a press on that day.
+   */
+  const hit = svg('rect', {
+    class: 'lc-hit', x: PAD.left, y: PAD.top, width: plotW, height: plotH, fill: 'transparent',
+  });
+  root.appendChild(hit);
+
+  const indexAt = (clientX) => {
+    const box = root.getBoundingClientRect();
+    if (!box.width) return 0;
+    const svgX = ((clientX - box.left) / box.width) * W;
+    return Math.round(((svgX - PAD.left) / (plotW || 1)) * (n - 1));
+  };
+
+  root.addEventListener('pointermove', (event) => showAt(indexAt(event.clientX)));
+  root.addEventListener('pointerleave', clear);
+
+  /*
+   * THE KEYBOARD GETS THE SAME READOUT, and this is the only way the figures
+   * are reachable without a pointer at all: the readout is a live region, so
+   * moving along the week is spoken rather than merely drawn.
+   */
+  const wrap = el('div.chartwrap', {
+    tabindex: '0',
+    role: 'group',
+    'aria-label': `${series.map((srs) => srs.label).join(' against ')}`
+      + `${unit ? `, in ${unit}` : ''}. Use the left and right arrow keys to read a day.`,
+  }, [
+    tip,
     root,
     /*
      * The legend totals are EXACT, not compacted. They sit directly under a
@@ -1586,4 +1714,19 @@ export function lineChart(series, { days = [], unit = '', gap = null } = {}) {
         : s.values.reduce((a, b) => a + b, 0))),
     ]))),
   ]);
+
+  wrap.onkeydown = (event) => {
+    const from = showing === null ? n - 1 : showing;
+    if (event.key === 'ArrowRight') { event.preventDefault(); showAt(from + 1); }
+    else if (event.key === 'ArrowLeft') { event.preventDefault(); showAt(from - 1); }
+    else if (event.key === 'Home') { event.preventDefault(); showAt(0); }
+    else if (event.key === 'End') { event.preventDefault(); showAt(n - 1); }
+    else if (event.key === 'Escape') { clear(); }
+  };
+  /* Leaving the chart puts it back the way it is first seen. A crosshair
+   * left standing on a screen nobody is reading is a mark that looks like
+   * data. */
+  wrap.onblur = clear;
+
+  return wrap;
 }

@@ -2407,7 +2407,76 @@
 .wchip.bad  { color: var(--bad-ink);  border-color: color-mix(in srgb, var(--bad) 35%, var(--line));  background: var(--bad-soft); }
 
 /* --- line chart ----------------------------------------------------------- */
-.chartwrap { display: block; }
+/*
+ * THE CHART AND ITS READOUT. `position: relative` is what the tooltip is
+ * placed against; the chart is a viewBox that scales, so the readout is
+ * positioned in rendered pixels from JS and needs a box to be inside.
+ */
+.chartwrap { display: block; position: relative; }
+.chartwrap:focus { outline: none; }
+.chartwrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-sm); }
+
+/* The crosshair and the dots on it: drawn only while one is being read. */
+/*
+ * AND THE STANDING LABEL STEPS ASIDE WHILE ONE IS.
+ *
+ * The figure printed inside the band says the same thing the readout's
+ * last line says, for one day in the middle of the week. With a readout
+ * open they are two statements of the same fact in the same place, one of
+ * them about a day nobody is pointing at — and at the middle of the chart
+ * they sit on top of each other.
+ */
+.linechart:has(.lc-read.on) .lc-gaplab { opacity: 0; }
+.lc-read { opacity: 0; }
+.lc-read.on { opacity: 1; }
+.lc-cross { stroke: var(--line-strong); stroke-width: 1; }
+/* The whole plot is the target. Aiming at a 2px stroke is not a target. */
+.lc-hit { cursor: crosshair; }
+
+/*
+ * THE READOUT ITSELF. Above the plot rather than beside the cursor: a
+ * tooltip that follows the pointer covers the very line it is describing,
+ * and on a chart whose subject is the DISTANCE between two lines, covering
+ * one of them is the one thing it must not do.
+ */
+.chart-tip {
+  position: absolute;
+  top: 0;
+  /* Offset off the crosshair's own column, so the day being read is never
+     the day underneath the box reading it. */
+  transform: translateX(var(--space-4));
+  z-index: 2;
+  min-width: 10rem;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-sm);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+.chart-tip.on { opacity: 1; visibility: visible; }
+/* It swaps to the other side of the crosshair near the right-hand edge,
+   so the readout for the last day is not half off the side of the card
+   explaining it. */
+.chart-tip.flip { transform: translateX(calc(-100% - var(--space-4))); }
+.chart-tip-d {
+  margin-bottom: var(--space-2);
+  font-weight: var(--weight-semi);
+  color: var(--ink);
+}
+.chart-tip-row { display: flex; align-items: center; gap: var(--space-3); white-space: nowrap; }
+.chart-tip-l { flex: 1 1 auto; color: var(--ink-soft); }
+.chart-tip-row strong { font-variant-numeric: tabular-nums; }
+.chart-tip-gap {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
 .linechart { width: 100%; height: auto; display: block; overflow: visible; }
 .lc-grid { stroke: var(--line); stroke-width: 1; }
 .lc-ylab, .lc-xlab { fill: var(--ink-faint); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
