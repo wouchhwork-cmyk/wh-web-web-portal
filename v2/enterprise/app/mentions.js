@@ -470,7 +470,10 @@ page(
                 /* The same control as the card, because deciding to keep
                  * something is what reading it leads to. */
                 starButton(mention.refId, { starred: starred.has(mention.refId) }),
-                partnerControl(mention.refId, { tags, me }),
+                /* Worded: this row already holds a menu button made of
+                 * words, and the stage is worth saying on the thing being
+                 * read rather than only in the tint. */
+                partnerControl(mention.refId, { tags, me, label: true }),
               menuButton(handleActions(mention, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
                 moderate: mention.ours === true,

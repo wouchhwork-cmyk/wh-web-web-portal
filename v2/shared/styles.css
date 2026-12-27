@@ -2026,6 +2026,36 @@
 }
 .partner.on:hover { background: var(--accent-bg-hover); }
 
+/* ── THE SAME CONTROL, WEARING A WORD ────────────────────────────────────
+ *
+ * In the header of an opened interaction the handshake sits beside History,
+ * Mark resolved and Hand to… — three buttons made of words. An unlabelled
+ * icon in that row is not read as a control; it is read as a small shape
+ * among sentences, and once the account is in the pipeline it is a small
+ * TINTED shape, which is a status badge. People looked straight past it.
+ *
+ * So it is given an outline and a word, which makes it a button like its
+ * neighbours — and the word carries the STAGE, so the thread says where
+ * this deal stands without anybody pressing anything. The tint stays,
+ * because the word settles it and the colour is the third, redundant
+ * signal. */
+.partner.worded {
+  gap: var(--space-3);
+  padding: 0 var(--space-5);
+  height: var(--control-sm);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink-soft);
+}
+.partner.worded:hover { box-shadow: inset 0 0 0 1px var(--accent-ink); }
+.partner.worded.on { box-shadow: inset 0 0 0 1px var(--accent-ink); }
+.partner-t {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-none);
+  white-space: nowrap;
+}
+
 /* The star and "starred 2h ago", kept together wherever they are dropped in
    as one node — the comment row joins its meta with middots, and a middot
    between a mark and its own date would read as two separate facts. */
@@ -2183,8 +2213,8 @@
    * the last button ran 43px past the window. Letting the top row wrap puts
    * the actions under the handle, which is where a phone keeps them.
    */
-  .chathead-top { flex-wrap: wrap; }
-  .chathead-acts { flex-wrap: wrap; }
+  /* Both of these are base rules now — see `.chathead-top`. The lesson
+     turned out to be about the PANE's width, not the window's. */
 
   .thread { grid-template-columns: auto auto minmax(0, 1fr); align-items: start; }
   .thread:not(:has(input[type="checkbox"])) { grid-template-columns: auto minmax(0, 1fr); }
@@ -2516,6 +2546,12 @@
   text-transform: lowercase; }
 .parlink-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .parlink-when { flex: none; font-size: var(--text-sm); color: var(--ink-faint); }
+
+/* The last thing in the column, and fenced off from the two controls above
+   it. A destructive act sharing a row with "Take it" is one people press by
+   accident reaching for the thing beside it. */
+.parrm { margin-top: var(--space-10); padding-top: var(--space-7); border-top: 1px solid var(--line); }
+.parrm .hint { margin: var(--space-4) 0 0; font-size: var(--text-sm); }
 
 /* --- the outcome loop ----------------------------------------------------- */
 .outcome { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; background: var(--surface); }
@@ -3087,8 +3123,24 @@ label.inline input[type='checkbox'] { margin: 0; }
    traded places depending on how many badges a customer happened to have. */
 .chathead { display: flex; flex-direction: column; gap: 8px;
   padding: 12px 16px; border-bottom: 1px solid var(--line); }
-.chathead-top { display: flex; align-items: center; gap: 10px; }
-.chathead-who { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+/*
+ * THE ACTIONS TAKE A SECOND LINE BEFORE THE NAME GIVES UP ITS LAST PIXEL.
+ *
+ * `.chathead-acts` is `flex: 0 0 auto` — the buttons keep their words
+ * instead of becoming slivers — which meant every pixel the row was short
+ * came out of `.chathead-who`, the only thing that could shrink. Giving the
+ * handshake a label made the row 145px wider and the name collapsed to
+ * 59px: "@the…" over three lines of wrapped "Direct message on".
+ *
+ * This was already the fix below 720px, where it was found the hard way.
+ * The lesson was wider than the breakpoint it was written at — this pane is
+ * one column of a two-column screen, so it is narrow at every viewport
+ * width, and a rule that waits for the WINDOW to be small is reading the
+ * wrong number. The basis is what decides it now: the name keeps 220px, and
+ * the verbs drop under it when they no longer fit beside that.
+ */
+.chathead-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.chathead-who { display: flex; flex-direction: column; min-width: 0; flex: 1 1 220px; }
 .chathead-who strong { font-size: 14.5px; }
 .chathead-who .hint { font-size: 12px; }
 /* The handle, not the empty half of the row beside it. In a column flexbox a
@@ -3111,7 +3163,22 @@ label.inline input[type='checkbox'] { margin: 0; }
   text-decoration-thickness: 1px; }
 .chathead-who > .wholink:hover strong { text-decoration-color: var(--accent-ink); }
 /* The thread's own verbs, where every messaging product keeps them. */
-.chathead-acts { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+/*
+ * AND THE ROW HAS TO BE ALLOWED A WIDTH BEFORE IT CAN WRAP INSIDE ONE.
+ *
+ * `flex: 0 0 auto` was here so the buttons kept their words rather than
+ * becoming three narrow slivers — the right instinct aimed at the wrong
+ * element. A `flex-basis: auto` item that cannot shrink is as wide as its
+ * contents, full stop, so `flex-wrap` on it never had a constraint to wrap
+ * against: at 390px two buttons simply ran 122px past the window with the
+ * wrap rule sitting right there doing nothing.
+ *
+ * The container shrinks; the buttons do not. That is what was wanted all
+ * along — the row gets narrower, and the buttons move down a line instead
+ * of getting thinner.
+ */
+.chathead-acts { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; flex-wrap: wrap; }
+.chathead-acts > * { flex: none; }
 .chathead-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 /* A short thread sits at the bottom, against the composer, the way it does
  * in every messaging app — not stranded at the top of an empty pane. */

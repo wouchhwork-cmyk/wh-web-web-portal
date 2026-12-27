@@ -846,12 +846,39 @@ page(
                     panelPicker(p, after),
                   ].filter(Boolean))
                 : null,
+
+              /*
+               * TAKING IT OFF THE BOARD, FROM THE THING ITSELF.
+               *
+               * The other removal is asked from an interaction and is
+               * genuinely ambiguous there — "remove this" usually means
+               * "this mention is not part of that deal", and the deal
+               * survives. Here there is nothing to be ambiguous about: you
+               * are looking at the partnership, and the only thing that can
+               * be removed is the partnership.
+               *
+               * At the FOOT of the column and away from Take it and Move
+               * to…, for the reason `.modal-actions` gives about where a
+               * pointer arrives. It is the last thing in the panel because
+               * it is the last thing anybody should reach for.
+               */
+              canMove
+                ? el('div.parrm', [
+                    el('button.danger.quiet', {
+                      type: 'button',
+                      text: 'Remove from Partnerships',
+                      onclick: () => { void removePartnership(p, close); },
+                    }),
+                    el('p.hint', `It comes off the board. ${survives(p)}`),
+                  ])
+                : null,
             ].filter(Boolean))),
 
             el('div.postright', [
               detailHead(result.messages.length
                 ? 'What they actually asked'
-                : 'Where this came from'),
+                : 'Where this came from',
+                goButton(p, result)),
               /*
                * THE THREAD, DRAWN THE WAY THE INBOX DRAWS IT.
                *
@@ -911,6 +938,81 @@ page(
             ])
           : null,
       ].filter(Boolean);
+    }
+
+    /**
+     * THE WAY TO THE THING ITSELF.
+     *
+     * The panel holds the thread already, and that is not the same as being
+     * where it happened: you cannot reply from here, you cannot see the
+     * lane it sits in, and the half of the conversation that is ours is a
+     * read-only transcript. One press goes to where the work is done, and
+     * the button names WHICH KIND of thing it opens, because "Open" on a
+     * screen that can lead to four different surfaces says nothing.
+     *
+     * When nothing is linked it falls back to the newest thing that account
+     * has said to us, and says so in the label — "their latest comment" is
+     * a different claim from "the comment this came from", and the whole
+     * point of this panel is not blurring that line.
+     */
+    function goButton(p, result) {
+      const linked = p.links.find((l) => !l.gone && l.href && l.kind === 'conversation')
+        ?? p.links.find((l) => !l.gone && l.href);
+      const fallback = linked ? null : result.alsoFrom[0];
+      const target = linked ?? fallback ?? null;
+      if (!target) return null;
+      const node = el('a.btn.sm', { href: target.href },
+        linked ? `Open the ${target.kindWord} →` : `Open their latest ${target.kindWord} →`);
+      return explain(node, linked
+        ? `Go to where this was recognised — the ${target.kindWord} itself, on the screen it lives on.`
+        : `Nothing is linked to this partnership. This is the most recent thing ${p.handle} has sent you.`);
+    }
+
+    /**
+     * WHAT IS LEFT AFTERWARDS, in a sentence that agrees with itself.
+     *
+     * One place, because it is said twice — on the button's hint and again
+     * in the confirm — and the two must not drift. The verb has to follow
+     * the count as well as the noun: "the interaction behind it STAY where
+     * THEY are" is what you get from pluralising half a sentence.
+     */
+    const survives = (p) => (p.readableCount === 0
+      ? 'Nothing else is touched.'
+      : p.readableCount === 1
+        ? 'The interaction it was recognised from stays exactly where it is — what goes is '
+          + 'our claim that this is business.'
+        : `The ${p.readableCount} interactions it was recognised from stay exactly where they are `
+          + '— what goes is our claim that this is business.');
+
+    /**
+     * OFF THE BOARD, BEHIND A CONFIRM.
+     *
+     * No undo on this one, and that is the difference between it and a move.
+     * A move puts a card in a different column and the toast can put it
+     * back; this deletes the record, and an undo that rebuilds a deleted
+     * thing out of a closure is a promise worth less than the sentence
+     * making it. So the question is asked first, and it says what survives.
+     */
+    async function removePartnership(p, close) {
+      const ok = await confirmDialog({
+        title: `Take ${p.handle} off the board?`,
+        body: [
+          'The partnership record goes — the stage, the owner, the figure and its history.',
+          survives(p),
+          'Nothing is sent. They are not told anything by this.',
+        ],
+        confirmText: 'Take it off the board',
+        cancelText: 'Keep it',
+      });
+      if (!ok) return;
+      try {
+        await data.partnerships.remove(p.refId);
+        toast(`${p.handle} is out of Partnerships.`);
+        close();
+        await draw({ quiet: true });
+      } catch (error) {
+        toast(error.message || 'That did not go through.', 'bad');
+      }
     }
 
     /** The same move, from inside the panel. One path, one confirm. */

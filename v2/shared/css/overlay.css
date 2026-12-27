@@ -228,6 +228,13 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
 .partnermodal-what { font-size: var(--text-sm); }
 /* The person's own words, told apart from our sentence around them. */
 .partnermodal-q { color: var(--ink); }
+/* THE QUESTION THAT ONLY EXISTS WHILE THERE IS A FIGURE. Sits under the box
+   it is about, indented to it, and the hint says what the board will do with
+   the answer — a tilde and a chip are not self-explanatory on a checkbox. */
+.partnermodal-est { align-items: flex-start; margin: var(--space-6) 0 var(--space-8); }
+.partnermodal-est input { margin-top: 3px; }
+.partnermodal-est .hint { display: block; font-size: var(--text-sm); }
+
 .partnermodal-rm {
   margin: var(--space-7) 0 0;
   font-size: var(--text-sm);

@@ -242,6 +242,91 @@ say(await until(()=>newest()&&txt(newest()).includes(fromLane)&&!newest().queryS
   'and the undo is not itself undoable, because two presses that reverse each other is a toggle',
   txt(newest()));
 
+/* ════════════════════════════════════════════════════════════════════════
+   THE WAY OUT OF THE PANEL, AND THE WAY OFF THE BOARD.
+   ════════════════════════════════════════════════════════════════════════ */
+const open2=cards().find(c=>/thecoffeearchive/.test(nameOf(c)))||cards()[0];
+const subject2=nameOf(open2);
+open2.querySelector('.pipecard-handle').click();
+say(await until(()=>!!D().querySelector('.postright-head')),'the panel opens', subject2);
+const goTo=D().querySelector('.postright-head a.btn');
+say(!!goTo,'the panel carries a button to the thing it came from');
+say(/^Open the /.test(txt(goTo)),
+  'and names which kind of thing it opens, because this screen can lead to four',txt(goTo));
+say((goTo.getAttribute('href')||'').startsWith('/app/'),'pointing at a real screen',goTo.getAttribute('href'));
+
+const rm=D().querySelector('.parrm button');
+say(!!rm,'and a way to take the partnership off the board');
+say(/Remove from Partnerships/.test(txt(rm)),'labelled with what it removes',txt(rm));
+say(/stays exactly where it is|stay exactly where they are/.test(txt(D().querySelector('.parrm'))),
+  'saying what survives it, with a verb that agrees with the count',
+  txt(D().querySelector('.parrm .hint')));
+rm.click();
+say(await until(()=>!!D().querySelector('dialog[open]')),'pressing it asks first, because there is no undo for a delete');
+const confirmBtn=[...D().querySelectorAll('dialog[open] button')].find(b=>/Take it off the board/.test(b.textContent));
+say(!!confirmBtn,'the confirm says what it will do rather than "OK"');
+confirmBtn.click();
+say(await until(()=>!byHandle(subject2),60,80),'and it leaves the board',subject2);
+say(await until(()=>!panelOpen(),30,80),'with the panel closing behind it');
+
+/* ════════════════════════════════════════════════════════════════════════
+   FROM INSIDE AN INTERACTION — WHERE THE WORK ACTUALLY HAPPENS.
+
+   The handshake was on all these surfaces already and nobody could find
+   it: an unlabelled icon beside three buttons made of words reads as a
+   badge, not a control.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/inbox.html?lane=opportunities&c=cnv-0105','.chathead-acts');
+const head=()=>D().querySelector('.chathead-acts .partner');
+say(await until(()=>!!head()),'the opened conversation carries the handshake');
+say(head().classList.contains('worded'),'and here it wears a word, not only an icon');
+say(/Partnership/.test(txt(head())),'saying what it is',txt(head()));
+say(!head().classList.contains('on')||/·/.test(txt(head())),
+  'and when the account is already in the pipeline, the stage with it',txt(head()));
+const worded=txt(head());
+
+head().click();
+const dlg=()=>D().querySelector('dialog.partnermodal');
+say(await until(()=>!!dlg()),'pressing it opens the question');
+
+/* THE KANBAN STAGES, REACHABLE FROM THE CONVERSATION. */
+const picks=[...dlg().querySelectorAll('.stagepick')];
+say(picks.length===6,'every stage on the board is offered from in here',picks.length+'');
+say(picks.every(n=>txt(n).length>20),'each with the sentence that says what it means');
+
+/* THE FIGURE, AND WHOSE FIGURE IT IS. */
+const box=dlg().querySelector('input[name=value]');
+say(!!box,'the figure can be set from in here too');
+const est=dlg().querySelector('input[name=estimated]');
+say(!!est,'and it can be marked as our estimate rather than a figure they named');
+say(est.type==='checkbox','as a choice, not a guess the product makes for us');
+box.value='4200'; box.dispatchEvent(new (W().Event)('input',{bubbles:true}));
+est.checked=true;
+[...dlg().querySelectorAll('button')].find(b=>/^(Save|Add to Partnerships|Link this one too)$/.test(b.textContent.trim())).click();
+say(await until(()=>!dlg(),40,80),'saving closes it');
+say(await until(()=>/our estimate/i.test(txt(D().querySelector('.toast'))),30,80),
+  'and says the figure went in as an estimate',txt(D().querySelector('.toast')));
+
+await go('/app/partnerships.html','.pipecol');
+const marked=byHandle('@kettle.and.co');
+say(!!marked,'the account is on the board');
+say(/~/.test(txt(marked.querySelector('.pipecard-v'))),
+  'with the tilde that separates a forecast from a quote',txt(marked.querySelector('.pipecard-v')));
+say(/our estimate/i.test(txt(marked)),'and the chip that says so in a word');
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND ALL OF IT IS IN THE LOG — with WHAT changed, not that something did.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/audit.html','tbody tr');
+const log=()=>txt(D().querySelector('tbody'));
+say(await until(()=>/partnership/i.test(log()),40,120),'the activity log records partnership work');
+say(/Removed a partnership/.test(log()),'taking one off the board is in it');
+say(/Linked something to a partnership|Started a partnership/.test(log()),'so is tagging an interaction');
+say(/our estimate/i.test(log()),'and the line says whose figure it was, not just that a figure changed',
+  (log().match(/our estimate[^|]{0,30}/)||[''])[0]);
+say(/£4,200/.test(log()),'with the figure itself, at full precision because a log is read in an argument');
+say(/Reviewing|New|Talking|Agreed|Declined|Completed/.test(log()),'and the stage in words rather than a key');
+
 }catch(e){ say(false,'threw: '+(e&&e.message||e), (e&&e.stack||'').split('\n')[1]||''); }
 out.id='r';
 </script></body></html>

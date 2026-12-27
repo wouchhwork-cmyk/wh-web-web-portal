@@ -752,7 +752,18 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                    * set it, when, or what they said while doing it.
                    */
                   starButton(c.refId, { starred: starred.has(c.refId) }),
-                  partnerControl(c.refId, { tags, me }),
+                  /*
+                   * WORDED HERE, AN ICON IN THE LIST.
+                   *
+                   * In the list a card is a row of icons and the handshake
+                   * is one of them. Here it stands beside History, Mark
+                   * resolved and Hand to…, and an unlabelled icon in a row
+                   * of worded buttons is not read as a control at all —
+                   * worse once it is lit, when it reads as a status badge.
+                   * This is also the screen people spend the day in, so it
+                   * is the one place the stage is worth saying outright.
+                   */
+                  partnerControl(c.refId, { tags, me, label: true, after: refresh }),
                   button('History', () => { void showThreadHistory(c.refId); }, 'quiet'),
                   resolveAction(c, { onChanged: refresh }),
                   handAction(c, { canAssign, onChanged: refresh }),

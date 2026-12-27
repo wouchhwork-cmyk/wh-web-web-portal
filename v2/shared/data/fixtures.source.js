@@ -346,6 +346,7 @@ function recordAudit(what, target, {
      */
     shows,
   });
+  saveAudit();
 }
 
 /**
@@ -497,6 +498,16 @@ const KIND_WORD = {
 };
 
 const stageLabel = (key) => F.PIPELINE.find((p) => p.key === key)?.label ?? key;
+
+/**
+ * A figure for a log line.
+ *
+ * NOT `money()`. That lives in the view layer, and a repository importing a
+ * formatter out of `ui.js` points the arrow backwards — the data layer would
+ * then depend on the thing that depends on it. Full precision rather than
+ * `£7.4k`, because a log is read when somebody is arguing about a number.
+ */
+const logMoney = (amount) => `${CONFIG.currency.symbol}${Number(amount).toLocaleString('en-GB')}`;
 
 /**
  * Where to read something, reached FROM the pipeline.
@@ -1072,6 +1083,48 @@ function savePartnerships() {
      * private browsing and on a full quota, and a pipeline that lasts one
      * page instead of one session is a worse screen, not a broken one. */
   }
+}
+
+/*
+ * ─── AND THE LOG OF WHAT WAS DONE TO IT ──────────────────────────────────
+ *
+ * The third thing under the "put it here, find it there" rule, and the one
+ * that was missed. Every partnership write already recorded an entry — and
+ * every entry was thrown away by the navigation to the screen you would go
+ * to read it on. Tag a DM, walk to the Activity log, and the log says
+ * nothing happened. A record that does not survive the walk to the page it
+ * is displayed on is not a record.
+ *
+ * ONLY WHAT THIS SESSION DID. The seeded history is in the fixture and is
+ * re-read on every load; writing it back would double it on the first
+ * action and double it again on the next. The count is capped for the same
+ * reason the toast region is: session storage is small, and the end of a
+ * long session is not worth losing the start of it over.
+ * ────────────────────────────────────────────────────────────────────────
+ */
+const AUDIT_KEY = 'v2.audit.1';
+const AUDIT_KEPT = 60;
+const seededAudit = new Set(clone(F.AUDIT).map((entry) => entry.refId));
+
+function saveAudit() {
+  try {
+    const mine = state.audit.filter((entry) => !seededAudit.has(entry.refId)).slice(0, AUDIT_KEPT);
+    globalThis.sessionStorage?.setItem(AUDIT_KEY, JSON.stringify(mine));
+  } catch {
+    /* Swallowed for the reason `savePartnerships` documents. */
+  }
+}
+
+try {
+  const held = globalThis.sessionStorage?.getItem(AUDIT_KEY);
+  const rows = held ? JSON.parse(held) : null;
+  if (Array.isArray(rows) && rows.length && rows.every((r) => r && r.refId && r.at && r.what)) {
+    /* In front of the seed and in the order they happened, which is how the
+     * log reads everywhere else: newest first. */
+    state.audit = [...rows, ...state.audit];
+  }
+} catch {
+  /* The seed is a correct fallback. */
 }
 
 try {
@@ -3624,7 +3677,7 @@ export const source = {
       markCompletion(row, from);
       savePartnerships();
       recordAudit('Moved a partnership', row.handle,
-        { detail: `${from} to ${stage}`, link: '/app/partnerships.html' });
+        { detail: `${stageLabel(from)} to ${stageLabel(stage)}`, link: '/app/partnerships.html' });
       return clone(withLinks(row));
     },
 
@@ -3657,7 +3710,7 @@ export const source = {
       row.completedFrom = null;
       savePartnerships();
       recordAudit('Reopened a partnership', row.handle,
-        { detail: `back to ${back}`, link: '/app/partnerships.html' });
+        { detail: `back to ${stageLabel(back)}`, link: '/app/partnerships.html' });
       return clone(withLinks(row));
     },
 
@@ -3782,7 +3835,7 @@ export const source = {
      * off", which is a thing somebody genuinely wants when the figure turned
      * out to be wrong. Nought is nought.
      */
-    async tag(refId, { stage = 'new', value } = {}) {
+    async tag(refId, { stage = 'new', value, estimated = false } = {}) {
       await wait();
       if (!F.PIPELINE.some((p) => p.key === stage)) {
         throw new FixtureError('VALIDATION_FAILED', 'That is not a stage.', 422);
@@ -3841,19 +3894,47 @@ export const source = {
       }
       if (amount !== undefined) {
         row.value = amount;
-        /* A figure somebody typed is a figure somebody NAMED. The tilde and
-         * the "our estimate" chip exist to separate what we were told from
-         * what we worked out, and a number entered by hand is neither a
-         * guess the product made nor one it may keep calling one. */
-        row.valueEstimated = false;
+        /*
+         * WHOSE NUMBER IT IS, ANSWERED BY THE PERSON WHO TYPED IT.
+         *
+         * This used to be decided here, and decided wrongly: a figure typed
+         * by hand was recorded as a figure the sender NAMED. But the
+         * commonest reason an agent types one is that the sender named
+         * nothing — "trade pricing for 40 sites" is worth working out and
+         * is not a quote. Forcing every hand-entered figure to be a quote
+         * meant the honest ones had to be left blank, which is how a
+         * pipeline total becomes a number nobody will stand behind.
+         *
+         * The tilde, the chip and the open total's "~" all read this one
+         * flag, so it is the difference between a forecast and a claim.
+         */
+        row.valueEstimated = amount === null ? false : Boolean(estimated);
         row.valueNote = amount === null
           ? 'The figure was taken off.'
-          : `Entered by ${F.ME.enterprise.person.name} from a ${KIND_WORD[found.of] ?? 'interaction'}.`;
+          : estimated
+            ? `Worked out by ${F.ME.enterprise.person.name} from a ${KIND_WORD[found.of] ?? 'interaction'}`
+              + ' — they named no figure.'
+            : `Named by them, entered by ${F.ME.enterprise.person.name}`
+              + ` from a ${KIND_WORD[found.of] ?? 'interaction'}.`;
       }
 
       savePartnerships();
+      /*
+       * WHAT CHANGED, NOT THAT SOMETHING DID.
+       *
+       * An activity log reading "Linked something to a partnership" four
+       * times is a log that records that work happened and refuses to say
+       * what — which is the one thing anybody opens it for. The stage, the
+       * move if there was one, and the figure with whose number it is all
+       * go in the line.
+       */
       recordAudit(started ? 'Started a partnership' : 'Linked something to a partnership', row.handle, {
-        detail: started ? stageLabel(stage) : `${from === stage ? stageLabel(stage) : `${from} to ${stage}`}`,
+        detail: [
+          from === stage ? stageLabel(stage) : `${stageLabel(from)} to ${stageLabel(stage)}`,
+          amount === undefined ? null
+            : amount === null ? 'figure taken off'
+              : `${estimated ? 'our estimate ~' : ''}${logMoney(amount)}`,
+        ].filter(Boolean).join(' · '),
         link: '/app/partnerships.html',
       });
       return clone({ partnership: withLinks(row), started });
@@ -3867,6 +3948,42 @@ export const source = {
      * against it, keeps its stage, its owner and its figure and loses only
      * the link.
      */
+    /**
+     * OFF THE BOARD ENTIRELY, asked from the partnership itself.
+     *
+     * `untag` is the other removal and answers a different question: it is
+     * asked from an INTERACTION, and most of the time what it means is
+     * "this mention is not part of that deal" — the partnership survives.
+     * This one is asked while looking at the partnership, where there is no
+     * ambiguity about what is being removed.
+     *
+     * THE INTERACTIONS SURVIVE. Nothing is deleted but the pipeline record:
+     * the mention, the comment and the thread it was recognised from are
+     * still where they were, still starrable, still readable. What goes is
+     * our claim that this is business — which is exactly what somebody
+     * means when they say it should not be on the board.
+     */
+    async remove(refId) {
+      await wait();
+      const row = state.partnerships.find((p) => p.refId === refId);
+      if (!row) throw notFound('PARTNERSHIP');
+      state.partnerships = state.partnerships.filter((p) => p.refId !== refId);
+      savePartnerships();
+      recordAudit('Removed a partnership', row.handle, {
+        detail: [
+          stageLabel(row.stage),
+          row.value === null || row.value === undefined
+            ? null
+            : `${row.valueEstimated ? '~' : ''}${logMoney(row.value)}`,
+          row.sources.length
+            ? `${row.sources.length} link${row.sources.length === 1 ? '' : 's'} released`
+            : null,
+        ].filter(Boolean).join(' · '),
+        link: '/app/partnerships.html',
+      });
+      return clone({ removed: true, handle: row.handle, released: row.sources.length });
+    },
+
     async untag(refId) {
       await wait();
       const row = state.partnerships.find((p) => p.sources.some((link) => link.refId === refId));

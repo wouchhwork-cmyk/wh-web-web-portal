@@ -248,7 +248,9 @@ page(
             detailHead(story.replied ? 'The conversation' : 'The conversation · not answered',
               el('div.headacts', [
                 starButton(story.refId, { starred: starred.has(story.refId) }),
-                partnerControl(story.refId, { tags, me }),
+                /* Worded, for the reason the inbox head is: beside a
+                 * menu made of words, an icon stops reading as a control. */
+                partnerControl(story.refId, { tags, me, label: true }),
               menuButton(handleActions(story, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
                 /* Both, and in this order: the panel is redrawn in place so

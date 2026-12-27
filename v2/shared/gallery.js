@@ -479,9 +479,29 @@ export function starButton(refId, { starred = false, after = null } = {}) {
  * the press opens the dialog, every time, tagged or not — which is also
  * what makes the same button the way back out.
  */
-export function partnerButton(refId, { tag = null, after = null } = {}) {
+/**
+ * @param {object} [options]
+ * @param {boolean} [options.label]
+ *   AND SOMETIMES IT HAS TO SAY THE WORD.
+ *
+ *   An icon with no label works on a card, where it sits in a row of other
+ *   icons and the whole row reads as "things you can do to this". It fails
+ *   completely in the header of an opened interaction, which already holds
+ *   History, Mark resolved and Hand to… — three buttons wearing words. Put
+ *   an unlabelled handshake next to those and it stops being read as a
+ *   control at all: it is a small shape among sentences, and when the
+ *   account IS in the pipeline it is a small TINTED shape, which reads as a
+ *   status badge. Somebody looking for how to mark a conversation as a
+ *   partnership looks straight past it.
+ *
+ *   Labelled, it also stops hiding the answer. "Partnership · Reviewing" on
+ *   the thread you are reading is the stage, on the screen, without
+ *   pressing anything — which is the question the tint was being asked to
+ *   answer with a colour.
+ */
+export function partnerButton(refId, { tag = null, after = null, label = false } = {}) {
   let held = tag;
-  const node = el('button.partner', { type: 'button' });
+  const node = el(`button.partner${label ? '.worded' : ''}`, { type: 'button' });
   /*
    * EVERY BUTTON FOR THE SAME ACCOUNT MOVES TOGETHER.
    *
@@ -512,6 +532,12 @@ export function partnerButton(refId, { tag = null, after = null } = {}) {
       ? `In Partnerships at ${held.stageLabel}. Press to change or remove.`
       : 'Put this in Partnerships');
     node.replaceChildren(icon('handshake', { size: 15 }));
+    /* THE STAGE, NOT JUST THE WORD. "Partnership" on a lit button says only
+     * what the tint already said; the stage is the fact somebody opened the
+     * thread to find out. */
+    if (label) {
+      node.append(el('span.partner-t', held ? `Partnership · ${held.stageLabel}` : 'Partnership'));
+    }
     explain(node, held
       ? `${held.handle} is in Partnerships at ${held.stageLabel}`
         + `${held.value === null ? '' : `, worth ${held.valueEstimated ? 'about ' : ''}${money(held.value)}`}.`
@@ -617,9 +643,48 @@ export async function partnerDialog(refId) {
     /* `.narrow`, because the default field is set to the prose measure and a
      * 30rem box for six digits invites a sentence the source will refuse. */
     const valueField = field(`What it is worth (${context.currency.symbol})`, amount,
-      'Leave it empty if there is no figure, or nobody has named one yet. '
-      + 'Press coverage and gifting carry no number and are not worth less for it.');
+      'Leave it empty if there is no figure. Press coverage and gifting carry no '
+      + 'number and are not worth less for it.');
     valueField.classList.add('narrow');
+
+    /*
+     * WHOSE NUMBER IS THIS — THE ONLY QUESTION THE FIGURE CANNOT ANSWER
+     * BY ITSELF.
+     *
+     * The board has always drawn the two differently: a tilde, an "our
+     * estimate" chip, and a "~" on the open total, because a pipeline
+     * forecast taken into a meeting is a different claim from a quote.
+     * Until now only seeded rows could be estimates — anything an agent
+     * typed was recorded as a figure the sender NAMED, which is false most
+     * of the time. "Trade pricing for 40 sites" is worth working out and is
+     * not a quote, so the honest agent had the choice of lying or leaving
+     * it blank. Leaving it blank is how a pipeline total stops being worth
+     * reading.
+     *
+     * OFF BY DEFAULT. A figure somebody typed with no further thought is
+     * more often one they read in the message than one they invented, and
+     * the stronger claim should be the one you have to pick.
+     */
+    const estimateBox = input('estimated', {
+      type: 'checkbox',
+      checked: Boolean(existing?.valueEstimated),
+    });
+    const estimateRow = el('label.check.partnermodal-est', [
+      estimateBox,
+      el('span', [
+        'This is our estimate',
+        el('span.hint', 'They named no figure — we worked it out from what they described. '
+          + 'It shows on the board with a tilde and says so.'),
+      ]),
+    ]);
+    /* The question only exists while there is a figure to ask it about. */
+    const syncEstimate = () => {
+      const has = amount.value.trim().length > 0;
+      estimateRow.hidden = !has;
+      if (!has) estimateBox.checked = false;
+    };
+    amount.addEventListener('input', syncEstimate);
+    syncEstimate();
 
     const saveButton = el('button', {
       type: 'button',
@@ -660,6 +725,7 @@ export async function partnerDialog(refId) {
       ]),
 
       valueField,
+      estimateRow,
 
       context.removal ? el('p.partnermodal-rm', context.removal.line) : null,
 
@@ -703,11 +769,16 @@ export async function partnerDialog(refId) {
       const stage = dialog.querySelector(`input[name="${name}"]:checked`)?.value || 'new';
       busy(true);
       try {
-        const result = await data.partnerships.tag(refId, { stage, value: amount.value.trim() });
+        const result = await data.partnerships.tag(refId, {
+          stage, value: amount.value.trim(), estimated: estimateBox.checked,
+        });
         const row = result.partnership;
+        const worth = row.value === null || row.value === undefined
+          ? ''
+          : ` · ${row.valueEstimated ? '~' : ''}${money(row.value)}${row.valueEstimated ? ' (our estimate)' : ''}`;
         toast(result.started
-          ? `${row.handle} is in Partnerships at ${stageOf(stages, stage)}.`
-          : `${row.handle} — ${stageOf(stages, stage)}.`);
+          ? `${row.handle} is in Partnerships at ${stageOf(stages, stage)}${worth}.`
+          : `${row.handle} — ${stageOf(stages, stage)}${worth}.`);
         finish({
           tag: {
             refId,
@@ -827,7 +898,7 @@ export async function partnerTags(me) {
  * The handshake as a card act: null when it does not apply, so it drops out
  * of the `.filter(Boolean)` every acts row already has.
  */
-export function partnerControl(refId, { tags = null, me = null, after = null, can = true } = {}) {
+export function partnerControl(refId, { tags = null, me = null, after = null, can = true, label = false } = {}) {
   /*
    * `can` IS NOT A PERMISSION, it is "is there an account here at all".
    *
@@ -839,7 +910,7 @@ export function partnerControl(refId, { tags = null, me = null, after = null, ca
    * it lives on the row, so the row says so.
    */
   if (!can || !canPartner(me)) return null;
-  return partnerButton(refId, { tag: tags?.get(refId) || null, after });
+  return partnerButton(refId, { tag: tags?.get(refId) || null, after, label });
 }
 
 export function cardActions(parts) {
