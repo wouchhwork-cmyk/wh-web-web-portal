@@ -204,13 +204,25 @@ page(
         savedFor: { interactionRefId: mention.refId },
         me,
         onSend: async ({ body, target, commentRefId, note }) => {
+          /*
+          * NOT CAUGHT HERE ANY MORE. The composer is the only thing that
+          * can put the words back, so it is the only thing that can
+          * usefully be told the reply was refused — and it used to be
+          * told nothing, because this swallowed the error and returned
+          * normally, after which the box was cleared whatever had
+          * happened. A refused reply took the words with it.
+          *
+          * THE REDRAW IS STILL CAUGHT, SEPARATELY. A list that fails to
+          * repaint is not a reply that failed to go, and treating them
+          * as one would put a sent reply back in the box as a draft.
+          */
+          await data.interactions.reply(mention.refId, { body, target, commentRefId, note });
+          toast('Sent.');
           try {
-            await data.interactions.reply(mention.refId, { body, target, commentRefId, note });
-            toast('Sent.');
             await reload();
-            await draw();
+            await draw({ keepPage: true });
           } catch (error) {
-            toast(error.message, 'bad');
+            console.warn('the reply went; the redraw did not', error);
           }
         },
       });
@@ -424,7 +436,7 @@ page(
                 ? el('p', el('span.hint', `Held back — ${mention.withheld}.`))
                 : el('p', mention.caption ? `“${mention.caption}”` : el('span.hint', 'No caption.')),
               readingBlock(mention, { onCorrect: canHandle
-                ? () => correctReadingDialog(mention, filterSet, async () => { await reload(); await draw(); }) : null }),
+                ? () => correctReadingDialog(mention, filterSet, async () => { await reload(); await draw({ keepPage: true }); }) : null }),
               /*
                * ONE LINE, NOT THREE BLOCKS. A note strip, a row of chips and
                * a reopen paragraph used to stack here flush against each
@@ -517,7 +529,7 @@ page(
               menuButton(handleActions(mention, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
                 moderate: mention.ours === true,
-                after: async () => { await reload(); await draw(); },
+                after: async () => { await reload(); await draw({ keepPage: true }); },
                 links: [
                   { label: `Everything from ${mention.handle}`, href: `/app/person.html?h=${encodeURIComponent(mention.handle)}` },
                   mention.permalink

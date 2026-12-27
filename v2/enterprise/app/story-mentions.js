@@ -236,7 +236,7 @@ page(
               authorHead(story),
               el('p', story.caption ? `“${story.caption}”` : el('span.hint', 'No text on the story.')),
               readingBlock(story, { onCorrect: canHandle
-                ? () => correctReadingDialog(story, filterSet, async () => { await reload(); await draw(); }) : null }),
+                ? () => correctReadingDialog(story, filterSet, async () => { await reload(); await draw({ keepPage: true }); }) : null }),
               /* One line, as on a mention: the state, whose it is, and the
                * way to how it got there — not three fragments stacked flush,
                * and not a trail taking the room the story needs. */
@@ -293,7 +293,7 @@ page(
                  * the standing block agrees with what just happened, and the
                  * grid behind it is redrawn so closing the panel does not
                  * reveal a stale card. */
-                after: async () => { await reload(); await draw(); },
+                after: async () => { await reload(); await draw({ keepPage: true }); },
                 links: story.conversationRefId
                   ? [{ label: 'Open the conversation', href: `/app/inbox.html?c=${story.conversationRefId}` }]
                   : [],
@@ -354,13 +354,27 @@ page(
                   savedFor: { interactionRefId: story.refId },
                   me,
                   onSend: async ({ body, target, commentRefId, note }) => {
+                    /*
+                     * NOT CAUGHT HERE ANY MORE. The composer is the only
+                     * thing that can put the words back, so it is the only
+                     * thing that can usefully be told the reply was refused
+                     * — and it used to be told nothing, because this
+                     * swallowed the error and returned normally, after
+                     * which the box was cleared whatever had happened. A
+                     * refused reply took the words with it.
+                     *
+                     * THE REDRAW IS STILL CAUGHT, SEPARATELY. A grid that
+                     * fails to repaint is not a reply that failed to go,
+                     * and treating them as one would put a sent reply back
+                     * in the box as a draft.
+                     */
+                    await data.interactions.reply(story.refId, { body, target, commentRefId, note });
+                    toast('Sent.');
                     try {
-                      await data.interactions.reply(story.refId, { body, target, commentRefId, note });
-                      toast('Sent.');
                       await reload();
-                      await draw();
+                      await draw({ keepPage: true });
                     } catch (error) {
-                      toast(error.message, 'bad');
+                      console.warn('the reply went; the redraw did not', error);
                     }
                   },
                 }),

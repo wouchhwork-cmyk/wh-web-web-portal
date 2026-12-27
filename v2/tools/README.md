@@ -146,6 +146,34 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   Also the keyboard send in the public composer — ⌘↩ opens the same last
   look the button does, and Enter alone still means newline.
 
+- `draft.probe.html` — **unsent words survive the redraw.** Every composer
+  in this product was destroyed and rebuilt by the screen around it and took
+  whatever was half-written in it along: clicking the next conversation did
+  it, and so did tagging the one you were reading as a partnership. The
+  failure is invisible in a demo, where a reply is two words typed and sent
+  in four seconds, and it is the worst thing a tool for answering people can
+  do.
+
+  Covers both composers — the direct-message box keyed on its conversation,
+  the public one keyed on the interaction — and the five things that are
+  easy to get half right: the draft belongs to the one it was typed in and
+  not to the next box you open; the box says it was left unsent, because
+  text you did not just type is its own hazard; the list marks the row, or
+  finding a draft means opening nine conversations; discard means discard,
+  through a reload; and a sent reply is not a draft.
+
+  THE ORDER AROUND `onSend` IS THE SUBTLE ONE. The reply has to leave the
+  store BEFORE the send, because a successful send reloads the panel and a
+  new composer reads the store — clearing afterwards cleared it behind a box
+  that had already been filled from it, and the next blur wrote the sent
+  reply straight back as an unsent draft. The screens rethrow now, so a
+  refused reply can put the words back instead of taking them.
+
+  AND ITS OWN TRAP: a closed panel stays in the document, so an unscoped
+  `.composer-input` finds the box from the panel that was just shut, which
+  still holds the words — the assertion passes with the product doing
+  nothing. Everything here is scoped to the panel that is open.
+
 - `board.probe.html` — **the pipeline as a board you can work on.** The
   sibling of `partner.probe.html`: that one checks the pipeline is reachable
   from a conversation, this one checks what happens once you are on it.

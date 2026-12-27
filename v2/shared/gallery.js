@@ -30,6 +30,7 @@ import {
   caretTracker, explain, hours, windowChip, money, field, input, select, searchBox,
 } from './ui.js';
 import { icon } from './icons.js';
+import { draftKey, readDraft, writeDraft, clearDraft } from './drafts.js';
 import { EMOJI, EMOJI_FLAT } from './emoji.js';
 import { data } from './data/index.js';
 
@@ -3769,6 +3770,30 @@ export function composer({
   const input = el('textarea.composer-input', { rows: '3', placeholder, maxlength: '2200' });
   const counter = el('span.hint');
   const field = el('div.composer-field', [mirror, input]);
+
+  /*
+   * WHAT WAS LEFT UNSENT HERE, PUT BACK — the same seam the direct-message
+   * box uses, keyed on the interaction instead of the conversation. A
+   * panel somebody closes to go and check something is the commonest way
+   * this box used to lose four sentences. See drafts.js.
+   *
+   * `savedFor` is already the pair of refs the saved-reply library is
+   * resolved against, so there is nothing new to thread through the eight
+   * callers.
+   */
+  const key = draftKey(savedFor || {});
+  const kept = readDraft(key);
+  const mark = el('div.draftmark', { hidden: true });
+  let keepTimer = null;
+  const keep = () => {
+    clearTimeout(keepTimer);
+    keepTimer = setTimeout(() => { writeDraft(key, input.value); }, 400);
+  };
+  const forget = () => {
+    clearTimeout(keepTimer);
+    clearDraft(key);
+    mark.hidden = true;
+  };
   /*
    * THE BOX OWNS THE BORDER, so what goes inside it reads as inside it. The
    * tool strip is mounted after `paint` exists, below.
@@ -3792,7 +3817,11 @@ export function composer({
     counter.textContent = left < 200 ? `${left} left` : '';
   }
 
-  input.oninput = paint;
+  input.oninput = () => { paint(); keep(); };
+  /* FLUSHED THE MOMENT THE BOX LOSES FOCUS, not 400ms later. Leaving is
+   * exactly when a draft is about to matter, and the screen that redraws
+   * on the way out would otherwise read a store that had not caught up. */
+  input.onblur = () => { clearTimeout(keepTimer); writeDraft(key, input.value); };
   input.onscroll = () => { mirror.scrollTop = input.scrollTop; };
 
   /**
@@ -3971,10 +4000,36 @@ export function composer({
     });
     if (!ok) return;
     send.disabled = true;
+    const written = input.value;
+    /*
+     * THE DRAFT GOES BEFORE THE SEND DOES, and the order is the whole bug.
+     *
+     * `onSend` reloads the panel on success, which builds a new composer —
+     * and a new composer reads the store. Clearing afterwards cleared it
+     * behind a box that had already been filled from it, and the next time
+     * that box lost focus it wrote the sent reply straight back. A reply
+     * that had gone out sat there as an unsent draft, on the row and in the
+     * box, waiting to be sent a second time.
+     */
+    forget();
     try {
-      await onSend({ body: input.value, target, commentRefId, note });
+      await onSend({ body: written, target, commentRefId, note });
       input.value = '';
       paint();
+    } catch (error) {
+      /*
+       * AND IT COMES BACK IF IT DID NOT GO.
+       *
+       * This cleared the box after `await onSend(...)` whatever happened
+       * inside it, so a refused reply — over the window, no permission, the
+       * platform down — took the words with it and left somebody staring at
+       * a red toast and an empty box. The screens rethrow now so this can
+       * tell the two apart.
+       */
+      input.value = written;
+      writeDraft(key, written);
+      paint();
+      toast(error?.message || 'It did not go. Your words are still here.', 'bad');
     } finally {
       send.disabled = false;
     }
@@ -4033,14 +4088,16 @@ export function composer({
       input.value = input.value.trim() ? `${input.value.trim()}\n\n${text}` : text;
       input.focus();
       paint();
+      keep();
     },
-    onInsert: paint,
+    onInsert: () => { paint(); keep(); },
   })].filter(Boolean));
 
   const node = el('div.composer', [
     targetRow,
     commentRow,
     chipRow,
+    mark,
     writing,
     el('div.composer-foot', [
       /* THE SHORTCUT IS WRITTEN DOWN, because a keyboard send nobody is
@@ -4067,6 +4124,21 @@ export function composer({
 
   redrawTargets();
   redrawComments();
+
+  /*
+   * AND IT SAYS SO. Text in a box nobody typed into is a worse surprise
+   * than the loss it prevents: somebody could send last Tuesday's
+   * half-sentence to a customer believing they had just written it. One
+   * line, with the way out of it beside it.
+   */
+  if (kept) {
+    input.value = kept.body;
+    const drop = el('button.draftmark-x', { type: 'button', text: 'Discard it' });
+    drop.onclick = () => { input.value = ''; paint(); forget(); input.focus(); };
+    mount(mark, [el('span', 'Left unsent '), time(kept.at), el('span', ' \u00b7 '), drop]);
+    mark.hidden = false;
+  }
+
   paint();
   return node;
 }
@@ -4374,6 +4446,18 @@ export function replyBox(conversation, {
   const box = el('textarea', { rows: 1, placeholder });
   const send = el('button.chatsend', { type: 'button', text: 'Send', disabled: true });
 
+  /*
+   * WHAT WAS LEFT UNSENT HERE, PUT BACK.
+   *
+   * This pane is remounted by everything that touches the conversation —
+   * clicking the next one, tagging this one as a partnership, handing it
+   * over — and every one of those used to take a half-written reply with
+   * it. See drafts.js.
+   */
+  const key = draftKey({ conversationRefId: conversation.refId });
+  const kept = readDraft(key);
+  const mark = el('div.draftmark', { hidden: true });
+
   /* Grows with what is in it, to a cap. A fixed three-row box is a third of
    * the thread gone before anybody types. */
   const fit = () => {
@@ -4381,7 +4465,42 @@ export function replyBox(conversation, {
     box.style.height = Math.min(box.scrollHeight, 120) + 'px';
     send.disabled = !box.value.trim();
   };
-  box.oninput = fit;
+
+  /*
+   * WRITTEN ON A PAUSE, not on every keystroke. Typing is the one moment
+   * this box must not be doing anything else, and a serialise-and-store per
+   * character is work nobody asked for in the loop that matters most.
+   */
+  let timer = null;
+  const keep = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { writeDraft(key, box.value); }, 400);
+  };
+
+  box.oninput = () => { fit(); keep(); };
+  /* Flushed on the way out: clicking the next conversation blurs this box
+   * and redraws the list, and the list is where an unsent reply is found.
+   * A 400ms debounce would have the row drawn before the draft was kept. */
+  box.onblur = () => { clearTimeout(timer); writeDraft(key, box.value); };
+
+  /*
+   * AND IT SAYS SO. Text appearing in a box nobody typed into is a worse
+   * surprise than the loss it prevents — somebody could send last
+   * Tuesday's half-sentence believing they had just written it. One line,
+   * with the way out of it beside it.
+   */
+  const forget = () => {
+    clearTimeout(timer);
+    clearDraft(key);
+    mark.hidden = true;
+  };
+  if (kept) {
+    box.value = kept.body;
+    const drop = el('button.draftmark-x', { type: 'button', text: 'Discard it' });
+    drop.onclick = () => { box.value = ''; fit(); forget(); box.focus(); };
+    mount(mark, [el('span', 'Left unsent '), time(kept.at), el('span', ' \u00b7 '), drop]);
+    mark.hidden = false;
+  }
 
   /*
    * SEND OPENS THE SAME LAST LOOK AS EVERY OTHER REPLY IN THIS PRODUCT.
@@ -4413,6 +4532,9 @@ export function replyBox(conversation, {
     try {
       await data.inbox.reply(conversation.refId, { body, note: why });
       box.value = '';
+      /* Sent is the one thing that makes a draft wrong to keep. Cleared
+       * before the redraw, so nothing puts it back. */
+      forget();
       fit();
       await onSent(conversation);
     } catch (error) {
@@ -4436,10 +4558,14 @@ export function replyBox(conversation, {
       box.value = box.value.trim() ? `${box.value.trim()}\n\n${text}` : text;
       box.focus();
       fit();
+      keep();
     },
-    onInsert: fit,
+    onInsert: () => { fit(); keep(); },
   });
-  return el('div.chatbox', [tools, box, send].filter(Boolean));
+  /* The box is restored at full height rather than at one row: a draft
+     drawn as a single line reads as a placeholder. */
+  if (kept) queueMicrotask(fit);
+  return el('div.chatwrap', [mark, el('div.chatbox', [tools, box, send].filter(Boolean))]);
 }
 
 /**

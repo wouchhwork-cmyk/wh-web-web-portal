@@ -1,0 +1,147 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=60,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+/* Typing, as the box sees it: a value with no event does nothing, and
+   leaving the box is what flushes the draft before the list redraws. */
+const write=(node,words)=>{
+  node.value=words;
+  node.dispatchEvent(new (W().Event)('input',{bubbles:true}));
+  node.dispatchEvent(new (W().Event)('blur',{bubbles:true}));
+};
+
+/* ════════════════════════════════════════════════════════════════════════
+   UNSENT WORDS SURVIVE THE REDRAW.
+
+   Every composer in this product was destroyed and rebuilt by the screen
+   around it and took whatever was half-written in it along. Clicking the
+   next conversation did it; so did tagging the one you were reading as a
+   partnership. Four careful sentences, gone, with no warning and nothing
+   to undo — and invisible in a demo, where a reply is two words typed and
+   sent in four seconds.
+   ════════════════════════════════════════════════════════════════════════ */
+
+await go('/app/inbox.html?lane=all&c=cnv-0102','.chatfoot');
+const box=()=>D().querySelector('.chatfoot textarea');
+const rows=()=>[...D().querySelectorAll('.threadlist .thread')];
+say(await until(()=>!!box()),'a conversation opens on a composer');
+/* WHICH ROW IS THIS ONE. The lane is sorted by reach, so the conversation
+   the URL names is not row zero \u2014 the first draft of this probe clicked
+   row zero to "come back" and landed on a different conversation, found an
+   empty box, and reported the product broken. */
+const mine=rows().findIndex(r=>r.classList.contains('on'));
+const other=mine===0?1:0;
+say(mine>=0,'and its row in the list is the current one','row '+mine);
+const words='I have chased the courier and will come back to you either way';
+write(box(),words);
+
+/* LEAVE, AND COME BACK. The old behaviour: an empty box, both times. */
+rows()[other].click();
+say(await until(()=>box() && box().value!==words,40,120),'moving to another conversation gives a different box');
+say(box().value==='','which is empty, because the draft belongs to the one it was typed in',JSON.stringify(box().value));
+
+rows()[mine].click();
+say(await until(()=>box() && box().value===words,50,150),'and coming back puts the words back',JSON.stringify(box()?.value||'').slice(0,30));
+
+/* AND IT SAYS SO. Text in a box nobody typed into is its own hazard. */
+const mark=()=>D().querySelector('.chatfoot .draftmark');
+say(!!mark() && !mark().hidden,'the box says the words were left unsent',txt(mark()));
+say(/unsent/i.test(txt(mark())),'in words, not only by being there');
+
+/* THE LIST SAYS WHICH ONE. Half a feature otherwise: the only way to find
+   a draft would be to open nine conversations and look. */
+say(!!D().querySelector('.thread.on .thread-draft'),'and the row in the list is marked too',
+  txt(D().querySelector('.thread.on .thread-draft')));
+const marked=[...D().querySelectorAll('.thread-draft')].length;
+say(marked===1,'exactly the one, not all of them',marked+'');
+
+/* A REDRAW THAT IS NOT A NAVIGATION. Tagging the conversation as a
+   partnership calls refresh(), which remounts this whole pane. */
+const addBtn=()=>[...D().querySelectorAll('.parbar button')].find(b=>/Add to Partnerships/.test(txt(b)));
+/* The strip paints after its own fetch, so it is not there the instant
+   the pane is. */
+say(await until(()=>!!addBtn(),50,150),'the conversation offers the partnership handshake');
+if (addBtn()) {
+  addBtn().click();
+  const dlg=()=>D().querySelector('dialog[open]');
+  if (await until(()=>!!dlg(),40,120)) {
+    const ok=[...dlg().querySelectorAll('button')].find(b=>/^(Add|Save|Done)/.test(txt(b)));
+    if (ok) { ok.click(); await sleep(900); }
+    else { [...dlg().querySelectorAll('button')].find(b=>/Cancel|Close/.test(txt(b)))?.click(); await sleep(400); }
+  }
+  say(await until(()=>box() && box().value===words,50,150),
+    'a redraw that is not a navigation keeps them too',JSON.stringify(box()?.value||'').slice(0,30));
+}
+
+/* DISCARD MEANS DISCARD. A marker left on the row after somebody deleted
+   their own draft is the product disagreeing with them. */
+await go('/app/inbox.html?lane=all&c=cnv-0102','.chatfoot');
+say(await until(()=>!!D().querySelector('.draftmark-x'),50,150),'the draft offers a way out of itself');
+D().querySelector('.draftmark-x').click();
+await sleep(300);
+say(box().value==='','discarding empties the box',JSON.stringify(box().value));
+await go('/app/inbox.html?lane=all&c=cnv-0102','.chatfoot');
+say(await until(()=>!!box(),50,150),'and after a reload');
+say(box().value==='','it is still empty \u2014 the discard was kept, not the draft',JSON.stringify(box().value));
+say([...D().querySelectorAll('.thread-draft')].length===0,'and no row claims one');
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE PUBLIC COMPOSER KEEPS ITS OWN, keyed on the interaction rather than
+   on a conversation. A panel somebody closes to go and check something is
+   the commonest way that box lost four sentences.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/mentions.html','.grid-gallery');
+const opener=()=>[...D().querySelectorAll('.grid-gallery button')].find(b=>/^Open/.test(txt(b)));
+opener().click();
+/* SCOPED TO THE PANEL. openDetail draws a backdrop and removes it on
+   close \u2014 it is not a <dialog> \u2014 and an unscoped `.composer-input`
+   would find the box from a panel that was still being torn down, which
+   still holds the words and makes the assertion pass without the product
+   doing anything. */
+const open=()=>D().querySelector('.postback');
+const ci=()=>open()?.querySelector('.composer-input');
+say(await until(()=>!!ci(),60,150),'a mention opens on a composer');
+const pub='We do sell the liners separately now, as of this month.';
+write(ci(),pub);
+/* Close the panel the way a person does. */
+D().querySelector('.postwrap .x, .postbar .x, .postback .x')?.click();
+if (open()) { D().body.dispatchEvent(new (W().KeyboardEvent)('keydown',{key:'Escape',bubbles:true})); }
+await sleep(600);
+say(!open(),'the panel closes');
+opener().click();
+say(await until(()=>ci() && ci().value===pub,60,150),
+  'closing the panel and opening it again puts the words back',JSON.stringify(ci()?.value||'').slice(0,30));
+const pmark=()=>open()?.querySelector('.composer .draftmark');
+say(!!pmark() && !pmark().hidden,'and it says so here as well',txt(pmark()));
+
+/* SENT IS THE ONE THING THAT MAKES A DRAFT WRONG TO KEEP. */
+const send=()=>[...open().querySelectorAll('.composer-foot button')].find(b=>/^Send/.test(txt(b)));
+send().click();
+const dlg2=()=>D().querySelector('dialog[open]');  /* the last-look IS a <dialog> */
+say(await until(()=>!!dlg2(),40,120),'Send asks once');
+[...dlg2().querySelectorAll('button')].find(b=>txt(b)==='Send')?.click();
+await sleep(1800);
+D().querySelector('.postwrap .x, .postbar .x, .postback .x')?.click();
+if (open()) { D().body.dispatchEvent(new (W().KeyboardEvent)('keydown',{key:'Escape',bubbles:true})); }
+await sleep(700);
+opener().click();
+say(await until(()=>!!ci(),60,150),'reopening after it went out');
+say(ci().value==='','leaves an empty box \u2014 a sent reply is not a draft',JSON.stringify(ci().value));
+
+}catch(e){ say(false,'threw: '+(e&&e.message), (e&&e.stack||'').split('\n')[1]||''); }
+out.id='r';
+</script></body></html>

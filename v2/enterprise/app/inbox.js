@@ -34,6 +34,7 @@ import {
 /* `replyBox`, `resolveAction` and `handAction` are one composer and one pair
    of verbs for the whole product — the person page mounts the same three.
    See the block at the foot of gallery.js for why they are shared. */
+import { hasDraft } from '/shared/drafts.js';
 import {
   chatThread, conversationWord, atBottom, noteBox, showThreadHistory,
   replyBox, resolveAction, handAction, starButton, waited, waitClock,
@@ -377,6 +378,15 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
             c.assignedTo
               ? el('span.hint', `→ ${c.assignedTo.name}`)
               : el('span.hint.unassigned', 'nobody'),
+            /*
+             * SOMETHING OF YOURS IS WAITING IN THIS ONE.
+             *
+             * The composer keeps an unsent reply now, which is only half a
+             * feature while the only way to find one is to open nine
+             * conversations and look. "Where was I" is a question about the
+             * list, so the list answers it.
+             */
+            hasDraft(c.refId) ? el('span.hint.thread-draft', 'unsent reply') : null,
           ].filter(Boolean)),
           /*
            * THE WAIT, DRAWN UNDER THE ROW IT BELONGS TO.

@@ -1986,6 +1986,7 @@
    am I answering" is a question with a wrong answer. */
 .dmsending { flex: 0 0 auto; margin: 10px 0 6px; font-size: 11.5px; color: var(--ink-faint); }
 .dmsending strong { color: var(--ink-soft); font-weight: 600; }
+.personsplit-side .chatwrap { flex: 0 0 auto; margin: 0; }
 .personsplit-side .chatbox { flex: 0 0 auto; margin: 0; }
 .personsplit-side .card > .note { flex: 0 0 auto; }
 
@@ -3348,6 +3349,24 @@ label.inline input[type='checkbox'] { margin: 0; }
 .chatbody > .chat { margin-top: auto; }
 .chatnotes { padding: 10px 16px 0; }
 .chatfoot { flex: 0 0 auto; padding: 10px 16px 12px; border-top: 1px solid var(--line); }
+.chatwrap { display: flex; flex-direction: column; gap: 6px; }
+
+/* WHAT IS IN THE BOX THAT YOU DID NOT JUST TYPE.
+   The quietest line on the screen, because it is not news — it is the
+   product saying it kept something, and getting out of the way. Loud
+   enough to notice before pressing Send, which is the whole job: sending
+   last Tuesday's half-sentence believing you had just written it is a
+   worse outcome than the loss this prevents. */
+.draftmark { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px;
+  font-size: var(--text-2xs); color: var(--ink-faint); }
+.draftmark-x { padding: 0; border: 0; background: none; font: inherit;
+  color: var(--ink-soft); text-decoration: underline;
+  text-decoration-style: dotted; text-underline-offset: 2px; cursor: pointer; }
+.draftmark-x:hover { color: var(--ink); }
+
+/* On the row, so "where was I" is answered by the list rather than by
+   opening nine conversations to find out. */
+.thread-draft { color: var(--accent-ink); }
 /* The composer as a pill, the way every one of these looks. */
 .chatbox > .ctools { align-self: center; }
 .chatbox .srb-open { padding: 4px 9px; }
