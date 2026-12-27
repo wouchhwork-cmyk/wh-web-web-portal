@@ -37,6 +37,7 @@
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
+import { liveSection } from '/shared/live.js';
 import {
   el, mount, panel, count, compact, delta, meter, loading, badge, note,
   money, hours, pct, fig, figures, lede, well,
@@ -76,10 +77,21 @@ page(
     notices: true,
   },
   async ({ host }) => {
-    await loading(host, () => data.brief.today(), (brief) => {
+    /*
+     * THE SCREEN PEOPLE LEAVE OPEN ALL DAY, and the one where staleness is
+     * least visible: a briefing is numbers, and numbers from nine o'clock
+     * look exactly like numbers from now. See `shared/live.js` — it says
+     * how old this is and offers the new one rather than swapping it in
+     * under somebody reading it.
+     *
+     * The count is deliberately absent here. A briefing is one object that
+     * got different; "4 new" would be a figure invented to fill a sentence.
+     */
+    const draw = () => loading(host, () => data.brief.today(), (brief) => {
       const h = brief.headline;
 
       mount(host, [
+        live.host,
         /*
          * THE FOUR NUMBERS, RANKED AND SET INTO THE PAGE.
          *
@@ -271,7 +283,21 @@ page(
 
         panel('Who is carrying what', null, el('ul.loadlist', brief.team.map(loadRow))),
       ].filter(Boolean));
+
+      live.seen(brief);
     });
+
+    /* DECLARED AFTER THE DRAW IT RELOADS. `draw` is a `const` arrow, and a
+     * helper built above it that could fire its callback early would read
+     * it before it exists — the class of bug that paints this screen red
+     * and points the error at a line that looks fine. */
+    const live = liveSection({
+      noun: 'briefing',
+      reload: () => { void draw(); },
+      refetch: () => data.brief.today(),
+    });
+
+    await draw();
   },
 );
 

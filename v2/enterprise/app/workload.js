@@ -43,6 +43,7 @@
  * good, the whole of what they were carrying in one action.
  */
 import { page } from '/shared/page.js';
+import { liveSection } from '/shared/live.js';
 import { data } from '/shared/data/index.js';
 import { MOOD_TONE } from '/shared/gallery.js';
 import {
@@ -97,6 +98,19 @@ page(
     const body = el('div.page-stack');
     mount(host, [controls, body]);
     drawControls();
+    /*
+     * "WHO HAS WHAT RIGHT NOW" IS THE ONE CLAIM ON THIS SCREEN, and it was
+     * made once at load and then left standing. A manager looking at it
+     * after lunch was reading who had what before lunch, with nothing to
+     * say so. See `shared/live.js`: it says how old this is and offers the
+     * new one rather than redrawing a screen somebody is reading down.
+     */
+    const live = liveSection({
+      noun: 'workload',
+      reload: () => { void draw(); },
+      refetch: () => data.team.workload({ period: view.period }),
+    });
+
     await draw();
 
     async function draw() {
@@ -104,6 +118,7 @@ page(
         const t = w.totals;
 
         mount(body, [
+          live.host,
           figures([
             /*
              * THE SAME UNIT AS THE COLUMN UNDER IT, said out loud. This read
@@ -157,6 +172,8 @@ page(
             cards[cards.length - 1]?.scrollIntoView({ block: 'center' });
           }, 0);
         }
+
+        live.seen(w);
       });
     }
 

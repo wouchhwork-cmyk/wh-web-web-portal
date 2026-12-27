@@ -35,7 +35,7 @@
  * ──────────────────────────────────────────────────────────────────────────
  */
 
-import { el, button } from './ui.js';
+import { el, mount, button } from './ui.js';
 
 /**
  * How long a screen may be left before coming back to it is worth a check.
@@ -173,7 +173,99 @@ export function watchReturn(check, { after = STALE_AFTER_MS } = {}) {
  * though the same set of rows is present.
  */
 export function listPrint(items, { id = (r) => r.refId, at = (r) => r.lastMessageAt ?? r.at } = {}) {
+  if (!Array.isArray(items)) return JSON.stringify(items);
   return items.map((row) => `${id(row)}@${at(row) ?? ''}`).join('|');
+}
+
+/**
+ * ──────────────────────────────────────────────────────────────────────────
+ * THE WHOLE THING, IN FOUR LINES PER SCREEN.
+ *
+ * The inbox was wired by hand first, which is the right way to find out
+ * what the shape is. It came to forty lines of state, redraw and
+ * comparison — and six other screens an agent leaves open all day need the
+ * identical forty. Six copies of a rule like "never repaint under their
+ * hands" is six chances for one of them to be the copy that does.
+ *
+ * A screen adopts it with:
+ *
+ *   const live = liveSection({ noun: 'lane', reload: () => draw(), refetch: …});
+ *   …                                     // put `live.host` in the layout
+ *   live.seen(result.items);              // in the render, with what was drawn
+ *
+ * `refetch` returns the rows as they are NOW. It is called only on coming
+ * back to the tab after a real absence, never on a timer, and what it finds
+ * is compared and offered rather than applied. Returning null or throwing
+ * means "could not find out", and the screen is left exactly as it was.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+export function liveSection({
+  reload, refetch, noun = 'list', unit = 'items', print = listPrint,
+  after = STALE_AFTER_MS,
+}) {
+  const host = el('div.livehost');
+  let at = Date.now();
+  let seenPrint = '';
+  let busy = false;
+  let change = null;
+
+  function render() {
+    mount(host, [
+      freshBar({
+        at,
+        busy,
+        noun,
+        onRefresh: () => { change = null; reload(); },
+      }),
+      change ? arrivedBar({ n: change.n, noun: unit, onShow: () => { change = null; reload(); } }) : null,
+    ].filter(Boolean));
+  }
+
+  /**
+   * WHAT WAS JUST DRAWN, AND WHEN. Called from the render rather than from
+   * around the fetch: a request that failed must not move the clock forward
+   * on a list that did not change.
+   */
+  function seen(items) {
+    at = Date.now();
+    seenPrint = print(items);
+    change = null;
+    render();
+  }
+
+  watchReturn(async () => {
+    busy = true;
+    render();
+    try {
+      const items = await refetch();
+      if (!items) return;
+      const now = print(items);
+      if (now === seenPrint) return;
+      /*
+       * COUNTED ONLY WHERE THERE IS SOMETHING TO COUNT.
+       *
+       * A list of rows can say how many are new. A briefing or a workload
+       * summary is one object that got different, and there is no honest
+       * number to put on that — so it says the screen has changed and
+       * stops there, rather than inventing a figure to fill the sentence.
+       */
+      if (!Array.isArray(items)) {
+        change = { n: null };
+        return;
+      }
+      /* Only rows we have never seen count as arrivals; everything else is
+       * a change we can offer but must not number. */
+      const had = new Set(seenPrint.split('|').map((one) => one.split('@')[0]));
+      const fresh = items.filter((row) => !had.has(row.refId)).length;
+      change = { n: fresh || null };
+    } finally {
+      busy = false;
+      render();
+    }
+  }, { after });
+
+  render();
+  return { host, seen };
 }
 
 export { clockOf };

@@ -37,6 +37,7 @@
  * broken. The grid does not need it seven times.
  */
 import { page, param } from '/shared/page.js';
+import { liveSection } from '/shared/live.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, panel, count, compact, loading, badge, note, button, toast,
@@ -118,7 +119,19 @@ page(
      * stacked with nothing between them. Now that most of those sections
      * are panels with no border, nothing separated them at all. */
     const body = el('div.page-stack');
-    mount(host, [filters, body]);
+    /*
+     * HOW OLD THIS GRID IS. A tag that arrived twenty minutes ago is not on
+     * a screen fetched thirty minutes ago, and nothing said so. See
+     * `shared/live.js`: offered, never applied — a grid that rebuilds
+     * itself moves the card somebody was about to open.
+     */
+    const live = liveSection({
+      noun: 'grid',
+      unit: 'mentions',
+      reload: () => { void draw({ keepPage: true }); },
+      refetch: async () => (await data.interactions.mentions({ filters: view.filters, term: view.term, sort: view.sort })).items,
+    });
+    mount(host, [filters, live.host, body]);
 
     /*
      * ARRIVING AT ONE ITEM. A person's page lists everything they have ever
@@ -199,6 +212,7 @@ page(
         ]);
         return { ...result, starred: new Set(starred), partners };
       }, (result) => {
+          live.seen(result.items);
         starred = result.starred;
         tags = result.partners;
         drawFilters(result.counts);

@@ -83,6 +83,7 @@
  * ──────────────────────────────────────────────────────────────────────────
  */
 import { page, param } from '/shared/page.js';
+import { liveSection } from '/shared/live.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, panel, count, compact, loading, badge, button, note, time, stamp,
@@ -102,7 +103,20 @@ page(
      * stacked with nothing between them. Now that most of those sections
      * are panels with no border, nothing separated them at all. */
     const body = el('div.page-stack');
-    mount(host, body);
+    /*
+     * A BOARD IS LEFT OPEN FOR DAYS, which is what makes it the worst case
+     * of the lot: a column of five cards looks exactly as convincing when
+     * it is a week old. See `shared/live.js` — it says how old this is and
+     * offers the new one rather than rearranging the columns under a
+     * pointer that is halfway through dragging a card.
+     */
+    const live = liveSection({
+      noun: 'board',
+      unit: 'offers',
+      reload: () => { void draw({ quiet: true }); },
+      refetch: async () => (await data.partnerships.list({ term: view.term, owner: view.owner })).items,
+    });
+    mount(host, [live.host, body]);
 
     /*
      * THE ONE PIECE OF STATE THE PAGE KEEPS ACROSS A REDRAW.
@@ -417,6 +431,8 @@ page(
 
         doneSection(done, t),
       ]);
+
+      live.seen(result.items);
 
       /* The control that caused this repaint, given the keyboard back. */
       if (refocus === 'owner') {

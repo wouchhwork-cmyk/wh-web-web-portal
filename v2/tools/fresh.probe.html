@@ -120,6 +120,32 @@ await sleep(500);
 say(rows().length>3,'and the list is still a list afterwards',rows().length+'');
 mod.data.inbox.list=realList;
 
+/* ── AND THE OTHER SCREENS PEOPLE LEAVE OPEN ─────────────────────────── */
+/*
+   The inbox was wired by hand first, which is how the shape got found. The
+   rest adopt the same helper, and the thing worth checking per screen is
+   that the adoption actually landed AND that it names itself: six screens
+   carrying a bare "Refresh" would be six controls a screen reader cannot
+   tell apart.
+*/
+for (const [path, wait, noun] of [
+  ['/app/today.html','.figures','briefing'],
+  ['/app/mentions.html','.grid-gallery','grid'],
+  ['/app/story-mentions.html','.grid-gallery','grid'],
+  ['/app/partnerships.html','.pipeline','board'],
+  ['/app/workload.html','.figures','workload'],
+]) {
+  await go(path, wait);
+  const ok = await until(()=>!!stamp(),60,150);
+  say(ok, path+' says how old it is', txt(stamp()));
+  if (!ok) continue;
+  say(/as of \d{1,2}:\d{2}/.test(txt(stamp())),'as a clock time',txt(stamp()));
+  say((again()?.getAttribute('aria-label')||'').includes(noun),
+    'and its refresh names what it refreshes, not just "Refresh"',
+    again()?.getAttribute('aria-label')||'(none)');
+  say(!strip(),'with nothing claiming anything happened on arrival');
+}
+
 out.textContent+='DONE — '+(window.__f||0)+'\n';
 }catch(e){ out.textContent+='FAIL threw: '+(e&&e.stack||e)+'\n'; }
 const pre=document.createElement('pre'); pre.id='r'; pre.textContent=out.textContent; document.body.appendChild(pre);
