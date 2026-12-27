@@ -607,6 +607,8 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
   cursor: pointer;
 }
 .cmd-row .icon { color: var(--ink-faint); flex: none; }
+/* The name is the row; it clips only once the sentence beside it is gone. */
+.cmd-row .cmd-t { flex: 0 1 auto; }
 /*
  * ONE HIGHLIGHT, DRIVEN BY aria-selected. The pointer moves the selection
  * rather than drawing a second one of its own — a mouse hover and a keyboard
@@ -616,6 +618,25 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
 .cmd-row[aria-selected='true'] { background: var(--fill); }
 .cmd-row[aria-selected='true'] .icon { color: var(--accent-ink); }
 .cmd-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/*
+ * THE SECOND HALF OF A RECORD ROW, and it gives way first.
+ *
+ * `@dani.l` is what the row IS; "Order never arrived" is how you know which
+ * one. At any width the handle must survive whole and the sentence must be
+ * the thing that clips — so the name holds its intrinsic width and this one
+ * is allowed to shrink to nothing. Recessive, because a row with two
+ * equal-weight texts in it has no first thing to read.
+ */
+.cmd-sub {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-faint);
+  font-size: var(--text-sm);
+}
+.cmd-row[aria-selected='true'] .cmd-sub { color: var(--ink-soft); }
 
 .cmd-none {
   margin: 0;

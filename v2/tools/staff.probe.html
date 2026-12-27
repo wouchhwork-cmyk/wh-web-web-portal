@@ -10,5 +10,42 @@ async function visit(u){const f=document.createElement('iframe');f.style.cssText
  const crashed=[...(d?.querySelectorAll('.note.failed')||[])].map(n=>n.textContent.trim());
  f.remove();const p=[];if(errs.length)p.push('JS: '+errs.join('|'));if(txt.length<150)p.push('thin '+txt.length);if(crashed.length)p.push('CRASHED '+crashed.join('|'));
  if(p.length)fails++;return `${p.length?'FAIL':'ok  '} ${u}${p.length?'  '+p.join('; '):''}`}
-(async()=>{for(const u of PUBLIC)say(await visit(u));say(`\nDONE — ${fails}`);document.title=fails?`p3:FAIL:${fails}`:'p3:PASS'})();
+/*
+ * THE PALETTE OFFERS STAFF NO AUDIENCE.
+ *
+ * ⌘K learned to find people and conversations, and the gate on that is the
+ * nav the shell has already filtered — not a second copy of the access
+ * rules, which is the copy that rots. Staff can reach none of the four
+ * screens that draw a customer's handle, so there is nothing here to offer
+ * and the dialog must not even mention that such a place exists.
+ *
+ * IT RUNS FROM THIS ORIGIN BECAUSE IT HAS TO. 5175 is not 5174, so the
+ * enterprise probe cannot read into a staff frame at all — the half of this
+ * check that lived there could only ever throw.
+ */
+async function palette(){
+ const f=document.createElement('iframe');f.style.cssText='width:1280px;height:900px;border:0';document.body.appendChild(f);
+ f.src='/index.html';await new Promise(r=>{f.onload=r;setTimeout(r,6000)});
+ const d=()=>f.contentDocument;
+ try{ d().querySelector('input[name=email]').value='staff@a.com'; d().querySelector('form').requestSubmit(); }
+ catch{ f.remove(); fails++; return 'FAIL the staff sign-in never drew'; }
+ for(let i=0;i<60;i++){await sleep(120);const pw=d()?.querySelector('input[name=password]');if(pw){pw.value='1234';d().querySelector('form').requestSubmit();break}}
+ for(let i=0;i<90;i++){await sleep(150); if(d()?.querySelector('.cmd-open'))break}
+ const trigger=d()?.querySelector('.cmd-open');
+ if(!trigger){f.remove();fails++;return 'FAIL the staff palette trigger never appeared'}
+ trigger.click();
+ await sleep(200);
+ const box=d().querySelector('.cmd-input');
+ if(!box){f.remove();fails++;return 'FAIL the staff palette would not open'}
+ box.value='morning';box.dispatchEvent(new (f.contentWindow.Event)('input',{bubbles:true}));
+ await sleep(900);
+ const groups=[...d().querySelectorAll('.cmd-group')].map(n=>n.textContent.trim());
+ const none=(d().querySelector('.cmd-none')?.textContent||'').trim();
+ f.remove();
+ const bad=[];
+ if(groups.includes('People')||groups.includes('Conversations'))bad.push('it offered records: '+groups.join('/'));
+ if(/no person, no conversation/.test(none))bad.push('it named a place staff cannot look: '+none);
+ if(bad.length)fails++;
+ return `${bad.length?'FAIL':'ok  '} the palette offers staff no audience${bad.length?'  '+bad.join('; '):''}`}
+(async()=>{for(const u of PUBLIC)say(await visit(u));say(await palette());say(`\nDONE — ${fails}`);document.title=fails?`p3:FAIL:${fails}`:'p3:PASS'})();
 </script></body></html>

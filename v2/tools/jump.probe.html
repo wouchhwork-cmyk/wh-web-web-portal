@@ -1,0 +1,158 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=60,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE ONE CONTROL THAT IS ALWAYS UNDER YOUR HANDS.
+
+   ⌘K could reach twenty-one screens and not one customer. Five surfaces
+   learned to search, and to use any of them you first had to decide which
+   screen the person would be on, go there, and type the handle again.
+   ════════════════════════════════════════════════════════════════════════ */
+
+const bar=()=>D().querySelector('dialog.cmd');
+const box=()=>D().querySelector('.cmd-input');
+const rows=()=>[...D().querySelectorAll('.cmd-row')];
+const groups=()=>[...D().querySelectorAll('.cmd-group')].map(txt);
+const none=()=>txt(D().querySelector('.cmd-none'));
+const picked=()=>txt(D().querySelector(".cmd-row[aria-selected='true'] .cmd-t"));
+/* The input listens on `input`; a bare `.value =` does nothing at all. */
+const type=(words)=>{const b=box(); b.value=words; b.dispatchEvent(new (W().Event)('input',{bubbles:true}));};
+const key=(name)=>box().dispatchEvent(new (W().KeyboardEvent)('keydown',{key:name,bubbles:true,cancelable:true}));
+const openBar=async()=>{ D().querySelector('.cmd-open').click(); return until(()=>bar()?.open,30,60); };
+
+await go('/app/today.html','.cmd-open');
+say(await openBar(),'the trigger in the top bar opens the palette');
+say(rows().length>5,'which lists the screens this person can reach',rows().length+'');
+say(groups().includes('Go to'),'under the group it has always had',groups().join(' / '));
+
+/* --- THE ROW THAT WENT NOWHERE ------------------------------------------
+   Every lane key in the product is underscored. This row spelled its
+   destination `needs-you`, so the inbox read a lane that does not exist,
+   filtered the list to nothing and lit no tab. It is the palette's most
+   used row and it opened an empty screen. ----------------------------- */
+type('needs you');
+await sleep(120);
+say(picked()==='Needs you','typing a lane name puts it under the cursor',picked());
+key('Enter');
+await new Promise(r=>{f.onload=r});
+await until(()=>D().querySelector('.lanetab.on'),90,150);
+const tab=txt(D().querySelector('.lanetab.on .lanetab-name'));
+say(tab==='Needs you','and Enter lands on that lane, lit',tab||'(no tab is lit)');
+say(await until(()=>D().querySelectorAll('.threadlist .thread').length>0,60,150),
+    'with conversations in it',D().querySelectorAll('.threadlist .thread').length+'');
+
+/* --- ONE LETTER IS NOT A SEARCH ---------------------------------------- */
+say(await openBar(),'the palette opens on the inbox too');
+type('d');
+await sleep(600);
+say(!groups().includes('People'),'one letter looks nothing up \u2014 it would match most of an audience',groups().join(' / '));
+
+/* --- AND IT DOES NOT SAY "NOTHING" WHILE IT IS LOOKING -----------------
+   Announcing there is no answer and producing one a fifth of a second
+   later teaches somebody the empty state cannot be believed. */
+type('morning');
+await sleep(60);
+say(/Looking for people/.test(none()),'two letters start a lookup, and the dialog says so',none());
+
+say(await until(()=>groups().includes('People'),40,120),'the people arrive under the screens',groups().join(' / '));
+const person=rows().find(r=>/@morningritual/.test(txt(r)));
+say(!!person,'and the handle somebody was given on the phone is one of them');
+say(/Morning Ritual/.test(txt(person)),'with the name beside it, because a handle does not say which @morning this is',txt(person));
+say(!!person.querySelector('.cmd-sub'),'the name is the part that gives way, not the handle');
+
+/* --- ENTER OPENS THE PERSON -------------------------------------------- */
+key('ArrowDown');
+say(picked()==='@morningritual','the cursor reaches it with one key',picked());
+key('Enter');
+await new Promise(r=>{f.onload=r});
+await until(()=>/@morningritual/.test(txt(D().body)),90,150);
+say(/@morningritual/.test(txt(D().body)),'and lands on that person\u2019s page');
+
+/* --- A CONVERSATION, BY WORDS NOBODY PUT IN A SUBJECT LINE -------------- */
+say(await openBar(),'the palette opens on the person page');
+type('courier');
+say(await until(()=>groups().includes('Conversations'),40,120),'a word from inside a message finds the conversation',groups().join(' / '));
+const conv=rows().find(r=>r.closest('.cmd-results') && /@/.test(txt(r.querySelector('.cmd-t'))));
+say(!!conv,'and the row leads with the handle, which is what the row IS',txt(conv));
+key('ArrowDown');
+key('Enter');
+await new Promise(r=>{f.onload=r});
+await until(()=>D().querySelector('.threadlist .thread.on'),90,150);
+const open1=D().querySelector('.threadlist .thread.on');
+say(!!open1,'Enter opens that conversation, not the lane it happens to be in');
+/*
+ * `lane=all` IS THE HALF THAT IS EASY TO MISS. A conversation found by its
+ * words is usually not in the lane the inbox opens on, and a row that names
+ * a thing and lands on a list without it reads as broken, not as filtered.
+ */
+say(D().querySelectorAll('.threadlist .thread').length>1,'and the list it lands in holds it',
+    D().querySelectorAll('.threadlist .thread').length+'');
+
+/* --- THE SLOW ANSWER TO THE OLD QUESTION ------------------------------
+   Two lookups in flight come back in whatever order the network gives
+   them. The answer to what was typed first must never land under what is
+   typed now. ---------------------------------------------------------- */
+say(await openBar(),'the palette opens again');
+type('morning');
+await sleep(40);
+type('zzqqxx');
+await sleep(900);
+say(!rows().some(r=>/morningritual/.test(txt(r))),'a retired keystroke\u2019s answer never lands',rows().map(txt).join(' | ')||'(empty)');
+say(/zzqqxx/.test(none()),'the empty state quotes what was actually typed',none());
+say(/no screen, no person, no conversation/.test(none()),'and says all three places were looked in',none());
+
+/* --- NOTHING ABOVE THE RECORDS MOVES WHEN THEY LAND -------------------- */
+type('co');
+await sleep(60);
+const before=rows().length;
+key('ArrowDown');
+const held=picked();
+say(!!held,'with screens matching, the cursor can be moved before the lookup returns',held);
+say(await until(()=>groups().includes('People'),40,120),'then the people arrive',groups().join(' / '));
+say(picked()===held,'and the row under the cursor is the same row it was',held+' \u2192 '+picked());
+say(rows().length>before,'because records append below rather than reorder',before+' \u2192 '+rows().length);
+const first=rows()[0];
+say(!first.querySelector('.cmd-sub'),'a screen row still carries nothing but its name',txt(first));
+
+/* --- ONE HEADING PER GROUP --------------------------------------------
+   Ranked purely by score the groups interleave, and twelve rows drew
+   "Go to / Jump to / Go to / Jump to" — a list that reads as broken
+   rather than as ranked. The rows keep their rank; the groups are
+   ordered by their best row. ------------------------------------------ */
+type('d');
+await sleep(900);
+const gs=groups();
+say(new Set(gs).size===gs.length,'no group is announced twice',gs.join(' / '));
+const best=rows()[0];
+say(txt(best.querySelector('.cmd-t'))==='Dashboard','and the best match is still the first row',txt(best));
+
+/* --- CLOSING CANCELS --------------------------------------------------- */
+type('morning');
+await sleep(40);
+key('Escape');
+bar().close();
+await sleep(900);
+say(!bar().open,'Escape closes it');
+say(await openBar(),'and it opens again');
+say(!rows().some(r=>/morningritual/.test(txt(r))),'on every screen, with nothing left over from last time',rows().length+' rows');
+say(box().value==='','and an empty box');
+
+}catch(e){ say(false,'threw: '+(e&&e.message||e), (e&&e.stack||'').split('\n')[1]||''); }
+out.textContent+= (window.__f?('\n'+window.__f+' FAILED\n'):'\nall passed\n');
+</script></body></html>

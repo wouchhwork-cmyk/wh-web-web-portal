@@ -223,6 +223,40 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   and is gone by the next frame, so polling for it would pass or fail by
   luck.
 
+- `jump.probe.html` — **the one control that is always under your hands.**
+  ⌘K could reach twenty-one screens and not one customer. Five surfaces
+  learned to search, and to use any of them you first had to decide which
+  screen the person would be on, go there, and type the handle again — while
+  the palette, the only control that is on every screen, could not answer.
+
+  Covers the two kinds it now finds and the four things that are easy to get
+  wrong about a list that half arrives later: one letter looks nothing up,
+  because one letter matches most of an audience; the dialog does not say
+  "nothing matches" while a lookup is still out, because an empty state that
+  is contradicted a fifth of a second later is an empty state nobody can
+  believe again; a retired keystroke's answer never lands, so the slow reply
+  to "dan" cannot appear under somebody who has since typed "danielle"; and
+  the row under the cursor is the same row after the records arrive as
+  before, because records append below the screens and never reorder them.
+
+  Also the grouping, which was visibly wrong: ranked purely by score the two
+  groups interleave, and twelve rows drew "Go to / Jump to / Go to / Jump
+  to". The rows keep their rank and the GROUPS are ordered by their best
+  row, so no heading repeats and row one is still the best match.
+
+  AND THE ROW THAT WENT NOWHERE. Every lane key in this product is
+  underscored; the palette's "Needs you" row spelled its destination
+  `needs-you`. The inbox read a lane that does not exist, filtered its list
+  to nothing and lit no tab — the most-used row in the palette opened an
+  empty screen, and had since it was written. The probe does not read the
+  href: it presses Enter and asks the inbox which lane is lit.
+
+  The staff half of this is in `staff.probe.html` and has to be: 5175 is not
+  5174, so an enterprise probe cannot read into a staff frame at all. It
+  checks that staff — who can reach none of the four screens that draw a
+  customer's handle — are offered no people, and are not even told that such
+  a place exists.
+
 - `public.probe.html` / `staff.probe.html` — the other two surfaces.
 
 `shot.html?to=/app/dashboard.html` signs in and navigates, so
