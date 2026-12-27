@@ -1,0 +1,126 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=70,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+const key=(node,name)=>node.dispatchEvent(new (W().KeyboardEvent)('keydown',{key:name,bubbles:true,cancelable:true}));
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE SCREEN SOMEBODY SITS IN ALL DAY, AND ITS ONE CONTROL WAS A MOUSE.
+
+   The conversation rows were <li> elements with a click handler on them.
+   Nothing else: not focusable, not announced as a list of anything, not
+   reachable without a pointer at all.
+   ════════════════════════════════════════════════════════════════════════ */
+
+await go('/app/inbox.html?lane=all','.threadlist');
+const rows=()=>[...D().querySelectorAll('li.thread')];
+const list=()=>D().querySelector('.threadlist');
+const open=()=>D().querySelector('li.thread.on');
+say(await until(()=>rows().length>3),'the inbox draws a lane',rows().length+'');
+
+say(list().getAttribute('role')==='listbox','the list says it is a list of choices',list().getAttribute('role')||'(none)');
+say(rows().every(r=>r.getAttribute('role')==='option'),'and every row says it is one of them');
+say(rows().filter(r=>r.getAttribute('aria-selected')==='true').length===1,
+    'exactly one of which is the open one',
+    rows().filter(r=>r.getAttribute('aria-selected')==='true').length+' marked');
+
+/* ONE TAB STOP FOR THE WHOLE LIST. Twenty rows each carrying a tick, a
+   star and a handshake is eighty tab stops between the first conversation
+   and the second — not a way through a list, a reason to reach for the
+   mouse. */
+const stops=rows().filter(r=>r.tabIndex===0);
+say(stops.length===1,'there is one tab stop for the list, not one per row',stops.length+' of '+rows().length);
+say(stops[0]===open(),'and it is the row that is open');
+
+/* --- WALKING ----------------------------------------------------------- */
+const first=open();
+const firstWho=txt(first.querySelector('.thread-who'));
+first.focus();
+say(D().activeElement===first,'the row takes focus');
+key(first,'ArrowDown');
+await sleep(80);
+const second=open();
+say(second && second!==first,'down moves to the next conversation',txt(second?.querySelector('.thread-who')));
+say(D().activeElement===second,'and the keyboard goes with it');
+say(second.tabIndex===0 && first.tabIndex===-1,'the single tab stop moves with it too',
+    'first='+first.tabIndex+' second='+second.tabIndex);
+say(second.getAttribute('aria-selected')==='true' && first.getAttribute('aria-selected')==='false',
+    'and so does what is announced as chosen');
+
+/*
+ * THE HIGHLIGHT MOVES ON THE KEY; THE FETCH WAITS.
+ *
+ * Holding an arrow down through ten rows must not fetch ten threads. The
+ * probe walks four rows inside the debounce and checks the thread pane is
+ * still showing the one it started on \u2014 then that it catches up.
+ */
+const pane=()=>txt(D().querySelector('.inboxgrid > div:last-child')).slice(0,70);
+await sleep(700);                 /* let the last walk's reading land */
+const before=pane();
+for(const _ of [1,2,3]){ key(open(),'ArrowDown'); await sleep(40); }
+say(pane()===before,'walking fast does not fetch a thread per keypress',before.slice(0,40));
+/* Not "it changed" — the pane says "Loading…" on its way, and a probe
+   that accepts that has only watched a spinner. It has to arrive at the
+   conversation the highlight is actually on. */
+const who=txt(open().querySelector('.thread-who')).split(/Verified|Champion|Critic/)[0].trim();
+say(await until(()=>pane().includes(who),50,150),'and the reading arrives at the row the highlight is on',
+    who+' → '+pane().slice(0,44));
+
+/*
+ * AND THE LANE IS NOT RE-FETCHED TO MOVE A HIGHLIGHT. Opening a
+ * conversation used to redraw the whole list — a second request for the
+ * lane and the word "Loading…" where the rows were, to move one blue
+ * background from one row to another.
+ */
+let blanked=false;
+const watch=setInterval(()=>{ if(!D().querySelector('li.thread')) blanked=true; },16);
+key(open(),'ArrowUp'); await sleep(500);
+D().querySelector('li.thread:not(.on)').click(); await sleep(500);
+clearInterval(watch);
+say(!blanked,'and the list never blinks out while the open row changes');
+
+/* --- THE ENDS ARE WALLS ------------------------------------------------ */
+open().focus();
+key(open(),'Home'); await sleep(160);
+const top=open();
+key(top,'ArrowUp'); await sleep(160);
+say(open()===top,'the top of the list is a wall, not a wrap-around');
+key(open(),'End'); await sleep(160);
+const bottom=open();
+key(bottom,'ArrowDown'); await sleep(160);
+say(open()===bottom,'and so is the bottom');
+
+/* --- THE CONTROLS INSIDE A ROW KEEP THEIR OWN KEYS ---------------------
+   Space ticks a box. It does not open a conversation, and an arrow key
+   pressed in one does not walk the list out from under it. */
+const box=open().querySelector('input[type=checkbox]');
+if(box){
+  box.focus();
+  const was=open();
+  key(box,'ArrowDown');
+  await sleep(140);
+  say(open()===was,'an arrow pressed inside a tick box does not walk the list');
+} else say(true,'(no tick box on this row to test)');
+
+/* --- AND THE URL KEEPS UP ---------------------------------------------- */
+open().focus(); key(open(),'Home'); await sleep(500);
+say(/[?&]c=/.test(W().location.href),'walking writes the conversation into the URL',
+    W().location.href.split('?')[1]||'(none)');
+
+}catch(e){ say(false,'threw: '+(e&&e.message||e), (e&&e.stack||'').split('\n')[1]||''); }
+out.textContent+= (window.__f?('\n'+window.__f+' FAILED\n'):'\nall passed\n');
+</script></body></html>

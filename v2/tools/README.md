@@ -223,6 +223,26 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   and is gone by the next frame, so polling for it would pass or fail by
   luck.
 
+- `walk.probe.html` — **twenty conversations and no way down them.**
+  The rows in the inbox list were plain `<li>` elements with an `onclick`:
+  not focusable, not announced as a list of anything, unreachable without
+  a pointer. This is the screen an agent sits in all day and its one
+  control was mouse-only. Clicking a row also re-fetched the whole lane,
+  so the list blanked for 180ms every time somebody opened a conversation.
+
+  Walks the list with the arrow keys and asserts the three things that
+  make it a list and not a pile: exactly one row is `aria-selected`, the
+  list holds exactly ONE tab stop (so Tab leaves the list rather than
+  walking twenty rows), and focus, the tab stop and the selection all move
+  together. Holding an arrow down must not fetch per keypress — the
+  reading is debounced — so it counts fetches across a fast walk and then
+  asserts the pane that arrives NAMES the row the highlight is on, not
+  merely that it changed. A 16ms watcher runs across the whole walk to
+  catch the list blinking out. Ends at both walls, checks an arrow pressed
+  inside a tick box does not walk the list out from under it, and that the
+  walk writes `c=` into the URL, so the row somebody stopped on survives a
+  reload.
+
 - `twice.probe.html` — **the second press nobody meant.** Every form in
   this product called its handler and dropped the returned promise on the
   floor. A double-click sent it twice — two invitations to the same

@@ -39,6 +39,40 @@ const MAX_BODY = 2200;
 /** `{ [key]: { body, at } }`, newest last. */
 let held = {};
 
+/*
+ * WHO ELSE IS SHOWING A DRAFT.
+ *
+ * The composer is not the only thing on screen that knows about one: the
+ * conversation list beside it marks the rows that have unsent words in
+ * them. That list is deliberately NOT redrawn while somebody reads along
+ * it \u2014 moving the highlight must never re-fetch the lane \u2014 so it cannot
+ * learn about a draft by being rebuilt.
+ *
+ * So the store says what changed and whoever is listening reconciles its
+ * own marks from `hasDraft`. One line of state, no round trip, and the
+ * mark appears as the words are typed rather than the next time the lane
+ * happens to be fetched.
+ */
+const watchers = new Set();
+
+/** Call `fn(key)` whenever a draft is written or cleared. Returns a release. */
+export function onDraftChange(fn) {
+  watchers.add(fn);
+  return () => watchers.delete(fn);
+}
+
+function announce(key) {
+  for (const fn of [...watchers]) {
+    try {
+      fn(key);
+    } catch {
+      /* A listener that throws must not cost the other listeners their
+       * notice, and must never surface as a failure to keep the draft \u2014
+       * the words are already saved by the time we get here. */
+    }
+  }
+}
+
 try {
   const saved = sessionStorage.getItem(KEY);
   if (saved) held = JSON.parse(saved) || {};
@@ -97,6 +131,7 @@ export function writeDraft(key, body) {
   if (!text.trim()) return clearDraft(key);
   held[key] = { body: text, at: new Date().toISOString() };
   save();
+  announce(key);
 }
 
 /** Gone, on purpose — sent, or discarded. */
@@ -104,4 +139,5 @@ export function clearDraft(key) {
   if (!key || !held[key]) return;
   delete held[key];
   save();
+  announce(key);
 }

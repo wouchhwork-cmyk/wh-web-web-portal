@@ -34,7 +34,7 @@ import {
 /* `replyBox`, `resolveAction` and `handAction` are one composer and one pair
    of verbs for the whole product — the person page mounts the same three.
    See the block at the foot of gallery.js for why they are shared. */
-import { hasDraft } from '/shared/drafts.js';
+import { hasDraft, onDraftChange } from '/shared/drafts.js';
 import {
   chatThread, conversationWord, atBottom, noteBox, showThreadHistory,
   replyBox, resolveAction, handAction, starButton, waited, waitClock,
@@ -146,6 +146,118 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
     const threadHost = el('div');
 
     mount(host, [laneHost, el('div.grid.inboxgrid', [listHost, threadHost])]);
+
+    /*
+     * ═════════════════════════════════════════════════════════════════
+     *  AND THE KEYBOARD CAN WALK IT.
+     * ═════════════════════════════════════════════════════════════════
+     *
+     * The rows were `<li>` elements with a click handler on them. Nothing
+     * else: not focusable, not announced as a list of anything, not
+     * reachable without a pointer at all. This is the screen somebody sits
+     * in for a day, and its one control was mouse-only.
+     */
+    const threadRows = () => [...listHost.querySelectorAll('li.thread')];
+    let walkTimer = null;
+
+    /** Move the highlight at once, so the arrow key feels like a key. */
+    function markRow(row) {
+      for (const other of threadRows()) {
+        const here = other === row;
+        other.classList.toggle('on', here);
+        other.setAttribute('aria-selected', here ? 'true' : 'false');
+        other.tabIndex = here ? 0 : -1;
+      }
+    }
+
+    /**
+     * THE LIST KEEPS ITS OWN DRAFT MARKS UP TO DATE.
+     *
+     * The mark used to appear because clicking a row re-fetched the lane
+     * and rebuilt every row from scratch. That re-fetch is gone \u2014 it blanked
+     * the list for 180ms every time somebody moved the highlight \u2014 so the
+     * marks are reconciled in place instead, from the row that is already
+     * on screen. Reading the store is a property lookup; this is cheap
+     * enough to run on every keystroke, which is when it runs.
+     */
+    function markDrafts() {
+      for (const row of threadRows()) {
+        const meta = row.querySelector('.thread-meta');
+        if (!meta) continue;
+        const mark = meta.querySelector('.thread-draft');
+        const wanted = hasDraft(row.dataset.ref);
+        if (wanted && !mark) meta.append(el('span.hint.thread-draft', 'unsent reply'));
+        else if (!wanted && mark) mark.remove();
+      }
+    }
+    /* Registered for the life of the document, which is exactly the life of
+     * this list: a navigation here is a page load, not a re-render. */
+    onDraftChange(markDrafts);
+
+    /**
+     * ONE PLACE A ROW BECOMES THE OPEN ONE, so the pointer and the keyboard
+     * cannot drift apart — two code paths for "this is the thread now" is
+     * how one of them stops writing the URL.
+     *
+     * HOLDING AN ARROW DOWN MUST NOT FETCH TEN THREADS. Walking is
+     * debounced: the highlight moves on every key, the lane and the thread
+     * are fetched once the walking stops. Pressing Enter says "this one",
+     * so that one does not wait.
+     */
+    function choose(refId, row, { walking = false } = {}) {
+      selected = refId;
+      /*
+       * AND THE LANE IS NOT RE-FETCHED TO MOVE A HIGHLIGHT.
+       *
+       * Opening a conversation used to redraw the whole list: a second
+       * request for the lane, the list replaced by the word "Loading…"
+       * for a fifth of a second, and the search box somebody had just
+       * typed in losing its caret — all to move one blue background from
+       * one row to another. Nothing on a row changes when its thread is
+       * opened. The highlight moves here and the lane stays where it is.
+       */
+      if (row) markRow(row);
+      push();
+      clearTimeout(walkTimer);
+      /* Holding an arrow down must not fetch ten threads. Clicking a row
+       * or pressing Enter says "this one", so neither of those waits. */
+      if (walking) walkTimer = setTimeout(() => void drawThread(refId), 200);
+      else void drawThread(refId);
+    }
+
+    listHost.addEventListener('keydown', (event) => {
+      const row = event.target.closest?.('li.thread');
+      /* The tick, the star and the handshake are controls inside the row
+       * and own their own keys: space ticks a box, it does not open a
+       * conversation. Only the row itself answers here. */
+      if (!row || event.target !== row) return;
+      const rows = threadRows();
+      const at = rows.indexOf(row);
+      let to = null;
+      if (event.key === 'ArrowDown') to = Math.min(at + 1, rows.length - 1);
+      else if (event.key === 'ArrowUp') to = Math.max(at - 1, 0);
+      else if (event.key === 'Home') to = 0;
+      else if (event.key === 'End') to = rows.length - 1;
+      else if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        if (row.dataset.ref) choose(row.dataset.ref, row);
+        return;
+      } else return;
+
+      event.preventDefault();
+      const next = rows[to];
+      if (!next || next === row) return;
+      next.focus({ preventScroll: true });
+      next.scrollIntoView({ block: 'nearest' });
+      if (next.dataset.ref) choose(next.dataset.ref, next, { walking: true });
+    });
+    /*
+     * REGISTERED BEFORE THE FIRST FETCH, NOT AFTER IT. Written below the
+     * three awaits that draw the screen, this listener was attached a
+     * fifth of a second after the rows were on it — and for that fifth of
+     * a second the arrow keys did nothing, which is exactly long enough to
+     * teach somebody they do not work.
+     */
 
     await drawLanes();
     await drawList();
@@ -305,7 +417,10 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
             ? el('p.empty', view.term
                 ? `No conversation in this lane says “${view.term}”.`
                 : 'Nothing here matches.')
-            : el('ul.threadlist', result.items.map(threadRow)),
+            : el('ul.threadlist', {
+              role: 'listbox',
+              'aria-label': 'Conversations in this lane. Use the up and down arrows to read along it.',
+            }, result.items.map(threadRow)),
 
           /* WHAT IS ON SCREEN, SAID IN WORDS. `matched` is what this lane
            * holds once the controls above have been applied; `sampled` is
@@ -334,9 +449,25 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
          */
         if (!selected && result.items.length) {
           selected = result.items[0].refId;
-          listHost.querySelector('.thread')?.classList.add('on');
+          /* Through `markRow`, not by adding a class: a row that is open
+           * but not announced as selected, and holds no tab stop, is open
+           * only to somebody looking at it. */
+          const top = listHost.querySelector('li.thread');
+          if (top) markRow(top);
           void drawThread(selected);
         }
+
+        /*
+         * EXACTLY ONE TAB STOP FOR THE WHOLE LIST.
+         *
+         * Twenty rows each carrying a tick, a star and a handshake is
+         * eighty tab stops between the first conversation and the second —
+         * which is not a way through a list, it is a reason to reach for
+         * the mouse. Tab arrives at the open row; the arrows walk from
+         * there.
+         */
+        const stop = listHost.querySelector('li.thread.on') || listHost.querySelector('li.thread');
+        if (stop) stop.tabIndex = 0;
       });
     }
 
@@ -351,7 +482,12 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
      */
     function threadRow(c) {
       const customer = c.customer || {};
-      const row = el(`li.thread${selected === c.refId ? '.on' : ''}`, [
+      const row = el(`li.thread${selected === c.refId ? '.on' : ''}`, {
+        role: 'option',
+        'aria-selected': selected === c.refId ? 'true' : 'false',
+        tabindex: '-1',
+        'data-ref': c.refId,
+      }, [
         canAssign ? tick(c) : null,
         avatar(customer.handle, customer.displayName),
         el('div.thread-main', [
@@ -413,10 +549,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
         /* The star is inside a row whose whole surface opens the thread.
          * It stops its own event, and this is the belt to that braces. */
         if (event.target.closest('.star, .partner')) return;
-        selected = c.refId;
-        push();
-        void drawList();
-        void drawThread(c.refId);
+        choose(c.refId, row);
       };
       return row;
     }

@@ -1782,6 +1782,16 @@
   box-shadow: inset 2px 0 0 var(--accent);
 }
 .thread.on:hover { background: var(--fill-selected); }
+/*
+ * THE ROW TAKES THE KEYBOARD, SO IT HAS TO SHOW IT.
+ *
+ * `focus-visible` rather than `focus`, because the row is also clicked:
+ * a ring drawn round every conversation somebody presses with a mouse is
+ * a ring that stops meaning anything. Inset, because the row has no
+ * margin to spare and an outline outside it is clipped by the list.
+ */
+.thread:focus { outline: none; }
+.thread:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .thread-main { min-width: 0; }
 .thread-who { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .thread-who strong { font-size: 14px; }

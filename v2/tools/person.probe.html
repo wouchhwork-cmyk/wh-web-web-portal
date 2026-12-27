@@ -82,10 +82,21 @@ say(!sc.querySelector('.dmjump'),'and not inside it, where they would scroll awa
 sc.scrollTop = sc.scrollHeight;
 await sleep(150);
 const wasTop = sc.scrollTop;
+const want = Math.round(marks[0].getBoundingClientRect().top - sc.getBoundingClientRect().top);
+const geo = sc.scrollHeight+'/'+sc.clientHeight;
 jumps[0].click();
-await sleep(500);
+const justAfter = Math.round(sc.scrollTop);
+/* WAIT ON THE SCROLL, NOT ON A CLOCK. `scroll-behavior: smooth` makes this
+   jump take as long as the machine needs, and a fixed sleep turned into a
+   failure the one time the box was busy running thirty other probes. Settle
+   on two frames with the same scrollTop, capped, so a real regression still
+   fails rather than hanging. */
+for (let i=0, last=-1, still=0; i<120 && still<2; i++) {
+  await sleep(25);
+  if (Math.round(sc.scrollTop)===last) still++; else { still=0; last=Math.round(sc.scrollTop); }
+}
 say(sc.scrollTop < wasTop,'pressing the first chip scrolls the thread back to it',
-  Math.round(wasTop)+' \u2192 '+Math.round(sc.scrollTop));
+  Math.round(wasTop)+' \u2192 '+Math.round(sc.scrollTop)+' (wanted '+want+', at once '+justAfter+', scroll '+geo+')');
 const first=marks[0].getBoundingClientRect(), box=sc.getBoundingClientRect();
 say(Math.abs(first.y-box.y)<6,'landing on its marker, at the top of the scroller',
   Math.round(first.y-box.y)+'px off');
