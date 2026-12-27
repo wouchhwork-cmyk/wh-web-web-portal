@@ -31,7 +31,7 @@
 import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, loading, badge, note, hours, button, toast,
+  el, mount, card, panel, loading, badge, note, hours, button, toast,
 } from '/shared/ui.js';
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, chatThread, readingBlock,
@@ -58,7 +58,13 @@ page(
     const canReply = me.permissions.includes('conversations.reply');
     const canHandle = canReply || canAssign;
     const filters = el('div');
-    const body = el('div');
+    /* THE SAME RHYTHM AS THE PAGE ABOVE IT. Seven screens draw their
+     * controls, then a container, then everything else into that
+     * container — and the container was a bare div, so the gap the page
+     * gives its own children stopped at its edge and the sections inside
+     * stacked with nothing between them. Now that most of those sections
+     * are panels with no border, nothing separated them at all. */
+    const body = el('div.page-stack');
     mount(host, [filters, body]);
     await draw();
 
@@ -105,7 +111,7 @@ page(
              * work pushed below the fold to make room for the repetition.
              * The total now heads the bar; the rest were always chips.
              */
-            card(
+            panel(
               /*
                * NOT "THE LAST DAY". It said that, and then listed stories
                * twenty-seven and thirty-two hours old — the expired ones we

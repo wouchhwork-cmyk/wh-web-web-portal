@@ -265,6 +265,39 @@ body > .sitefoot { margin-top: auto; }
 
 /* --- sections ------------------------------------------------------------- */
 
+/*
+ * ═══ THE PUBLIC SITE SPEAKS THE PRODUCT'S VOICE ═══════════════════════════
+ *
+ * The portal sets what is READ in a serif and what is OPERATED in the sans.
+ * The marketing site was setting everything in the sans, so the first page
+ * anybody sees was the one page that did not look like the product — and a
+ * brand that changes typeface at the sign-in door is not a brand.
+ *
+ * ONLY SITE PAGES LOAD THIS FILE, so an unqualified heading selector here
+ * cannot reach the app. (They load styles.css too, which is why the kicker
+ * in css/editorial.css had to be renamed rather than left to collide.)
+ *
+ * The banner headlines are SVG and were changed in the files themselves —
+ * same stack, same weight — or the hero would have been the one piece of
+ * display type still shouting in a grotesk.
+ */
+h1, h2,
+.pcard h3 {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: var(--weight-normal);
+  letter-spacing: var(--track-snug);
+}
+
+/* The furniture keeps the sans: a form's heading is a label for the control
+   under it, and a card of links is navigation. Both are operated. */
+.formcard h2,
+.sitefoot h2,
+.postcta h2 {
+  font-family: var(--font);
+  font-weight: var(--weight-semi);
+}
+
 section.band { background: var(--surface); border-block: 1px solid var(--line); }
 section.band + section.band { border-top: 0; }
 .band .wrap, .plainband .wrap { padding-block: 52px; }

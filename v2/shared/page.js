@@ -46,12 +46,12 @@ function skeleton() {
   return el('div', { 'aria-busy': 'true', 'aria-label': 'Loading' }, [card(4), card(3)]);
 }
 
-export function page({ portal, title, subtitle, actions, notices = false }, draw) {
+export function page({ portal, title, subtitle, eyebrow, actions, notices = false }, draw) {
   const session = makeSession(portal);
   const me = requireSignIn(session);
   if (!me) return; // redirecting
 
-  const host = renderShell({ portal, me, title, subtitle, actions, notices });
+  const host = renderShell({ portal, me, title, subtitle, eyebrow, actions, notices });
   mount(host, skeleton());
   void draw({ host, me, session });
 }

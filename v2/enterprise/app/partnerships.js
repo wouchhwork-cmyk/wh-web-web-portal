@@ -21,14 +21,20 @@ import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, count, compact, loading, badge, button, note, time, stamp,
-  money, avatar, toast, confirmDialog, select, hours, explain, stampFull,
+  money, avatar, toast, confirmDialog, select, hours, explain, stampFull, fig, figures,
 } from '/shared/ui.js';
 
 page(
   { portal: 'enterprise', title: 'Partnerships', subtitle: 'Inbound offers, by what they are worth.' },
   async ({ host, me }) => {
     const canMove = me.permissions.includes('conversations.view');
-    const body = el('div');
+    /* THE SAME RHYTHM AS THE PAGE ABOVE IT. Seven screens draw their
+     * controls, then a container, then everything else into that
+     * container — and the container was a bare div, so the gap the page
+     * gives its own children stopped at its edge and the sections inside
+     * stacked with nothing between them. Now that most of those sections
+     * are panels with no border, nothing separated them at all. */
+    const body = el('div.page-stack');
     mount(host, body);
     await draw();
 
@@ -45,25 +51,28 @@ page(
         const openEstimated = t.openEstimatedCount;
 
         mount(body, [
-          el('div.heroes', [
-            el('div.hero.flat', [
-              el('span.hero-n', [openEstimated ? '~' : '', money(t.openValue, t.currency)]),
-              el('span.hero-k', 'still open'),
-              el('span.hero-why', `${t.openCount} ${t.openCount === 1 ? 'offer' : 'offers'} not yet agreed or declined.`
+          /* MONEY STILL IN PLAY IS THE LEAD. The other two are what has
+           * already been decided and what nobody has picked up — real, and
+           * not what somebody opens this screen to find out. */
+          figures([
+            fig({
+              n: `${openEstimated ? '~' : ''}${money(t.openValue, t.currency)}`,
+              k: 'still open',
+              d: `${t.openCount} ${t.openCount === 1 ? 'offer' : 'offers'} not yet agreed or declined.`
                 + (openEstimated
                   ? ` ${openEstimated === 1 ? 'One of them is' : `${openEstimated} of them are`} our estimate, not a figure anybody named.`
-                  : '')),
-            ]),
-            el('div.hero.flat', [
-              el('span.hero-n', count(t.unowned)),
-              el('span.hero-k', t.unowned === 1 ? 'with nobody on it' : 'with nobody on them'),
-              el('span.hero-why', 'An offer nobody took is the offer that goes cold.'),
-            ]),
-            el('div.hero.flat', [
-              el('span.hero-n', money(t.agreedValue, t.currency)),
-              el('span.hero-k', 'agreed'),
-              el('span.hero-why', 'Said yes and handed on.'),
-            ]),
+                  : ''),
+            }),
+            fig({
+              n: count(t.unowned),
+              k: t.unowned === 1 ? 'with nobody on it' : 'with nobody on them',
+              d: 'An offer nobody took is the offer that goes cold.',
+            }),
+            fig({
+              n: money(t.agreedValue, t.currency),
+              k: 'agreed',
+              d: 'Said yes and handed on.',
+            }),
           ]),
 
           /* The honest caveat, said once and not repeated on every card: a

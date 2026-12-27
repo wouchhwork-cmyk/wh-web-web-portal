@@ -396,13 +396,31 @@ function noticeBar(portal) {
  * says what it is; leaving it generic throws that away.
  */
 export function setTitle(text) {
-  const h1 = document.querySelector('.page-head h1');
+  const h1 = document.querySelector('.masthead h1');
   if (h1) h1.textContent = text;
   const tail = document.title.split(' \u00b7 ').slice(1).join(' \u00b7 ');
   document.title = tail ? `${text} \u00b7 ${tail}` : text;
 }
 
-export function renderShell({ portal, me, title, subtitle, actions, notices = false }) {
+/**
+ * The line above a screen's name: a date, a window, a count — the context the
+ * name is read in. Takes a string or an array, and draws a dot between the
+ * parts rather than typing one, so the separator sits on the optical centre
+ * of the line instead of on the baseline where a middot renders.
+ *
+ * @param {string|Array<string>} parts
+ */
+function eyebrowLine(parts) {
+  const items = [].concat(parts).filter(Boolean);
+  const out = [];
+  items.forEach((part, i) => {
+    if (i) out.push(el('span.kicker-sep'));
+    out.push(el('span', part));
+  });
+  return el('div.kicker', out);
+}
+
+export function renderShell({ portal, me, title, subtitle, eyebrow, actions, notices = false }) {
   document.documentElement.dataset.portal = portal;
   document.title = `${title} · ${portal === 'staff' ? 'Platform' : me?.enterprise?.name || 'Portal'}`;
 
@@ -574,10 +592,20 @@ export function renderShell({ portal, me, title, subtitle, actions, notices = fa
      * screen's own subtitle. The gap between a heading and its own
      * subheading is the smallest gap on the page, not the standard one.
      */
-    el('div.page-head', [
-      el('div.page-head-t', [
+    /*
+     * THE MASTHEAD, NOT A PAGE TITLE.
+     *
+     * An eyebrow, the screen's name in the display face, a sentence, and a
+     * rule under the lot. The rule is the part that earns its place: it
+     * gives the page a top edge, which is what lets everything below it
+     * drop its own borders without the screen coming apart. See
+     * css/editorial.css.
+     */
+    el('div.masthead', [
+      el('div.masthead-t', [
+        eyebrow ? eyebrowLine(eyebrow) : null,
         el('h1', title),
-        subtitle ? el('p.page-sub', subtitle) : null,
+        subtitle ? el('p.standfirst', subtitle) : null,
       ].filter(Boolean)),
       el('div.spacer'),
       ...[].concat(actions || []),

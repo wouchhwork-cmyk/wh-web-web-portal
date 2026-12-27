@@ -74,7 +74,13 @@ page(
      */
     const paging = pageState();
     const controls = el('div.logcontrols');
-    const body = el('div');
+    /* THE SAME RHYTHM AS THE PAGE ABOVE IT. Seven screens draw their
+     * controls, then a container, then everything else into that
+     * container — and the container was a bare div, so the gap the page
+     * gives its own children stopped at its edge and the sections inside
+     * stacked with nothing between them. Now that most of those sections
+     * are panels with no border, nothing separated them at all. */
+    const body = el('div.page-stack');
     mount(host, [
       /*
        * SAID WITHOUT THE PLUMBING IN IT.

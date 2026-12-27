@@ -49,17 +49,17 @@ say([...D().querySelectorAll('.igc-row .star')].length>=3,'every comment under o
 /* ════════════════════════════════════════════════════════════════════════
    WHAT WAS ALREADY STARRED, AND WHOSE IT IS.
    ════════════════════════════════════════════════════════════════════════ */
-await go('/app/starred.html','.card .gtile, .card .thread, .note');
+await go('/app/starred.html','.panel .gtile, .card .gtile, .panel .thread, .note');
 await sleep(400);
 /* A section is a card whose heading names a kind. Finding them by heading
    rather than by nth-child is deliberate: the screen drops a section that is
    empty, so position says nothing about which kind you are holding. */
-const sections=()=>[...D().querySelectorAll('section.card')]
+const sections=()=>[...D().querySelectorAll('section.panel, section.card')]
   .map(c=>({node:c, head:txt(c.querySelector('h2'))}));
 const section=(name)=>sections().find(x=>x.head.startsWith(name));
 const heads=()=>sections().map(x=>x.head);
 /* Everything starred. One shape now, in every section. */
-const kept=()=>[...D().querySelectorAll('section.card .gtile')];
+const kept=()=>[...D().querySelectorAll('section.panel .gtile, section.card .gtile')];
 
 for(const name of ['Stories','Mentions and captions','Comments','Direct messages'])
   say(!!section(name),'there is a section for '+name, heads().join(' | '));
@@ -125,7 +125,7 @@ say(!/starred\s*[—-]\s*(·|$|\n)/.test(all()),'and the date is not empty');
 /* A WAY BACK, FROM EVERY ONE OF THEM. On the grid cards it is an anchor
    rather than a button on purpose — see the note at the top of starred.js —
    so this also checks the element, not only that something is clickable. */
-const backs=[...D().querySelectorAll('section.card a[href*="/app/"]')]
+const backs=[...D().querySelectorAll('section.panel a[href*="/app/"], section.card a[href*="/app/"]')]
   .map(a=>a.getAttribute('href')).filter(h=>/\/app\/[\w-]+\.html\?/.test(h));
 say(backs.length>=4,'every starred thing has a way back to itself', backs.length+' links');
 say([...D().querySelectorAll('.gtile a.actbtn')].length===kept().length,
@@ -154,7 +154,7 @@ for(let i=0;i<40;i++){await sleep(120); if(on(first)) break;}
 say(on(first),'pressing it turns it on');
 say(first.textContent!==before,'and the mark itself changes, not only the colour', before+' -> '+first.textContent);
 
-await go('/app/starred.html','section.card .gtile');
+await go('/app/starred.html','section.panel .gtile, section.card .gtile');
 await sleep(400);
 say(kept().length===5,'the new one is on the starred screen', kept().length+'');
 /* It landed in the section for its own kind, not in a general heap. */
@@ -164,7 +164,7 @@ say(section('Mentions and captions').node.querySelectorAll('.gtile').length===2,
 
 /* TAKING IT OFF, FROM THE LIST. The control here is the same star, already
    on — there is no second "remove" verb to learn. */
-const lit=[...D().querySelectorAll('section.card .star')].filter(on);
+const lit=[...D().querySelectorAll('section.panel .star, section.card .star')].filter(on);
 say(lit.length===5,'every starred thing shows its star lit', lit.length+'');
 lit[0].click();
 for(let i=0;i<50;i++){await sleep(140); if(kept().length===4) break;}

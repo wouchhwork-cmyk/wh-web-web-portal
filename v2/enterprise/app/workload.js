@@ -46,8 +46,9 @@ import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import { MOOD_TONE } from '/shared/gallery.js';
 import {
-  el, mount, card, count, loading, badge, hours, pct, table, button,
+  el, mount, card, panel, count, loading, badge, hours, pct, table, button,
   select, time, toast, confirmDialog, explain,
+  fig, figures, feature,
 } from '/shared/ui.js';
 
 /* Mirrors WORKLOAD_PERIODS in the fixtures. Named here too because the
@@ -87,7 +88,13 @@ page(
     let brought = false;
 
     const controls = el('div.row.listcontrols');
-    const body = el('div');
+    /* THE SAME RHYTHM AS THE PAGE ABOVE IT. Seven screens draw their
+     * controls, then a container, then everything else into that
+     * container — and the container was a bare div, so the gap the page
+     * gives its own children stopped at its edge and the sections inside
+     * stacked with nothing between them. Now that most of those sections
+     * are panels with no border, nothing separated them at all. */
+    const body = el('div.page-stack');
     mount(host, [controls, body]);
     drawControls();
     await draw();
@@ -97,7 +104,7 @@ page(
         const t = w.totals;
 
         mount(body, [
-          el('div.heroes', [
+          feature(figures([
             /*
              * THE SAME UNIT AS THE COLUMN UNDER IT, said out loud. This read
              * "39 open right now \u2014 across everybody with a name on
@@ -126,7 +133,7 @@ page(
                 : 'Nobody has left work behind them.',
               t.strandedOpen ? 'warn' : null),
             hero(count(t.resolved), 'finished in this period', 'Direct chats somebody marked resolved.'),
-          ]),
+          ])),
 
           card(
             'Everybody',
@@ -361,7 +368,7 @@ page(
 
       const tags = person.interactions?.items ?? [];
 
-      return card(`${person.name}’s open work`, null, el('div', [
+      return panel(`${person.name}’s open work`, null, el('div', [
         /*
          * BOTH KINDS, IN TWO LISTS.
          *
@@ -570,12 +577,8 @@ page(
       ].filter(Boolean));
     }
 
-    function hero(value, unit, why, tone) {
-      return el(`div.hero.flat${tone ? '.' + tone : ''}`, [
-        el('span.hero-n', value),
-        el('span.hero-k', unit),
-        el('span.hero-why', why),
-      ]);
-    }
+    /* A DECLARATION, NOT A CONST — it is called above this line in the
+     * same synchronous render, where a `const` arrow is a TDZ error. */
+    function hero(value, unit, why, tone) { return fig({ n: value, k: unit, d: why, tone }); }
   },
 );

@@ -32,8 +32,8 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, count, compact, delta, loading, badge, note, table,
-  money, pct, hours, lineChart, stacked, label,
+  el, mount, card, panel, count, compact, delta, loading, badge, note, table,
+  money, pct, hours, lineChart, stacked, label, fig, figures, feature,
 } from '/shared/ui.js';
 
 const MOODS = [
@@ -61,7 +61,13 @@ page(
     const view = { period: url.searchParams.get('period') || '7d' };
 
     const controls = el('div.row.listcontrols');
-    const body = el('div');
+    /* THE SAME RHYTHM AS THE PAGE ABOVE IT. Seven screens draw their
+     * controls, then a container, then everything else into that
+     * container — and the container was a bare div, so the gap the page
+     * gives its own children stopped at its edge and the sections inside
+     * stacked with nothing between them. Now that most of those sections
+     * are panels with no border, nothing separated them at all. */
+    const body = el('div.page-stack');
     mount(host, [controls, body]);
     drawControls();
     await draw();
@@ -94,19 +100,23 @@ page(
         const replyRatePrev = t.receivedPrev ? t.answeredPrev / t.receivedPrev : 0;
 
         mount(body, [
-          el('div.heroes', [
+          /* VOLUME LEADS, because every other figure on this screen is a
+           * share or a speed and both only mean something against the
+           * amount that arrived. The band is this screen's one break in
+           * the column; the charts below it are the argument. */
+          feature(figures([
             tile(count(t.received), 'arrived', t.received, t.receivedPrev, 'up'),
             tile(count(t.answered), 'answered', t.answered, t.answeredPrev, 'up'),
             tile(compact(t.reachAnswered), 'followers answered', t.reachAnswered, t.reachAnsweredPrev, 'up'),
             tile(money(t.partnershipValue), 'came in as offers', t.partnershipValue, t.partnershipValuePrev, 'up'),
-          ]),
+          ])),
 
           /*
            * THE BENCHMARK LINE. A rate on its own is a number; a rate beside
            * what everybody else manages is a judgement, and the second is
            * what somebody takes into a meeting.
            */
-          card('What arrived, and what got an answer',
+          panel('What arrived, and what got an answer',
             'Both lines on one axis, starting at zero. The gap is the thing this product exists to close.',
             el('div', [
               lineChart([
@@ -147,7 +157,7 @@ page(
            * it is the number quoted in the sentence underneath, and it is
            * the one that can be compared with the industry's seven per cent.
            */
-          card('The share that got an answer',
+          panel('The share that got an answer',
             'The same two lines as a ratio, against what the industry manages. This is the one that moves.',
             el('div', [
               lineChart([
@@ -222,7 +232,7 @@ page(
            * figure is small and honest; the coverage figure is the real
            * claim, so it leads and the assumption behind the hours is
            * printed rather than buried. */
-          card('What the reading was worth',
+          panel('What the reading was worth',
             'Nothing here replies to anybody. The claim is that everything was read and sorted, and a person only had to open the ones that mattered.',
             el('div', [
               el('div.grid.cols-3', [
@@ -236,18 +246,18 @@ page(
                 + 'nobody was ever going to read them at all, which is why the industry answers seven per cent.'),
             ])),
 
-          card('Questions nobody answered',
+          panel('Questions nobody answered',
             'Counted by how often they were asked. Around 60% of people who go quiet go quiet after exactly one of these.',
             el('ul.questions', { id: 'questions' }, d.questions.map(questionRow))),
 
           el('div.grid.cols-2', [
-            card('What moved', 'The five topics furthest from this account’s own normal.',
+            panel('What moved', 'The five topics furthest from this account’s own normal.',
               el('ul.signals', d.signals.map(signalRow))),
-            card('How the mood ran', 'Every message read, day by day.',
+            panel('How the mood ran', 'Every message read, day by day.',
               stacked(d.moodByDay, MOODS, { unit: 'messages' })),
           ]),
 
-          card('What you did about it', 'Every moment opened in this period, and what came of it.',
+          panel('What you did about it', 'Every moment opened in this period, and what came of it.',
             el('ul.findings', d.responses.map(outcomeRow))),
 
           card('Who carried it', null, table(
@@ -279,14 +289,13 @@ function replyRateSeries(series) {
 }
 
 function tile(value, unit, now, before, goodWhen) {
-  return el('div.hero.flat', [
-    el('span.hero-n', value),
-    el('span.hero-k', unit),
-    el('span.hero-why', before === undefined || before === null
-      ? ''
+  return fig({
+    n: value,
+    k: unit,
+    delta: before === undefined || before === null
+      ? null
       : el('span', [delta(now, before, { goodWhen }), ' on the period before']),
-    ),
-  ]);
+  });
 }
 
 function stat(value, unit, now, before, goodWhen) {

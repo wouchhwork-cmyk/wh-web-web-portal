@@ -38,8 +38,8 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, count, compact, delta, meter, loading, badge, note,
-  money, hours, pct,
+  el, mount, panel, count, compact, delta, meter, loading, badge, note,
+  money, hours, pct, fig, figures, feature, lede, well,
 } from '/shared/ui.js';
 
 const MOODS = [
@@ -57,14 +57,44 @@ const VERDICT = {
   untouched: { label: 'Nothing done yet', tone: 'warn' },
 };
 
+/*
+ * THE DATE IS THE EYEBROW, and it is the one piece of chrome on this screen
+ * that is not about the account. A briefing is worthless tomorrow — that is
+ * the first sentence of this file — so the screen says which day it is the
+ * briefing FOR, the way every briefing that has ever been printed does.
+ */
+const todayLine = () => new Date().toLocaleDateString('en-GB', {
+  weekday: 'long', day: 'numeric', month: 'long',
+});
+
 page(
-  { portal: 'enterprise', title: 'Today', subtitle: 'What happened, and what it needs from you.', notices: true },
+  {
+    portal: 'enterprise',
+    title: 'Today',
+    eyebrow: [todayLine(), 'The briefing'],
+    subtitle: 'What happened, and what it needs from you.',
+    notices: true,
+  },
   async ({ host }) => {
     await loading(host, () => data.brief.today(), (brief) => {
       const h = brief.headline;
 
       mount(host, [
-        el('div.heroes', [
+        /*
+         * THE FOUR NUMBERS, RANKED AND SET INTO THE PAGE.
+         *
+         * They were four tiles of identical width, identical weight and
+         * identical border — which told a reader the four were equally
+         * important, and they are not. They are in priority order in the
+         * file and always were; the layout simply never said so, and every
+         * reader re-ranked them by hand on every visit.
+         *
+         * `figures()` makes the first one dominant. The band behind them
+         * is the one element on this screen allowed to break the column,
+         * and it recedes rather than rises: these are the ground the
+         * briefing is read against, not another card stacked on it.
+         */
+        feature(figures([
           /*
            * WHO IS WAITING, FIRST.
            *
@@ -152,7 +182,7 @@ page(
                 + 'it appears here and one saved reply answers all of it.',
             '/app/dashboard.html#questions',
           ),
-        ]),
+        ])),
 
         /*
          * WHO, NOT HOW MUCH — and it belongs under the tiles rather than in
@@ -172,23 +202,29 @@ page(
          * every unknown counts as nought in that sum. A figure that quietly
          * treats unknown as zero gets trusted and is then wrong.
          */
-        el('p.peopleline', [
+        lede([
           el('strong', `${count(h.people.count)} ${h.people.count === 1 ? 'person' : 'people'}`),
           ' have come to you, reaching ',
           el('strong', `${compact(h.people.reach)}+`),
           ' followers between them. ',
           h.people.waitingCount
-            ? el('span.peopleline-wait', [
+            ? el('span', [
                 el('strong', String(h.people.waitingCount)),
                 h.people.waitingCount === 1 ? ' is waiting on an answer' : ' of them are waiting on an answer',
                 `, reaching ${compact(h.people.waitingReach)}+ between them.`,
               ])
             : el('span', 'None of them is waiting on an answer.'),
-          h.people.unknownReach
-            ? el('span.hint', `Instagram will not size ${h.people.unknownReach === 1
-                ? 'one of them' : `${h.people.unknownReach} of them`}, so both figures are a floor.`)
-            : null,
         ].filter(Boolean)),
+
+        /* THE CAVEAT IS NOT PART OF THE SENTENCE. It was a `.hint` span
+         * inside the paragraph above, which put a 13px grey clause in the
+         * middle of a line somebody is meant to read aloud. It belongs to
+         * that sentence but it is not in it — which is exactly what a well
+         * is for. */
+        h.people.unknownReach
+          ? well(`Instagram will not size ${h.people.unknownReach === 1
+              ? 'one of them' : `${h.people.unknownReach} of them`}, so both figures are a floor.`)
+          : null,
 
         /*
          * The loss, stated plainly rather than hidden — and stated as a
@@ -206,25 +242,25 @@ page(
               + 'That is the point most people stop expecting an answer at all.')
           : null,
 
-        card('What we found', 'Read top to bottom. They are in the order they matter.',
+        panel('What we found', { hint: 'Read top to bottom. They are in the order they matter.' },
           el('ul.findings', brief.findings.map(finding))),
 
         /* THE LOOP, ON THE FIRST SCREEN. The published post-mortems on this
          * category all land in the same place: tools raise alarms and never
          * say what came of them, so people stop reading the alarms. */
         brief.responses.length
-          ? card('What you did about it', 'Last week’s findings, and whether what you did moved them.',
+          ? panel('What you did about it', { hint: 'Last week’s findings, and whether what you did moved them.' },
               el('ul.findings', brief.responses.map(outcomeRow)))
           : null,
 
-        card('Questions nobody answered', 'The three with the most reach behind them. Every one is answerable.',
+        panel('Questions nobody answered', { hint: 'The three with the most reach behind them. Every one is answerable.' },
           el('ul.questions', brief.questions.map(questionRow))),
 
-        el('div.grid.cols-2', [
-          card('Where it all went', 'Every lane carries its own normal, so a count means something.',
+        el('div.grid.split', [
+          panel('Where it all went', { hint: 'Every lane carries its own normal, so a count means something.' },
             el('ul.lanes', brief.lanes.map(laneRow))),
 
-          card('How the week felt', 'Every message read, including the ones too short to read.',
+          panel('How the week felt', { hint: 'Every message read, including the ones too short to read.' },
             el('div', [
               meter(MOODS.map((m) => ({ ...m, count: brief.mood[m.key] ?? 0 }))),
               el('p.hint', { style: 'margin:12px 0 0' },
@@ -233,22 +269,20 @@ page(
             ])),
         ]),
 
-        card('Who is carrying what', null, el('ul.loadlist', brief.team.map(loadRow))),
+        panel('Who is carrying what', null, el('ul.loadlist', brief.team.map(loadRow))),
       ].filter(Boolean));
     });
   },
 );
 
+/*
+ * NO `title` ATTRIBUTE. It carried the same sentence the detail line prints
+ * two rows down — the identical string, set twice, one copy invisible. On a
+ * link it is worse than redundant: a tooltip over a thing whose whole job is
+ * to be clicked.
+ */
 function hero(value, unit, why, href, tone) {
-  /* NO `title`. It carried the same sentence `.hero-why` prints two lines
-   * down — the identical string, set twice, one of the copies invisible.
-   * On a link it is worse than redundant: it puts a tooltip over a thing
-   * whose whole job is to be clicked. */
-  return el(`a.hero${tone ? '.' + tone : ''}`, { href }, [
-    el('span.hero-n', value),
-    el('span.hero-k', unit),
-    el('span.hero-why', why),
-  ]);
+  return fig({ n: value, k: unit, d: why, href, tone });
 }
 
 /**

@@ -119,6 +119,13 @@
   padding: var(--space-6) var(--space-5) var(--space-5);
   background: var(--side-bg);
   border-right: 1px solid var(--line);
+
+  /* THE RAIL IS TWO STEPS BELOW THE CARD IT SITS BESIDE, so the quiet inks
+   * solved against that card do not hold here — the group labels are set in
+   * `--ink-faint`, which measures 4.32:1 on this plane. One re-point, and
+   * every faint thing in the nav comes out one step darker instead.
+   * See --ink-quiet in tokens.css. */
+  --ink-faint: var(--ink-quiet);
 }
 
 .side nav { display: flex; flex-direction: column; gap: 1px; }
@@ -293,7 +300,17 @@
  * paragraph inside a section — are untouched, because those are internal
  * spacing and nothing to do with how screens stack.
  */
-.page-stack { display: flex; flex-direction: column; gap: var(--space-9); }
+/*
+ * THE GAP GREW WHEN THE BORDERS WENT.
+ *
+ * 20px was right when every block on a screen was a bordered card: the
+ * border drew the edge and the gap only had to stop two edges touching.
+ * Most blocks are now panels with no border at all, where the SPACE is the
+ * only thing separating one section from the next — and at 20px the last
+ * line of one section sat closer to the next section's heading than that
+ * heading sat to its own content, which inverts the grouping.
+ */
+.page-stack { display: flex; flex-direction: column; gap: var(--space-12); }
 .page-stack > * { margin-block: 0; }
 
 /*

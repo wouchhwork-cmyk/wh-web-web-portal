@@ -1,0 +1,468 @@
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  EDITORIAL — the layer that makes a screen read as a page rather than
+ *  as a container with things in it.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * WHY THIS FILE EXISTS.
+ *
+ * The system below it was correct and the product still came out flat. Every
+ * screen was the same white rounded rectangle repeated down a near-white
+ * page: canvas, rail and card sat within four percent of each other in
+ * lightness, so the only thing separating anything from anything was a 1px
+ * border, and the only typographic move available was "bigger". A screen
+ * built from one surface and one family has one register, and the eye reads
+ * one register as one undifferentiated thing — which is exactly the
+ * complaint that produced this file.
+ *
+ * Three decisions, and everything here follows from them.
+ *
+ *   1. VALUE STRUCTURE. There are now four planes with real distance
+ *      between them — deep band, rail, canvas, card — so a card looks
+ *      like paper on a desk instead of white on white, and a band can
+ *      recede behind a figure instead of stacking in front of it.
+ *
+ *   2. TWO VOICES. A serif for what is READ, the sans for what is
+ *      OPERATED. The screen's name, the figure that is the answer, the
+ *      sentence somebody is meant to stop on — those are the serif. Labels,
+ *      buttons, table headers, nav, anything with a hit target stays sans.
+ *      The split is older than screens and needs no explaining to anyone.
+ *
+ *   3. ONE THING IS BIGGEST. A row of four equal tiles says the four are
+ *      equally important, which is never true and is the most recognisable
+ *      tell of a dashboard nobody edited. `.figures` makes the first one
+ *      dominant and sets the rest as a list against a rule.
+ *
+ * WHAT IS DELIBERATELY NOT HERE: a second accent hue, a gradient, a
+ * drop shadow bigger than the system's, and any decoration that is not
+ * carrying information. The page is quieter than it was, not louder — the
+ * flatness was never a shortage of ornament, it was a shortage of
+ * hierarchy.
+ */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   THE DISPLAY VOICE
+   ═══════════════════════════════════════════════════════════════════════════
+
+   OPTICAL SIZING AND A TIGHTER FIT. A serif set at 60px with the tracking it
+   was drawn for at 16px looks like a word-processor heading; the negative
+   tracking here is what makes it read as typeset. `font-optical-sizing` is
+   free on the Apple system serif, which carries real optical sizes, and
+   inert everywhere else.
+
+   WEIGHT STAYS LOW. The instinct with a big number is to set it bold, and
+   with a serif that produces a slab that fights everything around it. These
+   sit at 400–500 and get their presence from size, which is the whole point
+   of having a display face at all. */
+.display,
+.fig-n,
+.masthead h1,
+.lede {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: var(--weight-normal);
+  letter-spacing: var(--track-normal);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   THE MASTHEAD — what this screen is
+   ═══════════════════════════════════════════════════════════════════════════
+
+   A page title that is a 24px semibold sans line is a label on a container.
+   A masthead is an eyebrow, a name set in the display face, and a rule under
+   it — the arrangement every printed page has used to say "this is the top"
+   for four hundred years, and it costs three elements.
+
+   THE RULE IS THE POINT, not the type size. It is what gives the page a
+   top edge, and it is why the content below can then drop most of its own
+   borders without the screen falling apart: the masthead holds the
+   structure so the content does not have to. */
+.masthead {
+  display: flex;
+  align-items: end;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+  padding-bottom: var(--space-7);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.masthead-t { min-width: 0; flex: 1 1 22rem; }
+.masthead .spacer { flex: 1; min-width: var(--space-10); }
+
+/*
+ * THE KICKER. Small, tracked caps in the quiet ink: a date, a window, a
+ * count of what is on the page. It is set ABOVE the name rather than below
+ * it because it is the context the name is read in — "This week" then
+ * "Signals", the way a section head sits above a headline.
+ *
+ * NAMED `kicker` AND NOT `eyebrow` BECAUSE `.eyebrow` IS ALREADY TAKEN by
+ * the public site, and the public pages load both stylesheets. The two
+ * would have shared a name while meaning different things — the exact
+ * collision that put a 16px indent on every blog date line the last time
+ * (see `.postdate`), and one no class checker can see, because both
+ * classes are written and both are styled.
+ */
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-bold);
+  text-transform: uppercase;
+  letter-spacing: var(--track-caps);
+  color: var(--ink-faint);
+  margin-bottom: var(--space-5);
+}
+
+/* The dot between two eyebrow parts, drawn rather than typed so it sits on
+   the optical centre of the line rather than on the baseline. */
+.kicker-sep {
+  width: 3px;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  opacity: 0.55;
+  flex: none;
+}
+
+.masthead h1 {
+  font-size: var(--text-5xl);
+  line-height: 1.04;
+  letter-spacing: var(--track-snug);
+  text-wrap: balance;
+}
+
+/*
+ * THE STANDFIRST — the sentence under the name.
+ *
+ * Set at reading size in the sans and capped at a measure, because this is
+ * the one piece of prose on most screens that somebody actually reads
+ * rather than scans. `balance` on the headline above it and `pretty` here:
+ * a two-line headline wants its lines even, a paragraph only wants to not
+ * end on one word.
+ */
+.standfirst {
+  color: var(--ink-soft);
+  font-size: var(--text-lg);
+  line-height: var(--leading-snug);
+  max-width: 54ch;
+  margin-top: var(--space-6);
+  text-wrap: pretty;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   FIGURES — one dominant, the rest subordinate
+   ═══════════════════════════════════════════════════════════════════════════
+
+   THE FOUR-EQUAL-TILES ROW IS THE THING THIS REPLACES. Four bordered boxes
+   of identical width and identical weight is what a dashboard looks like
+   when nobody decided what the screen is about, and a reader handles it the
+   only way they can: by reading all four and ranking them itself.
+
+   So the first child is the lede figure — display face, up to 62px, with
+   room to breathe — and the others are a column beside it, separated by
+   hairlines rather than wrapped in boxes. The arrangement states the
+   ranking before a single number is read.
+
+   NO BORDERS AND NO FILL. The figures sit directly on the canvas. Boxing a
+   number adds nothing except a rectangle, and eight rectangles per screen is
+   how the product got here. */
+.figures {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--space-11) var(--space-13);
+  align-items: start;
+}
+
+/* THE LEDE FIGURE IS CENTRED AGAINST THE COLUMN BESIDE IT.
+ *
+ * Three stacked figures are reliably twice the height of one, so starting
+ * both columns at the top leaves the big number marooned at the top of a
+ * tall band with two hundred pixels of nothing under it — which reads as a
+ * layout that lost something rather than as space. Centred, the band has a
+ * middle and the figure is in it. */
+.figures > .fig.lead { align-self: center; }
+
+/* The subordinate column: a list with rules between, not tiles. */
+.figures-rest {
+  display: flex;
+  flex-direction: column;
+}
+
+.figures-rest > .fig + .fig {
+  margin-top: var(--space-8);
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--line);
+}
+
+.fig { min-width: 0; }
+
+/*
+ * A FIGURE THAT IS A LINK.
+ *
+ * No underline, no colour change, no box: the figure already looks like the
+ * most important thing on the screen and dressing it as a link would be the
+ * third signal for something the cursor says on arrival. What it does get
+ * is a HIT AREA — the negative margin and matching padding mean the whole
+ * block including the detail sentence is clickable, rather than just the
+ * glyphs of the number.
+ *
+ * The hover is a tint, not a lift. Lifting a 62px figure off the page on
+ * mouseover is the kind of motion that reads as a toy.
+ */
+a.fig {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  margin: calc(var(--space-5) * -1) calc(var(--space-6) * -1);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-lg);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+a.fig:hover { background: var(--fill); text-decoration: none; }
+a.fig:focus-visible { outline-offset: 1px; }
+
+/* The figure whose number is the problem. A rule down its left edge rather
+   than a coloured number: the figure stays readable as a figure, and the
+   colour sits where colour belongs, on a mark beside the content. The word
+   under it settles what it means; this is the redundant third signal. */
+.fig.warn > .fig-n { box-shadow: -14px 0 0 -11px var(--warn); }
+.fig.bad > .fig-n { box-shadow: -14px 0 0 -11px var(--bad); }
+.fig.warn, .fig.bad { padding-left: var(--space-7); }
+.fig.warn > .fig-n, .fig.bad > .fig-n { padding-left: var(--space-5); margin-left: calc(var(--space-5) * -1); }
+
+.fig-n {
+  display: block;
+  font-size: var(--text-4xl);
+  line-height: var(--leading-none);
+  letter-spacing: var(--track-snug);
+  color: var(--ink);
+}
+
+/* THE LEDE FIGURE. The size jump is deliberate and large — 62 against 30 is
+   a ratio of two, which reads instantly as a rank, where 38 against 30 reads
+   as an accident of content length. */
+.fig.lead > .fig-n {
+  font-size: var(--text-7xl);
+  letter-spacing: var(--track-tight);
+}
+
+/*
+ * THE NAME OF THE FIGURE, and it goes UNDER the number.
+ *
+ * A number is only a number until it is named, so the instinct is to label
+ * it first. But the reason to set a figure large is that it can be read
+ * from across the ordinary reading distance, and putting a 13px line above
+ * it means the eye has to find the small thing before the big thing. Number
+ * first, name second, detail third: the order they are actually read in.
+ */
+.fig-k {
+  display: block;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+  margin-top: var(--space-5);
+  text-wrap: pretty;
+}
+
+.fig.lead > .fig-k {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-normal);
+  margin-top: var(--space-7);
+  max-width: 26ch;
+}
+
+.fig-d {
+  display: block;
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  color: var(--ink-soft);
+  margin-top: var(--space-4);
+  max-width: 44ch;
+  text-wrap: pretty;
+}
+
+.fig.lead > .fig-d { font-size: var(--text-base); max-width: 40ch; }
+
+/* The change line beside a figure: a triangle, a percentage, a baseline. */
+.fig-delta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  margin-top: var(--space-5);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PANEL — a section that is not a box
+   ═══════════════════════════════════════════════════════════════════════════
+
+   THE DEFAULT CONTAINER SHOULD BE NO CONTAINER. A card is a claim that the
+   thing inside it is a discrete object you could pick up and move — true of
+   a notification, a person, a post; false of "the five things that happened
+   this week", which is just the page continuing.
+
+   A panel is therefore a heading, a hairline, and space. The product kept
+   every card it genuinely needed and everything else became one of these,
+   which is most of why the screens stopped looking like a grid of boxes. */
+.panel { display: flow-root; }
+
+.panel > .panel-h {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-7);
+  padding-bottom: var(--space-5);
+  margin-bottom: var(--space-8);
+  border-bottom: 1px solid var(--line);
+}
+
+.panel > .panel-h .spacer { flex: 1; min-width: var(--space-8); }
+
+.panel > .panel-h > h2 {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semi);
+  letter-spacing: var(--track-snug);
+}
+
+/* The count or window that rides with a section heading. */
+.panel-note {
+  font-size: var(--text-md);
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.panel > .hint {
+  color: var(--ink-soft);
+  font-size: var(--text-md);
+  max-width: var(--measure);
+  margin-bottom: var(--space-8);
+  text-wrap: pretty;
+}
+
+/* THE HINT CLOSES THE GAP THE HEADING RULE LEFT — but only when there is a
+   heading rule. A panel with no title has no header, and the pull-up would
+   drag its first sentence out through the top of the section. */
+.panel > .panel-h + .hint { margin-top: calc(var(--space-6) * -1); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   WELL — pressed in, for the aside
+   ═══════════════════════════════════════════════════════════════════════════
+
+   The third treatment, and the only one that goes DOWN from the page. It
+   carries the sentence that explains where a number came from, the caveat,
+   the "both figures are a floor" — things that belong to the content above
+   them rather than standing beside it as another object. A card would have
+   promoted them; a well keeps them subordinate while still grouping them. */
+.well {
+  background: var(--surface-sunk);
+  border-radius: var(--radius-lg);
+  padding: var(--space-7) var(--space-8);
+  color: var(--ink-soft);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  /* AN ASIDE IS NOT A BANNER. Left to the column it comes out as a
+     1,130px bar holding nine words, which reads as an empty element
+     rather than as a note — the same mistake a full-width select makes
+     in a form, and the same fix. */
+  max-width: var(--measure);
+}
+
+.well > :first-child { margin-top: 0; }
+.well > :last-child { margin-bottom: 0; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   FEATURE — the band a screen gets one of
+   ═══════════════════════════════════════════════════════════════════════════
+
+   It bleeds past the content column's padding to the edge of the main area,
+   so it is the one element on a screen that breaks the column. That break is
+   the entire effect: a reader's eye stops at a change of width long before
+   it stops at a change of colour, which is why a full-bleed band carries a
+   hero and a wider card does not.
+
+   ONE PER SCREEN, AND ONLY WHERE THERE IS A HERO. Two bands is a striped
+   page and no band is the point. */
+.feature {
+  background: var(--bg-deep);
+  padding: var(--space-12) var(--space-11);
+  margin-inline: calc(var(--space-11) * -1);
+  border-block: 1px solid var(--line);
+
+  /* THE QUIET INKS DO NOT SURVIVE THIS PLANE. `--ink-soft` measures 4.44:1
+   * on the deep band and `--ink-faint` 4.09 — both fail, and a `.hint` ends
+   * up in a band sooner or later whatever anyone intends. Re-pointing them
+   * here means such a sentence comes out one step darker rather than
+   * illegible. See --ink-quiet in tokens.css. */
+  --ink-soft: var(--ink-quiet);
+  --ink-faint: var(--ink-quiet);
+}
+
+/* The band sits flush under the masthead when it opens a screen, because a
+   gap above a full-bleed band leaves a stripe of canvas that reads as a
+   mistake rather than as spacing. */
+.page-stack > .masthead + .feature { margin-top: calc(var(--space-9) * -1); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LEDE — the sentence somebody is meant to stop on
+   ═══════════════════════════════════════════════════════════════════════════
+
+   Display face, reading size, a measure short enough to be read in one
+   breath. Used once per screen at most: the summary a person would say out
+   loud if asked what the week was like. It is prose, not a figure, and the
+   numbers inside it are marked rather than enlarged. */
+.lede {
+  font-size: var(--text-2xl);
+  line-height: 1.42;
+  letter-spacing: var(--track-normal);
+  color: var(--ink);
+  max-width: 46ch;
+  text-wrap: pretty;
+}
+
+.lede strong {
+  font-weight: var(--weight-semi);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   NARROW
+   ═══════════════════════════════════════════════════════════════════════════
+
+   The figure composition is the only thing here that cannot survive a phone:
+   a 62px lede figure beside a column of three is two columns, and two
+   columns at 390px is neither. It becomes one column, and the lede figure
+   keeps its size — it is still the one that matters, and dropping it to
+   match the others would throw away the ranking to save 30px of height.
+
+   The band stops bleeding, because at this width the content column's
+   padding is most of the screen and a band that eats it has nothing left to
+   break OUT of. */
+@media (max-width: 1040px) {
+  .figures { grid-template-columns: minmax(0, 1fr); gap: var(--space-10); }
+  .figures-rest {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: var(--space-9) var(--space-11);
+  }
+  .figures-rest > .fig + .fig { margin-top: 0; padding-top: 0; border-top: 0; }
+}
+
+@media (max-width: 680px) {
+  .masthead h1 { font-size: var(--text-4xl); }
+  .fig.lead > .fig-n { font-size: var(--text-6xl); }
+  .lede { font-size: var(--text-xl); }
+  .feature {
+    margin-inline: calc(var(--space-9) * -1);
+    padding: var(--space-11) var(--space-9);
+  }
+  .figures-rest { grid-template-columns: minmax(0, 1fr); }
+  .figures-rest > .fig + .fig {
+    margin-top: var(--space-7);
+    padding-top: var(--space-7);
+    border-top: 1px solid var(--line);
+  }
+}

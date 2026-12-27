@@ -21,7 +21,7 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, count, delta, columns, loading, button, badge,
+  el, mount, panel, count, delta, columns, loading, button, badge,
   form, input, toast, note, confirmDialog, dayLabel, time,
 } from '/shared/ui.js';
 
@@ -64,7 +64,12 @@ const MOODS = [
 ];
 
 page(
-  { portal: 'enterprise', title: 'Signals', subtitle: 'What is moving this week, and how far from normal.' },
+  {
+    portal: 'enterprise',
+    title: 'Signals',
+    eyebrow: ['This week', 'Against the seven days before'],
+    subtitle: 'What is moving this week, and how far from normal.',
+  },
   async ({ host, me }) => {
     const canWatch = me.permissions.includes('conversations.view');
     await draw();
@@ -75,25 +80,32 @@ page(
         return { signals, watchlist };
       }, ({ signals, watchlist }) => {
         mount(host, [
-          card(
+          /* A LIST OF TOPICS IS A SECTION, NOT AN OBJECT. It was wrapped
+           * in a card, which drew a box around seven rows that were
+           * already separated by their own rules — a border around a
+           * border. See `panel()` in ui.js for where the line is drawn. */
+          panel(
             'Rising and falling',
-            `Against the seven days before, ordered by distance from normal rather than by size. `
-            + `Every row runs ${dayLabel(signals.days[0])} to ${dayLabel(signals.days.at(-1))}, left to right, `
-            + `coloured by the mood that dominates it and grey where none does.`,
+            {
+              note: `${signals.topics.length} ${signals.topics.length === 1 ? 'topic' : 'topics'}`,
+              hint: `Ordered by distance from normal rather than by size. `
+                + `Every row runs ${dayLabel(signals.days[0])} to ${dayLabel(signals.days.at(-1))}, left to right, `
+                + `coloured by the mood that dominates it and grey where none does.`,
+            },
             el('ul.signals', signals.topics.map((topic) => signalRow(topic, signals.days))),
           ),
 
-          card(
+          panel(
             'Moments',
-            'A spike with the explanation attached. An alarm with no cause is just a worse mood.',
+            { hint: 'A spike with the explanation attached. An alarm with no cause is just a worse mood.' },
             signals.moments.length
               ? el('ul.moments', signals.moments.map(momentRow))
               : el('p.hint', { style: 'margin:0' }, 'Nothing has spiked this week.'),
           ),
 
-          card(
+          panel(
             'Your watchlist',
-            'Your words, not our categories. Counted the same way, against the same baseline.',
+            { hint: 'Your words, not our categories. Counted the same way, against the same baseline.' },
             el('div', [
               watchlist.watching.length
                 ? el('ul.watchlist', watchlist.watching.map(watchRow))

@@ -58,7 +58,7 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, loading, note, button, toast, time, count,
+  el, mount, card, panel, loading, note, button, toast, time, count,
 } from '/shared/ui.js';
 import {
   mentionTile, storyTile, commentTile, conversationTile, starButton,
@@ -123,7 +123,7 @@ page(
     async function draw() {
       await loading(host, () => data.starred.list(), (rows) => {
         if (!rows.length) {
-          mount(host, card('Nothing starred yet', null, empty()));
+          mount(host, panel('Nothing starred yet', null, empty()));
           return;
         }
 
@@ -142,7 +142,7 @@ page(
     }
 
     function sectionCard(section, rows) {
-      return card(
+      return panel(
         `${section.head} (${count(rows.length)})`,
         section.line,
         el('div.grid-gallery', rows.map(tileFor)),
@@ -190,7 +190,7 @@ page(
      * not a kind of thing — they are the absence of one.
      */
     function goneCard(rows) {
-      return card(
+      return panel(
         `No longer here (${count(rows.length)})`,
         'Whatever these were has gone from the account. The star is all that is left of them.',
         el('ul.starlist', rows.map((row) => el('li.starrow.gone', [

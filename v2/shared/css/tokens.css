@@ -147,11 +147,26 @@
      Four planes, and no component invents a fifth. A page sits on --bg, the
      things on it sit on --surface, anything that floats over them sits on
      --surface-raised, and a well pressed into a card is --surface-sunk. */
-  --bg: light-dark(#f7f7f7, #111111);
-  --bg-subtle: light-dark(#f3f3f4, #111111);
-  --surface: light-dark(#ffffff, #181819);
-  --surface-raised: light-dark(#ffffff, #202021);
-  --surface-sunk: light-dark(#efeff1, #111111);
+  --bg: light-dark(#f2f0ec, #121210);
+  --bg-subtle: light-dark(#eeebe4, #121210);
+  --surface: light-dark(#fffefb, #1a1a18);
+  --surface-raised: light-dark(#ffffff, #222220);
+  --surface-sunk: light-dark(#eeebe4, #0e0e0c);
+
+  /* ═══ THE DEEP PLANE ═══
+   *
+   * One step below the canvas, for the band a screen uses when one thing on
+   * it is the point. It is the only surface that goes DOWN from the page
+   * rather than up from it, and that is the whole trick: a feature that
+   * recedes reads as the ground the figures are set into, where the same
+   * feature raised would read as one more card among the cards.
+   *
+   * FAINT INK IS FORBIDDEN HERE and the rule below makes that structural
+   * rather than a convention — `--ink-faint` is 4.23:1 on this colour,
+   * which is a fail, and a `.hint` can end up inside a band without anyone
+   * meaning it to. Re-pointing the token inside the band means the sentence
+   * simply comes out one step darker instead of coming out illegible. */
+  --bg-deep: light-dark(#e7e3da, #0a0a09);
 
   /* The quiet fills an element uses for its own states. */
   --fill: light-dark(#efeff1, #202021);
@@ -170,14 +185,33 @@
      much as felt. --line-control is the boundary that TELLS somebody a
      control is a control, and WCAG 1.4.11 asks 3:1 of it; it is solved
      against both the card and the page, because inputs sit on both. */
-  --line: light-dark(#d8dadd, #414245);
-  --line-strong: light-dark(#c5c7cb, #535659);
-  --line-control: light-dark(#8b8e94, #62666a);
+  --line: light-dark(#dcd8cf, #414245);
+  --line-strong: light-dark(#c9c4ba, #535659);
+  /* DARKENED FROM #8b8e94 WHEN THE CANVAS WENT WARM. The old value was
+   * solved against a #f7f7f7 page and came out at 2.89:1 on the paper
+   * canvas that replaced it — a fail on the one token whose entire job is
+   * clearing 1.4.11. This clears 3:1 on all four planes a control can land
+   * on: surface 4.01, canvas 3.55, rail 3.33, deep band 3.16. */
+  --line-control: light-dark(#827e76, #62666a);
 
   /* ═══ INK ═══ */
   --ink: light-dark(#1f2021, #eceef0);
   --ink-soft: light-dark(#64676a, #b1b4b8);
   --ink-faint: light-dark(#676d73, #83888f);
+  /* ═══ THE QUIET INK FOR THE DARKER PLANES ═══
+   *
+   * `--ink-soft` and `--ink-faint` were both solved against white and the
+   * page behind it. The rail and the deep band are two and three steps
+   * below that page, and faint ink lands on both — the nav's own section
+   * labels are set in it. On the rail it measures 4.32:1 and on the band
+   * 4.09:1, so the sentence a designer thought was merely quiet is a
+   * sentence somebody cannot read.
+   *
+   * Rather than lighten the planes until the old inks happen to fit — which
+   * would flatten exactly the value structure they were introduced for —
+   * the planes re-point the two quiet inks at this one. 4.79:1 on the deep
+   * band, 5.06 on the rail, 5.39 on the canvas. */
+  --ink-quiet: light-dark(#5f6265, #8d9299);
   /* On a solid fill. White in both themes, because the solids are solved to
      carry white in both themes. */
   --ink-on-solid: #ffffff;
@@ -253,6 +287,28 @@
           'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
 
+  /* A SECOND VOICE, AND IT IS A SERIF.
+   *
+   * One family across a whole product is why so many of them read as the
+   * same product. The scale and the tracking can only do so much: a 38px
+   * line of the same grotesk as the 13px label under it is still the same
+   * grotesk, and the page has one register from top to bottom.
+   *
+   * So: a serif for the things that are READ — the name of the screen, the
+   * figure that is the answer, a sentence somebody is meant to stop on —
+   * against the sans for everything that is OPERATED. That split is older
+   * than screens and the eye already knows it: headline and caption,
+   * article and furniture.
+   *
+   * STILL NO WEBFONT, for the reasons above. `ui-serif` is New York on
+   * Apple platforms — drawn this decade, optically sized, and better than
+   * anything a CDN would hand over 180ms later. Charter and Georgia carry
+   * the rest, and both were drawn for text on screens at low resolution,
+   * so they hold up at a figure size as well as in a line of prose. */
+  --font-display: ui-serif, 'New York', 'Iowan Old Style', Charter,
+                  'Bitstream Charter', 'Palatino Linotype', Palatino,
+                  Georgia, 'Times New Roman', serif;
+
   /* A MAJOR-THIRD SCALE, FLATTENED AT THE BOTTOM. A pure 1.25 ratio puts a
      gap between 13 and 16 that an interface has no use for, so the small
      end steps by 1px: an interface spends most of its life between 12 and
@@ -268,6 +324,19 @@
   --text-3xl: 24px;
   --text-4xl: 30px;
   --text-5xl: 38px;
+
+  /* ABOVE THE INTERFACE SCALE, THE SCALE STOPS BEING A RATIO.
+   *
+   * 14 to 17 to 20 is a ratio because those sizes are read in sequence on
+   * the same screen and the steps have to feel even. A figure that is the
+   * whole answer is not in sequence with anything — it is the thing the
+   * page is for — so these are chosen for how they sit in a column rather
+   * than derived from the step below. They are only ever set in the
+   * display face, where the extra weight of a serif at size does not come
+   * out as the blunt slab a bold grotesk gives you. */
+  --text-6xl: 48px;
+  --text-7xl: 62px;
+  --text-8xl: 80px;
 
   /* TRACKING GOES NEGATIVE AS SIZE GOES UP. Type drawn for body sizes looks
      loose when it is set large; every display face compensates optically
@@ -386,7 +455,7 @@
    * cards it is meant to sit behind. In dark the rail is the same plane as
    * the page and the border alone separates them.
    */
-  --side-bg: light-dark(#f3f3f5, #111112);
+  --side-bg: light-dark(#ece9e2, #100f0e);
 
   /* Control heights, one system for every control in the product. */
   --control-xs: 24px;
@@ -478,7 +547,7 @@
   /* The unfilled part of a bar: a workload lane's remainder, a gauge's
      track, the lighter stripe of the "could not tell" texture. Dark enough
      to read as a track, light enough never to compete with the fill. */
-  --track: light-dark(#dcdee4, #2f3237);
+  --track: light-dark(#ded9d0, #2f3237);
 }
 
 /*

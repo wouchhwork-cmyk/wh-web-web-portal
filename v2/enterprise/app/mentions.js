@@ -39,7 +39,7 @@
 import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, count, compact, loading, badge, note, button, toast,
+  el, mount, card, panel, count, compact, loading, badge, note, button, toast,
 } from '/shared/ui.js';
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
@@ -80,7 +80,13 @@ page(
     const canReply = me.permissions.includes('conversations.reply');
     const canHandle = canReply || canAssign;
     const filters = el('div');
-    const body = el('div');
+    /* THE SAME RHYTHM AS THE PAGE ABOVE IT. Seven screens draw their
+     * controls, then a container, then everything else into that
+     * container — and the container was a bare div, so the gap the page
+     * gives its own children stopped at its edge and the sections inside
+     * stacked with nothing between them. Now that most of those sections
+     * are panels with no border, nothing separated them at all. */
+    const body = el('div.page-stack');
     mount(host, [filters, body]);
     await draw();
 
@@ -133,7 +139,7 @@ page(
            * the four that is not a chip is the total, and it now heads the
            * bar itself.
            */
-          card(
+          panel(
             'Everywhere you were named',
             'Newest first.',
             result.items.length

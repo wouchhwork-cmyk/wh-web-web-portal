@@ -20,7 +20,7 @@ import { page, param } from '/shared/page.js';
 import { setTitle } from '/shared/shell.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, count, compact, columns, meter, loading, badge, stamp, time,
+  el, mount, card, panel, count, compact, columns, meter, loading, badge, stamp, time,
   note, avatar, button, toast, form, input, confirmDialog, windowChip, select, emptyState,
 } from '/shared/ui.js';
 
@@ -93,10 +93,10 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
           'The combined following of the accounts driving it — the number that decides whether this is big or just loud.'),
       ]),
 
-      card('How it built', 'Daily count across the week. The axis starts at zero.',
+      panel('How it built', 'Daily count across the week. The axis starts at zero.',
         columns(moment.curve, { days: moment.days, tone: moment.tone === 'good' ? 'good' : 'bad', unit: 'mentions' })),
 
-      card('How people felt about it', null, meter(MOODS.map((m) => ({ ...m, count: moment.mood[m.key] ?? 0 })))),
+      panel('How people felt about it', null, meter(MOODS.map((m) => ({ ...m, count: moment.mood[m.key] ?? 0 })))),
 
       /*
        * THE LOOP. The half of this category that is missing everywhere, and
@@ -120,16 +120,16 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
        * first-class column rather than a footnote. On the brigading moment,
        * reading down that column IS the finding.
        */
-      card('Who drove it', driverNote(moment),
+      panel('Who drove it', driverNote(moment),
         el('ul.drivers', moment.drivers.map(driverRow))),
 
       moment.quotes.length
-        ? card('What they said', 'A sample — enough to recognise the mood, not the whole of it.',
+        ? panel('What they said', 'A sample — enough to recognise the mood, not the whole of it.',
             el('ul.quotes', moment.quotes.map(quoteRow)))
         : null,
 
       moment.related
-        ? card('The post it hangs off', null, el('div.relpost', [
+        ? panel('The post it hangs off', null, el('div.relpost', [
             el('p.relpost-caption', `“${moment.related.caption}”`),
             el('p.hint', [
               `${count(moment.related.likeCount)} likes · ${count(moment.related.commentCount)} comments · published `,
@@ -139,7 +139,7 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
         : null,
 
       moment.sample.length
-        ? card('Conversations from this', null, el('ul.samplethreads', moment.sample.map(sampleRow)))
+        ? panel('Conversations from this', null, el('ul.samplethreads', moment.sample.map(sampleRow)))
         : null,
     ].filter(Boolean));
   });
@@ -151,7 +151,7 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
     const v = VERDICT[r?.verdict ?? 'untouched'] || VERDICT.unclear;
     const closed = r?.state === 'closed';
 
-    return card(
+    return panel(
       closed ? 'What was done about it' : 'What are you doing about it?',
       closed
         ? 'Closed. Kept so the next person can see what was tried.'

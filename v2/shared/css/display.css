@@ -69,11 +69,18 @@
 .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
+/* TWO COLUMNS THAT ARE NOT THE SAME THING. A list of six lanes beside a
+   single mood bar is not a pair of equals, and giving them equal width
+   leaves two hundred pixels of nothing under the short one — which reads
+   as a column that failed to load. The ratio is roughly the golden one,
+   which is only to say it is far enough from 1:1 to look chosen. */
+.grid.split { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+
 @media (max-width: 1100px) {
   .grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
-  .grid.cols-4, .grid.cols-3, .grid.cols-2 { grid-template-columns: minmax(0, 1fr); }
+  .grid.cols-4, .grid.cols-3, .grid.cols-2, .grid.split { grid-template-columns: minmax(0, 1fr); }
 
   /*
    * EXCEPT A GRID OF BARE NUMBERS, WHICH STAYS TWO WIDE.
@@ -101,26 +108,41 @@
  * its caption are within a few pixels of each other is a tile that has to
  * be read rather than glanced at.
  */
+/*
+ * THE BOX CAME OFF.
+ *
+ * A figure in a bordered, shadowed, rounded rectangle is a figure wearing a
+ * container that adds nothing: nobody has ever needed to know where one
+ * number ends and the next begins, and four of them in a row is the most
+ * recognisable tell of a dashboard nobody edited. What separates figures is
+ * space, and what ranks them is size — see `figures()` in ui.js, which is
+ * what new screens use. `.stat` stays for the plain grids of counts where
+ * every number genuinely is a peer.
+ */
 .stat {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  padding: var(--space-8) var(--space-9);
-  box-shadow: var(--shadow-xs);
+  padding-block: var(--space-2);
+  min-width: 0;
 }
 
+/* The display face, at 400. A big number set in a bold grotesk is a slab;
+   the same number in a serif at normal weight has the same presence and
+   none of the shouting, and it is the one place this product's second voice
+   earns its keep on every screen at once. */
 .stat .n {
-  font-size: var(--text-4xl);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--track-tight);
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-size: var(--text-5xl);
+  font-weight: var(--weight-normal);
+  letter-spacing: var(--track-snug);
   line-height: var(--leading-none);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .stat .k {
   color: var(--ink-soft);
   font-size: var(--text-md);
-  margin-top: var(--space-4);
+  margin-top: var(--space-5);
+  text-wrap: pretty;
 }
 
 /* ═══ BADGE ═════════════════════════════════════════════════════════════ */

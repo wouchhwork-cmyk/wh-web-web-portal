@@ -28,8 +28,9 @@
 import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, count, compact, loading, badge, note, button, toast, stamp,
+  el, mount, card, panel, count, compact, loading, badge, note, button, toast, stamp,
   select,
+  fig, figures, feature,
 } from '/shared/ui.js';
 import {
   mediaTile, cardFoot, cardActions, when, openDetail, detailHead,
@@ -66,7 +67,13 @@ function sortSelect(view, reload) {
 page(
   { portal: 'enterprise', title: 'Our posts', subtitle: 'What we published, and what came back.' },
   async ({ host, me }) => {
-    const body = el('div');
+    /* THE SAME RHYTHM AS THE PAGE ABOVE IT. Seven screens draw their
+     * controls, then a container, then everything else into that
+     * container — and the container was a bare div, so the gap the page
+     * gives its own children stopped at its edge and the sections inside
+     * stacked with nothing between them. Now that most of those sections
+     * are panels with no border, nothing separated them at all. */
+    const body = el('div.page-stack');
     mount(host, body);
     const [people, filterSet] = await Promise.all([
       data.team.employees({}), data.interactions.filters(),
@@ -120,7 +127,7 @@ page(
         starred = result.starred;
         const unanswered = result.items.reduce((sum, p) => sum + p.unansweredComments, 0);
         mount(body, [
-          el('div.heroes', [
+          feature(figures([
             hero(count(result.items.length), 'posts', 'Everything published on the account.'),
             /* The caveat stays — it is a number people act on and it can
              * overstate — but said from their side. "Invisible to us" and
@@ -133,7 +140,7 @@ page(
               'Comments on our own posts that are yours to deal with, across every post below.'),
             hero(count(result.stats.unassigned), 'on nobody',
               'Still open and not on anybody in particular.'),
-          ]),
+          ])),
 
           /*
            * THE SAME TWO STRIPS AS EACH CARD, summed over every post. They are
@@ -143,14 +150,14 @@ page(
           /* Not "what the platform will not tell you" — that is a line about
            * our competition, on a screen somebody is trying to work from. The
            * subtitle says what the strips are. */
-          card('Everything said under our posts',
+          panel('Everything said under our posts',
             'What kind of comments came in, and how much of it is still open.',
             el('div', [
               kindStrip(result.stats, 'What came in'),
               workStrip(result.stats, 'Where it stands'),
             ].filter(Boolean))),
 
-          card('Everything we published', 'Newest first. Open one to read what was said under it.',
+          panel('Everything we published', 'Newest first. Open one to read what was said under it.',
             el('div.grid-gallery', result.items.map(postTile))),
         ]);
       });
@@ -471,12 +478,9 @@ page(
       };
     }
 
-    function hero(value, unit, why) {
-      return el('div.hero.flat', [
-        el('span.hero-n', value),
-        el('span.hero-k', unit),
-        el('span.hero-why', why),
-      ]);
-    }
+    /* A DECLARATION, NOT A CONST. It is called above this line, inside
+     * the same synchronous render — and a `const` arrow there is a
+     * temporal-dead-zone error that paints the whole screen red. */
+    function hero(value, unit, why) { return fig({ n: value, k: unit, d: why }); }
   },
 );

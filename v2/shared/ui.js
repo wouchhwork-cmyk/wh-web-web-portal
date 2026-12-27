@@ -541,6 +541,145 @@ export function stat(key, value) {
   return el('div.stat', [el('div.n', count(value)), el('div.k', key)]);
 }
 
+/**
+ * ═══ A FIGURE ═══
+ *
+ * A number, what it is, and — where it helps — what it means. The three go
+ * in the order they are read: the figure is why the eye came, so it is
+ * first and it is large; the name tells you what you are looking at; the
+ * detail is for the person who wants it and invisible to the person who
+ * does not.
+ *
+ * NOT A TILE. There is no box, no border and no fill. A figure sits on the
+ * page, and the ranking between figures is carried by `figures()` below
+ * rather than by each one claiming the same amount of space.
+ *
+ * @param {object} o
+ * @param {string|number} o.n  the figure itself, already formatted
+ * @param {string} o.k         what it is, sentence case, no full stop
+ * @param {string} [o.d]       a sentence of detail
+ * @param {Node}   [o.delta]   a change indicator, from delta()
+ * @param {Node}   [o.extra]   anything else — a sparkline, a link
+ */
+export function fig({ n, k, d, delta: change, extra, href, tone }) {
+  /* A FIGURE THAT GOES SOMEWHERE IS A LINK, NOT A DIV WITH AN onclick. It
+   * gets the focus order, the context menu and the middle-click for free,
+   * and the only cost is remembering that the underline has to be turned
+   * off — a 62px underlined serif numeral is not a thing anyone wants. */
+  const node = el(`${href ? 'a' : 'div'}.fig${tone ? '.' + tone : ''}`,
+    href ? { href } : null, [
+      el('span.fig-n', String(n)),
+      el('span.fig-k', k),
+      change ? el('div.fig-delta', change) : null,
+      d ? el('span.fig-d', d) : null,
+      extra || null,
+    ].filter(Boolean));
+  return node;
+}
+
+/**
+ * ═══ A SET OF FIGURES, RANKED ═══
+ *
+ * THE FIRST ONE IS THE BIGGEST, AND THAT IS THE WHOLE COMPONENT.
+ *
+ * Four figures of equal size in a row is a screen that has not decided what
+ * it is about, and it is the single most recognisable tell of a dashboard
+ * nobody edited — the reader is handed four numbers and has to rank them
+ * itself, every time it loads. Passing an ordered list here states the
+ * ranking once, in the layout, where it costs nothing to read.
+ *
+ * Callers therefore have to put the most important figure first. That is a
+ * real constraint and it is the point: a screen that cannot say which of
+ * its numbers matters most has a content problem that no layout fixes.
+ *
+ * @param {Array<Node>} items  from fig(), most important first
+ */
+export function figures(items) {
+  const list = [].concat(items).filter(Boolean);
+  if (!list.length) return el('div');
+  const [lead, ...rest] = list;
+  lead.classList.add('lead');
+  return el('div.figures', [
+    lead,
+    rest.length ? el('div.figures-rest', rest) : null,
+  ].filter(Boolean));
+}
+
+/**
+ * ═══ A PANEL ═══
+ *
+ * A section of a page that is NOT a discrete object: a heading, a hairline
+ * and space. Use it for everything that is simply the page continuing, and
+ * keep `card()` for things a person would think of as one item — a
+ * notification, a person, a post.
+ *
+ * @param {string} title
+ * @param {object} [o]
+ * @param {string} [o.hint]    a sentence under the heading
+ * @param {string} [o.note]    a count or window, set at the right of the rule
+ * @param {Node}   [o.action]  a control that belongs to this section
+ * @param {Node|Array} body
+ */
+export function panel(title, o, body) {
+  /* THE SAME SHAPE AS card(), ON PURPOSE. Most of the screens that became
+   * panels were cards first, and a conversion that is a rename cannot
+   * quietly drop an argument on the way. A string second argument is the
+   * hint, which is what `card` meant by it. */
+  const opts = typeof o === 'string' ? { hint: o } : (o || {});
+  /* A PANEL WITH NO TITLE HAS NO HEADER. Several screens pass `null` for a
+   * title because the section is the whole page and the masthead already
+   * named it; drawing the header anyway leaves a rule with nothing above
+   * it, which reads as a heading that failed to load. */
+  const head = title || opts.note || opts.action
+    ? el('div.panel-h', [
+        title ? el('h2', title) : el('div.spacer'),
+        el('div.spacer'),
+        opts.note ? el('span.panel-note', opts.note) : null,
+        opts.action || null,
+      ].filter(Boolean))
+    : null;
+  return el('section.panel', [
+    head,
+    opts.hint ? el('p.hint', opts.hint) : null,
+    ...[].concat(body || []),
+  ].filter(Boolean));
+}
+
+/**
+ * ═══ A WELL ═══
+ *
+ * Pressed into the page rather than raised off it, for the aside that
+ * belongs to the content above it: where a number came from, what it does
+ * not include, why two figures disagree. A card would promote it to a
+ * sibling of the thing it is explaining.
+ */
+export function well(children) {
+  return el('div.well', [].concat(children).filter(Boolean));
+}
+
+/**
+ * ═══ A FEATURE BAND ═══
+ *
+ * The one element allowed to break the content column, which is why a
+ * screen gets at most one. Reserved for an opening hero: the figures that
+ * are the answer, or a lede sentence with its chart.
+ */
+export function feature(children) {
+  return el('div.feature', [].concat(children).filter(Boolean));
+}
+
+/**
+ * ═══ A LEDE ═══
+ *
+ * The sentence somebody is meant to stop on, set in the display face at
+ * reading size. Pass nodes, not a string, so the figures inside it can be
+ * marked with <strong> and come out in tabular numerals.
+ */
+export function lede(children) {
+  return el('p.lede', [].concat(children).filter(Boolean));
+}
+
+
 export function note(tone, text) {
   return el(`div.note.${tone}`, text);
 }
