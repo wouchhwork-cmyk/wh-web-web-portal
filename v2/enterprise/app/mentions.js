@@ -45,6 +45,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
   filterBar, handledChips, noteStrip, handleActions, composer, commentSection, menuButton,
+  bulkStrip, bulkTick,
   starButton, mentionTile, partnerControl, partnerTags, partnerBar,
   wayUp, placeHere,
   standingBar, showHistory,
@@ -65,6 +66,15 @@ page(
      */
     const view = { filters: [], moreFilters: false, term: null };
     const paging = pageState();
+    /*
+     * HELD ACROSS REDRAWS, so a page change or a search does not quietly
+     * drop half a selection somebody is still building. The strip says how
+     * many are in it, which is the only honest way to carry a selection
+     * that is partly off screen.
+     */
+    const picked = new Set();
+    /* The strip the ticks talk to. Declared here, assigned by every draw. */
+    let strip = null;
     /*
      * WHICH OF THESE THIS PERSON HAS STARRED, fetched once per draw beside
      * the list itself. Held here rather than threaded through `tile` because
@@ -151,6 +161,14 @@ page(
         starred = result.starred;
         tags = result.partners;
         drawFilters(result.counts);
+        /* Rebuilt with the grid, because the ticks in it are. It keeps the
+         * selection, which lives outside this render. */
+        strip = (canAssign || canHandle) && result.items.length
+          ? bulkStrip({
+              picked, people: people.items, canAssign, canHandle, noun: 'mentions',
+              onDone: () => draw({ keepPage: true }),
+            })
+          : null;
         mount(body, [
           /*
            * THE SUMMARY STRIP IS GONE, and this is the whole reason.
@@ -188,6 +206,7 @@ page(
                 whole: 'in this list',
               }))
             : null,
+          strip,
           pager(result.pagination, paging, () => { void draw({ keepPage: true }); }),
         ].filter(Boolean));
       });
@@ -241,6 +260,11 @@ page(
         me: me.employeeRefId,
         canReply,
         onOpen: () => open(item.refId),
+        /* Only where there is a group verb to use it for. A reader with
+         * `conversations.view` gets the card exactly as it was. */
+        pick: bulkTick(item, {
+          picked, can: canAssign || canHandle, onChange: () => strip?.redraw(),
+        }),
         acts: [
           /* No redraw after it: the button repaints itself, and rebuilding
            * ninety cards to fill one star would lose the reader's place. */

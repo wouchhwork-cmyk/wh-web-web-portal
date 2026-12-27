@@ -37,6 +37,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, chatThread, readingBlock,
   filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, menuButton,
+  bulkStrip, bulkTick,
   starButton, storyTile, storyLeft, partnerControl, partnerTags, partnerBar,
   standingBar, showHistory, placeHere,
   correctReadingDialog,
@@ -47,6 +48,11 @@ page(
   async ({ host, me }) => {
     const view = { includeExpired: true, filters: [], moreFilters: false, term: null };
     const paging = pageState();
+    /* Held across redraws, so a page change or a search does not quietly
+     * drop half a selection somebody is still building. */
+    const picked = new Set();
+    /* The strip the ticks talk to. Declared here, assigned by every draw. */
+    let strip = null;
     /* Starred by this person, one call per draw. See the same note on
      * Mentions \u2014 the set is held here so no row renderer can be missed. */
     let starred = new Set();
@@ -124,6 +130,12 @@ page(
           starred = result.starred;
           tags = result.partners;
           drawFilters(result.counts);
+          strip = (canAssign || canHandle) && result.items.length
+            ? bulkStrip({
+                picked, people: people.items, canAssign, canHandle, noun: 'story mentions',
+                onDone: () => draw({ keepPage: true }),
+              })
+            : null;
           mount(body, [
             /*
              * THE FOUR-NUMERAL STRIP THAT STOOD HERE IS GONE. Three of its
@@ -165,6 +177,7 @@ page(
                   whole: 'in this list',
                 }))
               : null,
+            strip,
             pager(result.pagination, paging, () => { void draw({ keepPage: true }); }),
           ].filter(Boolean));
         });
@@ -180,6 +193,9 @@ page(
         me: me.employeeRefId,
         canReply,
         onOpen: () => open(item.refId),
+        pick: bulkTick(item, {
+          picked, can: canAssign || canHandle, onChange: () => strip?.redraw(),
+        }),
         acts: [
           /* A story is gone from Instagram in a day. Starring one is the only
            * way anybody keeps hold of it, which makes this the surface the

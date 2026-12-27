@@ -1418,9 +1418,18 @@ function openControl({ onOpen, openHref, label: text }) {
 /** A tag in somebody's caption or comment, as the Mentions grid draws it. */
 export function mentionTile(item, {
   me = null, onOpen = null, openHref = null, canReply = false, acts = [],
+  /*
+   * THE TICK, WHEN THE SCREEN IS OFFERING ONE. It goes at the head of the
+   * acts row rather than floating over the card's corner: every control on
+   * this card lives in that one row, and a selection box somewhere else
+   * would be the one thing you have to look for. Absent entirely when the
+   * screen has nothing to do with a group — Starred draws the same card
+   * and has no bulk verbs.
+   */
+  pick = null,
 } = {}) {
   const open = onOpen || (openHref ? () => { location.href = openHref; } : null);
-  return el('div.gtile', [
+  return el(`div.gtile${pick?.checked ? '.picked' : ''}`, [
     /*
      * The time and the reach live in the head with the handle, the way the
      * app puts them, instead of in a footer three blocks down. The card reads
@@ -1458,6 +1467,7 @@ export function mentionTile(item, {
      * everything rare, destructive or navigational is behind the menu.
      */
     cardActions([
+      pick,
       /* Quiet, not primary. Nine filled buttons down a grid is nine things
        * shouting equally, and opening a card commits to nothing. */
       openControl({ onOpen, openHref, label: canReply ? 'Open and reply' : 'Open' }),
@@ -1468,10 +1478,10 @@ export function mentionTile(item, {
 
 /** Somebody's story, as the Story mentions grid draws it. */
 export function storyTile(item, {
-  me = null, onOpen = null, openHref = null, canReply = false, acts = [],
+  me = null, onOpen = null, openHref = null, canReply = false, acts = [], pick = null,
 } = {}) {
   const open = onOpen || (openHref ? () => { location.href = openHref; } : null);
-  return el(`div.gtile${item.expired ? '.gone' : ''}`, [
+  return el(`div.gtile${item.expired ? '.gone' : ''}${pick?.checked ? '.picked' : ''}`, [
     authorHead(item, { at: item.at }),
     /* The corner carries the story's own clock: how long is left, or that it
      * has run out and this is the copy nobody else still has. */
@@ -1498,6 +1508,7 @@ export function storyTile(item, {
      * chip since the day it was written.
      */
     cardActions([
+      pick,
       openControl({ onOpen, openHref, label: canReply ? 'Open and reply' : 'Open' }),
       ...acts,
     ]),
@@ -3337,6 +3348,170 @@ export function sendDialog({ body, option, comment, diagram }) {
     cancelText: 'Back',
     tone: '',
   }).then((ok) => ({ ok, note: ok ? why.value : null }));
+}
+
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * THE SAME TWO VERBS, OVER A GROUP — the grids' half of what the inbox has
+ * been able to do since it was written.
+ *
+ * The inbox's own note on bulk assign says it best: the point of grouping
+ * work is that you can act on the group, and making somebody click sixty-one
+ * times charges them for our categorisation rather than paying them with it.
+ * Ninety mentions under one post is the same shape of day, and the grids
+ * could only be worked one card at a time — through a menu, through a
+ * dialog, ninety times.
+ *
+ * TWO VERBS AND NOT FIVE. Assign and close are the acts that are genuinely
+ * the same act repeated. Replying is not: forty identical public replies is
+ * the reply-guy behaviour this product exists to avoid, and the one place
+ * the per-card composer must stay the only way. Hiding and deleting in bulk
+ * is a moderation sweep that should be slow and deliberate.
+ *
+ * THE STRIP IS ALWAYS THERE, with nothing selected, saying what the ticks
+ * are for. A control bar that materialises on the first tick teaches nobody
+ * that the ticks exist.
+ * ══════════════════════════════════════════════════════════════════════════
+ */
+export function bulkStrip({
+  picked, people = [], canAssign = false, canHandle = false, noun = 'items', onDone,
+}) {
+  const node = el('div.bulkbar');
+  const draw = () => mount(node, contents());
+  node.redraw = draw;
+
+  function contents() {
+    if (!picked.size) {
+      return el('span.hint', canAssign
+        ? `Tick a few to hand them to somebody, or close them, in one go.`
+        : `Tick a few to close them in one go.`);
+    }
+    const many = picked.size === 1 ? noun.replace(/s$/, '') : noun;
+    const row = [el('strong', `${picked.size} selected`)];
+
+    if (canAssign) {
+      const who = select('who', [
+        { value: '', text: 'Hand them to\u2026' },
+        ...people.filter((p) => p.status === 'active').map((p) => ({ value: p.refId, text: p.name })),
+      ], '');
+      row.push(who, button('Assign', async () => {
+        if (!who.value) { toast('Pick somebody first.', 'warn'); return; }
+        /* The same optional note as every other handover in the product.
+         * Twelve things arriving in somebody's queue with no word about why
+         * is the case it is most worth having. */
+        const why = noteBox({ placeholder: 'Anything they should know before they pick these up?' });
+        const ok = await confirmDialog({
+          title: `Hand ${picked.size} ${many} over?`,
+          body: ['They move into that person\u2019s queue now. Nothing is sent to anybody outside.', why],
+          confirmText: 'Assign them',
+          cancelText: 'Not yet',
+          tone: '',
+        });
+        if (!ok) return;
+        await run('assign', { employeeRefId: who.value, note: why.value });
+      }));
+    }
+
+    if (canHandle) {
+      row.push(button('Close them\u2026', async () => {
+        /*
+         * THE SAME THREE ENDINGS AS CLOSING ONE, and for the same reason:
+         * a hundred closed is excellent if they were dealt with and alarming
+         * if they were all "not valid", and one "Close" writing `done` for
+         * every case would make the number meaningless. Over a group the
+         * question is sharper, not looser \u2014 these forty all ended the same
+         * way, which is a claim.
+         */
+        let outcome = null;
+        const picks = el('div.targets', [
+          ['done', 'Dealt with', 'Something was done about every one of these.'],
+          ['no_action', 'Nothing needed', 'Read, understood, and correctly left alone.'],
+          ['not_valid', 'Not valid', 'Spam, a wrong tag, or not about this business.'],
+        ].map(([key, name, line]) => {
+          const one = el('button.targetpick', { type: 'button', 'aria-pressed': 'false' },
+            [el('strong', name), el('span.hint', line)]);
+          one.onclick = () => {
+            outcome = key;
+            [...picks.children].forEach((child, i) => {
+              const on = ['done', 'no_action', 'not_valid'][i] === key;
+              child.classList.toggle('on', on);
+              child.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+          };
+          return one;
+        }));
+        const why = noteBox({ placeholder: 'Why this ending? Useful if anybody reopens them.' });
+        const ok = await confirmDialog({
+          title: `How did these ${picked.size} end?`,
+          body: [
+            'One ending for all of them. Anything that does not fit it should be '
+            + 'taken out of the selection and closed on its own.',
+            picks,
+            why,
+          ],
+          confirmText: 'Close them',
+          cancelText: 'Not yet',
+          tone: 'danger',
+        });
+        if (!ok) return;
+        if (!outcome) { toast('Say how they ended.', 'warn'); return; }
+        await run('close', { outcome, note: why.value });
+      }, 'quiet'));
+    }
+
+    row.push(button('Clear', () => { picked.clear(); void onDone(); }, 'quiet'));
+    return row;
+  }
+
+  /*
+   * PARTIAL SUCCESS IS SAID OUT LOUD. Some of a selection is usually
+   * already closed, and a bulk call that reported only "done" would leave
+   * somebody believing forty moved when thirty-eight did. The data layer
+   * counts both halves and keeps the first reason; this says them.
+   */
+  async function run(verb, options) {
+    const refIds = [...picked];
+    try {
+      const result = await data.interactions.handleMany(refIds, verb, options);
+      const word = result.handled === 1 ? noun.replace(/s$/, '') : noun;
+      const said = verb === 'assign'
+        ? `${result.handled} ${word} handed to ${result.to}.`
+        : `${result.handled} ${word} closed.`;
+      toast(result.refused
+        ? `${said} ${result.refused} were left: ${result.firstRefusal}`
+        : said, result.refused ? 'warn' : '');
+      picked.clear();
+      await onDone();
+    } catch (error) {
+      toast(error.message || 'That did not go through.', 'bad');
+    }
+  }
+
+  draw();
+  return node;
+}
+
+/**
+ * The tick on one card, and the only thing that knows a card can be in a
+ * selection. Returns null when the screen is not offering one, so the card
+ * draws exactly as it did before.
+ */
+export function bulkTick(item, { picked, onChange, can = true }) {
+  if (!can) return null;
+  const box = el('input.gtile-pick', {
+    type: 'checkbox',
+    checked: picked.has(item.refId),
+    'aria-label': `Select ${item.handle || item.refId}`,
+  });
+  box.onchange = () => {
+    if (box.checked) picked.add(item.refId); else picked.delete(item.refId);
+    /* The card is marked here rather than by redrawing the grid. Repainting
+     * ninety cards to show one tick is work nobody asked for, and it would
+     * scroll the one the person is pointing at out from under them. */
+    box.closest('.gtile')?.classList.toggle('picked', box.checked);
+    onChange(box.checked);
+  };
+  return box;
 }
 
 export function handleActions(item, {

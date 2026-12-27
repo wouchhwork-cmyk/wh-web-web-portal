@@ -421,6 +421,22 @@ function describeRef(refId) {
       link: whereToSee(mention), gone: false,
     };
   }
+  /*
+   * AND A STORY TAG, which this did not know about. Nothing had ever
+   * handed it one: every `shows` in the file named conversations, and the
+   * two acts that could name a story — closing a group of them, assigning
+   * a group of them — did not exist until the grids learned to work on a
+   * group. A ref it cannot describe falls through to the last line and the
+   * log prints "stm-0003", which is the one thing a log must never do:
+   * answer "which ones" with an internal id.
+   */
+  const story = state.storyMentions.find((m) => m.refId === refId);
+  if (story) {
+    return {
+      refId, text: story.handle || refId, hint: story.caption || story.reading || null,
+      link: whereToSee(story), gone: false,
+    };
+  }
   return { refId, text: refId, hint: null, link: null, gone: true };
 }
 
@@ -4924,6 +4940,131 @@ export const source = {
       row.handledAt = new Date().toISOString();
       remember(row, { what: 'closed', outcome, note: why });
       return clone(row);
+    },
+
+    /**
+     * ══════════════════════════════════════════════════════════════════════
+     * THE SAME TWO VERBS, OVER A GROUP.
+     *
+     * The inbox has been able to hand sixty-one complaints to one person in
+     * one act since it was written, on the argument that the point of
+     * grouping work is that you can act on the group — and that making
+     * somebody click sixty-one times charges them for our categorisation
+     * rather than paying them with it. Every word of that is as true of
+     * ninety mentions arriving under one post, and the grids could only do
+     * them one at a time.
+     *
+     * TWO VERBS AND NOT FIVE. Assign and close are the ones that are the
+     * same act repeated; replying is not — forty identical public replies
+     * is the reply-guy behaviour this product exists to avoid — and hiding
+     * or deleting in bulk is a moderation sweep that should be slow. The
+     * one-at-a-time menu still holds everything.
+     *
+     * PARTIAL SUCCESS IS REPORTED, NOT HIDDEN. Some of a selection will
+     * already be closed, or belong to a story that expired, and a bulk call
+     * that threw on the first of those would strand the other thirty-nine
+     * in an unknown state. Each is tried, the failures are counted and the
+     * first reason is kept, so the screen can say "38 closed, 2 were
+     * already" rather than "it did not go through".
+     * ══════════════════════════════════════════════════════════════════════
+     */
+    async handleMany(refIds, verb, { employeeRefId = null, outcome = 'done', note = null } = {}) {
+      await wait();
+      if (!Array.isArray(refIds) || refIds.length === 0) {
+        throw new FixtureError('VALIDATION_FAILED', 'Pick at least one of them.', 422);
+      }
+      if (refIds.length > MAX_BULK) {
+        throw new FixtureError('VALIDATION_FAILED', `At most ${MAX_BULK} at a time.`, 422);
+      }
+      if (!['assign', 'close'].includes(verb)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not something to do to a group.', 422);
+      }
+
+      /*
+       * EVERYTHING THAT CAN BE REFUSED IS REFUSED BEFORE ANYTHING IS
+       * WRITTEN. A note over the cap, an unknown person, somebody who
+       * cannot sign in: each of those is a reason to do nothing at all,
+       * and finding out half way through leaves a selection split between
+       * two states with no record of where the line fell.
+       */
+      const why = cleanNote(note);
+      let employee = null;
+      if (verb === 'assign') {
+        employee = state.employees.find((e) => e.refId === employeeRefId);
+        if (!employee) throw notFound('EMPLOYEE');
+        if (employee.status !== 'active') {
+          throw new FixtureError(
+            'EMPLOYEE_INACTIVE',
+            `${employee.name} cannot sign in, so work handed over would sit untouched.`,
+            422,
+          );
+        }
+      } else if (!CLOSED_STATES.includes(outcome)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a way to close something.', 422);
+      }
+
+      const at = new Date().toISOString();
+      const done = [];
+      const refused = [];
+      for (const refId of refIds) {
+        const { row } = findInteraction(refId);
+        if (!row) { refused.push({ refId, why: 'We no longer hold that one.' }); continue; }
+        if (verb === 'assign') {
+          row.assignedTo = { refId: employee.refId, name: employee.name };
+          (row.history ||= []).push({ at, by: F.ME.enterprise.person.name, what: 'assigned', to: employee.name, note: why });
+          done.push(refId);
+          continue;
+        }
+        if (isClosedInteraction(row)) {
+          refused.push({ refId, why: 'It was already closed.' });
+          continue;
+        }
+        row.handled = outcome;
+        row.handledBy = F.ME.enterprise.person.name;
+        row.handledAt = at;
+        (row.history ||= []).push({ at, by: F.ME.enterprise.person.name, what: 'closed', outcome, note: why });
+        done.push(refId);
+      }
+
+      /*
+       * ONE ENTRY IN THE LOG, NOT FORTY. Forty rows saying the same thing
+       * at the same second from the same person is the log describing our
+       * loop rather than their act — and it buries everything else that
+       * happened that minute. `shows` carries WHICH ones, because the
+       * count is the half of a bulk act nobody can check afterwards.
+       *
+       * The per-row history still gets its own entry: that is the record
+       * of what happened to THAT one, and it is read from the row.
+       */
+      if (done.length) {
+        recordAudit(
+          verb === 'assign' ? 'Handed several to somebody' : 'Closed several at once',
+          verb === 'assign' ? employee.name : `${done.length} items`,
+          {
+            kind: verb === 'assign' ? 'assigned' : 'closed',
+            detail: `${done.length} item${done.length === 1 ? '' : 's'}`
+              /* The raw key, as the one-at-a-time close records it. Putting
+               * words on it is the view layer's job and this file does not
+               * do the view layer's job — two spellings of one outcome in
+               * one log is how a filter stops matching half its rows. */
+              + (verb === 'close' ? ` \u2014 ${outcome}` : '')
+              + (why ? ` \u2014 ${why}` : ''),
+            note: why,
+            shows: { of: 'interaction', refIds: done },
+            link: verb === 'assign' ? `/app/workload.html?p=${employee.refId}` : null,
+          },
+        );
+      }
+
+      return clone({
+        handled: done.length,
+        refused: refused.length,
+        /* The first reason, in words, so the screen says what went wrong
+         * rather than how many times something did. */
+        firstRefusal: refused[0]?.why ?? null,
+        to: employee?.name ?? null,
+        outcome: verb === 'close' ? outcome : null,
+      });
     },
 
     /**

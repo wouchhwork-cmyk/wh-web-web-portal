@@ -174,6 +174,33 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   still holds the words — the assertion passes with the product doing
   nothing. Everything here is scoped to the panel that is open.
 
+- `bulk.probe.html` — **forty of the same decision, one at a time.** A
+  praise comment that needs no reply is the commonest thing in these grids,
+  and the only way to close one was to open it, choose an ending, write a
+  note and come back — thirteen mentions on a quiet day, hundreds after a
+  campaign. The grids could narrow to the batch and then made you work
+  through it card by card.
+
+  Covers the tick on every card, the strip that is always under the grid so
+  the verb is visible before anything is selected, the count it keeps, the
+  accent border that says which cards are in it, and the two verbs — handing
+  several to somebody, and closing several with the SAME three endings
+  closing one offers, because a bulk close that invents a fourth ending is a
+  different product decision wearing the same word.
+
+  THE REFUSALS ARE THE POINT. A batch is not all-or-nothing and it is not
+  silent: closing three where two are already closed reports what went
+  through AND what did not, naming the first reason, and the selection is
+  cleared only for the rows that moved. Closing with no ending chosen is
+  refused the way closing one is.
+
+  AND IT IS ONE LOG ENTRY, NOT FORTY. The activity log would be unreadable
+  the first time somebody closed a campaign's worth of praise, so the batch
+  records once and the entry can be expanded into the rows it covered — by
+  handle, which is the other thing this probe watches: nothing had ever
+  handed `describeRef` a story-mention ref, so the log printed `stm-0003` at
+  somebody until the story branch was written.
+
 - `board.probe.html` — **the pipeline as a board you can work on.** The
   sibling of `partner.probe.html`: that one checks the pipeline is reachable
   from a conversation, this one checks what happens once you are on it.

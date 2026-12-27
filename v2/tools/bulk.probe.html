@@ -1,0 +1,155 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=60,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+const tick=(box)=>{box.checked=!box.checked; box.dispatchEvent(new (W().Event)('change',{bubbles:true}));};
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE SAME TWO VERBS, OVER A GROUP.
+
+   The inbox has handed sixty-one complaints to one person in one act since
+   it was written, on the argument that making somebody click sixty-one
+   times charges them for our categorisation rather than paying them with
+   it. Ninety mentions under one post is the same day, and the grids could
+   only be worked one card at a time, through a menu, through a dialog.
+   ════════════════════════════════════════════════════════════════════════ */
+
+await go('/app/mentions.html','.grid-gallery');
+const cards=()=>[...D().querySelectorAll('.gtile')];
+const ticks=()=>[...D().querySelectorAll('.gtile-pick')];
+const strip=()=>D().querySelector('.bulkbar');
+say(await until(()=>cards().length>3),'the mentions grid draws its cards',cards().length+'');
+say(ticks().length===cards().length,'every card carries a tick',ticks().length+' on '+cards().length);
+
+/* THE STRIP IS THERE BEFORE ANYTHING IS TICKED. A bar that materialises on
+   the first tick teaches nobody that the ticks exist. */
+say(!!strip(),'and the strip is there with nothing selected');
+say(/Tick a few/.test(txt(strip())),'saying what the ticks are for',txt(strip()).slice(0,60));
+
+tick(ticks()[0]); tick(ticks()[1]); tick(ticks()[2]);
+say(await until(()=>/3 selected/.test(txt(strip())),30,100),'ticking three says three',txt(strip()).slice(0,40));
+/* SEEN FROM ACROSS THE GRID. A 15px tick in a 900px row of cards is not a
+   selection you can check at a glance. */
+say(D().querySelectorAll('.gtile.picked').length===3,'and the three cards are marked',
+  D().querySelectorAll('.gtile.picked').length+'');
+
+/* NEITHER VERB FIRES WITHOUT THE LAST LOOK. */
+const btn=(re)=>[...strip().querySelectorAll('button')].find(b=>re.test(txt(b)));
+say(!!btn(/^Assign/),'the strip offers Assign');
+say(!!btn(/^Close them/),'and a way to close them');
+
+btn(/^Close them/).click();
+const dlg=()=>D().querySelector('dialog[open]');
+say(await until(()=>!!dlg(),40,120),'closing a group asks first');
+/* THE SAME THREE ENDINGS AS CLOSING ONE. A hundred closed is excellent if
+   they were dealt with and alarming if they were all "not valid". */
+const picks=()=>[...dlg().querySelectorAll('.targetpick')];
+say(picks().length===3,'with the same three endings as closing one',picks().map(p=>txt(p).slice(0,12)).join(' / '));
+
+/* AND IT REFUSES AN ENDING NOBODY CHOSE. */
+[...dlg().querySelectorAll('button')].find(b=>/^Close them/.test(txt(b)))?.click();
+await sleep(500);
+say(!!D().querySelector('.toast'),'pressing it with no ending chosen says so',txt(D().querySelector('.toast')).slice(0,40));
+
+/* Now choose one and go through with it. */
+if (!dlg()) { btn(/^Close them/).click(); await until(()=>!!dlg(),40,120); }
+picks()[1].click();
+say(picks()[1].getAttribute('aria-pressed')==='true','choosing an ending marks it');
+[...dlg().querySelectorAll('button')].find(b=>/^Close them/.test(txt(b))).click();
+say(await until(()=>!dlg(),50,150),'and it goes');
+say(await until(()=>{const t=[...D().querySelectorAll('.toast')].pop(); return t && /closed/.test(txt(t));},60,150),
+  'the grid says how many closed',txt([...D().querySelectorAll('.toast')].pop()).slice(0,60));
+
+/* THE SELECTION IS SPENT, not left ticked over rows that have changed. */
+say(await until(()=>/Tick a few/.test(txt(strip())),50,150),'and the selection is cleared',txt(strip()).slice(0,40));
+say(D().querySelectorAll('.gtile.picked').length===0,'with no card still marked');
+
+/* PARTIAL SUCCESS IS SAID OUT LOUD. Tick the three that were just closed
+   and close them again: every one of them is already closed, and a bulk
+   call that reported only "done" would leave somebody believing three
+   moved when none did. */
+await go('/app/mentions.html','.grid-gallery');
+await until(()=>ticks().length>3);
+const closed=cards().filter(c=>/dealt with|nothing needed|not valid|closed/i.test(txt(c)));
+say(closed.length>0,'some of the grid is closed now',closed.length+'');
+for (const c of closed.slice(0,3)) tick(c.querySelector('.gtile-pick'));
+if (/selected/.test(txt(strip()))) {
+  btn(/^Close them/).click();
+  await until(()=>!!dlg(),40,120);
+  picks()[0].click();
+  [...dlg().querySelectorAll('button')].find(b=>/^Close them/.test(txt(b))).click();
+  say(await until(()=>{const t=[...D().querySelectorAll('.toast')].pop(); return t && /were left|already/.test(txt(t));},60,150),
+    'closing what is already closed says which were left, and why',
+    txt([...D().querySelectorAll('.toast')].pop()).slice(0,80));
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND IT IS ONE ENTRY IN THE LOG, NOT FORTY.
+
+   Forty rows saying the same thing at the same second from the same person
+   is the log describing our loop rather than their act, and it buries
+   everything else that happened that minute.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/audit.html','tbody tr');
+const log=()=>txt(D().querySelector('tbody'));
+say(await until(()=>/Closed several at once/.test(log()),50,150),'the bulk close is in the activity log');
+const many=[...D().querySelectorAll('tbody tr')].filter(r=>/Closed several at once/.test(txt(r)));
+say(many.length===1,'as one entry, not one per item',many.length+'');
+/* WHICH ONES, not how many. The count is the half of a bulk act that
+   cannot be checked afterwards. */
+many[0].click();
+const entry=()=>D().querySelector('dialog[open], .postwrap');
+say(await until(()=>!!entry()&&/Which 3/.test(txt(entry())),50,150),
+  'and opening it says which ones it was',txt(entry()).match(/Which [^A-Z]*/)?.[0]||txt(entry()).slice(0,50));
+/* BY HANDLE, NEVER BY REF. A log that answers "which ones" with an
+   internal id has answered nothing. */
+const listed=[...(entry()?.querySelectorAll('.logmoved li')||[])].map(txt);
+say(listed.length===3,'three of them',listed.length+'');
+say(listed.every(t=>/^@/.test(t)),'each named by its handle, not its ref',listed.join(' | ').slice(0,70));
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE STORY GRID HAS THE SAME STRIP, because it is the same work.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/story-mentions.html','.grid-gallery');
+say(await until(()=>ticks().length>0),'the story grid carries ticks too',ticks().length+'');
+say(!!strip(),'and the same strip');
+/* AND A STORY TAG IS DESCRIBABLE IN THE LOG, which it was not: nothing had
+   ever handed `describeRef` one, so it would have fallen through and
+   printed "stm-0003" under "Which 3 interactions". */
+const open2=cards().filter(c=>!/dealt with|nothing needed|not valid/i.test(txt(c)));
+say(open2.length>1,'the story grid has open ones to work on',open2.length+'');
+for (const c of open2.slice(0,2)) tick(c.querySelector('.gtile-pick'));
+say(await until(()=>/2 selected/.test(txt(strip())),30,100),'which counts story mentions in its own words',txt(strip()).slice(0,40));
+btn(/^Close them/).click();
+await until(()=>!!dlg(),40,120);
+picks()[1].click();
+[...dlg().querySelectorAll('button')].find(b=>/^Close them/.test(txt(b))).click();
+say(await until(()=>!dlg(),50,150),'and they close');
+say(await until(()=>{const t=[...D().querySelectorAll('.toast')].pop(); return t && /closed/.test(txt(t));},60,150),
+  'the grid says so',txt([...D().querySelectorAll('.toast')].pop()).slice(0,60));
+await go('/app/audit.html','tbody tr');
+await until(()=>/Closed several at once/.test(log()),50,150);
+const rows2=[...D().querySelectorAll('tbody tr')].filter(r=>/Closed several at once/.test(txt(r)));
+say(rows2.length===2,'two bulk closes are now in the log',rows2.length+' :: '+rows2.map(r=>txt(r).slice(0,40)).join(' || '));
+rows2[0].click();
+say(await until(()=>!!entry()&&/Which 2/.test(txt(entry())),50,150),'the log holds the story close too');
+const told=[...(entry()?.querySelectorAll('.logmoved li')||[])].map(txt);
+say(told.every(t=>/^@/.test(t)),'and names the stories by handle, not stm-0003',told.join(' | ').slice(0,60));
+
+}catch(e){ say(false,'threw: '+(e&&e.message), (e&&e.stack||'').split('\n')[1]||''); }
+out.id='r';
+</script></body></html>
