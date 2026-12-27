@@ -57,6 +57,7 @@
 import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import { emojiButton } from '/shared/gallery.js';
+import { unsaved } from '/shared/unsaved.js';
 import {
   el, mount, card, loading, badge, button, note, time, count,
   form, field, input, toast, confirmDialog, searchBox,
@@ -76,6 +77,40 @@ page(
     /* The row being edited, or 'new', or null. One at a time: two open
      * editors on one screen is two drafts nobody can tell apart. */
     let editing = null;
+
+    /*
+     * THE OPEN EDITOR'S GUARD, and the one gate everything that would
+     * destroy it goes through.
+     *
+     * Four ordinary actions on this screen replace the editor with a fresh
+     * one or with nothing: Cancel, Edit on another row, "Write a new one",
+     * and typing in the search box (the list redraws, and the editor is
+     * drawn inside the list). Each of them used to throw away whatever was
+     * typed without a word. Deleting a different row does the same, so it
+     * asks here too \u2014 before its own confirmation rather than after,
+     * because being asked to confirm a delete and then losing an unrelated
+     * draft is the worse order of the two.
+     *
+     * Nothing is asked when nothing was typed: `confirmDiscard` resolves
+     * true straight away on a clean form, so the common case is unchanged.
+     */
+    let guard = null;
+
+    async function leaveEditor() {
+      if (!guard) return true;
+      const ok = await guard.confirmDiscard({
+        title: editing === 'new' ? 'Throw this reply away?' : 'Leave your changes unsaved?',
+        body: [
+          editing === 'new'
+            ? 'This reply has not been saved yet. Leaving now loses what you wrote.'
+            : 'Your changes to this reply have not been saved. Leaving now loses them \u2014 '
+              + 'the saved version stays as it is.',
+        ],
+        confirmText: editing === 'new' ? 'Throw it away' : 'Discard them',
+      });
+      if (ok) guard = null;
+      return ok;
+    }
 
     /*
      * THE ONE A LINK NAMED. The activity log records "Changed a saved reply
@@ -125,12 +160,7 @@ page(
             el('div', [
               /* The box stays on screen when a search finds nothing — it
                  is the only way back. */
-              total > 0 ? el('div.row.replyfind', [searchBox({
-                value: term,
-                placeholder: 'Search titles and wording…',
-                label: 'Search the saved replies',
-                onChange: (next) => { term = next; void draw(); },
-              })]) : null,
+              total > 0 ? el('div.row.replyfind', [findBox()]) : null,
               items.length
                 ? el('ul.replies', items.map((row) => rowNode(row, vocabulary)))
                 : note('info', term
@@ -139,7 +169,11 @@ page(
                       + 'unanswered-questions list on the Dashboard — that is where the hours go.'),
               canWrite && editing !== 'new'
                 ? el('div.row', { style: 'margin-top:16px' },
-                    button('Write a new one', () => { editing = 'new'; void draw(); }))
+                    button('Write a new one', async () => {
+                      if (!(await leaveEditor())) return;
+                      editing = 'new';
+                      await draw();
+                    }))
                 : null,
               canWrite && editing === 'new' ? editor(null, vocabulary) : null,
             ].filter(Boolean)),
@@ -154,6 +188,29 @@ page(
           }, 0);
         }
       });
+    }
+
+    /*
+     * THE SEARCH BOX, BUILT WITH A HANDLE ON ITSELF.
+     *
+     * Typing here redraws the list, and the open editor is drawn inside the
+     * list — so a search is a discard. When somebody declines it, the term
+     * has to go back into the box as well as into the variable: a box
+     * reading “courier” above a list that is not filtered by it is a screen
+     * lying about its own state.
+     */
+    function findBox() {
+      const node = searchBox({
+        value: term,
+        placeholder: 'Search titles and wording…',
+        label: 'Search the saved replies',
+        onChange: async (next) => {
+          if (!(await leaveEditor())) { node.value = term ?? ''; return; }
+          term = next;
+          await draw();
+        },
+      });
+      return node;
     }
 
     /* ──────────────────────────────────────────────────────────────────────
@@ -192,7 +249,13 @@ page(
              * Absent rather than disabled: a greyed button somebody can
              * never earn is a promise of a permission that does not exist.
              */
-            canWrite && row.mine ? button('Edit', () => { editing = row.refId; void draw(); }, 'quiet') : null,
+            canWrite && row.mine
+              ? button('Edit', async () => {
+                  if (!(await leaveEditor())) return;
+                  editing = row.refId;
+                  await draw();
+                }, 'quiet')
+              : null,
             canWrite && row.mine ? button('Delete', () => remove(row), 'quiet') : null,
           ].filter(Boolean)),
         ]),
@@ -449,7 +512,11 @@ page(
         preview,
         el('div.row', { style: 'gap:8px' }, [
           el('button', { type: 'submit', text: row ? 'Save the change' : 'Save it' }),
-          button('Cancel', () => { editing = null; void draw(); }, 'quiet'),
+          button('Cancel', async () => {
+            if (!(await leaveEditor())) return;
+            editing = null;
+            await draw();
+          }, 'quiet'),
         ]),
       ], async (values) => {
         try {
@@ -458,6 +525,10 @@ page(
           if (row) await data.replies.update(row.refId, { title: values.title, body: values.body, scope });
           else await data.replies.create({ title: values.title, body: values.body, scope });
           toast(row ? 'Changed.' : 'Saved.');
+          /* Saved IS the clean state, and the editor is about to go. Release
+           * before the redraw so nothing is asked on the way out. */
+          guard?.release();
+          guard = null;
           editing = null;
           await draw();
         } catch (error) {
@@ -465,6 +536,17 @@ page(
         }
       });
       paint();
+      /*
+       * ONE GUARD PER OPEN EDITOR, and the previous one let go here rather
+       * than hoped about: `editor()` runs on every redraw, so a screen that
+       * only ever added them would end up holding a listener per redraw.
+       * `scope` is passed as `extra` because the “who can use this” choice
+       * is three buttons and a closure variable rather than a named control
+       * — changing only that and walking away is still a change worth
+       * asking about.
+       */
+      guard?.release();
+      guard = unsaved(node, { extra: () => scope, what: 'this reply' });
       return node;
     }
 
@@ -536,6 +618,7 @@ page(
     }
 
     async function remove(row) {
+      if (!(await leaveEditor())) return;
       const ok = await confirmDialog({
         title: `Delete \u201c${row.title}\u201d?`,
         body: [

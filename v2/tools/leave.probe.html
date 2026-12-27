@@ -1,0 +1,161 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=60,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+const press=(n)=>{for(const t of ['mousedown','mouseup','click']) n.dispatchEvent(new (W().MouseEvent)(t,{bubbles:true,cancelable:true}));};
+const byText=(sel,re)=>[...D().querySelectorAll(sel)].find(x=>re.test(txt(x)));
+
+/*
+ * THE BROWSER'S HALF, ASKED FOR DIRECTLY.
+ *
+ * Chrome will not actually show its leave dialog without sticky activation,
+ * and nothing a script does counts as that — so navigating the frame proves
+ * nothing either way. What CAN be proved is the only part that is ours: a
+ * cancelable `beforeunload` reaching our listener and coming back cancelled.
+ * That is the signal the browser reads; whether it then draws its own box is
+ * the browser's policy, not this product's bug.
+ */
+const leaving=()=>{const e=new (W().Event)('beforeunload',{cancelable:true}); W().dispatchEvent(e); return e.defaultPrevented;};
+
+/* ════════════════════════════════════════════════════════════════════════
+   SETTINGS — A SAVE BUTTON THAT WAS ALWAYS OFFERING TO SAVE NOTHING,
+   AND A TIME ZONE YOU COULD CARRY OFF THE SCREEN.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/settings.html','form');
+say(await until(()=>!!D().querySelector('select[name=timezone]')),'settings draws its form');
+const zone=()=>D().querySelector('select[name=timezone]');
+const save=()=>D().querySelector('form button[type=submit]');
+const says=()=>D().querySelector('form .row > span.hint');
+
+say(save().disabled,'Save is dead on an untouched screen');
+say(/nothing changed/i.test(txt(says())),'and the line beside it says why',txt(says()));
+say(leaving()===false,'leaving an untouched screen asks nothing');
+
+const options=[...zone().options].map(o=>o.value);
+const other=options.find(v=>v!==zone().value);
+say(!!other,'there is a second time zone to pick',String(other));
+zone().value=other;
+zone().dispatchEvent(new (W().Event)('change',{bubbles:true}));
+await sleep(60);
+say(!save().disabled,'changing it wakes Save up');
+say(/not saved/i.test(txt(says())),'and the line says there is something outstanding',txt(says()));
+say(leaving()===true,'and leaving now is stopped');
+
+/* PUT IT BACK BY HAND and the screen agrees there is nothing to save —
+   dirty is "different from what was loaded", not "somebody typed". */
+zone().value=options.find(v=>v!==other);
+zone().dispatchEvent(new (W().Event)('change',{bubbles:true}));
+await sleep(60);
+say(save().disabled,'putting the old value back settles it again');
+say(leaving()===false,'and nothing is stopped on the way out');
+
+/* AND A REAL SAVE LEAVES IT SETTLED. */
+zone().value=other;
+zone().dispatchEvent(new (W().Event)('change',{bubbles:true}));
+await sleep(60);
+D().querySelector('form').requestSubmit();
+say(await until(()=>!!D().querySelector('.toast'),60,120),'saving says so');
+say(await until(()=>save() && save().disabled,60,120),'and Save goes back to offering nothing');
+say(/nothing changed/i.test(txt(says())),'with the line back to where it started',txt(says()));
+say(leaving()===false,'and the exit is clear again');
+
+/* ════════════════════════════════════════════════════════════════════════
+   SAVED REPLIES — CANCEL MEANT "DELETE THE LAST TEN MINUTES".
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/replies.html','.replies');
+say(await until(()=>!!byText('button',/^Write a new one$/)),'the library offers a new one');
+press(byText('button',/^Write a new one$/));
+say(await until(()=>!!D().querySelector('input[name=title]'),40,120),'and the editor opens');
+
+/* NOTHING TYPED, NOTHING ASKED. */
+press(byText('button',/^Cancel$/));
+await sleep(400);
+say(!D().querySelector('dialog[open]'),'cancelling an untouched editor asks nothing');
+say(await until(()=>!D().querySelector('input[name=title]'),30,120),'and closes it in one press');
+
+press(byText('button',/^Write a new one$/));
+say(await until(()=>!!D().querySelector('input[name=title]'),40,120),'the editor opens again');
+D().querySelector('input[name=title]').value='The courier is running late';
+D().querySelector('textarea[name=body]').value='Sorry {{first_name}} — the courier has it and is behind today.';
+say(leaving()===true,'a written editor stops the browser leaving');
+
+press(byText('button',/^Cancel$/));
+say(await until(()=>!!D().querySelector('dialog[open]'),40,120),'Cancel on a written one asks first');
+const dlg=()=>D().querySelector('dialog[open]');
+say(/throw this reply away/i.test(txt(dlg().querySelector('h2'))),'and asks about the reply, not "are you sure"',txt(dlg().querySelector('h2')));
+const keep=[...dlg().querySelectorAll('button')].find(b=>/keep editing/i.test(txt(b)));
+say(!!keep,'with a way back to the words');
+keep.click();
+say(await until(()=>!D().querySelector('dialog[open]'),30,120),'the dialog goes');
+say(D().querySelector('input[name=title]')?.value==='The courier is running late','and the title is still there');
+say(D().querySelector('textarea[name=body]').value!=='','and so is the body');
+
+/* `button()` holds a press until its handler's promise settles, and the
+   dialog resolving is the last thing in that chain — a human's second
+   click lands long after, a script's lands inside it. */
+await sleep(300);
+press(byText('button',/^Cancel$/));
+say(await until(()=>!!D().querySelector('dialog[open]'),40,120),'asked again on the second press');
+const bin=[...dlg().querySelectorAll('button')].find(b=>/throw it away/i.test(txt(b)));
+say(!!bin,'and the confirming button says what it does',txt(bin));
+bin.click();
+say(await until(()=>!D().querySelector('input[name=title]'),40,150),'saying so closes the editor');
+say(leaving()===false,'and the exit is clear once it is gone');
+
+/* OPENING ANOTHER ROW IS THE SAME DISCARD, AND IS ASKED THE SAME WAY. */
+say(await until(()=>!!byText('button',/^Write a new one$/),40,150),'the library comes back with its invitation');
+press(byText('button',/^Write a new one$/));
+say(await until(()=>!!D().querySelector('input[name=title]'),40,120),'a third editor opens');
+D().querySelector('input[name=title]').value='Half-written';
+const edit=byText('.replyrow button',/^Edit$/);
+say(!!edit,'a row of my own offers Edit');
+press(edit);
+say(await until(()=>!!D().querySelector('dialog[open]'),40,120),'and Edit on another row asks before it wipes this one');
+[...dlg().querySelectorAll('button')].find(b=>/keep editing/i.test(txt(b))).click();
+await sleep(300);
+say(D().querySelector('input[name=title]')?.value==='Half-written','declining leaves the half-written one alone');
+
+/* THE SEARCH BOX REDRAWS THE LIST THE EDITOR IS DRAWN INSIDE. */
+const find=D().querySelector('.replyfind .searchbox');
+say(!!find,'the library has a search box');
+find.value='courier';
+find.dispatchEvent(new (W().Event)('input',{bubbles:true}));
+say(await until(()=>!!D().querySelector('dialog[open]'),40,150),'searching asks too, because the list redraw takes the editor');
+[...dlg().querySelectorAll('button')].find(b=>/keep editing/i.test(txt(b))).click();
+await sleep(400);
+say(D().querySelector('.replyfind .searchbox')?.value==='','declining puts the search term back as well as the list');
+say(D().querySelector('input[name=title]')?.value==='Half-written','and the editor is untouched');
+
+/* ════════════════════════════════════════════════════════════════════════
+   CONNECTED ACCOUNTS — A WARNING WITH NOTHING TO DO ABOUT IT.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/connections.html','table');
+say(await until(()=>!!D().querySelector('.note.warn'),40,150),'the expiry warning is on screen');
+const warn=txt(D().querySelector('.note.warn'));
+say(/@/.test(warn),'and it names the account rather than counting it',warn);
+say(/\bgoes (in \d+ days|tomorrow)\b|has lapsed/.test(warn),'and says when',warn);
+say(/renew/i.test(warn),'and points at the thing to do',warn);
+const renew=byText('table button',/^Renew permission$/);
+say(!!renew,'the expiring row carries Renew');
+const cells=[...D().querySelectorAll('tbody tr')].map(r=>txt(r));
+say(cells.some(c=>/Renew permission/.test(c)&&/Disconnect/.test(c)),'beside Disconnect, not instead of it');
+say(txt(renew.parentElement).indexOf('Renew')<txt(renew.parentElement).indexOf('Disconnect'),'and in front of it');
+
+out.textContent+='DONE — '+(window.__f||0)+'\n';
+}catch(e){ out.textContent+='FAIL threw: '+(e&&e.stack||e)+'\n'; }
+const pre=document.createElement('pre'); pre.id='r'; pre.textContent=out.textContent; document.body.appendChild(pre);
+</script></body></html>

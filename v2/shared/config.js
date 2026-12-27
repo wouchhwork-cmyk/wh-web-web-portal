@@ -32,6 +32,18 @@ export const CONFIG = {
   channelOffboardHours: 24,
 
   /**
+   * How long before a channel's permission lapses the portal starts saying
+   * so, in days.
+   *
+   * ONE NUMBER FOR BOTH HALVES OF THE SENTENCE. The Connected accounts
+   * screen warned above the table on a fortnight and tinted the column on a
+   * fortnight, and they were two unrelated literals that happened to agree.
+   * The day somebody widened one, the banner and the row it points at would
+   * have been describing different accounts.
+   */
+  channelExpiryWarningDays: 14,
+
+  /**
    * Money, in one place.
    *
    * A pipeline screen prints currency and a prototype that hardcodes a symbol

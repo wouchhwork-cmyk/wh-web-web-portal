@@ -29,8 +29,40 @@ import {
   confirmDialog, explain, stampFull,
 } from '/shared/ui.js';
 
+/*
+ * ───────────────────────────────────────────────────────────────────────
+ * ONE SENTENCE FOR THE FLOW NOBODY HAS WIRED YET, written once.
+ *
+ * It was three copies of the same string on this screen, which is three
+ * chances for them to drift into saying slightly different things about the
+ * same missing step.
+ */
+const OAUTH_PENDING = 'Starts the Meta OAuth flow — not wired in the prototype.';
+
+/** Whole days left on a permission. Negative once it has lapsed. */
+function daysLeft(at) {
+  return Math.ceil((new Date(at) - Date.now()) / 86400000);
+}
+
+/** "a", "a and b", "a, b and c" — handles are read, not counted. */
+function andList(words) {
+  if (words.length <= 1) return words[0] ?? '';
+  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
 page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The accounts people reach you on.' }, async ({ host, me }) => {
   const canManage = me.permissions.includes('connections.manage');
+  const warnDays = CONFIG.channelExpiryWarningDays;
+
+  /*
+   * A CHANNEL ON ITS WAY OUT IS NOT ONE TO RENEW. It was in the expiring
+   * count, so a business that had asked to disconnect an account was warned
+   * that the account it is deliberately losing is about to lapse.
+   */
+  const expiringSoon = (c) => c.status === 'connected'
+    && !c.offboardsAt
+    && c.tokenExpiresAt
+    && daysLeft(c.tokenExpiresAt) <= warnDays;
   await draw();
 
   async function draw() {
@@ -38,13 +70,11 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
       const [channels, providers] = await Promise.all([data.enterprise.channels(), data.enterprise.providers()]);
       return { channels, providers };
     }, ({ channels, providers }) => {
-      const expiring = channels.filter(
-        (c) => c.status === 'connected' && c.tokenExpiresAt && new Date(c.tokenExpiresAt) - Date.now() < 1000 * 60 * 60 * 24 * 14,
-      );
+      const expiring = channels.filter(expiringSoon);
       const leaving = channels.filter((c) => c.offboardsAt);
 
       mount(host, [
-        expiring.length ? note('warn', `${expiring.length === 1 ? 'An account\'s permission expires' : `${expiring.length} accounts\' permissions expire`} within a fortnight. When that lapses, messages stop arriving and nothing else says so.`) : null,
+        expiring.length ? expiringNote(expiring) : null,
 
         /* The pending disconnect is called out above the table as well as in
          * it: somebody who asked for it yesterday is not necessarily the
@@ -92,12 +122,46 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
             ]),
             el('div.spacer'),
             canManage
-              ? button('Connect', () => toast('Starts the Meta OAuth flow — not wired in the prototype.', 'warn'), 'quiet')
+              ? button('Connect', () => toast(OAUTH_PENDING, 'warn'), 'quiet')
               : el('span.hint', 'Needs the connected-accounts permission.'),
           ])))
         ),
       ]);
     });
+  }
+
+  /*
+   * ──────────────────────────────────────────────────────────────────────
+   * A WARNING WITH NOTHING TO DO ABOUT IT.
+   *
+   * “An account's permission expires within a fortnight. When that lapses,
+   * messages stop arriving and nothing else says so.” — true, frightening,
+   * and the screen then offered exactly one button on the row it was about:
+   * Disconnect. The only way to renew was to disconnect the account and
+   * connect it again, which is the opposite of what the sentence is asking
+   * for and costs the business its channel for a day on the way.
+   *
+   * So: Renew sits on the row, in front of Disconnect, and only while there
+   * is something to renew. And the banner names the accounts and says when
+   * the soonest of them goes, because “an account” is not something anybody
+   * can act on when two are connected.
+   * ──────────────────────────────────────────────────────────────────────
+   */
+  function expiringNote(expiring) {
+    const soonest = expiring
+      .map((c) => daysLeft(c.tokenExpiresAt))
+      .reduce((a, b) => Math.min(a, b));
+    const when = soonest <= 0 ? 'has lapsed'
+      : soonest === 1 ? 'goes tomorrow'
+        : `goes in ${soonest} days`;
+    const names = andList(expiring.map((c) => c.handle));
+    const head = expiring.length === 1
+      ? `The permission on ${names} ${when}.`
+      : `Permissions on ${names} are running out — the first ${when}.`;
+    return note('warn', `${head} When ${expiring.length === 1 ? 'it' : 'one'} lapses, `
+      + `messages stop arriving and nothing else says so. ${canManage
+        ? 'Renew it from the list below — nothing is disconnected and nothing is lost.'
+        : 'Renewing needs the connected-accounts permission.'}`);
   }
 
   /* A channel on its way out is still connected, and the screen has to say
@@ -114,7 +178,23 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
     if (!canManage) return '—';
     if (channel.offboardsAt) return button('Call it off', () => cancel(channel), 'quiet');
     if (channel.status !== 'connected') {
-      return button('Reconnect', () => toast('Starts the Meta OAuth flow — not wired in the prototype.', 'warn'), 'quiet');
+      return button('Reconnect', () => toast(OAUTH_PENDING, 'warn'), 'quiet');
+    }
+    /*
+     * RENEW FIRST, and it is the solid one of the two. Weight is a
+     * recommendation, and on a row whose permission runs out in ten days
+     * this is the thing we are recommending — the same argument that made
+     * Disconnect quiet, pointing the other way.
+     */
+    if (expiringSoon(channel)) {
+      return el('div.row.tight', [
+        el('button', {
+          type: 'button',
+          text: 'Renew permission',
+          onclick: () => toast(OAUTH_PENDING, 'warn'),
+        }),
+        button('Disconnect', () => requestDisconnect(channel), 'quiet'),
+      ]);
     }
     /*
      * QUIET, NOT DANGER-RED. It was the loudest thing on the page: a solid
@@ -133,13 +213,13 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
    * colour alone is a column some people cannot read.
    */
   function expiryCell(at) {
-    const days = Math.ceil((new Date(at) - Date.now()) / 86400000);
+    const days = daysLeft(at);
     if (days <= 0) return explain(el('span.expiry.bad', { text: 'Lapsed' }), `It lapsed ${stampFull(at)}.`);
     const text = days === 1 ? 'Tomorrow' : `In ${days} days`;
     /* `.expiry` and not a bare `.warn`: the tone words are modifiers on a
      * dozen components here (a bar segment, a trail dot, a notice rail) and
      * a global `.warn { color }` would tint all of them. */
-    return explain(el(`span.expiry${days <= 14 ? '.warn' : ''}`, { text }), `It lapses ${stampFull(at)}.`);
+    return explain(el(`span.expiry${days <= warnDays ? '.warn' : ''}`, { text }), `It lapses ${stampFull(at)}.`);
   }
 
   /*

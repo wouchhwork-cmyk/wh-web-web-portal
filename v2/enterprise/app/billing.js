@@ -19,6 +19,7 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import { el, mount, card, badge, stamp, loading, button, toast, note, form, field, input } from '/shared/ui.js';
+import { unsaved } from '/shared/unsaved.js';
 import { facts } from '/shared/shell.js';
 
 page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us, and what it costs.' },
@@ -154,8 +155,13 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
         ]);
       }
 
-      return card('Where the invoice goes', 'Changes show on the next invoice, not the ones already issued.', [
-        form([
+      /*
+       * FIVE FIELDS INCLUDING A PRINTED ADDRESS, and Cancel used to throw
+       * the lot away on one press — as did a click on anything in the
+       * sidebar. Re-typing an address is exactly the kind of small, boring
+       * loss nobody reports and everybody remembers.
+       */
+      const node = form([
           field('Business name', input('company', { value: contact.company, required: true, maxlength: 120 })),
           field('Contact name', input('name', { value: contact.name, required: true, maxlength: 120 })),
           field('Email', input('email', { type: 'email', value: contact.email, required: true }),
@@ -166,19 +172,33 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
             'VAT or equivalent. Leave it empty if you have none.'),
           el('div.row', [
             el('button', { type: 'submit', text: 'Save' }),
-            button('Cancel', () => { editing = false; void draw(); }, 'quiet'),
+            button('Cancel', async () => {
+              const ok = await guard.confirmDiscard({
+                title: 'Leave the invoice details as they were?',
+                body: ['Your changes have not been saved. Leaving now loses them.'],
+                confirmText: 'Discard them',
+              });
+              if (!ok) return;
+              editing = false;
+              await draw();
+            }, 'quiet'),
           ]),
         ], async (values) => {
           try {
             await data.billing.updateContact(values);
+            guard.release();
             editing = false;
             toast('Saved.');
             void draw();
           } catch (error) {
             toast(error.message || 'That did not save.', 'bad');
           }
-        }),
-      ]);
+        });
+
+      const guard = unsaved(node, { what: 'the invoice details' });
+
+      return card('Where the invoice goes',
+        'Changes show on the next invoice, not the ones already issued.', [node]);
     }
   });
 

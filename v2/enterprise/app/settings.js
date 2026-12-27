@@ -47,6 +47,7 @@ import {
   el, mount, card, label, loading, form, field, select, toast, note,
 } from '/shared/ui.js';
 import { facts } from '/shared/shell.js';
+import { unsaved } from '/shared/unsaved.js';
 
 page({ portal: 'enterprise', title: 'Settings', subtitle: 'How this business is set up.' },
   async ({ host, me }) => {
@@ -70,12 +71,13 @@ page({ portal: 'enterprise', title: 'Settings', subtitle: 'How this business is 
     });
 
     function settingsForm(s) {
+      const says = el('span.hint');
       const owners = [
         { value: '', text: 'Nobody — they wait to be picked up' },
         ...s.assignable.map((p) => ({ value: p.refId, text: p.name })),
       ];
 
-      return form([
+      const node = form([
         field('Time zone',
           select('timezone', s.timezones.map((z) => ({ value: z, text: z.replace('_', ' ') })), s.timezone),
           'Every clock in the product reads this: when quiet hours start, which day a reading '
@@ -86,7 +88,10 @@ page({ portal: 'enterprise', title: 'Settings', subtitle: 'How this business is 
           'Today counts these on its second tile, because a conversation with no name against it is the '
           + 'one that falls through. Anyone can reassign afterwards, and it is recorded either way.'),
 
-        el('button', { type: 'submit', text: 'Save' }),
+        el('div.row', [
+          el('button', { type: 'submit', text: 'Save' }),
+          says,
+        ]),
       ], async (values) => {
         try {
           await data.settings.save({
@@ -94,10 +99,59 @@ page({ portal: 'enterprise', title: 'Settings', subtitle: 'How this business is 
             defaultOwnerRefId: values.defaultOwnerRefId || null,
           });
           toast('Saved.');
+          /* What is on screen IS what is stored now, so the button goes back
+           * to offering nothing and the line stops claiming there is
+           * something outstanding. */
+          guard.settle();
+          /*
+           * AFTER `form()` HAS PUT ITS OWN BUTTON BACK, not before.
+           *
+           * `form()` disables the submit button while the save is out and
+           * re-enables it in a `finally` that runs after this handler
+           * returns — so settling here and telling the button here left it
+           * alive again, offering to save what it had just saved. A later
+           * turn of the loop is the only ordering that holds, and it is one
+           * line rather than a change to the shared helper that six other
+           * forms are relying on.
+           */
+          setTimeout(retell, 0);
         } catch (error) {
           toast(error.message || 'That did not save.', 'bad');
         }
       });
+
+      /*
+       * \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+       * A SAVE BUTTON THAT WAS ALWAYS OFFERING TO SAVE NOTHING.
+       *
+       * Two selects and a permanently live Save: pressing it on an untouched
+       * screen wrote the same two values back, said \u201cSaved.\u201d, and put a row
+       * in the activity log saying somebody changed the business settings.
+       * That is a record of something that did not happen, on the one screen
+       * whose whole job is to be the record of what the business chose.
+       *
+       * So the button offers only what there is: disabled until one of the
+       * two values differs from what was loaded, and disabled again the
+       * moment a save makes them match. A disabled button with no reason
+       * beside it is its own small cruelty, so the line next to it says
+       * which of the two states this is \u2014 the words carry it, and the
+       * button's own state is the second, redundant signal.
+       *
+       * THE SAME COMPARISON GUARDS THE EXIT. Changing a time zone and then
+       * clicking Inbox used to take the change with it, silently; now the
+       * browser asks, from the same `dirty` the button reads, so the two
+       * can never disagree about whether there is anything outstanding.
+       * \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+       */
+      const guard = unsaved(node, { what: 'these settings' });
+      const saveButton = node.querySelector('button[type=submit]');
+      const retell = guard.watch((dirty) => {
+        saveButton.disabled = !dirty;
+        says.textContent = dirty
+          ? 'Not saved yet.'
+          : 'Nothing changed yet.';
+      });
+      return node;
     }
 
     /* Somebody without the permission still needs to know what the settings

@@ -58,6 +58,7 @@ import {
   el, mount, card, table, badge, time, loading, button, form, field, input, select, toast, note,
   confirmDialog,
 } from '/shared/ui.js';
+import { unsaved } from '/shared/unsaved.js';
 
 page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, async ({ host, me }) => {
   const canManage = me.permissions.includes('employees.manage');
@@ -251,7 +252,7 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
     const byLeastPower = [...roles].sort((a, b) => a.permissions.length - b.permissions.length);
     const narrowest = byLeastPower[0];
 
-    return form([
+    const node = form([
       field('Name', input('name'), 'Optional. Their email stands in until they set one.'),
       field('Email', input('email', { type: 'email', required: true, autocomplete: 'off' }),
         'The code goes here, and only here.'),
@@ -264,16 +265,32 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
         + 'everything they do is recorded against their own name either way.'),
       el('div.row', [
         el('button', { type: 'submit', text: 'Send the invitation' }),
-        button('Cancel', () => { inviting = false; void draw(); }, 'quiet'),
+        button('Cancel', async () => {
+          const ok = await guard.confirmDiscard({
+            title: 'Throw this invitation away?',
+            body: ['It has not been sent. Nothing reaches them either way.'],
+            confirmText: 'Throw it away',
+          });
+          if (!ok) return;
+          inviting = false;
+          await draw();
+        }, 'quiet'),
       ]),
     ], async (values) => {
       try {
         sent = await data.team.invite(values);
+        guard.release();
         inviting = false;
         toast('Invitation sent.');
         void draw();
       } catch (err) { toast(err.message, 'bad'); }
     });
+
+    /* A typed-out colleague and a chosen role, thrown away by Cancel or by
+     * a click on the sidebar, with nothing asked. Both go through the same
+     * comparison now; an untouched form still cancels in one press. */
+    const guard = unsaved(node, { what: 'this invitation' });
+    return node;
   }
 
   /**
@@ -347,21 +364,48 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
 
     mount(host, card(role ? `Edit ${role.name}` : 'New role', null, [
       role?.isSystem ? note('warn', 'A built-in role cannot be changed.') : null,
-      form([
+      roleForm(),
+    ]));
+
+    /*
+     * THE TICK BOXES ARE THE WORK HERE, and they are not named controls —
+     * each one writes into `chosen` and nothing else. A guard reading only
+     * `[name]` fields would have called a form with seventeen freshly
+     * ticked permissions clean, so the set goes in as `extra`, sorted so
+     * that ticking a box and unticking it again is not a change.
+     */
+    function roleForm() {
+      const node = form([
         field('Name', input('name', { value: role?.name || '', required: true })),
         field('Description', input('description', { value: role?.description || '' })),
         el('div.field', [el('label', 'Permissions'), ...boxes]),
         el('div.row', [
           el('button', { type: 'submit', text: 'Save' }),
-          button('Cancel', draw, 'quiet'),
+          button('Cancel', async () => {
+            const ok = await guard.confirmDiscard({
+              title: role ? `Leave ${role.name} as it was?` : 'Throw this role away?',
+              body: [role
+                ? 'Your changes to this role have not been saved. Leaving now loses them.'
+                : 'This role has not been saved. Leaving now loses it.'],
+              confirmText: role ? 'Discard them' : 'Throw it away',
+            });
+            if (!ok) return;
+            await draw();
+          }, 'quiet'),
         ]),
       ], async (values) => {
         try {
           await data.team.saveRole({ refId: role?.refId, ...values, permissions: [...chosen] });
+          guard.release();
           toast('Saved.');
           void draw();
         } catch (err) { toast(err.message, 'bad'); }
-      }),
-    ]));
+      });
+      const guard = unsaved(node, {
+        extra: () => [...chosen].sort().join(','),
+        what: 'this role',
+      });
+      return node;
+    }
   }
 });
