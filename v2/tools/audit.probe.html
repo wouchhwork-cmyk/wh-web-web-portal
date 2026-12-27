@@ -426,6 +426,101 @@ await go('/app/workload.html?p=emp-9999-zzzz','tbody tr');
 await sleep(600);
 say(!/open work/.test(all()),'and a link naming somebody who has gone just shows the table');
 
+/* ═════════════════════════════════════════════════════════════════════════
+   "WHAT DID JO DO THAT TUESDAY" — the question the log could not be asked.
+
+   272 entries, twenty to a page, and the only route to a day was the pager.
+   ═════════════════════════════════════════════════════════════════════════ */
+await go('/app/audit.html','.logdates');
+const untilOk=async(fn,n=60,ms=150)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+const since=()=>D().querySelector('input[name=since]');
+const toBox=()=>D().querySelector('input[name=until]');
+const shown=()=>txt(D().querySelector('.page-stack p.hint'));
+const rowCount=()=>D().querySelectorAll('tbody tr').length;
+
+say(!!since()&&!!toBox(),'the log carries two dates');
+const rangeWords=[...D().querySelectorAll('.logdates-k')].map(txt);
+say(rangeWords.join('|')==='Between|and','and reads as one range rather than two filters',rangeWords.join('|'));
+say(!!since().getAttribute('aria-label')&&!!toBox().getAttribute('aria-label'),
+  'each box says which end it is',since().getAttribute('aria-label')+' / '+toBox().getAttribute('aria-label'));
+
+/* Re-imported after the navigation above: the module registry belongs to
+   the document, and the copy this file grabbed earlier is a different
+   page's. */
+const dmod=await f.contentWindow.eval("import('/shared/data/index.js')");
+const whole=await dmod.data.audit.list({});
+/* THE LOCAL CALENDAR DAY, because that is what the control and the layer
+   both work in — see the note above `dayStart` in the data layer. Checking
+   with `toISOString()` here would be checking a different calendar from the
+   one the product uses, and would pass or fail on the machine's time zone. */
+const pad2=(n)=>String(n).padStart(2,'0');
+const dayOf=(at)=>{const d=new Date(at); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;};
+const firstDay=dayOf(whole.range.first);
+const lastDay=dayOf(whole.range.last);
+say(since().min===firstDay&&toBox().max===lastDay,
+  'bounded by the log itself, so no month that never existed can be asked for',
+  since().min+' → '+toBox().max);
+
+/* EACH BOX BOUNDS THE OTHER ONCE IT IS SET. */
+since().value=lastDay;
+ev(since(),'change');
+say(await untilOk(()=>D().querySelector('input[name=until]')?.min===lastDay),
+  'setting one end moves the other end\u2019s floor',D().querySelector('input[name=until]')?.min);
+
+/* AND IT REALLY NARROWS — over the whole log, not over the page. */
+say(await untilOk(()=>rowCount()>0&&rowCount()<=20),'the list redraws');
+say(/Showing \d+/.test(shown()),'and still says how many of how many',shown());
+const oneDay=await dmod.data.audit.list({ since:lastDay, until:lastDay });
+say(oneDay.pagination.matched<whole.total,'one day is fewer than the whole log',
+  oneDay.pagination.matched+' of '+whole.total);
+say(oneDay.items.every(r=>dayOf(r.at)===lastDay),
+  'and every row really is on that day',oneDay.items.length+' rows');
+
+/* THE LAST DAY IS INCLUDED, WHOLE. A range that stopped at midnight would
+   silently drop everything done on the day somebody asked about. */
+const sameDay=await dmod.data.audit.list({ until:lastDay });
+say(sameDay.pagination.matched>=oneDay.pagination.matched,
+  'an open start still reaches the newest day',sameDay.pagination.matched+'');
+say(sameDay.items.length>0&&dayOf(sameDay.items[0].at)===lastDay,
+  'and the newest entry survives its own end date');
+
+/* BACKWARDS IS REFUSED BY THE LAYER. */
+let refused=null;
+try{ await dmod.data.audit.list({ since:lastDay, until:firstDay }); }
+catch(e){ refused=e; }
+say(refused&&refused.code==='VALIDATION_FAILED','a range that ends before it starts is refused',
+  refused?refused.message:'it was accepted');
+let notADate=null;
+try{ await dmod.data.audit.list({ since:'last tuesday' }); }
+catch(e){ notADate=e; }
+say(notADate&&notADate.code==='VALIDATION_FAILED','and so is something that is not a date',
+  notADate?notADate.message:'it was accepted');
+
+/* AND THE SCREEN RECOVERS FROM ONE RATHER THAN DYING. */
+await go('/app/audit.html','.logdates');
+await untilOk(()=>!!D().querySelector('tbody tr'));
+const w=f.contentWindow;
+/* The controls cannot make a backwards range, so it is forced the way a
+   stale URL or a restored state would. */
+since().value=lastDay; ev(since(),'change');
+await untilOk(()=>!!D().querySelector('tbody tr'),60,150);
+toBox().removeAttribute('min');
+toBox().value=firstDay; ev(toBox(),'change');
+say(await untilOk(()=>!!D().querySelector('.toast.warn')||!!D().querySelector('.toast'),60,150),
+  'a backwards range says so rather than failing the screen',txt(D().querySelector('.toast')));
+say(!D().querySelector('.failed'),'and the log is still readable');
+say(await untilOk(()=>rowCount()>0,60,150),'with rows on it',rowCount()+'');
+
+/* CLEAR TAKES THE DATES WITH IT. */
+await go('/app/audit.html','.logdates');
+await untilOk(()=>!!D().querySelector('tbody tr'));
+since().value=lastDay; ev(since(),'change');
+say(await untilOk(()=>[...D().querySelectorAll('button')].some(b=>/clear all of that/i.test(txt(b)))),
+  'a narrowed log offers the way back');
+[...D().querySelectorAll('button')].find(b=>/clear all of that/i.test(txt(b))).click();
+say(await untilOk(()=>D().querySelector('input[name=since]')?.value===''),
+  'and clearing empties the dates too, not only the words');
+
 }catch(e){ out.textContent+='THREW '+(e&&e.message)+'\n'; window.__f=(window.__f||0)+1; }
 out.textContent+='RESULT: '+(window.__f||0)+' fails\n';
 document.title=(window.__f?'FAIL ':'PASS ')+(window.__f||0);

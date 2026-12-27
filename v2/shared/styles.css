@@ -3103,6 +3103,22 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .logfilters input[type=search] { flex: 1 1 280px; min-width: 220px; margin: 0; }
 .logfilters select { flex: 0 0 auto; width: auto; margin: 0; }
 
+/*
+ * THE TWO DATES, ON THEIR OWN LINE AND READ AS A SENTENCE.
+ *
+ * “Between [ ] and [ ]” rather than two boxes labelled From and To: the
+ * words between them are what say it is one range and not two independent
+ * filters, and on a row of controls that is the only thing carrying it.
+ *
+ * A date input sizes itself to its own format and must not be stretched —
+ * a 400px box holding “21/12/2026” looks broken, and the calendar button
+ * ends up a long way from the digits it belongs to.
+ */
+.logdates { display: flex; flex-wrap: wrap; align-items: center;
+  gap: 6px var(--space-2); margin-top: var(--space-3); }
+.logdates-k { font-size: 12px; color: var(--ink-soft); }
+.logdate { flex: 0 0 auto; width: auto; margin: 0; }
+
 /* ─── One entry, opened ─────────────────────────────────────────────────────
    A table row answers "what happened". This answers "what exactly happened,
    and can I show it to somebody who will not take my word for it". */

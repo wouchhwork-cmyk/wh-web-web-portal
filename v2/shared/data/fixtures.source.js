@@ -5743,11 +5743,56 @@ export const source = {
      * narrower than it is.
      * ──────────────────────────────────────────────────────────────────────
      */
-    async list({ asBrandOnly = false, who = null, kind = null, term = null, cursor = null } = {}) {
+    async list({
+      asBrandOnly = false, who = null, kind = null, term = null,
+      since = null, until = null, cursor = null,
+    } = {}) {
       await wait();
 
       if (kind && !F.AUDIT_KINDS.some((k) => k.key === kind)) {
         throw new FixtureError('VALIDATION_FAILED', 'That is not a kind of activity.', 422);
+      }
+      /*
+       * ─────────────────────────────────────────────────────────────────────
+       * “WHAT DID JO DO THAT TUESDAY”, which this screen could not be asked.
+       *
+       * The block above this one has said since it was written that every
+       * real question put to a log is narrow, and named two of them by
+       * example: what somebody did on a day, and who was let in last month.
+       * Both are dates, and there was no date control — so the only way to
+       * reach last month was to walk back through the pager a page at a
+       * time, reading dates, on an append-only list that grows forever.
+       *
+       * A WHOLE DAY AT EACH END. Somebody typing 21 December in a box
+       * labelled “to” means the end of the 21st, not its first instant, and
+       * a range that quietly excluded the day they asked for would be worse
+       * than no control — they would conclude nothing happened.
+       *
+       * READ IN THIS BROWSER'S OWN CALENDAR, which is a simplification and
+       * is written down rather than hidden: the business's time zone is a
+       * setting, and when this list is served by the API the range has to
+       * be resolved against that and not against whoever is looking. It
+       * matters at exactly one boundary — something done late on the 21st
+       * in London, read by somebody in Sydney — and it is in the API
+       * repo's testing backlog as the thing to settle before this is live.
+       * ─────────────────────────────────────────────────────────────────────
+       */
+      const dayStart = (value, endOfDay) => {
+        if (!value) return null;
+        const text = String(value).trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+          throw new FixtureError('VALIDATION_FAILED', 'That is not a date.', 422);
+        }
+        const at = new Date(`${text}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}`);
+        if (Number.isNaN(+at)) {
+          throw new FixtureError('VALIDATION_FAILED', 'That is not a date.', 422);
+        }
+        return at;
+      };
+      const from = dayStart(since, false);
+      const to = dayStart(until, true);
+      if (from && to && from > to) {
+        throw new FixtureError('VALIDATION_FAILED', 'That range ends before it starts.', 422);
       }
       const everyone = [...new Set(state.audit.map((r) => r.who))];
       if (who && !everyone.includes(who)) {
@@ -5759,6 +5804,12 @@ export const source = {
         if (asBrandOnly && !row.asBrand) return false;
         if (who && row.who !== who) return false;
         if (kind && row.kind !== kind) return false;
+        if (from || to) {
+          const at = new Date(row.at);
+          if (Number.isNaN(+at)) return false;
+          if (from && at < from) return false;
+          if (to && at > to) return false;
+        }
         if (!needle) return true;
         /*
          * THE WORDS THAT WENT OUT ARE SEARCHABLE, and that is the point of
@@ -5776,6 +5827,17 @@ export const source = {
       return clone({
         ...page(rows, cursor),
         asBrandOnly, who, kind, term: needle || null,
+        since: since || null,
+        until: until || null,
+        /*
+         * THE DAY THE LOG STARTS AND THE DAY IT ENDS, over everything, so
+         * the two boxes can refuse a date there was never anything on
+         * rather than letting somebody walk off the end of the record and
+         * read the emptiness as a clean month.
+         */
+        range: all.length
+          ? { first: all[all.length - 1].at, last: all[0].at }
+          : { first: null, last: null },
         /*
          * THE FACETS ARE COUNTED AGAINST EVERYTHING, not against what is
          * currently shown. A menu whose options all read "0" once you have

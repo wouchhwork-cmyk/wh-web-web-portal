@@ -45,13 +45,16 @@ import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, loading, badge, time, stamp, note, table, count, button,
-  input, select, confirmDialog, pageState, pager, showingLine,
+  input, select, confirmDialog, pageState, pager, showingLine, toast,
 } from '/shared/ui.js';
 
 page(
   { portal: 'enterprise', title: 'Activity log', subtitle: 'Who did what, and which of it the outside world saw.' },
   async ({ host }) => {
-    const view = { asBrandOnly: false, who: null, kind: null, term: null };
+    const view = {
+      asBrandOnly: false, who: null, kind: null, term: null,
+      since: null, until: null,
+    };
 
     /*
      * ──────────────────────────────────────────────────────────────────────
@@ -141,6 +144,68 @@ page(
       kind.onchange = () => { view.kind = kind.value || null; void draw(); };
 
       /*
+       * ─────────────────────────────────────────────────────────────────────
+       * THE TWO DATES, WHICH THIS SCREEN HAS NEEDED SINCE IT WAS WRITTEN.
+       *
+       * “What did Jo do that Tuesday” was the example in the comment above
+       * the data layer's own list method, and there was no way to ask it:
+       * the only route to a day was the pager, a page at a time, down an
+       * append-only list.
+       *
+       * NATIVE DATE INPUTS, not a picker of our own. They come with the
+       * keyboard, the locale's own order of day and month, and the
+       * platform's calendar, and every one of those is something a
+       * hand-rolled one gets wrong for somebody.
+       *
+       * BOUNDED BY THE LOG ITSELF. `min` and `max` are the first and last
+       * days anything was recorded, so the boxes refuse a month there was
+       * never anything in rather than returning an empty list that reads
+       * like a quiet month.
+       *
+       * EACH ONE BOUNDS THE OTHER as soon as it is set, so the pair cannot
+       * be put the wrong way round on the screen. The layer refuses it too
+       * — a URL is not a control — and the toast below catches that.
+       * ─────────────────────────────────────────────────────────────────────
+       */
+      /*
+       * THE CALENDAR DAY AS THIS BROWSER COUNTS IT, not as UTC does.
+       *
+       * `toISOString().slice(0, 10)` was the obvious one and was wrong in
+       * the way that is hardest to see: the layer resolves a typed date
+       * against the local calendar, so deriving the boxes' own bounds in
+       * UTC made the floor and the filter disagree by up to a day. In
+       * Sydney the log's first entry would have been outside the earliest
+       * date the box allowed somebody to type.
+       */
+      const pad = (n) => String(n).padStart(2, '0');
+      const day = (at) => {
+        if (!at) return '';
+        const d = new Date(at);
+        if (Number.isNaN(+d)) return '';
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      };
+      const first = day(result.range?.first);
+      const last = day(result.range?.last);
+      const dateBox = (name, value, label, { min, max }) => {
+        const box = el('input.logdate', {
+          type: 'date', name, value: value || '', 'aria-label': label,
+        });
+        if (min) box.min = min;
+        if (max) box.max = max;
+        box.onchange = () => {
+          view[name] = box.value || null;
+          void draw();
+        };
+        return box;
+      };
+      const from = dateBox('since', view.since, 'Show activity from this day', {
+        min: first, max: view.until || last,
+      });
+      const to = dateBox('until', view.until, 'Show activity up to this day', {
+        min: view.since || first, max: last,
+      });
+
+      /*
        * THE PUBLIC SPLIT STAYS A PAIR OF CHIPS rather than becoming a third
        * dropdown. It is not one facet among several — it is the question
        * this screen exists to answer, and it earns the only control on the
@@ -157,9 +222,16 @@ page(
       all.onclick = () => { view.asBrandOnly = false; void draw(); };
       brand.onclick = () => { view.asBrandOnly = true; void draw(); };
 
-      const narrowed = view.who || view.kind || view.term || view.asBrandOnly;
+      const narrowed = view.who || view.kind || view.term || view.asBrandOnly
+        || view.since || view.until;
       mount(controls, [
         el('div.logfilters', [term, who, kind]),
+        el('div.logdates', [
+          el('span.logdates-k', 'Between'),
+          from,
+          el('span.logdates-k', 'and'),
+          to,
+        ]),
         el('div.standings', [all, brand]),
         /* A way back to everything, only when there is something to come
          * back from. A permanent "Clear" teaches somebody that the screen is
@@ -167,6 +239,7 @@ page(
         narrowed
           ? button('Clear all of that', () => {
               view.asBrandOnly = false; view.who = null; view.kind = null; view.term = null;
+              view.since = null; view.until = null;
               void draw();
             }, 'quiet')
           : null,
@@ -176,7 +249,28 @@ page(
 
     async function draw({ keepFocus = false, keepPage = false } = {}) {
       if (!keepPage) { paging.cursor = null; paging.back = []; }
-      await loading(body, () => data.audit.list({ ...view, cursor: paging.cursor }), (result) => {
+      /*
+       * A RANGE THE LAYER REFUSES RECOVERS RATHER THAN FAILING THE SCREEN.
+       *
+       * The controls cannot produce one — each box bounds the other — but a
+       * URL or a stale state can, and painting “this screen did not finish
+       * loading” over an audit log because two dates are the wrong way round
+       * is the worse of the two failures. Said out loud: a narrowing
+       * silently dropped is a log that looks wider than it is, which on
+       * this screen in particular is the thing never to do.
+       */
+      const ask = async () => {
+        try {
+          return await data.audit.list({ ...view, cursor: paging.cursor });
+        } catch (error) {
+          if (error?.code !== 'VALIDATION_FAILED' || !(view.since || view.until)) throw error;
+          view.since = null;
+          view.until = null;
+          toast('Those dates do not make a range — showing every day.', 'warn');
+          return data.audit.list({ ...view, cursor: null });
+        }
+      };
+      await loading(body, ask, (result) => {
         const searchBox = drawControls(result);
         if (keepFocus) {
           searchBox.focus();
