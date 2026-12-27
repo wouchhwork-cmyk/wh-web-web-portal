@@ -82,11 +82,12 @@
  * says what happened is the only place somebody is already looking.
  * ──────────────────────────────────────────────────────────────────────────
  */
-import { page } from '/shared/page.js';
+import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, panel, count, compact, loading, badge, button, note, time, stamp,
   money, avatar, toast, confirmDialog, select, hours, explain, stampFull, fig, figures,
+  searchBox,
 } from '/shared/ui.js';
 import { openDetail, detailHead, placeHere, chatThread, atBottom } from '/shared/gallery.js';
 
@@ -113,6 +114,79 @@ page(
      * disclosure that shuts itself is a disclosure people stop opening.
      */
     let showDone = false;
+
+    /*
+     * ══════════════════════════════════════════════════════════════════════
+     * TWO WAYS TO CUT THE BOARD DOWN, BECAUSE A BOARD GROWS.
+     *
+     * Five cards need neither. Fifty are five columns nobody can read, and
+     * this screen had no way to narrow at all: "where did the Kettle & Co
+     * one get to" meant reading every column, and "what is on Sam" could not
+     * be asked.
+     *
+     * Held in the URL, like the inbox and the two tag grids, so a narrowed
+     * board is a thing somebody can send to the person it is about.
+     * ══════════════════════════════════════════════════════════════════════
+     */
+    const view = { term: param('q') || null, owner: param('owner') || null };
+
+    /*
+     * WHERE THE KEYBOARD WAS, across a repaint.
+     *
+     * `paint` rebuilds the whole board, so the control that caused the
+     * redraw is destroyed by it. `searchBox` restores itself; a <select>
+     * does not, and losing focus on the keypress that changed it means the
+     * next Tab starts at the top of the page. Set on change, read once by
+     * the paint that follows.
+     */
+    let refocus = null;
+
+    function push() {
+      const url = new URL(location.href);
+      url.search = '';
+      if (view.term) url.searchParams.set('q', view.term);
+      if (view.owner) url.searchParams.set('owner', view.owner);
+      history.replaceState(null, '', url);
+    }
+
+    /**
+     * THE NARROWING BAR, AND THE SENTENCE THAT KEEPS IT HONEST.
+     *
+     * The three figures above the board are the business's position and are
+     * deliberately NOT narrowed — a board quietly reporting a smaller
+     * pipeline because somebody had a search typed is a board nobody can
+     * take into a meeting. So the bar says how many of how many is on
+     * screen, and says which of the two numbers the figures describe.
+     */
+    function boardBar(result) {
+      const find = searchBox({
+        value: view.term,
+        placeholder: 'Search a handle, an offer, or whose it is…',
+        label: 'Search the pipeline',
+        onChange: (next) => { view.term = next; void draw({ quiet: true }); },
+      });
+      const who = select('owner', [
+        { value: '', text: 'Anyone or nobody' },
+        { value: 'nobody', text: 'Nobody has it' },
+        ...result.owners.map((o) => ({ value: o.refId, text: o.name })),
+      ], view.owner ?? '');
+      who.classList.add('tiny');
+      who.setAttribute('aria-label', 'Whose offers to show');
+      who.onchange = () => {
+        view.owner = who.value || null;
+        refocus = 'owner';
+        void draw({ quiet: true });
+      };
+
+      const narrowed = result.matched < result.total;
+      return el('div.boardbar', [
+        el('div.boardbar-ctl', [find, who]),
+        el('p.boardbar-says', narrowed
+          ? `Showing ${count(result.matched)} of ${count(result.total)}. `
+            + 'The three figures above still describe the whole pipeline.'
+          : `All ${count(result.total)} ${result.total === 1 ? 'offer' : 'offers'}.`),
+      ]);
+    }
 
     /*
      * WHAT IS BEING DRAGGED, HELD HERE AND NOT IN THE EVENT.
@@ -186,12 +260,38 @@ page(
      *   jarring thing this screen did.
      */
     async function draw({ quiet = false } = {}) {
+      push();
+      /*
+       * A LINK NAMING SOMEBODY WHO HAS LEFT IS NOT A DEAD END.
+       *
+       * The layer refuses an owner it does not know, which is right for a
+       * caller and wrong for a URL that was passed around a team for a
+       * fortnight. Refusing here would paint "This screen did not finish
+       * loading" over the board with a Reload button that repeats it.
+       *
+       * It is NOT silently ignored either, the way a mistyped sort is: an
+       * order is a preference with an obvious default, and an owner filter
+       * is a claim about whose work this is. Showing somebody the whole
+       * board when they asked for Sam's, without saying so, is the worse
+       * failure of the two.
+       */
+      const ask = async () => {
+        try {
+          return await data.partnerships.list({ term: view.term, owner: view.owner });
+        } catch (error) {
+          if (!view.owner || error?.code !== 'VALIDATION_FAILED') throw error;
+          view.owner = null;
+          push();
+          toast('Nobody here by that name — showing the whole board.', 'warn');
+          return data.partnerships.list({ term: view.term });
+        }
+      };
       if (!quiet) {
-        await loading(body, () => data.partnerships.list(), paint);
+        await loading(body, ask, paint);
         return;
       }
       try {
-        paint(await data.partnerships.list());
+        paint(await ask());
       } catch (error) {
         /* A quiet redraw that fails must not leave a board that silently
          * disagrees with the truth. Say so, and keep what is on screen —
@@ -257,6 +357,8 @@ page(
           + 'is what it is worth to US, and that is the one the lane totals add up. A figure marked '
           + '“our estimate” and prefixed with a tilde is one we worked out, not one anybody quoted.'),
 
+        boardBar(result),
+
         card(null, null, el('div.pipeline', columns.map((stage) => {
           const rows = result.items.filter((p) => p.stage === stage.key);
           const value = rows.reduce((sum, p) => sum + (p.value ?? 0), 0);
@@ -270,14 +372,28 @@ page(
            * when nothing in the column has been valued.
            */
           const valued = rows.some((p) => p.value !== null && p.value !== undefined);
+          /*
+           * A NARROWED LANE SAYS WHAT IT IS NARROWED FROM.
+           *
+           * The header counts what is in the column, and with a search
+           * typed that is not what the column holds. "2 · £14,000" over a
+           * stage that really has nine in it is the screen contradicting
+           * the figures three inches above it — the one thing this board
+           * cannot afford to do. The whole-pipeline count comes from the
+           * totals, which are never narrowed.
+           */
+          const whole = t.stages.find((st) => st.key === stage.key)?.count ?? rows.length;
+          const some = whole > rows.length;
           return dropTarget(el(`div.pipecol${rows.length ? '.on' : ''}`, [
             explain(el('div.pipehead', [
               el('strong', stage.label),
               el('span', !rows.length
-                ? '—'
-                : valued
-                  ? `${rows.length} · ${money(value, t.currency)}`
-                  : `${rows.length} · not valued`),
+                ? (some ? `none of ${whole}` : '—')
+                : some
+                  ? `${rows.length} of ${whole}`
+                  : valued
+                    ? `${rows.length} · ${money(value, t.currency)}`
+                    : `${rows.length} · not valued`),
             ]), stage.line),
             /*
              * THE CARD LIST IS ALWAYS DRAWN, EVEN WITH NOTHING IN IT.
@@ -289,12 +405,24 @@ page(
              * grid costs nothing and is the thing a card lands in.
              */
             el('div.pipecards', rows.map((row) => pipeCard(row, t.currency))),
-            rows.length ? null : el('div.pipe-empty', stage.line),
+            /* An empty lane says WHY it is empty. The stage's own line
+             * ("Arrived, nobody has looked") describes the stage, which is
+             * the wrong sentence when the lane is empty because of a search
+             * rather than because the business has nothing there. */
+            rows.length ? null : el('div.pipe-empty', some
+              ? 'None of these match what you are looking for.'
+              : stage.line),
           ].filter(Boolean)), stage.key);
         }))),
 
         doneSection(done, t),
       ]);
+
+      /* The control that caused this repaint, given the keyboard back. */
+      if (refocus === 'owner') {
+        refocus = null;
+        body.querySelector('.boardbar select[name=owner]')?.focus();
+      }
 
       /* The card that has just arrived, pointed at once. Read and cleared
        * here rather than inside `pipeCard`, so a redraw for any other
@@ -331,10 +459,17 @@ page(
      * instruction nobody has a use for.
      */
     function doneSection(rows, t) {
-      if (!rows.length && !showDone) return null;
+      /* The disclosure stays reachable even when a search has emptied it:
+       * a board narrowed to one live card must still be able to say "and
+       * nothing finished matches that either". */
+      if (!rows.length && !showDone && !t.completedCount) return null;
+      const some = t.completedCount > rows.length;
       const toggle = button(
-        showDone ? 'Hide completed' : `Completed · ${count(rows.length)}`
-          + (rows.some((p) => p.value) ? ` · ${money(rows.reduce((sum, p) => sum + (p.value ?? 0), 0), t.currency)}` : ''),
+        showDone ? 'Hide completed'
+          : some
+            ? `Completed · ${count(rows.length)} of ${count(t.completedCount)}`
+            : `Completed · ${count(rows.length)}`
+              + (rows.some((p) => p.value) ? ` · ${money(rows.reduce((sum, p) => sum + (p.value ?? 0), 0), t.currency)}` : ''),
         () => { showDone = !showDone; void draw({ quiet: true }); },
         'quiet',
       );
@@ -349,7 +484,7 @@ page(
       }
 
       return panel(
-        `Completed (${count(rows.length)})`,
+        some ? `Completed (${count(rows.length)} of ${count(t.completedCount)})` : `Completed (${count(rows.length)})`,
         {
           hint: 'Done and delivered. Off the board so the live columns stay readable — '
             + 'and droppable while it is open, so finishing something is the same gesture '
@@ -359,7 +494,9 @@ page(
         dropTarget(
           el('div.donebox', [
             el('div.pipecards.donecards', rows.map((row) => pipeCard(row, t.currency))),
-            rows.length ? null : el('div.pipe-empty', 'Nothing has been finished yet. Drop a card here when it is.'),
+            rows.length ? null : el('div.pipe-empty', some
+              ? 'Nothing finished matches what you are looking for.'
+              : 'Nothing has been finished yet. Drop a card here when it is.'),
           ].filter(Boolean)),
           'completed',
         ),

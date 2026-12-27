@@ -1,0 +1,131 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=60,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+
+/* ════════════════════════════════════════════════════════════════════════
+   FINDING ONE DEAL ON A BOARD THAT HAS GROWN.
+
+   Five cards need no search. Fifty are five columns nobody can read, and
+   this screen had none at all: "where did the Kettle & Co one get to" meant
+   reading every column, and "what is on Sam" could not be asked.
+
+   The hard part is not the filter. It is that this board carries three
+   figures which are the BUSINESS'S POSITION — money still open, offers
+   nobody took, money agreed — and a board that quietly reported a smaller
+   pipeline because somebody had a search typed is a board nobody can take
+   into a meeting. So most of what is checked here is that the narrowing
+   says what it is doing, everywhere a number appears.
+   ════════════════════════════════════════════════════════════════════════ */
+
+const cards=()=>[...D().querySelectorAll('.pipecard')];
+const find=()=>D().querySelector('.boardbar .searchbox');
+const who=()=>D().querySelector('.boardbar select[name=owner]');
+const says=()=>txt(D().querySelector('.boardbar-says'));
+const heads=()=>[...D().querySelectorAll('.pipehead')].map(h=>txt(h));
+const figs=()=>[...D().querySelectorAll('.fig-n, .figure-n, .figures strong')].map(txt);
+
+await go('/app/partnerships.html','.pipeline');
+say(await until(()=>cards().length>3),'the board draws its cards',cards().length+'');
+say(!!find(),'and carries a way to search it');
+say(!!who(),'and a way to ask whose it is');
+say(!!find().getAttribute('aria-label') && !!who().getAttribute('aria-label'),
+  'both of which say what they are',find().getAttribute('aria-label')+' | '+who().getAttribute('aria-label'));
+const all=cards().length;
+say(/All \d+ offers?\./.test(says()),'with nothing typed it says the board is whole',says());
+
+/* THE OWNER LIST IS WHO HOLDS SOMETHING, not the staff directory: a
+   dropdown of eleven colleagues, nine of whom have never touched this
+   board, makes the useful two harder to find. */
+const names=[...who().options].map(o=>o.text);
+say(names[0]==='Anyone or nobody' && names[1]==='Nobody has it',
+  'the owner list leads with the two that are not people',names.slice(0,2).join(' | '));
+say(names.length>2 && names.length<8,'and then only the people actually holding something',
+  names.slice(2).join(', '));
+
+/* ── A SEARCH NARROWS THE BOARD AND SAYS SO ───────────────────────────── */
+const type=async(value)=>{
+  find().value=value;
+  find().dispatchEvent(new (W().Event)('input',{bubbles:true}));
+  await until(()=>cards().length!==all || /Showing/.test(says()),50,150);
+  await sleep(500);
+};
+await type('kettle');
+say(cards().length<all,'typing a handle cuts the board down',cards().length+' of '+all);
+say(cards().length>0,'to the one it names',cards().map(c=>txt(c.querySelector('strong, .pipecard-who'))).join(' '));
+say(/Showing \d+ of \d+/.test(says()),'and says how many of how many',says());
+
+/* THE THREE FIGURES ARE THE BUSINESS, NOT THE SCREEN. */
+const narrowedFigs=figs();
+say(/whole pipeline/i.test(says()),'and says the figures above are not what was narrowed',says());
+
+/* ── EVERY LANE SAYS WHAT IT IS NARROWED FROM ─────────────────────────── */
+/* A lane reading "2 · £14,000" over a stage that really holds nine is the
+   screen contradicting the figures three inches above it. */
+const narrowedHeads=heads();
+say(narrowedHeads.every(h=>/ of \d+$/.test(h)),
+  'every lane head counts what it shows out of what the stage holds',narrowedHeads.join(' | '));
+say(!narrowedHeads.some(h=>/£/.test(h)),
+  'and none of them prints a money total it can no longer stand behind');
+
+/* AN EMPTY LANE SAYS WHY IT IS EMPTY. The stage's own line describes the
+   stage, which is the wrong sentence when a search emptied it. */
+const empties=[...D().querySelectorAll('.pipe-empty')].map(txt);
+say(empties.length>0 && empties.every(t=>/match/i.test(t)),
+  'an emptied lane says it was the search and not the business',empties[0]||'(none)');
+
+/* ── THE WHOLE BOARD COMES BACK ───────────────────────────────────────── */
+await type('');
+say(cards().length===all,'clearing it puts every card back',cards().length+' of '+all);
+say(/All \d+ offers?\./.test(says()),'and the board says it is whole again',says());
+say(heads().some(h=>/£/.test(h)),'with the lane totals back',heads().join(' | '));
+say(figs().join(',')===narrowedFigs.join(','),
+  'the three figures never moved, because they never described the screen',figs().join(' '));
+
+/* ── WHOSE IT IS ──────────────────────────────────────────────────────── */
+who().value='nobody';
+who().dispatchEvent(new (W().Event)('change',{bubbles:true}));
+say(await until(()=>/Showing/.test(says()),50,150),'asking for what nobody has narrows it too',says());
+await sleep(400);
+say(cards().length<all && cards().length>0,'to something',cards().length+' of '+all);
+say(cards().every(c=>/nobody on it/i.test(txt(c))),'and every card on it really has nobody on it',
+  cards().map(c=>txt(c).slice(0,22)).join(' | '));
+say(D().activeElement===who() || D().querySelector('.boardbar select[name=owner]')===D().activeElement,
+  'the control that caused the repaint keeps the keyboard');
+
+/* ── IT IS A LINK ─────────────────────────────────────────────────────── */
+say(W().location.search.includes('owner=nobody'),'the narrowed board is in the URL',W().location.search);
+await go('/app/partnerships.html?q=kettle','.pipeline');
+await until(()=>!!find());
+say(find().value==='kettle','opening a narrowed board lands narrowed',find().value);
+say(/Showing/.test(says()),'and says so on arrival',says());
+
+/* ── A NONSENSE OWNER IS NOT A CRASH ──────────────────────────────────── */
+await go('/app/partnerships.html?owner=emp-nobody-real','.pipeline');
+say(await until(()=>cards().length>3,60,150),
+  'a link naming somebody who has left still draws the board',cards().length+'');
+say(!D().querySelector('.retry'),'rather than the red dead end with a Reload that repeats it');
+say(/All \d+ offers?\./.test(says()),'whole, because the filter could not be honoured',says());
+say(!!D().querySelector('.toast.warn'),'and it SAYS so, which a mistyped order does not need to',
+  txt(D().querySelector('.toast.warn')));
+say(!W().location.search.includes('owner='),'the dead name is taken back out of the URL',
+  W().location.search||'(empty)');
+
+out.textContent+='DONE — '+(window.__f||0)+'\n';
+}catch(e){ out.textContent+='FAIL threw: '+(e&&e.stack||e)+'\n'; }
+const pre=document.createElement('pre'); pre.id='r'; pre.textContent=out.textContent; document.body.appendChild(pre);
+</script></body></html>

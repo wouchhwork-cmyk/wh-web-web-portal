@@ -2580,6 +2580,22 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    there. Stretching costs nothing visually, because `.pipecards` has no
    border of its own until something is being dragged over it — and then the
    ring it draws is the whole lane, which is the truth. */
+/* THE NARROWING BAR, ABOVE THE BOARD AND BELOW THE FIGURES.
+
+   Its own row rather than a slot in the figures strip: the figures are the
+   business's position and the bar changes what is UNDER it, so putting the
+   two in one line would say they move together. The sentence sits under
+   the controls, where the thing it describes is, and wraps to its own line
+   on a narrow board rather than squeezing the search box. */
+.boardbar { display: flex; flex-wrap: wrap; align-items: baseline;
+  justify-content: space-between; gap: 6px var(--space-4); }
+.boardbar-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* An <input> with no width is sized by the browser to about twenty
+   characters, which cut "Search a handle, an offer, or whose it is" off at
+   "an o". The base rule's 18rem ceiling still applies. */
+.boardbar .searchbox { flex: 0 1 17rem; width: 17rem; }
+.boardbar-says { margin: 0; font-size: 12px; color: var(--ink-soft); }
+
 .pipeline { display: grid; grid-template-columns: repeat(5, minmax(205px, 1fr));
   gap: 10px; align-items: stretch; overflow-x: auto; padding-bottom: 4px; }
 .pipecol { display: flex; flex-direction: column; gap: 10px; min-width: 0; }

@@ -223,6 +223,31 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   and is gone by the next frame, so polling for it would pass or fail by
   luck.
 
+- `sift.probe.html` — **one deal on a board that has grown.** Five cards
+  need no search. Fifty are five columns nobody can read, and the
+  partnerships board had none at all: "where did the Kettle & Co one get
+  to" meant reading every column, and "what is on Sam" could not be asked.
+
+  The filter is the easy half. The hard half is that this board carries
+  three figures which are the BUSINESS'S POSITION — money still open,
+  offers nobody took, money agreed — and a board that quietly reported a
+  smaller pipeline because somebody had a search typed is a board nobody
+  can take into a meeting. So most of what this checks is that the
+  narrowing says what it is doing everywhere a number appears: the bar
+  says how many of how many and which number the figures describe, every
+  lane head reads "1 of 2" instead of a money total it can no longer stand
+  behind, an emptied lane says the search emptied it rather than printing
+  the stage's own description, and the three figures are asserted not to
+  have moved at all.
+
+  Then: the owner list is who holds something and not the staff directory;
+  the control that caused the repaint keeps the keyboard, which a `<select>`
+  does not do for itself; the narrowed board is in the URL; and a link
+  naming somebody who has left draws the whole board with a warning rather
+  than the red dead end — and says so, which a mistyped order does not need
+  to, because an order has an obvious default and an owner filter is a
+  claim about whose work this is.
+
 - `order.probe.html` — **two hundred cards and one order.** Both tag grids
   came back newest-first and only newest-first. Newest is the right default
   — it is the platform's own order — but it is the wrong order for every

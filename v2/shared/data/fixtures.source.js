@@ -3874,16 +3874,68 @@ export const source = {
    * a message to answer. Sorted by value, never by date.
    */
   partnerships: {
-    async list({ stage = null } = {}) {
+    /**
+     * THE BOARD, AND THE TWO WAYS TO CUT IT DOWN.
+     *
+     * A pipeline of five cards needs neither; a pipeline of fifty is five
+     * columns nobody can read, and the board had no way to narrow at all —
+     * so "where did the Kettle & Co one get to" meant reading every column.
+     *
+     * THE TOTALS ARE NOT NARROWED, and that is the point of computing them
+     * from `state` rather than from `rows`. The three figures at the top are
+     * the business's position, not a description of what is on screen: a
+     * board that quietly reported £48,000 still open because somebody had
+     * a search typed is a board nobody can take into a meeting. The view
+     * says how many of how many it is showing instead.
+     */
+    async list({ stage = null, term = null, owner = null } = {}) {
       await wait();
       if (stage && !F.PIPELINE.some((p) => p.key === stage)) {
         throw new FixtureError('VALIDATION_FAILED', 'That is not a stage.', 422);
       }
+      /* `nobody` is a real answer and not the absence of one — "which of
+       * these has no one on it" is the question this board was built to
+       * answer, and it is the one an employee id cannot express. */
+      if (owner && owner !== 'nobody' && !state.employees.some((e) => e.refId === owner)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not somebody here.', 422);
+      }
+      const needle = needleOf(term);
       let rows = [...state.partnerships];
       if (stage) rows = rows.filter((p) => p.stage === stage);
+      if (owner === 'nobody') rows = rows.filter((p) => !p.owner);
+      else if (owner) rows = rows.filter((p) => p.owner?.refId === owner);
+      /* WHAT THEY SAID, WHAT WE MADE OF IT, AND WHOSE IT IS. The last one
+       * matters more here than on any grid: half of what is said out loud
+       * about this board is "the one Sam picked up". */
+      rows = rows.filter((p) => saysAny(needle, [
+        p.handle, p.displayName, p.summary, p.offerTerms, p.valueNote, p.owner?.name,
+      ]));
       rows.sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || (b.followerCount - a.followerCount));
       return clone({
-        items: rows.map(withLinks), stages: F.PIPELINE, totals: pipelineTotals(), stage: stage ?? null,
+        items: rows.map(withLinks),
+        stages: F.PIPELINE,
+        totals: pipelineTotals(),
+        stage: stage ?? null,
+        term: needle || null,
+        owner: owner ?? null,
+        /* How many are on the board at all, so the view can say "9 of 47"
+         * rather than leaving somebody to wonder what the search ate. */
+        matched: rows.length,
+        total: state.partnerships.length,
+        /*
+         * WHO IS ACTUALLY HOLDING SOMETHING, taken over the whole pipeline
+         * and not over what is on screen.
+         *
+         * Not the staff list: a dropdown of eleven colleagues, nine of whom
+         * have never touched this board, is a control that makes the useful
+         * two harder to find. Over the WHOLE pipeline because a list derived
+         * from the narrowed rows would lose the option that undoes the
+         * narrowing — pick Sam, and Sam is the only name left to pick.
+         */
+        owners: [...new Map(state.partnerships
+          .filter((p) => p.owner)
+          .map((p) => [p.owner.refId, p.owner])).values()]
+          .sort((a, b) => a.name.localeCompare(b.name)),
       });
     },
 
