@@ -318,7 +318,18 @@ export function readingBlock(item, { compactLine = false, onCorrect = null } = {
  * The vocabulary comes from the data layer, never from here — the same list
  * validates the write, so this cannot offer an option the write refuses.
  */
-export async function correctReadingDialog(item, vocab, after) {
+/*
+ * ONE DIALOG, TWO WRITERS.
+ *
+ * A mention and a direct message are corrected the same way and written by
+ * different methods — a conversation's reading moves its LANE, which no
+ * mention has. Parameterising the writer keeps one screen for both rather
+ * than a second dialog that drifts from this one the first time either is
+ * improved.
+ */
+export async function correctReadingDialog(item, vocab, after, {
+  save = (refId, change) => data.interactions.correctReading(refId, change),
+} = {}) {
   let category = item.category ?? null;
   let mood = item.mood ?? null;
 
@@ -364,7 +375,7 @@ export async function correctReadingDialog(item, vocab, after) {
   });
   if (!ok) return;
   try {
-    await data.interactions.correctReading(item.refId, { category, mood, note: why.value });
+    await save(item.refId, { category, mood, note: why.value });
     toast('Changed.');
     await after();
   } catch (error) {
@@ -3177,8 +3188,10 @@ export function peoplePicker(people, currentRefId) {
   return node;
 }
 
-/** A menu entry, in the shape menuButton wants. */
-const menuAction = (label, onclick, tone = null) => ({ label, onclick, tone });
+/** A menu entry, in the shape menuButton wants. Exported because the inbox
+ *  builds its own one-item menu rather than borrowing `handleActions`,
+ *  whose verbs are already worded buttons in that header. */
+export const menuAction = (label, onclick, tone = null) => ({ label, onclick, tone });
 
 /**
  * THE INTERNAL NOTE BOX.

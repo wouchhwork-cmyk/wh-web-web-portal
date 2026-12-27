@@ -108,6 +108,16 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   contract the handlers implement, not the gesture: dragstart carries the id,
   dragover accepts, drop moves it.
 
+- `trail.probe.html` — **the activity log records the act it exists for.**
+  The screen's headline question is "what went out under this business's
+  name". A comment reply was recorded and a DM reply was not, which is the
+  largest source of brand-voice messages in the product missing from the one
+  page that asks about them. Covers that, the words being retrievable from
+  the entry, the kind facet no longer being one bucket for everything a real
+  day produces, and overruling the assistant on a conversation — including
+  the lane moving with the reading and surviving the walk to another screen,
+  which it did not: the log said it moved and the inbox said it had not.
+
 - `board.probe.html` — **the pipeline as a board you can work on.** The
   sibling of `partner.probe.html`: that one checks the pipeline is reachable
   from a conversation, this one checks what happens once you are on it.

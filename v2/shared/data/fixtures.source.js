@@ -30,6 +30,13 @@ const MAX_TERM = 60;
  * carries one of them; the screen makes the business pick when the words are
  * ambiguous and never asks when they are not. */
 const MATCHES = ['phrase', 'all', 'any'];
+/* How a term matches, in the words the screen uses for it — the log says
+ * what somebody chose, not the key it was stored under. */
+const MATCH_WORD = {
+  phrase: 'as a phrase',
+  all: 'all of these words',
+  any: 'any of these words',
+};
 const MAX_TERM_WORDS = 6;
 const MAX_BULK = 200;
 
@@ -1206,6 +1213,58 @@ try {
   /* The seed is a correct fallback. */
 }
 
+/*
+ * ─── AND A READING SOMEBODY OVERRULED ───────────────────────────────────
+ *
+ * The fourth under the same rule, and it failed in the worst possible way
+ * while it was missing: the correction wrote an audit entry, the audit
+ * entry SURVIVED the navigation, and the conversation did not. So the log
+ * said "moved to Opportunities" and the inbox showed it still sitting in
+ * Complaints — a product disagreeing with its own record, which is worse
+ * than having neither.
+ *
+ * ONLY THE FIELDS A PERSON CHANGED, keyed by conversation. Storing whole
+ * conversations would freeze the seed's clocks, so a thread that should
+ * read "waiting 20 minutes" would still say "waiting 20 minutes" an hour
+ * later. The reading is the only thing a person can set here, so the
+ * reading is the only thing kept.
+ * ────────────────────────────────────────────────────────────────────────
+ */
+const READING_KEY = 'v2.readings.1';
+
+function saveReadings() {
+  try {
+    const mine = {};
+    for (const row of [...state.conversations, ...state.eyeConversations]) {
+      if (!row.readingLog?.length) continue;
+      mine[row.refId] = {
+        category: row.category ?? null,
+        mood: row.mood ?? null,
+        lane: row.lane ?? null,
+        readAs: row.readAs ?? null,
+        readingLog: row.readingLog,
+      };
+    }
+    globalThis.sessionStorage?.setItem(READING_KEY, JSON.stringify(mine));
+  } catch {
+    /* Swallowed for the reason `savePartnerships` documents. */
+  }
+}
+
+try {
+  const held = globalThis.sessionStorage?.getItem(READING_KEY);
+  const kept = held ? JSON.parse(held) : null;
+  if (kept && typeof kept === 'object') {
+    for (const row of [...state.conversations, ...state.eyeConversations]) {
+      const mine = kept[row.refId];
+      if (!mine) continue;
+      Object.assign(row, mine);
+    }
+  }
+} catch {
+  /* The seed is a correct fallback. */
+}
+
 try {
   const held = globalThis.sessionStorage?.getItem(PIPELINE_KEY);
   const rows = held ? JSON.parse(held) : null;
@@ -1654,8 +1713,8 @@ const AUDIT_KIND_OF = {
   unassigned: 'assigned',
   closed: 'decided',
   reopened: 'decided',
-  noted: 'other',
-  corrected: 'other',
+  noted: 'noted',
+  corrected: 'classified',
 };
 
 /**
@@ -3446,6 +3505,8 @@ export const source = {
       if (already && already.state === 'watching') return clone({ ...already, alreadyWatched: true });
       if (already) {
         restart(already);
+        recordAudit('Started watching a word again', clean,
+          { kind: 'settings', detail: MATCH_WORD[stored] ?? stored, link: '/app/signals.html' });
         return clone({ ...already, alreadyWatched: false, resumed: true });
       }
 
@@ -3466,6 +3527,8 @@ export const source = {
         lastCountedAt: null,
       };
       state.watchlist.unshift(row);
+      recordAudit('Started watching a word', clean,
+        { kind: 'settings', detail: MATCH_WORD[stored] ?? stored, link: '/app/signals.html' });
       return clone({ ...row, alreadyWatched: false, resumed: false });
     },
 
@@ -3482,6 +3545,7 @@ export const source = {
         throw new FixtureError('ALREADY_PAUSED', 'That term is already paused.', 409);
       }
       row.state = 'paused';
+      recordAudit('Paused a watched word', row.term, { kind: 'settings', link: '/app/signals.html' });
       row.pausedAt = new Date().toISOString();
       row.pausedBy = meRefName();
       row.lastCount = row.count;
@@ -3499,7 +3563,13 @@ export const source = {
       const row = state.watchlist.find((r) => r.key === key);
       if (!row) throw notFound('WATCHED_TERM');
       if (row.state === 'watching') return clone({ ...row, resumed: false });
+      const was = row.state;
       restart(row);
+      recordAudit('Started watching a word again', row.term, {
+        kind: 'settings',
+        detail: was === 'removed' ? 'back from the removed list' : 'un-paused',
+        link: '/app/signals.html',
+      });
       return clone({ ...row, resumed: true });
     },
 
@@ -3527,6 +3597,8 @@ export const source = {
         throw new FixtureError('STILL_WATCHING', 'Pause a term before taking it off the list.', 409);
       }
       row.state = 'removed';
+      recordAudit('Took a watched word off the list', row.term,
+        { kind: 'settings', detail: 'The counts it already made are kept.', link: '/app/signals.html' });
       row.removedAt = new Date().toISOString();
       row.removedBy = meRefName();
       return clone(row);
@@ -3620,7 +3692,8 @@ export const source = {
         response.verdictLine = null;
       }
       recordAudit('Recorded an action on a moment', moment.title,
-        { detail: text.slice(0, 60), link: `/app/moment.html?m=${moment.refId}` });
+        {
+        kind: 'decided', detail: text.slice(0, 60), link: `/app/moment.html?m=${moment.refId}` });
       return clone(response);
     },
 
@@ -3645,7 +3718,8 @@ export const source = {
       response.closedAt = new Date().toISOString();
       response.verdict = worked;
       recordAudit('Closed a moment', moment.title,
-        { detail: worked, link: `/app/moment.html?m=${moment.refId}` });
+        {
+        kind: 'decided', detail: worked, link: `/app/moment.html?m=${moment.refId}` });
       return clone(response);
     },
   },
@@ -3796,6 +3870,7 @@ export const source = {
       if (now === was && row.offerTerms === wasTerms) return clone(withLinks(row));
       savePartnerships();
       recordAudit('Recorded what the other side is offering', row.handle, {
+        kind: 'pipeline',
         detail: `${was ?? 'nothing recorded'} to ${now ?? 'nothing recorded'}`,
         link: '/app/partnerships.html',
       });
@@ -3838,6 +3913,7 @@ export const source = {
         ? 'not valued'
         : `${est ? 'our estimate ~' : ''}${logMoney(v)}`);
       recordAudit('Changed what a partnership is worth', row.handle, {
+        kind: 'pipeline',
         detail: `${say(was, wasEstimated)} to ${say(row.value, row.valueEstimated)}`,
         link: '/app/partnerships.html',
       });
@@ -3856,7 +3932,8 @@ export const source = {
       markCompletion(row, from);
       savePartnerships();
       recordAudit('Moved a partnership', row.handle,
-        { detail: `${stageLabel(from)} to ${stageLabel(stage)}`, link: '/app/partnerships.html' });
+        {
+        kind: 'pipeline', detail: `${stageLabel(from)} to ${stageLabel(stage)}`, link: '/app/partnerships.html' });
       return clone(withLinks(row));
     },
 
@@ -3889,7 +3966,8 @@ export const source = {
       row.completedFrom = null;
       savePartnerships();
       recordAudit('Reopened a partnership', row.handle,
-        { detail: `back to ${stageLabel(back)}`, link: '/app/partnerships.html' });
+        {
+        kind: 'pipeline', detail: `back to ${stageLabel(back)}`, link: '/app/partnerships.html' });
       return clone(withLinks(row));
     },
 
@@ -3901,7 +3979,8 @@ export const source = {
       row.owner = { refId: F.ME.enterprise.person.refId ?? 'emp-0001-aaaa', name: F.ME.enterprise.person.name };
       if (row.stage === 'new') row.stage = 'reviewing';
       savePartnerships();
-      recordAudit('Took a partnership', row.handle, { link: '/app/partnerships.html' });
+      recordAudit('Took a partnership', row.handle, {
+        kind: 'pipeline', link: '/app/partnerships.html' });
       return clone(withLinks(row));
     },
 
@@ -4131,6 +4210,7 @@ export const source = {
        * go in the line.
        */
       recordAudit(started ? 'Started a partnership' : 'Linked something to a partnership', row.handle, {
+        kind: 'pipeline',
         detail: [
           from === stage ? stageLabel(stage) : `${stageLabel(from)} to ${stageLabel(stage)}`,
           amount === undefined ? null
@@ -4173,6 +4253,7 @@ export const source = {
       state.partnerships = state.partnerships.filter((p) => p.refId !== refId);
       savePartnerships();
       recordAudit('Removed a partnership', row.handle, {
+        kind: 'pipeline',
         detail: [
           stageLabel(row.stage),
           row.value === null || row.value === undefined
@@ -4196,12 +4277,14 @@ export const source = {
       if (plan.verb === 'remove') {
         state.partnerships = state.partnerships.filter((p) => p.refId !== row.refId);
         savePartnerships();
-        recordAudit('Removed a partnership', row.handle, { link: '/app/partnerships.html' });
+        recordAudit('Removed a partnership', row.handle, {
+          kind: 'pipeline', link: '/app/partnerships.html' });
         return clone({ removed: true, handle: row.handle, partnership: null });
       }
       savePartnerships();
       recordAudit('Unlinked something from a partnership', row.handle,
-        { detail: stageLabel(row.stage), link: '/app/partnerships.html' });
+        {
+        kind: 'pipeline', detail: stageLabel(row.stage), link: '/app/partnerships.html' });
       return clone({ removed: false, handle: row.handle, partnership: withLinks(row) });
     },
   },
@@ -4246,12 +4329,14 @@ export const source = {
       const before = { ...state.settings };
       state.settings = { timezone, defaultOwnerRefId: defaultOwnerRefId || null };
       if (before.timezone !== timezone) {
-        recordAudit('Changed the time zone', timezone, { link: '/app/settings.html' });
+        recordAudit('Changed the time zone', timezone, {
+          kind: 'settings', link: '/app/settings.html' });
       }
       if (before.defaultOwnerRefId !== state.settings.defaultOwnerRefId) {
         const owner = state.employees.find((e) => e.refId === state.settings.defaultOwnerRefId);
         recordAudit('Changed who unowned conversations go to', owner ? owner.name : 'nobody',
-          { link: '/app/settings.html' });
+          {
+          kind: 'settings', link: '/app/settings.html' });
       }
       return clone(state.settings);
     },
@@ -5104,6 +5189,7 @@ export const source = {
       };
       state.savedReplies.unshift(row);
       recordAudit('Added a saved reply', row.title, {
+        kind: 'settings',
         detail: row.scope === 'private' ? 'Kept to themselves' : 'Shared with the team',
         link: `/app/replies.html?r=${row.refId}`,
       });
@@ -5135,7 +5221,8 @@ export const source = {
       Object.assign(row, validatedReply({ title, body, answers: keep }, { refId }), {
         scope: validatedScope(scope) ?? row.scope ?? 'team',
       });
-      recordAudit('Changed a saved reply', row.title, { link: `/app/replies.html?r=${row.refId}` });
+      recordAudit('Changed a saved reply', row.title, {
+        kind: 'settings', link: `/app/replies.html?r=${row.refId}` });
       return clone({ ...withVariables(row), mine: true });
     },
 
@@ -5168,7 +5255,8 @@ export const source = {
       const [gone] = state.savedReplies.splice(i, 1);
       /* No `?r=` on a delete: the row is gone, and a link that opens the
        * library with nothing highlighted is the honest end of that trail. */
-      recordAudit('Deleted a saved reply', gone.title, { link: '/app/replies.html' });
+      recordAudit('Deleted a saved reply', gone.title, {
+        kind: 'settings', link: '/app/replies.html' });
       return clone({ removed: true });
     },
   },
@@ -5320,7 +5408,11 @@ export const source = {
         by: F.ME.enterprise.person.name, where: 'Inbox selection',
       });
       recordAudit(`${verb.label} applied`, `${rows.length} ${rows.length === 1 ? 'conversation' : 'conversations'}`,
-        { asBrand: true, shows: { of: 'conversation', refIds: rows.map((r) => r.refId) } });
+        {
+          kind: 'moderated',
+          asBrand: true,
+          shows: { of: 'conversation', refIds: rows.map((r) => r.refId) },
+        });
       return clone({ changed: rows.length, action });
     },
   },
@@ -5677,7 +5769,8 @@ export const source = {
       };
       (state.personNotes[key] ||= []).push(entry);
       recordAudit('Left a note on somebody', handle,
-        { detail: text.slice(0, 60), link: `/app/person.html?h=${encodeURIComponent(handle)}` });
+        {
+        kind: 'noted', detail: text.slice(0, 60), link: `/app/person.html?h=${encodeURIComponent(handle)}` });
       return clone(entry);
     },
 
@@ -5877,6 +5970,7 @@ export const source = {
       }
       if (moved.length === 0) throw notFound('CONVERSATION');
       recordAudit('Handed conversations to somebody', employee.name, {
+        kind: 'assigned',
         detail: `${moved.length} thread${moved.length === 1 ? '' : 's'}` + (why ? ` — ${why}` : ''),
         /* WHICH ONES, not how many. The count is the half of a handover
          * that cannot be checked, and it is the half this used to keep. */
@@ -5978,8 +6072,128 @@ export const source = {
       conversation.messageCount += 1;
       conversation.lastMessageAt = message.sentAt;
       conversation.unreadCount = 0;
+
+      /*
+       * THE ACT THE ACTIVITY LOG EXISTS FOR, AND IT WAS THE ONE ACT MISSING.
+       *
+       * `setStatus` below carries a comment about this exact gap — resolving
+       * a thread used to leave no trace while handing one over left two —
+       * and it names "one of the two most common acts in the product". This
+       * is the OTHER one, and it was still writing nothing.
+       *
+       * It matters more than any of them. The screen's headline question is
+       * "what went out under this business's name", `asBrand` is the only
+       * control on that row that shows both its states at once, and the
+       * largest source of brand-voice messages in the product was invisible
+       * to it. A comment reply recorded here and a DM reply not recorded
+       * reads, to anybody auditing an incident, as a business that never
+       * sent the message.
+       *
+       * The words go in. `body` on an audit row is what the outside world
+       * received, and a log of sends that cannot show what was sent answers
+       * the first follow-up question with a shrug.
+       */
+      recordAudit('Replied in a conversation', conversation.customer?.handle ?? null, {
+        kind: 'said',
+        asBrand: true,
+        /* Said here rather than imported: `conversationWord` is in the view
+         * layer, and the repository does not reach into it — the same line
+         * `logMoney` exists on the other side of. */
+        detail: `${conversation.conversationKind === 'comment_thread' ? 'Comments' : 'Direct message'} \u00b7 sent`,
+        body,
+        note: why,
+        link: `/app/inbox.html?c=${refId}`,
+      });
       return clone(message);
     },
+    /**
+     * THE VOCABULARY A PERSON CAN PUT A CONVERSATION INTO.
+     *
+     * Served rather than imported by the screen, so the inbox cannot drift
+     * from what the writer below will accept.
+     */
+    async readings() {
+      await wait();
+      return clone({ categories: F.CONVERSATION_READINGS, moods: READING_MOODS });
+    },
+
+    /**
+     * OVERRULING THE ASSISTANT ON A CONVERSATION.
+     *
+     * `interactions.correctReading` has done this for mentions, story tags
+     * and comments for a long time. The inbox had no equivalent, which left
+     * the one screen people live in as the one screen where the model could
+     * not be corrected — and it is the screen whose LANES are routed by
+     * precisely this field, so a conversation read wrongly sat in the wrong
+     * lane permanently and moved somebody's counts with it.
+     *
+     * THE LANE FOLLOWS THE CATEGORY. They are one fact. Setting a category
+     * and leaving the lane where it was is how a conversation ends up
+     * reading "An offer" inside Complaints.
+     */
+    async correctReading(refId, { category, mood, note = null } = {}) {
+      await wait();
+      const conversation = findConversation(refId);
+      if (!conversation) throw notFound('CONVERSATION');
+      const known = (list, value) => list.some((entry) => entry.key === (value ?? null));
+      if (category !== undefined && !known(F.CONVERSATION_READINGS, category)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a reading we keep.', 422);
+      }
+      if (mood !== undefined && !known(READING_MOODS, mood)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a mood we keep.', 422);
+      }
+      const why = cleanNote(note);
+
+      const nextCategory = category === undefined ? (conversation.category ?? null) : (category ?? null);
+      const nextMood = mood === undefined ? (conversation.mood ?? null) : (mood ?? null);
+      const sameCategory = (conversation.category ?? null) === nextCategory;
+      const sameMood = (conversation.mood ?? null) === nextMood;
+      /* Nothing changed, so nothing is written. A log that fills with
+       * "read as a complaint" on something already read as a complaint
+       * buries the corrections that meant something. */
+      if (sameCategory && sameMood) return clone(conversation);
+
+      const reading = (key) => F.CONVERSATION_READINGS.find((entry) => entry.key === key) ?? null;
+      const wasWord = reading(conversation.category)?.label ?? 'nothing in particular';
+      const nowWord = reading(nextCategory)?.label ?? 'nothing in particular';
+
+      /*
+       * WHAT THE MODEL SAID IS KEPT. The dialog promises it on the way in,
+       * and it is the only way to answer "was the assistant wrong, or did
+       * somebody move this" six weeks later.
+       */
+      if (!conversation.readAs) {
+        conversation.readAs = {
+          category: conversation.category ?? null,
+          mood: conversation.mood ?? null,
+          by: 'the assistant',
+        };
+      }
+      conversation.category = nextCategory;
+      conversation.mood = nextMood;
+      if (!sameCategory) conversation.lane = reading(nextCategory)?.lane ?? 'all';
+      (conversation.readingLog ||= []).push({
+        at: new Date().toISOString(),
+        by: F.ME.enterprise.person.name,
+        from: conversation.readAs.category ?? null,
+        to: nextCategory,
+        mood: nextMood,
+        note: why,
+      });
+      saveReadings();
+
+      recordAudit('Changed what a conversation was read as',
+        conversation.customer?.handle ?? conversation.refId, {
+          kind: 'classified',
+          detail: sameCategory
+            ? `mood to ${READING_MOODS.find((m) => m.key === nextMood)?.label ?? 'cannot tell'}`
+            : `${wasWord} to ${nowWord} \u00b7 now in ${conversation.lane.replace('_', ' ')}`,
+          note: why,
+          link: `/app/inbox.html?c=${refId}`,
+        });
+      return clone(conversation);
+    },
+
     /**
      * Resolve or reopen a thread — AND SAY SO SOMEWHERE.
      *
@@ -6026,6 +6240,7 @@ export const source = {
         recordAudit(status === 'open' ? 'Reopened a conversation' : 'Resolved a conversation',
           conversation.customer?.handle || conversation.refId,
           {
+          kind: 'decided',
             detail: conversation.topic?.subject || conversation.subject || null,
             link: whereToSee(conversation),
           });
@@ -6056,6 +6271,7 @@ export const source = {
       if (employeeRefId && !employee) throw notFound('EMPLOYEE');
       const from = handOver(conversation, employee, { note: why });
       recordAudit('Handed conversations to somebody', employee ? employee.name : 'nobody', {
+        kind: 'assigned',
         detail: (from ? `from ${from}` : 'was unassigned') + (why ? ` — ${why}` : ''),
         shows: { of: 'conversation', refIds: [conversation.refId] },
         link: whereToSee(conversation),
@@ -6159,6 +6375,21 @@ export const source = {
          * field here would be answered with "n/a" and then printed. */
         taxId: clean(taxId) || null,
       };
+      /*
+       * WHO THE INVOICES GO TO IS A CHANGE SOMEBODY HAS TO BE ABLE TO TRACE.
+       *
+       * The email on this record is where the business's bills land. It is
+       * the one field in the product where a quiet edit redirects money, and
+       * it was the only settings write in the product leaving no line.
+       * The address is deliberately NOT in the detail: a log is read by
+       * people who do not need the business's postal address repeated
+       * through it, and the record itself is one click away on the link.
+       */
+      recordAudit('Changed the billing contact', state.billing.contact.company || state.billing.contact.name, {
+        kind: 'settings',
+        detail: `invoices go to ${state.billing.contact.email}`,
+        link: '/app/billing.html',
+      });
       return clone(state.billing.contact);
     },
   },
@@ -6222,6 +6453,24 @@ export const source = {
         inviteExpiresAt: new Date(Date.now() + CONFIG.invite.expiryDays * 86400000).toISOString(),
       };
       state.employees.push(employee);
+      /*
+       * LETTING SOMEBODY IN IS AN ACCESS EVENT, and it was the only one of
+       * the four that left no line. Changing what somebody may do was
+       * recorded; creating the somebody was not, so the log could show a
+       * permission being granted to a person who, as far as it was
+       * concerned, had never arrived.
+       *
+       * THE NAME, NOT THE ADDRESS. "Who was let in, by whom, as what" is
+       * the question; the mailbox is on the Team screen one click away and
+       * repeating it down a log nobody needs it in is how an audit trail
+       * turns into a place personal data accumulates. The billing contact
+       * is the deliberate exception — there the address IS the change.
+       */
+      recordAudit('Invited somebody to the team', employee.name, {
+        kind: 'access',
+        detail: `as ${(employee.roles || []).join(', ') || 'no role'}`,
+        link: `/app/team.html?e=${employee.refId}`,
+      });
       return clone({
         employee,
         /* The link is returned so it can be copied by hand when mail is
@@ -6241,13 +6490,21 @@ export const source = {
         throw new FixtureError('NOT_INVITED', 'That person has already joined. Disable them instead.', 409);
       }
       state.employees = state.employees.filter((e) => e.refId !== refId);
+      recordAudit('Withdrew an invitation', employee.name,
+        { kind: 'access', detail: 'the link and code stop working', link: '/app/team.html' });
       return { ok: true };
     },
     async setStatus(refId, status) {
       await wait();
       const employee = state.employees.find((e) => e.refId === refId);
       if (!employee) throw notFound('EMPLOYEE');
+      const was = employee.status;
       employee.status = status;
+      /* Turning somebody's access off is the event an incident review opens
+       * this screen to find, and it read exactly like nothing happening. */
+      recordAudit(status === 'active' ? 'Turned somebody\u2019s access back on' : 'Turned off somebody\u2019s access',
+        employee.name,
+        { kind: 'access', detail: `${was} to ${status}`, link: `/app/team.html?e=${employee.refId}` });
       return clone(employee);
     },
 
@@ -6406,7 +6663,8 @@ export const source = {
       const from = (employee.roles || []).join(', ') || 'no role';
       employee.roles = wanted;
       recordAudit('Changed what somebody may do', employee.name,
-        { detail: `${from} to ${wanted.join(', ') || 'no role'}`, link: `/app/team.html?e=${employee.refId}` });
+        {
+        kind: 'access', detail: `${from} to ${wanted.join(', ') || 'no role'}`, link: `/app/team.html?e=${employee.refId}` });
       return clone(employee);
     },
 
@@ -6477,6 +6735,7 @@ export const source = {
       const at = new Date().toISOString();
       for (const conversation of moving) handOver(conversation, to, { note: why, at });
       recordAudit('Moved somebody\u2019s open work', from.name, {
+        kind: 'assigned',
         detail: `${moving.length} to ${to ? to.name : 'nobody'}`
           + (why ? ` — ${why}` : ''),
         shows: { of: 'conversation', refIds: moving.map((c) => c.refId) },
@@ -6518,11 +6777,30 @@ export const source = {
         const role = state.roles.find((r) => r.refId === refId);
         if (!role) throw notFound('ROLE');
         if (role.isSystem) throw new FixtureError('ROLE_IS_SYSTEM', 'A built-in role cannot be changed.', 409);
+        const was = (role.permissions || []).length;
         Object.assign(role, { name, description, permissions });
+        /*
+         * A ROLE IS WHAT A PERSON MAY DO, ONE LEVEL UP. Moving one person
+         * between roles was recorded; widening the role itself — which
+         * moves everybody holding it at once — was not, so the larger act
+         * was the invisible one.
+         */
+        recordAudit('Changed what a role may do', role.name, {
+          kind: 'access',
+          /* `count()` is in the view layer; the repository says it plainly. */
+          detail: `${was} to ${(permissions || []).length} permissions, `
+            + `${role.employeeCount} ${role.employeeCount === 1 ? 'person holds' : 'people hold'} it`,
+          link: '/app/permissions.html',
+        });
         return clone(role);
       }
       const role = { refId: `rol-${Math.random().toString(36).slice(2, 8)}`, name, description, isSystem: false, employeeCount: 0, permissions };
       state.roles.push(role);
+      recordAudit('Made a new role', role.name, {
+        kind: 'access',
+        detail: `${(permissions || []).length} permissions`,
+        link: '/app/permissions.html',
+      });
       return clone(role);
     },
   },

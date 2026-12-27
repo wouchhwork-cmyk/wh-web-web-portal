@@ -143,6 +143,44 @@ export const VOLUME = {
  * else. Keeping it behind its own door is the difference between a moderator
  * choosing to read it and a community manager being ambushed by it.
  */
+/**
+ * WHAT A DIRECT MESSAGE WAS READ AS — AND THE LANE IS DOWNSTREAM OF IT.
+ *
+ * Mentions, story tags and comments have had `READING_CATEGORIES` and a way
+ * for a person to overrule them since the model started guessing. The DM
+ * inbox — the screen people are in all day, and the one whose LANES are
+ * routed by exactly this field — had no such control: whatever the
+ * assistant decided a conversation was, it stayed, and the only recourse
+ * was to work around it.
+ *
+ * The vocabulary is the conversation's own, not the mention one. "Nothing
+ * for us" means something different in a public comment thread than in a
+ * message somebody sent this business on purpose, and `help_request` and
+ * `contact_request` have no equivalent out there at all.
+ *
+ * `lane` is the routing, kept HERE and not in a second map, because a
+ * category and the lane it belongs in are one fact and two copies of one
+ * fact disagree the first time either is edited.
+ */
+export const CONVERSATION_READINGS = [
+  { key: 'business_proposal', label: 'An offer', lane: 'opportunities',
+    line: 'Collaboration, press, sponsorship \u2014 anything with money behind it.' },
+  { key: 'complaint', label: 'A complaint', lane: 'complaints',
+    line: 'Something went wrong for them, and they are saying so.' },
+  { key: 'help_request', label: 'They need help', lane: 'needs_you',
+    line: 'Something is broken for them and they want it put right.' },
+  { key: 'enquiry', label: 'A question', lane: 'needs_you',
+    line: 'They want an answer from us.' },
+  { key: 'contact_request', label: 'Asking for somebody', lane: 'needs_you',
+    line: 'They are trying to reach a particular person or team.' },
+  { key: 'appreciation', label: 'Praise', lane: 'praise',
+    line: 'Favourable, and nothing is being asked for.' },
+  { key: 'abuse', label: 'Abuse', lane: 'abuse',
+    line: 'Moves it behind its own door. It stops appearing in every other lane.' },
+  { key: 'other', label: 'Nothing for us', lane: 'all',
+    line: 'Real, but not about this business. It leaves the sorted lanes.' },
+];
+
 export const LANES = [
   {
     key: 'needs_you',
@@ -2245,8 +2283,11 @@ export const AUDIT_KINDS = [
   { key: 'moderated', label: 'Hidden or deleted', line: 'Comments taken down, or put back, on your own posts.' },
   { key: 'assigned', label: 'Work moved', line: 'Handing conversations and tags between people.' },
   { key: 'decided', label: 'Closed or reopened', line: 'Saying how something ended, and bringing it back.' },
+  { key: 'classified', label: 'Read differently', line: 'Somebody overruling what the assistant read something as.' },
+  { key: 'noted', label: 'Written down', line: 'Notes left for colleagues. Never sent to anybody outside.' },
+  { key: 'pipeline', label: 'Partnerships', line: 'Offers recognised, valued, moved, finished and taken off.' },
   { key: 'access', label: 'Access and people', line: 'Signing in, permissions, who may do what.' },
-  { key: 'settings', label: 'Settings and saved replies', line: 'Business settings, and the reply library.' },
+  { key: 'settings', label: 'Settings and saved replies', line: 'Business settings, watched words, and the reply library.' },
   { key: 'read', label: 'Only looked at', line: 'Exports and support visits. Nothing was changed.' },
   { key: 'other', label: 'Everything else', line: 'Anything not yet classified.' },
 ];

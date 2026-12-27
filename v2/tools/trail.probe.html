@@ -1,0 +1,111 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=60,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE LOG HAS TO RECORD THE ACT IT EXISTS FOR.
+
+   The screen's headline question is "what went out under this business's
+   name". Replying to a comment was recorded. Replying to a DM — the
+   largest source of brand-voice messages in the product — was not.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/inbox.html?lane=all&c=cnv-0114','.chatfoot');
+const box=()=>D().querySelector('.chatfoot textarea');
+say(await until(()=>!!box()),'a conversation opens on a composer');
+const words='Noted, and the replacement is on its way to you today.';
+box().value=words;
+box().dispatchEvent(new (W().Event)('input',{bubbles:true}));
+const send=[...D().querySelectorAll('.chatfoot button')].find(b=>/^Send/.test(b.textContent.trim()));
+say(!!send,'with a send button');
+send.click();
+const dlg=()=>D().querySelector('dialog[open]');
+say(await until(()=>!!dlg()),'which asks once before it goes out');
+[...dlg().querySelectorAll('button')].find(b=>b.textContent.trim()==='Send').click();
+say(await until(()=>!dlg(),40,100),'and sends');
+say(await until(()=>/replacement is on its way/.test(txt(D().querySelector('.chatbody'))),50,120),
+  'the words are in the conversation');
+
+await go('/app/audit.html','tbody tr');
+const log=()=>txt(D().querySelector('tbody'));
+say(await until(()=>/Replied in a conversation/.test(log()),50,150),
+  'AND IN THE LOG, which is where this one was missing entirely');
+/* The words live in the entry, not in the table: a column of message
+   bodies would be unreadable and a log that cannot produce them on demand
+   answers the first follow-up question with a shrug. */
+const sentRow=[...D().querySelectorAll('tbody tr')].find(r=>/Replied in a conversation/.test(txt(r)));
+sentRow.click();
+say(await until(()=>/replacement is on its way/.test(txt(D().querySelector('dialog[open], .postwrap, .modal'))),50,120),
+  'and opening it shows the words that went out');
+
+/* IT IS A BRAND-VOICE ROW, which is the only question this screen's chips ask. */
+const brand=[...D().querySelectorAll('.chip')].find(b=>/public|brand|name/i.test(b.textContent));
+say(!!brand,'the public/brand split is a pair of chips',txt(brand));
+brand.click();
+say(await until(()=>/Replied in a conversation/.test(log()),40,150),
+  'and the DM reply survives the filter, because it DID go out under the name',
+  log().slice(0,60));
+
+/* ════════════════════════════════════════════════════════════════════════
+   EVERY LIVE ENTRY USED TO LAND IN "EVERYTHING ELSE".
+
+   25 recordAudit calls, not one of them passing a kind. The kind facet
+   worked on seeded demo rows and on nothing a real day produced.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/audit.html','tbody tr');
+const kinds=()=>[...D().querySelectorAll('select[name=kind] option')].map(o=>o.textContent);
+say(await until(()=>kinds().length>2),'the log can be filtered by kind of activity',kinds().length+'');
+const said=kinds().find(k=>/Said in public/.test(k));
+say(!!said&&!/\(0\)/.test(said),'and "Said in public" is not an empty bucket',said);
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE ASSISTANT CAN BE OVERRULED ON THE SCREEN ITS READING ROUTES.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/inbox.html?lane=complaints&c=cnv-0102','.chathead');
+const menu=()=>[...D().querySelectorAll('.chathead-acts button')].find(b=>/^(…|\.\.\.|⋯)$/.test(txt(b))||b.getAttribute('aria-label')?.match(/more|menu/i));
+say(await until(()=>!!menu()),'the opened conversation carries a menu',txt(menu()));
+menu().click();
+const entry=()=>[...D().querySelectorAll('button, [role=menuitem]')].find(b=>/read as/i.test(b.textContent));
+say(await until(()=>!!entry()),'with the way to overrule what it was read as');
+entry().click();
+say(await until(()=>!!D().querySelector('dialog[open] .targets-row')),'which opens the same question the mentions ask');
+const picks=[...D().querySelectorAll('dialog[open] .targetpick')];
+say(picks.length===8,'in the conversation\u2019s own words, not the mention vocabulary',picks.length+'');
+say(/Asking for somebody|They need help/.test(picks.map(p=>txt(p)).join(' ')),
+  'including the readings only a direct message has');
+const offer=picks.find(p=>/An offer/.test(txt(p)));
+offer.click();
+[...D().querySelectorAll('dialog[open] button')].find(b=>/Save the change/.test(b.textContent)).click();
+say(await until(()=>!D().querySelector('dialog[open]'),40,100),'saving closes it');
+await sleep(900);
+say(true,'toasts after saving: '+[...D().querySelectorAll('.toast')].map(t=>txt(t)).join(' || '));
+say(true,'chips now: '+txt(D().querySelector('.lanes, .chips, nav'))?.slice(0,80));
+
+/* THE LANE FOLLOWS THE READING. They are one fact. */
+await go('/app/inbox.html?lane=opportunities','.thread');
+say(await until(()=>/priyacooks/.test(txt(D().querySelector('.threadlist, .chatlist, main'))),50,150),
+  'and the conversation has moved into the lane that reading belongs to');
+
+await go('/app/audit.html','tbody tr');
+say(await until(()=>/Changed what a conversation was read as/.test(log()),50,150),
+  'the correction is in the log');
+say(/now in opportunities/.test(log()),'saying where it went, not just that something changed',
+  (log().match(/now in [a-z ]+/)||[''])[0]);
+
+}catch(e){ say(false,'threw: '+(e&&e.message||e), (e&&e.stack||'').split('\n')[1]||''); }
+out.id='r';
+</script></body></html>

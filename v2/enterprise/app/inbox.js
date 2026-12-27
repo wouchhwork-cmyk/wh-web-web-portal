@@ -38,6 +38,7 @@ import {
   chatThread, conversationWord, atBottom, noteBox, showThreadHistory,
   replyBox, resolveAction, handAction, starButton, waited, waitClock,
   partnerControl, partnerTags, partnerBar,
+  menuButton, menuAction, correctReadingDialog,
 } from '/shared/gallery.js';
 
 const SORTS = [
@@ -81,6 +82,17 @@ const MOOD_LABEL = { happy: 'Happy', unhappy: 'Unhappy', neutral: 'Neutral', unc
 page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, ordered by what it costs to miss.' },
   async ({ host, me }) => {
     const canAssign = me.permissions.includes('conversations.assign');
+    /*
+     * OVERRULING THE ASSISTANT IS A WRITE, and gated the way it is on every
+     * other surface: the reading routes the lanes and moves every count on
+     * the account, so a reader granted `conversations.view` on the promise
+     * that they change nothing must not be able to move it.
+     */
+    const canHandle = me.permissions.includes('conversations.reply')
+      || me.permissions.includes('conversations.manage');
+    /* Served, not hardcoded here, so the picker cannot offer a reading the
+     * writer will refuse. */
+    const readings = canHandle ? await data.inbox.readings() : null;
 
     /* Beside the view, not beside `drawList`: the first draw runs before
      * the function declarations below it are reached, and a `const` in
@@ -755,6 +767,29 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                   button('History', () => { void showThreadHistory(c.refId); }, 'quiet'),
                   resolveAction(c, { onChanged: refresh }),
                   handAction(c, { canAssign, onChanged: refresh }),
+                  /*
+                   * THE ONE VERB THIS SCREEN WAS MISSING.
+                   *
+                   * Mentions, story tags and comments have carried "Change
+                   * what it was read as…" since the model started guessing.
+                   * The inbox never had it — and the inbox is the screen the
+                   * reading actually ROUTES, so a conversation the assistant
+                   * put in Complaints stayed in Complaints, counted in
+                   * Complaints, and no amount of work on it could say
+                   * otherwise.
+                   *
+                   * In a menu rather than as a fifth worded button: it is
+                   * used once in a while, where History, Resolve and Hand to
+                   * are used all day, and a row where everything claims the
+                   * same prominence is a row where nothing is findable.
+                   */
+                  readings
+                    ? menuButton([menuAction('Change what it was read as\u2026', () => {
+                        void correctReadingDialog(c, readings, () => refresh(c), {
+                          save: (refId, change) => data.inbox.correctReading(refId, change),
+                        });
+                      })], { drop: 'down' })
+                    : null,
                 ].filter(Boolean)),
               ]),
               /*
