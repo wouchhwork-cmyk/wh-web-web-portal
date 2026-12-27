@@ -119,13 +119,6 @@
   padding: var(--space-6) var(--space-5) var(--space-5);
   background: var(--side-bg);
   border-right: 1px solid var(--line);
-
-  /* THE RAIL IS TWO STEPS BELOW THE CARD IT SITS BESIDE, so the quiet inks
-   * solved against that card do not hold here — the group labels are set in
-   * `--ink-faint`, which measures 4.32:1 on this plane. One re-point, and
-   * every faint thing in the nav comes out one step darker instead.
-   * See --ink-quiet in tokens.css. */
-  --ink-faint: var(--ink-quiet);
 }
 
 .side nav { display: flex; flex-direction: column; gap: 1px; }

@@ -597,12 +597,17 @@ export function fig({ n, k, d, delta: change, extra, href, tone }) {
 export function figures(items) {
   const list = [].concat(items).filter(Boolean);
   if (!list.length) return el('div');
-  const [lead, ...rest] = list;
-  lead.classList.add('lead');
-  return el('div.figures', [
-    lead,
-    rest.length ? el('div.figures-rest', rest) : null,
-  ].filter(Boolean));
+  /* ONE FLAT ROW, NOT A LEAD PLUS A COLUMN.
+   *
+   * The first version set the lead figure beside a stack of the others,
+   * which ranked them correctly and left the lead marooned in four hundred
+   * pixels of nothing — three stacked figures are reliably twice the
+   * height of one. A divided row is what a dashboard that gets looked at
+   * every morning actually wants: everything on one line, read left to
+   * right, no scrolling to compare two numbers. The ranking survives in
+   * the lead's width and size. */
+  list[0].classList.add('lead');
+  return el('div.figures', list);
 }
 
 /**
@@ -657,16 +662,6 @@ export function well(children) {
   return el('div.well', [].concat(children).filter(Boolean));
 }
 
-/**
- * ═══ A FEATURE BAND ═══
- *
- * The one element allowed to break the content column, which is why a
- * screen gets at most one. Reserved for an opening hero: the figures that
- * are the answer, or a lede sentence with its chart.
- */
-export function feature(children) {
-  return el('div.feature', [].concat(children).filter(Boolean));
-}
 
 /**
  * ═══ A LEDE ═══

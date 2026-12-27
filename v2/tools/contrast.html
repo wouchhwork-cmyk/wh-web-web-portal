@@ -46,7 +46,14 @@ const DEFAULT = portal === 'staff'
      '/app/signals.html', '/app/starred.html', '/app/posts.html', '/app/team.html',
      '/app/account.html', '/app/billing.html', '/app/connections.html', '/app/help.html',
      '/app/partnerships.html', '/app/permissions.html', '/app/replies.html', '/app/settings.html',
-     '/app/story-mentions.html', '/app/workload.html', '/app/audit.html', '/app/profile.html'];
+     '/app/story-mentions.html', '/app/workload.html', '/app/audit.html', '/app/profile.html',
+     /* The public site, which this tool did not look at for two rounds of
+        design work. It is the one surface a stranger sees first, and it is
+        the one with hand-written colours on it — the dark hero and the dark
+        closer are not tokens, so nothing but a rendered audit catches them. */
+     '/index.html', '/about.html', '/products.html', '/blog.html', '/blog-post.html',
+     '/careers.html', '/contact.html', '/demo.html', '/help.html', '/privacy.html',
+     '/terms.html', '/signin.html', '/signup.html', '/accept-invite.html'];
 const routes = (q.get('routes') || DEFAULT.join(',')).split(',').filter(Boolean);
 
 const session = makeSession(portal);

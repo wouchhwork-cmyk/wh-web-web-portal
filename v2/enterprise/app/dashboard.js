@@ -33,7 +33,7 @@ import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, panel, count, compact, delta, loading, badge, note, table,
-  money, pct, hours, lineChart, stacked, label, fig, figures, feature,
+  money, pct, hours, lineChart, stacked, label, fig, figures,
 } from '/shared/ui.js';
 
 const MOODS = [
@@ -104,12 +104,12 @@ page(
            * share or a speed and both only mean something against the
            * amount that arrived. The band is this screen's one break in
            * the column; the charts below it are the argument. */
-          feature(figures([
+          figures([
             tile(count(t.received), 'arrived', t.received, t.receivedPrev, 'up'),
             tile(count(t.answered), 'answered', t.answered, t.answeredPrev, 'up'),
             tile(compact(t.reachAnswered), 'followers answered', t.reachAnswered, t.reachAnsweredPrev, 'up'),
             tile(money(t.partnershipValue), 'came in as offers', t.partnershipValue, t.partnershipValuePrev, 'up'),
-          ])),
+          ]),
 
           /*
            * THE BENCHMARK LINE. A rate on its own is a number; a rate beside

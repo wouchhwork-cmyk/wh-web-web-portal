@@ -22,11 +22,12 @@
  *      like paper on a desk instead of white on white, and a band can
  *      recede behind a figure instead of stacking in front of it.
  *
- *   2. TWO VOICES. A serif for what is READ, the sans for what is
- *      OPERATED. The screen's name, the figure that is the answer, the
- *      sentence somebody is meant to stop on — those are the serif. Labels,
- *      buttons, table headers, nav, anything with a hit target stays sans.
- *      The split is older than screens and needs no explaining to anyone.
+ *   2. TWO CUTS OF ONE FACE. Display type — the screen's name, the figure
+ *      that is the answer — is set in the display optical at 560 weight
+ *      with -0.03em or tighter. Everything operated stays at interface
+ *      size and interface tracking. This was a serif for one commit, and
+ *      a serif over a data table reads as publishing rather than as a
+ *      tool; see the note on --font-display in tokens.css.
  *
  *   3. ONE THING IS BIGGEST. A row of four equal tiles says the four are
  *      equally important, which is never true and is the most recognisable
@@ -44,24 +45,28 @@
    THE DISPLAY VOICE
    ═══════════════════════════════════════════════════════════════════════════
 
-   OPTICAL SIZING AND A TIGHTER FIT. A serif set at 60px with the tracking it
-   was drawn for at 16px looks like a word-processor heading; the negative
-   tracking here is what makes it read as typeset. `font-optical-sizing` is
-   free on the Apple system serif, which carries real optical sizes, and
-   inert everywhere else.
+   OPTICAL SIZING AND A TIGHTER FIT. A face set at 48px with the spacing it
+   was drawn for at 14px looks loose, because it is: UI faces are spaced for
+   reading at text size. `font-optical-sizing` picks the display cut where
+   the platform ships one, and the negative tracking does the rest. This is
+   the single change that most makes a heading look drawn rather than typed.
 
-   WEIGHT STAYS LOW. The instinct with a big number is to set it bold, and
-   with a serif that produces a slab that fights everything around it. These
-   sit at 400–500 and get their presence from size, which is the whole point
-   of having a display face at all. */
+   TABULAR, LINING FIGURES EVERYWHERE A NUMBER IS SET LARGE. Proportional
+   digits make a 1 narrower than a 7, so two figures in a column come out
+   ragged against each other — and this product sets figures in columns on
+   every screen it has. */
 .display,
 .fig-n,
-.masthead h1,
-.lede {
+.masthead h1 {
   font-family: var(--font-display);
   font-optical-sizing: auto;
-  font-weight: var(--weight-normal);
-  letter-spacing: var(--track-normal);
+  /* WEIGHT GOES UP AND SPACING COMES IN. The serif these replaced sat at
+     400 because a serif at size already has the contrast to hold a page;
+     a grotesk at 400 and default tracking is a browser heading. 600 with
+     -0.03 to -0.042em is the setting every tool in the reference set uses
+     and it is the whole difference between drawn and typed. */
+  font-weight: var(--weight-semi);
+  letter-spacing: var(--track-tight);
   font-variant-numeric: tabular-nums lining-nums;
 }
 
@@ -127,9 +132,9 @@
 }
 
 .masthead h1 {
-  font-size: var(--text-5xl);
-  line-height: 1.04;
-  letter-spacing: var(--track-snug);
+  font-size: var(--text-4xl);
+  line-height: 1.08;
+  letter-spacing: var(--track-tight);
   text-wrap: balance;
 }
 
@@ -169,109 +174,107 @@
    number adds nothing except a rectangle, and eight rectangles per screen is
    how the product got here. */
 .figures {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: var(--space-11) var(--space-13);
-  align-items: start;
-}
-
-/* THE LEDE FIGURE IS CENTRED AGAINST THE COLUMN BESIDE IT.
- *
- * Three stacked figures are reliably twice the height of one, so starting
- * both columns at the top leaves the big number marooned at the top of a
- * tall band with two hundred pixels of nothing under it — which reads as a
- * layout that lost something rather than as space. Centred, the band has a
- * middle and the figure is in it. */
-.figures > .fig.lead { align-self: center; }
-
-/* The subordinate column: a list with rules between, not tiles. */
-.figures-rest {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
 }
 
-.figures-rest > .fig + .fig {
-  margin-top: var(--space-8);
-  padding-top: var(--space-8);
-  border-top: 1px solid var(--line);
+/*
+ * EACH FIGURE IS A COLUMN, AND THE DIVIDER IS THE BORDER BETWEEN TWO OF
+ * THEM — drawn once, by the one on the right. Giving every column its own
+ * border and hiding the first draws every interior line twice at slightly
+ * different alpha, which is visible as a seam the moment two of them
+ * overlap on a sub-pixel boundary.
+ */
+.figures > .fig {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: var(--space-10) var(--space-9);
 }
+
+.figures > .fig + .fig { border-left: 1px solid var(--line); }
+
+/* THE LEAD IS WIDER AND ITS NUMBER IS ONE STEP UP. Not three steps: in a
+   single row an enormous first figure makes the other three look like a
+   footnote, and all four are on the screen because all four are worth
+   reading. Width carries most of the ranking here, size finishes it. */
+.figures > .fig.lead { flex: 1.35 1 0; }
 
 .fig { min-width: 0; }
 
 /*
  * A FIGURE THAT IS A LINK.
  *
- * No underline, no colour change, no box: the figure already looks like the
- * most important thing on the screen and dressing it as a link would be the
- * third signal for something the cursor says on arrival. What it does get
- * is a HIT AREA — the negative margin and matching padding mean the whole
- * block including the detail sentence is clickable, rather than just the
- * glyphs of the number.
- *
- * The hover is a tint, not a lift. Lifting a 62px figure off the page on
- * mouseover is the kind of motion that reads as a toy.
+ * No underline, no colour change: the figure already looks like the most
+ * important thing in the row and dressing it as a link would be a third
+ * signal for something the cursor says on arrival. What it does get is the
+ * whole column as a hit area, and a tint on hover — not a lift. Lifting a
+ * figure off the page on mouseover is the kind of motion that reads as a
+ * toy.
  */
 a.fig {
   display: block;
   color: inherit;
   text-decoration: none;
-  margin: calc(var(--space-5) * -1) calc(var(--space-6) * -1);
-  padding: var(--space-5) var(--space-6);
-  border-radius: var(--radius-lg);
   transition: background var(--dur-fast) var(--ease-out);
 }
 
 a.fig:hover { background: var(--fill); text-decoration: none; }
-a.fig:focus-visible { outline-offset: 1px; }
+a.fig:focus-visible { outline-offset: -3px; }
 
-/* The figure whose number is the problem. A rule down its left edge rather
-   than a coloured number: the figure stays readable as a figure, and the
-   colour sits where colour belongs, on a mark beside the content. The word
-   under it settles what it means; this is the redundant third signal. */
-.fig.warn > .fig-n { box-shadow: -14px 0 0 -11px var(--warn); }
-.fig.bad > .fig-n { box-shadow: -14px 0 0 -11px var(--bad); }
-.fig.warn, .fig.bad { padding-left: var(--space-7); }
-.fig.warn > .fig-n, .fig.bad > .fig-n { padding-left: var(--space-5); margin-left: calc(var(--space-5) * -1); }
+/* The figure whose number is the problem. A rule across the top of its
+   column rather than a coloured number: the figure stays readable as a
+   figure, and the colour sits on a mark beside the content. The word under
+   it settles what it means; this is the redundant third signal. */
+.fig.warn, .fig.bad { position: relative; }
+.fig.warn::before, .fig.bad::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 2px;
+}
+.fig.warn::before { background: var(--warn); }
+.fig.bad::before { background: var(--bad); }
 
 .fig-n {
   display: block;
-  font-size: var(--text-4xl);
+  font-size: var(--text-3xl);
   line-height: var(--leading-none);
-  letter-spacing: var(--track-snug);
+  letter-spacing: var(--track-tight);
   color: var(--ink);
 }
 
-/* THE LEDE FIGURE. The size jump is deliberate and large — 62 against 30 is
-   a ratio of two, which reads instantly as a rank, where 38 against 30 reads
-   as an accident of content length. */
-.fig.lead > .fig-n {
-  font-size: var(--text-7xl);
-  letter-spacing: var(--track-tight);
+.figures > .fig.lead > .fig-n {
+  font-size: var(--text-5xl);
+  letter-spacing: var(--track-display);
 }
 
 /*
- * THE NAME OF THE FIGURE, and it goes UNDER the number.
+ * THE NAME OF THE FIGURE, AND IT GOES UNDER THE NUMBER.
  *
  * A number is only a number until it is named, so the instinct is to label
  * it first. But the reason to set a figure large is that it can be read
  * from across the ordinary reading distance, and putting a 13px line above
- * it means the eye has to find the small thing before the big thing. Number
- * first, name second, detail third: the order they are actually read in.
+ * it means the eye has to find the small thing before the big thing.
+ * Number, name, detail: the order they are actually read in.
  */
 .fig-k {
   display: block;
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   font-weight: var(--weight-medium);
   color: var(--ink);
-  margin-top: var(--space-5);
+  margin-top: var(--space-6);
   text-wrap: pretty;
 }
 
-.fig.lead > .fig-k {
-  font-size: var(--text-xl);
-  font-weight: var(--weight-normal);
-  margin-top: var(--space-7);
-  max-width: 26ch;
+.figures > .fig.lead > .fig-k {
+  font-size: var(--text-base);
+  margin-top: var(--space-6);
 }
 
 .fig-d {
@@ -279,22 +282,21 @@ a.fig:focus-visible { outline-offset: 1px; }
   font-size: var(--text-md);
   line-height: var(--leading-normal);
   color: var(--ink-soft);
-  margin-top: var(--space-4);
-  max-width: 44ch;
+  margin-top: var(--space-5);
   text-wrap: pretty;
 }
 
-.fig.lead > .fig-d { font-size: var(--text-base); max-width: 40ch; }
-
 /* The change line beside a figure: a triangle, a percentage, a baseline. */
 .fig-delta {
-  display: inline-flex;
+  display: flex;
   align-items: baseline;
+  flex-wrap: wrap;
   gap: var(--space-3);
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
   margin-top: var(--space-5);
+  color: var(--ink-soft);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -358,9 +360,17 @@ a.fig:focus-visible { outline-offset: 1px; }
    them rather than standing beside it as another object. A card would have
    promoted them; a well keeps them subordinate while still grouping them. */
 .well {
-  background: var(--surface-sunk);
-  border-radius: var(--radius-lg);
-  padding: var(--space-7) var(--space-8);
+  /* THE SAME SHAPE AS `.note`, ON PURPOSE. These two sit one above the other
+     on Today — an aside about where a figure came from, then a warning about
+     what is overdue — and they were two different shapes: a filled grey slab
+     and a left-ruled note. Two shapes for one job reads as two unrelated
+     things, and the slab in particular reads as an element that failed to
+     load. `note()` takes a sentence and a tone; `well()` takes blocks. That
+     is a difference in what they HOLD, not in what they ARE. */
+  background: var(--fill);
+  border-inline-start: 3px solid var(--line-control);
+  border-radius: var(--radius-sm);
+  padding: var(--space-6) var(--space-8);
   color: var(--ink-soft);
   font-size: var(--text-md);
   line-height: var(--leading-normal);
@@ -374,37 +384,15 @@ a.fig:focus-visible { outline-offset: 1px; }
 .well > :first-child { margin-top: 0; }
 .well > :last-child { margin-bottom: 0; }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   FEATURE — the band a screen gets one of
-   ═══════════════════════════════════════════════════════════════════════════
-
-   It bleeds past the content column's padding to the edge of the main area,
-   so it is the one element on a screen that breaks the column. That break is
-   the entire effect: a reader's eye stops at a change of width long before
-   it stops at a change of colour, which is why a full-bleed band carries a
-   hero and a wider card does not.
-
-   ONE PER SCREEN, AND ONLY WHERE THERE IS A HERO. Two bands is a striped
-   page and no band is the point. */
-.feature {
-  background: var(--bg-deep);
-  padding: var(--space-12) var(--space-11);
-  margin-inline: calc(var(--space-11) * -1);
-  border-block: 1px solid var(--line);
-
-  /* THE QUIET INKS DO NOT SURVIVE THIS PLANE. `--ink-soft` measures 4.44:1
-   * on the deep band and `--ink-faint` 4.09 — both fail, and a `.hint` ends
-   * up in a band sooner or later whatever anyone intends. Re-pointing them
-   * here means such a sentence comes out one step darker rather than
-   * illegible. See --ink-quiet in tokens.css. */
-  --ink-soft: var(--ink-quiet);
-  --ink-faint: var(--ink-quiet);
-}
-
-/* The band sits flush under the masthead when it opens a screen, because a
-   gap above a full-bleed band leaves a stripe of canvas that reads as a
-   mistake rather than as spacing. */
-.page-stack > .masthead + .feature { margin-top: calc(var(--space-9) * -1); }
+/* THE FEATURE BAND WAS DELETED.
+ *
+ * It was a full-bleed strip of a deeper plane carrying the figure row, and
+ * it made sense while the planes were far apart. Once the palette went back
+ * to a crisp neutral the band was a 1% tint over four hundred pixels — a
+ * large grey rectangle that announced itself and then said nothing. The
+ * figure row is a bordered object in its own right now, which is what the
+ * dashboards worth copying actually do, and it needs no stage to stand on.
+ */
 
 /* ═══════════════════════════════════════════════════════════════════════════
    LEDE — the sentence somebody is meant to stop on
@@ -416,15 +404,20 @@ a.fig:focus-visible { outline-offset: 1px; }
    numbers inside it are marked rather than enlarged. */
 .lede {
   font-size: var(--text-2xl);
-  line-height: 1.42;
-  letter-spacing: var(--track-normal);
-  color: var(--ink);
-  max-width: 46ch;
+  line-height: 1.45;
+  letter-spacing: var(--track-snug);
+  color: var(--ink-soft);
+  max-width: 54ch;
   text-wrap: pretty;
 }
 
+/* THE FIGURES INSIDE THE SENTENCE ARE THE SENTENCE. The prose is set in
+   the soft ink and only the numbers come up to full ink — so the line
+   reads as a sentence and scans as a set of figures, which is what it is
+   for. */
 .lede strong {
   font-weight: var(--weight-semi);
+  color: var(--ink);
   font-variant-numeric: tabular-nums lining-nums;
 }
 
@@ -432,37 +425,29 @@ a.fig:focus-visible { outline-offset: 1px; }
    NARROW
    ═══════════════════════════════════════════════════════════════════════════
 
-   The figure composition is the only thing here that cannot survive a phone:
-   a 62px lede figure beside a column of three is two columns, and two
-   columns at 390px is neither. It becomes one column, and the lede figure
-   keeps its size — it is still the one that matters, and dropping it to
-   match the others would throw away the ranking to save 30px of height.
+   Four figures in a row is four columns, and four columns on a phone is
+   none. They wrap to two and then to one, and the dividers follow: a
+   column that has wrapped onto a new line needs a rule ABOVE it, not to
+   its left, or the grid comes apart at exactly the width where it is
+   hardest to read. `:not(:first-child)` rather than `+` so the rule
+   survives the wrap.
 
-   The band stops bleeding, because at this width the content column's
-   padding is most of the screen and a band that eats it has nothing left to
-   break OUT of. */
-@media (max-width: 1040px) {
-  .figures { grid-template-columns: minmax(0, 1fr); gap: var(--space-10); }
-  .figures-rest {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-    gap: var(--space-9) var(--space-11);
-  }
-  .figures-rest > .fig + .fig { margin-top: 0; padding-top: 0; border-top: 0; }
+   The lead keeps its extra size down to the last breakpoint. It is still
+   the one that matters, and matching it to the others to save thirty
+   pixels of height would throw the ranking away to buy nothing. */
+@media (max-width: 1100px) {
+  .figures > .fig { flex-basis: 50%; }
+  .figures > .fig.lead { flex-basis: 50%; }
+  .figures > .fig:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .figures > .fig:nth-child(odd):not(:first-child) { border-left: 0; }
 }
 
 @media (max-width: 680px) {
-  .masthead h1 { font-size: var(--text-4xl); }
-  .fig.lead > .fig-n { font-size: var(--text-6xl); }
+  .masthead h1 { font-size: var(--text-3xl); }
   .lede { font-size: var(--text-xl); }
-  .feature {
-    margin-inline: calc(var(--space-9) * -1);
-    padding: var(--space-11) var(--space-9);
-  }
-  .figures-rest { grid-template-columns: minmax(0, 1fr); }
-  .figures-rest > .fig + .fig {
-    margin-top: var(--space-7);
-    padding-top: var(--space-7);
-    border-top: 1px solid var(--line);
-  }
+  .figures > .fig,
+  .figures > .fig.lead { flex-basis: 100%; }
+  .figures > .fig { border-left: 0; }
+  .figures > .fig:not(:first-child) { border-top: 1px solid var(--line); }
+  .figures > .fig.lead > .fig-n { font-size: var(--text-4xl); }
 }

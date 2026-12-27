@@ -39,7 +39,7 @@ import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, panel, count, compact, delta, meter, loading, badge, note,
-  money, hours, pct, fig, figures, feature, lede, well,
+  money, hours, pct, fig, figures, lede, well,
 } from '/shared/ui.js';
 
 const MOODS = [
@@ -94,7 +94,7 @@ page(
          * and it recedes rather than rises: these are the ground the
          * briefing is read against, not another card stacked on it.
          */
-        feature(figures([
+        figures([
           /*
            * WHO IS WAITING, FIRST.
            *
@@ -182,7 +182,7 @@ page(
                 + 'it appears here and one saved reply answers all of it.',
             '/app/dashboard.html#questions',
           ),
-        ])),
+        ]),
 
         /*
          * WHO, NOT HOW MUCH — and it belongs under the tiles rather than in

@@ -30,7 +30,7 @@ import { data } from '/shared/data/index.js';
 import {
   el, mount, card, panel, count, compact, loading, badge, note, button, toast, stamp,
   select,
-  fig, figures, feature,
+  fig, figures,
 } from '/shared/ui.js';
 import {
   mediaTile, cardFoot, cardActions, when, openDetail, detailHead,
@@ -127,7 +127,7 @@ page(
         starred = result.starred;
         const unanswered = result.items.reduce((sum, p) => sum + p.unansweredComments, 0);
         mount(body, [
-          feature(figures([
+          figures([
             hero(count(result.items.length), 'posts', 'Everything published on the account.'),
             /* The caveat stays — it is a number people act on and it can
              * overstate — but said from their side. "Invisible to us" and
@@ -140,7 +140,7 @@ page(
               'Comments on our own posts that are yours to deal with, across every post below.'),
             hero(count(result.stats.unassigned), 'on nobody',
               'Still open and not on anybody in particular.'),
-          ])),
+          ]),
 
           /*
            * THE SAME TWO STRIPS AS EACH CARD, summed over every post. They are

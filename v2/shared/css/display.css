@@ -124,16 +124,16 @@
   min-width: 0;
 }
 
-/* The display face, at 400. A big number set in a bold grotesk is a slab;
-   the same number in a serif at normal weight has the same presence and
-   none of the shouting, and it is the one place this product's second voice
-   earns its keep on every screen at once. */
+/* The display cut, at 560 with display tracking. The size is what gives a
+   figure presence; the tracking is what stops it reading as a browser
+   heading. Tabular lining numerals so a column of them lines up and so no
+   digit sits below the baseline. */
 .stat .n {
   font-family: var(--font-display);
   font-optical-sizing: auto;
-  font-size: var(--text-5xl);
-  font-weight: var(--weight-normal);
-  letter-spacing: var(--track-snug);
+  font-size: var(--text-4xl);
+  font-weight: var(--weight-semi);
+  letter-spacing: var(--track-tight);
   line-height: var(--leading-none);
   font-variant-numeric: tabular-nums lining-nums;
 }
@@ -394,7 +394,11 @@ tr.clickable:focus-visible { outline-offset: -2px; }
 .note {
   padding: var(--space-6) var(--space-8);
   border-radius: var(--radius-sm);
-  border-inline-start: 3px solid var(--line-strong);
+  /* `--line-control`, not `--line-strong`. The untoned note's rule is the
+     only thing marking it as a note, and --line-strong against --fill is
+     1.1:1 in dark — a 3px bar nobody can see. The control line is the token
+     that is held to 3:1 against every plane, which is exactly the job. */
+  border-inline-start: 3px solid var(--line-control);
   background: var(--fill);
   color: var(--ink-soft);
   font-size: var(--text-md);

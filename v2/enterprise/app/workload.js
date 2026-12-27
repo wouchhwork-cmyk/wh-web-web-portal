@@ -48,7 +48,7 @@ import { MOOD_TONE } from '/shared/gallery.js';
 import {
   el, mount, card, panel, count, loading, badge, hours, pct, table, button,
   select, time, toast, confirmDialog, explain,
-  fig, figures, feature,
+  fig, figures,
 } from '/shared/ui.js';
 
 /* Mirrors WORKLOAD_PERIODS in the fixtures. Named here too because the
@@ -104,7 +104,7 @@ page(
         const t = w.totals;
 
         mount(body, [
-          feature(figures([
+          figures([
             /*
              * THE SAME UNIT AS THE COLUMN UNDER IT, said out loud. This read
              * "39 open right now \u2014 across everybody with a name on
@@ -133,7 +133,7 @@ page(
                 : 'Nobody has left work behind them.',
               t.strandedOpen ? 'warn' : null),
             hero(count(t.resolved), 'finished in this period', 'Direct chats somebody marked resolved.'),
-          ])),
+          ]),
 
           card(
             'Everybody',

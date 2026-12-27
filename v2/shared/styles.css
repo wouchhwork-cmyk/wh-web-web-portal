@@ -1301,9 +1301,9 @@
 }
 .finding-metric strong {
   font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-normal);
-  letter-spacing: var(--track-normal);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semi);
+  letter-spacing: var(--track-tight);
 }
 .finding-metric span { font-size: var(--text-sm); color: var(--ink-faint); }
 
@@ -1334,10 +1334,10 @@
  */
 .findings > .finding:first-child .finding-headline {
   font-family: var(--font-display);
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-normal);
-  line-height: 1.18;
-  letter-spacing: var(--track-snug);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semi);
+  line-height: 1.22;
+  letter-spacing: var(--track-tight);
   margin-bottom: var(--space-6);
 }
 .findings > .finding:first-child .finding-detail { font-size: var(--text-lg); }
@@ -1477,9 +1477,16 @@
    * out looking ragged down its right edge. Capping the TEXT track instead
    * leaves the `li` full width — rules edge to edge, content set to a
    * measure — which is what every printed table does and the reason they
-   * read as tables rather than as boxes. */
-  grid-template-columns: minmax(0, 32rem) 200px auto;
-  justify-content: start;
+   * read as tables rather than as boxes.
+   *
+   * The MIDDLE track flexes. With three fixed tracks the row stopped 300px
+   * short of its own rule, which put the chart in the middle of the line
+   * with nothing to its right — so each row read as a sentence that had
+   * been abandoned. Letting the chart's track absorb the slack (the chart
+   * itself stays 200px and sits at the end of it) lines every chart and
+   * every link up against the right edge, which is what makes seven rows
+   * scan as one column of figures rather than seven loose arrangements. */
+  grid-template-columns: minmax(0, 32rem) minmax(200px, 1fr) auto;
   align-items: center; gap: var(--space-10);
   padding: var(--space-9) var(--space-1); border-bottom: 1px solid var(--line);
 }
@@ -2215,8 +2222,9 @@
 .qrow-n strong {
   display: block;
   font-family: var(--font-display);
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-normal);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semi);
+  letter-spacing: var(--track-tight);
   line-height: var(--leading-none);
 }
 .qrow-n span { font-size: var(--text-sm); color: var(--ink-faint); }
