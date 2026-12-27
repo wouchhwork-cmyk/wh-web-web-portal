@@ -55,10 +55,11 @@
  * predict, and a list that reshuffles itself because a customer replied is a
  * list you cannot build a habit on.
  */
-import { page } from '/shared/page.js';
+import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, panel, loading, note, button, toast, time, count,
+  el, mount, panel, loading, note, button, toast, time, count,
+  searchBox, select,
 } from '/shared/ui.js';
 import {
   mentionTile, storyTile, commentTile, conversationTile, starButton,
@@ -88,6 +89,13 @@ const TILE = {
   conversation: conversationTile,
 };
 
+/*
+ * THE SECTION HEADINGS LIVE HERE, AND THE KEYS LIVE IN THE DATA LAYER.
+ *
+ * `head` doubles as the label in the kind control, so the word on the
+ * heading and the word in the dropdown cannot drift apart — which is the
+ * only way a filter stays legible once there are five of them.
+ */
 const SECTIONS = [
   {
     of: 'story mention',
@@ -110,7 +118,20 @@ const SECTIONS = [
     head: 'Direct messages',
     line: 'Threads from the inbox.',
   },
+  /*
+   * THE BROKEN ONES ARE A SECTION, not an afterthought at the foot. They
+   * were drawn by their own function with their own heading written inline,
+   * which meant the kind control could not offer them and the counts could
+   * not include them. Same shape as the other four; only the card differs.
+   */
+  {
+    of: 'gone',
+    head: 'No longer here',
+    line: 'Whatever these were has gone from the account. The star is all that is left of them.',
+  },
 ];
+
+const HEAD = Object.fromEntries(SECTIONS.map((s) => [s.of, s.head]));
 
 page(
   {
@@ -128,39 +149,180 @@ page(
      * screen the thing came from.
      */
     let tags = new Map();
-    await draw();
 
-    async function draw() {
-      await loading(host, async () => {
-        const [rows, partners] = await Promise.all([data.starred.list(), partnerTags(me)]);
-        tags = partners;
-        return rows;
-      }, (rows) => {
-        if (!rows.length) {
-          mount(host, panel('Nothing starred yet', null, empty()));
-          return;
-        }
+    /*
+     * ═════════════════════════════════════════════════════════════════════
+     * A COLLECTION THAT ONLY GREW.
+     *
+     * Four stars need no search. A year of them is four long card grids and
+     * no way to ask the only question anybody brings to a collection —
+     * “where is that thing I put aside” — which is how a bookmark list
+     * becomes a place things go to be forgotten. The star already had its
+     * other half built (this screen); this is the half that keeps the screen
+     * worth opening once it is full.
+     *
+     * TWO CONTROLS, and no more: the words, and which kind. Who it is from
+     * is the words. When it was starred is the order, and an order that is
+     * also a filter is a screen with two answers to “why is this not here”.
+     *
+     * In the URL like every other narrowed list here, which on a private
+     * collection is for coming back to rather than for sending — the link
+     * works for its owner and shows the next person their own stars.
+     * ═════════════════════════════════════════════════════════════════════
+     */
+    const view = { term: param('q') || null, of: param('of') || null };
+    let refocus = null;
 
-        const gone = rows.filter((row) => row.gone);
-        mount(host, [
-          ...SECTIONS
-            .map((section) => [section, rows.filter((row) => row.of === section.of)])
-            /* A section with nothing in it is furniture. Four empty headings
-             * would make a screen with one starred story look like a screen
-             * that is mostly broken. */
-            .filter(([, kept]) => kept.length)
-            .map(([section, kept]) => sectionCard(section, kept)),
-          gone.length ? goneCard(gone) : null,
-        ].filter(Boolean));
-      });
+    function push() {
+      const url = new URL(location.href);
+      url.search = '';
+      if (view.term) url.searchParams.set('q', view.term);
+      if (view.of) url.searchParams.set('of', view.of);
+      history.replaceState(null, '', url);
     }
 
-    function sectionCard(section, rows) {
-      return panel(
-        `${section.head} (${count(rows.length)})`,
-        section.line,
-        el('div.grid-gallery', rows.map(tileFor)),
-      );
+    await draw();
+
+    async function draw({ quiet = false } = {}) {
+      push();
+      /*
+       * A `?of=` THAT NAMES NOTHING RECOVERS RATHER THAN FAILING. The layer
+       * refuses a kind it does not know, which is right for a caller and
+       * wrong for a bookmarked URL — painting “this screen did not finish
+       * loading” over somebody's own collection because a word in the
+       * address is stale is the worse of the two failures. It is said out
+       * loud, though: a narrowing silently ignored is a screen lying about
+       * what it is showing.
+       */
+      const ask = async () => {
+        try {
+          return await data.starred.list({ term: view.term, of: view.of });
+        } catch (error) {
+          if (!view.of || error?.code !== 'VALIDATION_FAILED') throw error;
+          view.of = null;
+          push();
+          toast('No such kind of star — showing all of them.', 'warn');
+          return data.starred.list({ term: view.term });
+        }
+      };
+      const work = async () => {
+        const [result, partners] = await Promise.all([ask(), partnerTags(me)]);
+        tags = partners;
+        return result;
+      };
+      if (!quiet) {
+        await loading(host, work, paint);
+        return;
+      }
+      try {
+        paint(await work());
+      } catch (error) {
+        toast(error?.message || 'The collection could not be refreshed.', 'bad');
+      }
+    }
+
+    function paint(result) {
+      /* NOTHING STARRED AT ALL is a different screen from NOTHING MATCHED,
+       * and the bar belongs on the second one and not the first: a search
+       * box over a collection somebody has never added to is a control for
+       * a problem they do not have. */
+      if (!result.total) {
+        mount(host, panel('Nothing starred yet', null, empty()));
+        return;
+      }
+
+      const sections = SECTIONS
+        .map((section) => [section, result.items.filter((row) => row.of === section.of)])
+        /* A section with nothing in it is furniture. Five empty headings
+         * would make a screen with one starred story look like a screen
+         * that is mostly broken. */
+        .filter(([, kept]) => kept.length);
+
+      mount(host, [
+        starBar(result),
+        ...sections.map(([section, kept]) => sectionCard(section, kept, result)),
+        sections.length ? null : nothingMatched(result),
+      ].filter(Boolean));
+
+      if (refocus === 'of') {
+        host.querySelector('.boardbar select')?.focus();
+        refocus = null;
+      }
+    }
+
+    /**
+     * THE NARROWING BAR, AND THE LINE THAT SAYS WHAT IT DID.
+     *
+     * The kind control counts over the whole collection rather than over
+     * what is on screen, so “Comments 3” goes on saying three while a
+     * search has cut the screen to one — the number names what picking it
+     * would get you, which is the only number a chooser can use.
+     */
+    function starBar(result) {
+      const find = searchBox({
+        value: view.term,
+        placeholder: 'Search a handle or the words…',
+        label: 'Search what you have starred',
+        onChange: (next) => { view.term = next; void draw({ quiet: true }); },
+      });
+      const kind = select('of', [
+        { value: '', text: `Everything (${result.total})` },
+        ...result.kinds.map((k) => ({
+          value: k.key,
+          text: `${HEAD[k.key] ?? k.key} (${k.count})`,
+        })),
+      ], view.of ?? '');
+      kind.classList.add('tiny');
+      kind.setAttribute('aria-label', 'Which kind of starred thing to show');
+      kind.onchange = () => {
+        view.of = kind.value || null;
+        refocus = 'of';
+        void draw({ quiet: true });
+      };
+
+      const narrowed = result.matched < result.total;
+      return el('div.boardbar', [
+        el('div.boardbar-ctl', [find, kind]),
+        el('p.boardbar-says', narrowed
+          ? `Showing ${count(result.matched)} of ${count(result.total)}.`
+          : `All ${count(result.total)} ${result.total === 1 ? 'star' : 'stars'}, newest first.`),
+      ]);
+    }
+
+    /**
+     * A SEARCH THAT FOUND NOTHING, with the way back in it.
+     *
+     * Not `empty()`: that one explains what the star is to somebody who has
+     * never used it, which is exactly the wrong thing to say to somebody
+     * holding a collection of forty who mistyped a handle.
+     */
+    function nothingMatched(result) {
+      const undo = button('Show everything', () => {
+        view.term = null;
+        view.of = null;
+        void draw({ quiet: true });
+      }, 'quiet.sm');
+      return panel('Nothing here matches', null, el('div', [
+        note('info', view.term
+          ? `None of your ${count(result.total)} stars says “${view.term}”`
+            + `${view.of ? ` in ${(HEAD[view.of] ?? view.of).toLowerCase()}` : ''}.`
+          : `You have nothing starred in ${(HEAD[view.of] ?? view.of).toLowerCase()}.`),
+        el('div.row', { style: 'margin-top:12px' }, [undo]),
+      ]));
+    }
+
+    function sectionCard(section, rows, result) {
+      /*
+       * “N OF M” WHILE NARROWED, and the plain count otherwise. A heading
+       * reading “Comments (1)” over a collection holding three is a screen
+       * quietly disagreeing with the control directly above it.
+       */
+      const whole = result.kinds.find((k) => k.key === section.of)?.count ?? rows.length;
+      const head = rows.length < whole
+        ? `${section.head} (${count(rows.length)} of ${count(whole)})`
+        : `${section.head} (${count(rows.length)})`;
+      if (section.of === 'gone') return goneCard(head, section.line, rows);
+      return panel(head, section.line, el('div.grid-gallery', rows.map(tileFor)));
     }
 
     /**
@@ -192,7 +354,11 @@ page(
          * opening is a navigation, and a navigation has to behave like one. */
         openHref: row.href,
         acts: [
-          starButton(row.refId, { starred: true, after: draw }),
+          /* Explicitly wrapped: `draw` takes options, and handing it
+           * straight to a callback is how it one day gets called with
+           * somebody else's object. Quiet, because unstarring from the grid
+           * is a tidy-up and the card simply goes. */
+          starButton(row.refId, { starred: true, after: () => draw({ quiet: true }) }),
           /* No `after`: the handshake repaints itself and every sibling for
            * the same account. A redraw here would also be wrong — unstarring
            * removes the card from this screen and tagging does not, so the
@@ -211,10 +377,10 @@ page(
      * from a broken screen. In their own card at the foot, because they are
      * not a kind of thing — they are the absence of one.
      */
-    function goneCard(rows) {
+    function goneCard(head, line, rows) {
       return panel(
-        `No longer here (${count(rows.length)})`,
-        'Whatever these were has gone from the account. The star is all that is left of them.',
+        head,
+        line,
         el('ul.starlist', rows.map((row) => el('li.starrow.gone', [
           el('div.starrow-main', [
             el('p.starrow-what', 'Gone from the account.'),
@@ -244,7 +410,9 @@ page(
       try {
         await data.starred.unstar(row.refId);
         toast('Star taken off.');
-        void draw();
+        /* Quiet, because the person is clearing up a list and a skeleton
+         * between every row is the screen flashing at them. */
+        void draw({ quiet: true });
       } catch (error) {
         toast(error.message || 'That did not go through.', 'bad');
       }

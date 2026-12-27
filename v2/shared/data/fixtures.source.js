@@ -163,6 +163,21 @@ function seedPartnership(row) {
  * live row, so a pinned list shows what the thing says NOW \u2014 not what it
  * said the day somebody flagged it.
  */
+/*
+ * THE KINDS A STAR CAN BE ON, as keys and nothing else.
+ *
+ * Keys here, labels on the screen. “Stories” and “Direct messages” are copy
+ * — they already exist once, as the heading of the section they name — and a
+ * second copy in the data layer is two places to change a word and one of
+ * them to forget. What the layer owns is which keys are real, so a `?of=`
+ * somebody typed is refused rather than quietly returning nothing.
+ *
+ * `gone` is in the list because it is a section of this screen like any
+ * other: a star whose target has been deleted is still a star, and “show me
+ * only the ones that broke” is a question somebody clearing up will ask.
+ */
+const STAR_KINDS = ['story mention', 'mention', 'comment', 'conversation', 'gone'];
+
 function findStarrable(refId) {
   const conversation = state.conversations.find((c) => c.refId === refId)
     ?? state.eyeConversations.find((c) => c.refId === refId);
@@ -3439,20 +3454,42 @@ export const source = {
      * leave somebody looking for a row they remember starring and finding
      * nothing, with no way to tell a deleted thing from a bug in the list.
      */
-    async list() {
+    async list({ term = null, of = null } = {}) {
       await wait();
+      if (of && !STAR_KINDS.includes(of)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a kind of starred thing.', 422);
+      }
+      const needle = needleOf(term);
       const mine = state.stars
         .filter((star) => star.by === meRefId())
         .sort((a, b) => new Date(b.at) - new Date(a.at));
 
-      return clone(mine.map((star) => {
+      const all = mine.map((star) => {
         const found = findStarrable(star.refId);
         if (!found) {
-          return { refId: star.refId, starredAt: star.at, gone: true, of: null, href: null, item: null };
+          /*
+           * `of: 'gone'` RATHER THAN `of: null`. It was null, which made a
+           * broken star the one row on the screen with no kind — unfilterable
+           * by a control that filters on kind, and a special case in every
+           * caller that wanted to count the sections. It is a kind: the kind
+           * where the thing it pointed at is not there any more.
+           */
+          return {
+            refId: star.refId, starredAt: star.at, gone: true,
+            of: 'gone', href: null, item: null, words: [],
+          };
         }
         return {
           refId: star.refId, starredAt: star.at, gone: false,
           of: found.of, href: found.href,
+          /*
+           * WHAT A SEARCH READS, picked here rather than in the screen:
+           * `findStarrable` already resolves the handle and the one line
+           * that identifies the thing, for all four kinds, and a screen
+           * reaching into four different item shapes to rebuild them is
+           * four chances to miss one.
+           */
+          words: [found.handle, found.what, found.item?.displayName],
           /*
            * THE WHOLE ROW, NOT A SUMMARY OF IT.
            *
@@ -3469,7 +3506,34 @@ export const source = {
            */
           item: found.of === 'conversation' ? { ...found.item, window: F.windowFor(found.item) } : found.item,
         };
-      }));
+      });
+
+      let rows = all;
+      if (of) rows = rows.filter((row) => row.of === of);
+      /*
+       * A GONE STAR MATCHES NOTHING, and that is the honest answer. There is
+       * no handle and no words left to search — the thing is deleted — so a
+       * typed term hides it, and the kind filter is the way to find it.
+       */
+      rows = rows.filter((row) => saysAny(needle, row.words));
+
+      return clone({
+        items: rows.map(({ words, ...rest }) => rest),
+        term: needle || null,
+        of: of ?? null,
+        matched: rows.length,
+        total: all.length,
+        /*
+         * HOW MANY OF EACH, OVER THE WHOLE COLLECTION and not over what
+         * survived the narrowing — a list of kinds derived from the narrowed
+         * rows loses the option that undoes the narrowing, which leaves
+         * somebody who picked Comments with Comments as the only thing left
+         * to pick.
+         */
+        kinds: STAR_KINDS
+          .map((key) => ({ key, count: all.filter((row) => row.of === key).length }))
+          .filter((kind) => kind.count),
+      });
     },
 
     /** Idempotent, and returns the state it left things in. */

@@ -196,6 +196,76 @@ await sleep(900);
 const openedAfter=txt(D().querySelector('.chatpane, .emptypane'));
 say(openedBefore===openedAfter,'pressing it did not also open the conversation');
 
+/* ═════════════════════════════════════════════════════════════════════════
+   A COLLECTION YOU CANNOT SEARCH IS A PLACE THINGS GO TO BE FORGOTTEN.
+
+   Four stars need no control. The screen is built for the hundredth, and
+   the questions it has to answer are "where is that thing I put aside" and
+   "show me only the stories".
+   ═════════════════════════════════════════════════════════════════════════ */
+await go('/app/starred.html','.boardbar');
+const bar=()=>D().querySelector('.boardbar');
+const says=()=>txt(D().querySelector('.boardbar-says'));
+const tiles=()=>D().querySelectorAll('.grid-gallery .gtile, .starlist .starrow').length;
+const kindSel=()=>D().querySelector('.boardbar select');
+const find2=()=>D().querySelector('.boardbar .searchbox');
+const until2=async(fn,n=60,ms=140)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+
+say(!!bar(),'the collection carries a narrowing bar');
+say(!!find2()&&!!kindSel(),'with the words and the kind, and nothing else',
+  D().querySelectorAll('.boardbar-ctl > *').length+' controls');
+const whole=tiles();
+say(whole>0,'and something in it to narrow',whole+' cards');
+say(/^All \d+ stars?, newest first\.$/.test(says()),'the line says the whole collection is on screen',says());
+
+/* THE KIND CONTROL COUNTS OVER EVERYTHING, not over what is on screen. */
+const everything=[...kindSel().options][0];
+say(/^Everything \(\d+\)$/.test(txt(everything)),'the first option is the whole thing, counted',txt(everything));
+const sum=[...kindSel().options].slice(1).reduce((n,o)=>n+Number((txt(o).match(/\((\d+)\)/)||[])[1]||0),0);
+say(sum===Number((txt(everything).match(/\((\d+)\)/)||[])[1]),'and the kinds add up to it',sum+'');
+
+/* NARROWING BY KIND. Whichever kind the collection happens to hold — the
+   earlier half of this probe has been putting stars on and taking them off,
+   so naming one here would be asserting against its leftovers. */
+const offered=kindSel().options.length;
+const pick=[...kindSel().options][1];
+say(!!pick,'there is a kind to pick',txt(pick));
+const pickCount=Number((txt(pick).match(/\((\d+)\)/)||[])[1]);
+kindSel().value=pick.value;
+kindSel().dispatchEvent(new (f.contentWindow.Event)('change',{bubbles:true}));
+say(await until2(()=>tiles()===pickCount),'picking it leaves only those',tiles()+' of '+whole);
+say(/Showing \d+ of \d+\.|^All /.test(says()),'and the line says how many of how many',says());
+say(new URL(f.contentWindow.location.href).searchParams.get('of')===pick.value,
+  'the narrowing is in the address, so it can be come back to',
+  f.contentWindow.location.search);
+say(kindSel().options.length===offered,'and the kinds on offer do not shrink to the one picked',
+  kindSel().options.length+' of '+offered);
+say(/\(\d+\)/.test(txt([...kindSel().options][1])),'each still counted over the whole collection',
+  [...kindSel().options].map(txt).join(' | '));
+
+/* A SEARCH THAT FINDS NOTHING IS NOT THE SAME SCREEN AS AN EMPTY COLLECTION. */
+kindSel().value='';
+kindSel().dispatchEvent(new (f.contentWindow.Event)('change',{bubbles:true}));
+await until2(()=>tiles()===whole);
+find2().value='zzzznothing';
+find2().dispatchEvent(new (f.contentWindow.Event)('input',{bubbles:true}));
+say(await until2(()=>!!D().querySelector('.panel, section')&&/Nothing here matches/.test(all())),
+  'a search that matches nothing says so');
+say(!/Nothing starred yet/.test(all()),'and does not claim the collection is empty');
+say(/None of your \d+ stars says/.test(all()),'it says how many it looked through',
+  (all().match(/None of your [^.]+\./)||[''])[0]);
+const back=[...D().querySelectorAll('button')].find(b=>/show everything/i.test(txt(b)));
+say(!!back,'with one press back to the whole collection');
+back.click();
+say(await until2(()=>tiles()===whole),'which really does bring it all back',tiles()+' of '+whole);
+say(find2().value==='','and empties the box it came from',JSON.stringify(find2().value));
+
+/* A STALE KIND IN THE ADDRESS RECOVERS, OUT LOUD. */
+await go('/app/starred.html?of=unicorn','.boardbar');
+say(await until2(()=>tiles()===whole,60,150),'a kind that does not exist shows the whole collection',tiles()+'');
+say(!D().querySelector('.failed'),'rather than the dead end');
+say(/no such kind/i.test(all()),'and says it ignored what was asked for');
+
 }catch(e){ say(false,'threw', e && (e.stack||e.message)); }
 document.title = window.__f ? ('FAIL '+window.__f) : 'PASS';
 </script></body></html>
