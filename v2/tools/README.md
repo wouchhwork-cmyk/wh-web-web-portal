@@ -108,6 +108,28 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   contract the handlers implement, not the gesture: dragstart carries the id,
   dragover accepts, drop moves it.
 
+- `board.probe.html` — **the pipeline as a board you can work on.** The
+  sibling of `partner.probe.html`: that one checks the pipeline is reachable
+  from a conversation, this one checks what happens once you are on it.
+
+  Covers the geometry (every lane the same height, so the emptiest is as
+  droppable as the fullest; an empty lane still carrying the list a card
+  lands in); the reading panel behind every card, including the ones with no
+  conversation attached, where what the same account has said elsewhere is
+  offered instead; and six things about the gesture that were each a thing
+  the person had to absorb rather than something the board did — a drag
+  begun on a control inside the card is refused, the lane it came from says
+  it is home instead of silently refusing, the shut Completed bar takes a
+  drop without being opened first, the card is in the new lane at the moment
+  of the drop rather than two round trips later, the board never blinks out
+  to a loading line, and the card that moved is pointed at when the board
+  comes back.
+
+  "Never blinked out" is watched with a 16ms interval across the whole move,
+  and the landing mark with a `MutationObserver` — it is one short animation
+  and is gone by the next frame, so polling for it would pass or fail by
+  luck.
+
 - `public.probe.html` / `staff.probe.html` — the other two surfaces.
 
 `shot.html?to=/app/dashboard.html` signs in and navigates, so

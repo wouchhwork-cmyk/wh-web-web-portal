@@ -499,15 +499,59 @@ const KIND_WORD = {
 const stageLabel = (key) => F.PIPELINE.find((p) => p.key === key)?.label ?? key;
 
 /**
+ * Where to read something, reached FROM the pipeline.
+ *
+ * A conversation opened from here lands in the lane the pipeline feeds, not
+ * in whatever lane that inbox last showed — otherwise the press that was
+ * meant to answer "what did they actually ask?" arrives on a list of
+ * complaints with the thread nowhere in it.
+ */
+const readHref = (found) =>
+  (found.of === 'conversation' ? `${found.href}&lane=opportunities` : found.href);
+
+/**
  * `conversationRefId`, DERIVED AND NEVER STORED. See `seedPartnership`: the
  * links live in one list, and this is the convenience the screen reads so
  * that its "Read the conversation" link cannot outlive the link behind it.
  */
 function withLinks(row) {
+  /*
+   * EACH LINK RESOLVED TO THE THING IT POINTS AT, not merely counted.
+   *
+   * The board used to know one route out of a card — "read the conversation"
+   * — and only when the offer had arrived as a DM. Seven of eleven had not,
+   * so most of the pipeline was a dead end: a summary somebody wrote, with
+   * no way back to the words it was written from.
+   *
+   * `findStarrable` is the one place that knows which screen reads which
+   * kind of thing. A second copy of that map living in the pipeline would be
+   * a second copy to get wrong the next time a surface moves.
+   */
+  const links = row.sources.map((link) => {
+    const found = findStarrable(link.refId);
+    return {
+      refId: link.refId,
+      kind: found?.of ?? link.kind,
+      kindWord: KIND_WORD[found?.of ?? link.kind] ?? 'interaction',
+      at: link.at ?? found?.at ?? null,
+      by: link.by ?? null,
+      what: found?.what ?? null,
+      href: found ? readHref(found) : null,
+      /* Linked, and no longer there. Said rather than silently dropped: a
+       * source that has gone is a fact about this partnership. */
+      gone: !found,
+    };
+  });
+  const here = links.filter((link) => !link.gone);
   return {
     ...row,
+    links,
     conversationRefId: row.sources.find((link) => link.kind === 'conversation')?.refId ?? null,
     sourceCount: row.sources.length,
+    readableCount: here.length,
+    /* THE ONE A PRESS ON THE CARD OPENS. The conversation when there is one,
+     * because a thread holds both sides and a comment holds half. */
+    href: (here.find((link) => link.kind === 'conversation') ?? here[0])?.href ?? null,
   };
 }
 
@@ -3513,6 +3557,58 @@ export const source = {
       rows.sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || (b.followerCount - a.followerCount));
       return clone({
         items: rows.map(withLinks), stages: F.PIPELINE, totals: pipelineTotals(), stage: stage ?? null,
+      });
+    },
+
+    /**
+     * ONE PARTNERSHIP, WITH THE WORDS IT WAS BUILT FROM.
+     *
+     * A card on the board is a SUMMARY — twelve words somebody wrote about a
+     * thing somebody else said. For every decision that matters on this
+     * screen the summary is the wrong source: nobody declines a £48,000
+     * enquiry on a sentence, and nobody should have to leave the board,
+     * find the right lane of the inbox and hunt for a thread to read the
+     * one message the decision rests on.
+     *
+     * So this returns the thread as well as the record. The board shows what
+     * we think; this shows what they actually asked.
+     *
+     * AND WHAT IS NOT LINKED IS STILL OFFERED. An account can have said
+     * things to us that nobody thought to put against the partnership —
+     * a comment under a post, a story tag — and on a screen whose whole
+     * purpose is "is this business worth having", those are evidence. They
+     * come back separately from the linked ones, because the difference
+     * between "somebody filed this here" and "this is the same account"
+     * is exactly the difference the agent is being asked to judge.
+     */
+    async get(refId) {
+      await wait();
+      const row = state.partnerships.find((p) => p.refId === refId);
+      if (!row) throw notFound('PARTNERSHIP');
+      const full = withLinks(row);
+      const linked = new Set(row.sources.map((link) => link.refId));
+      const conversationRefId = full.links.find((l) => l.kind === 'conversation' && !l.gone)?.refId ?? null;
+      const conversation = conversationRefId ? findConversation(conversationRefId) : null;
+      return clone({
+        partnership: full,
+        stages: F.PIPELINE,
+        currency: CONFIG.currency,
+        conversation,
+        messages: conversation ? state.messages[conversationRefId] || [] : [],
+        alsoFrom: interactionsOf(row.handle)
+          .filter((id) => !linked.has(id))
+          .map((id) => {
+            const found = findStarrable(id);
+            return found && {
+              refId: id,
+              kind: found.of,
+              kindWord: KIND_WORD[found.of] ?? 'interaction',
+              what: found.what,
+              at: found.at,
+              href: readHref(found),
+            };
+          })
+          .filter(Boolean),
       });
     },
 

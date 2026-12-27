@@ -848,8 +848,26 @@ const TOAST_MARK = { good: 'check', warn: 'triangle-alert', bad: 'circle-alert' 
  */
 const MAX = 3;
 const LIFE = 4000;
+/* Long enough to notice the card went to the wrong lane, look at where it
+ * landed, and decide — which is three acts, not one reading. */
+const UNDO_LIFE = 9000;
 
-export function toast(text, tone = 'good') {
+/**
+ * @param {object} [options]
+ * @param {{ text: string, onclick: Function }} [options.action]
+ *   ONE WAY BACK, OFFERED WHERE THE THING HAPPENED.
+ *
+ *   A confirmation that something changed and a way to change it back are the
+ *   same thought, and splitting them is what makes an undo useless: by the
+ *   time somebody has found the control that reverses it, they have already
+ *   had to work out what "it" was. This is for actions a person can take by
+ *   accident — a card dropped in the wrong lane — and not for every write.
+ *
+ *   It LIVES LONGER when it carries one. Four seconds is the right life for
+ *   a message to read and the wrong one for a decision to make.
+ * @param {number} [options.life] Milliseconds before it leaves by itself.
+ */
+export function toast(text, tone = 'good', { action = null, life = null } = {}) {
   const host = toastRegion();
   while (host.children.length >= MAX) host.firstElementChild.remove();
 
@@ -885,9 +903,19 @@ export function toast(text, tone = 'good') {
    * than no message.
    */
   node.onclick = dismiss;
-  let timer = setTimeout(dismiss, LIFE);
+  /* The undo is INSIDE a thing whose whole surface dismisses, so the press
+   * that takes the offer must not also be the press that throws it away. */
+  if (action) {
+    const act = el('button.toast-do', {
+      type: 'button',
+      text: action.text,
+      onclick: (event) => { event.stopPropagation(); dismiss(); action.onclick(); },
+    });
+    node.append(act);
+  }
+  let timer = setTimeout(dismiss, life ?? (action ? UNDO_LIFE : LIFE));
   node.onmouseenter = () => clearTimeout(timer);
-  node.onmouseleave = () => { timer = setTimeout(dismiss, 1200); };
+  node.onmouseleave = () => { timer = setTimeout(dismiss, action ? 3000 : 1200); };
 
   host.append(node);
   return dismiss;

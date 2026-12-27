@@ -1,0 +1,247 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=60,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+const css=(n,p)=>W().getComputedStyle(n).getPropertyValue(p);
+
+const lanes=()=>[...D().querySelectorAll('.pipecol')];
+const cards=()=>[...D().querySelectorAll('.pipecol .pipecard')];
+const nameOf=(c)=>txt(c.querySelector('.pipecard-handle'));
+const laneOf=(c)=>txt(c.closest('.pipecol')?.querySelector('.pipehead strong'))||'';
+const byHandle=(h)=>[...D().querySelectorAll('.pipecard')].find(x=>nameOf(x)===h);
+const panelOpen=()=>D().querySelector('.postback');
+const shut=()=>{const x=D().querySelector('.postbar .x'); if(x) x.click();};
+/* The browser's own drag is not reachable from script, so the contract the
+   handlers implement is what gets exercised: pointerdown says where the
+   gesture began, dragstart carries the id, dragover accepts, drop moves it. */
+const grab=(node,on)=>node.dispatchEvent(new (W().PointerEvent)('pointerdown',{bubbles:true}));
+const fire=(node,type,dt)=>node.dispatchEvent(new (W().DragEvent)(type,{bubbles:true,cancelable:true,dataTransfer:dt}));
+
+await go('/app/partnerships.html','.pipecol');
+
+/* ════════════════════════════════════════════════════════════════════════
+   A LANE IS A TARGET, AND A TARGET THE SIZE OF ITS CONTENTS IS THE WRONG
+   SIZE.
+
+   Declined holds one card. Under `align-items: start` that made it a 180px
+   strip with the page underneath — so the lane holding the least was the
+   hardest to hit, which is backwards: the emptier a lane, the likelier the
+   thing in your hand belongs in it.
+   ════════════════════════════════════════════════════════════════════════ */
+const heights=lanes().map(c=>Math.round(c.getBoundingClientRect().height));
+say(lanes().length===5,'the board has five lanes', heights.length+'');
+say(new Set(heights).size===1,
+  'and every one of them is the same height, so the emptiest is as droppable as the fullest',
+  heights.join(' / '));
+const shortest=Math.min(...heights);
+say(shortest>300,'none of them is a strip', shortest+'px');
+
+/* An empty lane still draws the list a card lands in — it just takes no
+   room until it holds one. */
+say(lanes().every(c=>!!c.querySelector('.pipecards')),
+  'every lane carries a card list, including the ones with nothing in them');
+const emptyList=lanes().map(c=>c.querySelector('.pipecards')).find(n=>!n.children.length);
+say(!emptyList||css(emptyList,'display')==='none',
+  'and an empty one takes no room while it is empty');
+
+/* ════════════════════════════════════════════════════════════════════════
+   EVERY CARD OPENS ONTO SOMETHING.
+
+   The old card had one way out — "Read the conversation" — and only on the
+   four offers out of eleven that happened to arrive as a DM. So the
+   commonest question on the board, "what did they actually say?", had no
+   answer on most of it.
+   ════════════════════════════════════════════════════════════════════════ */
+say(cards().length>=7,'there are cards to read', cards().length+'');
+say(cards().every(c=>!!c.querySelector('button.pipecard-handle')),
+  'every one of them has a way in, and it is the name — the thing everybody reads first');
+say(cards().every(c=>(c.querySelector('.pipecard-handle').getAttribute('aria-label')||'').length>10),
+  'each saying in words what pressing it does');
+
+let opened=0, withWords=0, withAccount=0;
+for(const c of cards()){
+  const who=nameOf(c);
+  c.querySelector('.pipecard-handle').click();
+  if(!await until(()=>!!panelOpen()&&!!D().querySelector('.parv-n'),40,100)){ say(false,'card did not open',who); break; }
+  opened++;
+  if(D().querySelector('.chatbody .chat')) withWords++;
+  if(D().querySelector('.parlink')) withAccount++;
+  /* Whatever it holds, it must never be a blank half-panel: either their
+     words, or an honest account of why there are none. */
+  const right=D().querySelector('.postright');
+  if(!(right.querySelector('.chatbody')||right.querySelector('.parsrc'))){
+    say(false,'opened onto nothing',who); break;
+  }
+  shut();
+  await until(()=>!panelOpen(),30,60);
+}
+say(opened===cards().length,'and all of them open', opened+' of '+cards().length);
+say(withWords>=3,'the ones that arrived as a conversation open onto the conversation', withWords+'');
+say(withWords<cards().length,'and the ones that did not are the reason this was needed',
+  (cards().length-withWords)+' with no thread');
+say(withAccount>withWords,
+  'where there is no thread, what the same account has said elsewhere is offered instead',
+  withAccount+' cards with something to open');
+
+/* ════════════════════════════════════════════════════════════════════════
+   WHAT IS IN IT.
+   ════════════════════════════════════════════════════════════════════════ */
+const target=cards().find(c=>/thecoffeearchive/.test(nameOf(c)))||cards()[0];
+const subject=nameOf(target);
+target.querySelector('.pipecard-handle').click();
+say(await until(()=>!!D().querySelector('.parfacts')),'the panel holds the record', subject);
+const facts=txt(D().querySelector('.parfacts'));
+say(/Stage/.test(facts)&&/Owner/.test(facts)&&/Reach/.test(facts)&&/First asked/.test(facts),
+  'stage, owner, reach and when they first asked — the four things a decision needs', facts.slice(0,90));
+say(/£/.test(txt(D().querySelector('.parv-n'))),'the figure is in it, at the size somebody quotes it at');
+say(!!D().querySelector('.postleft select'),
+  'and it can be moved from in here, because reading it and deciding it are one act');
+say(!!D().querySelector('.postbar .upgo-static'),'the bar says whose offer this is and where it stands');
+say(/Reviewing|New|Talking|Agreed|Declined|Completed/.test(txt(D().querySelector('.postbar'))),
+  'including the stage, so the panel never disagrees with the board behind it');
+
+/* MOVING IT FROM IN HERE MOVES IT OUT THERE. A panel that updates itself
+   and leaves the board stale is a panel that lies the moment it closes. */
+const sel=D().querySelector('.postleft select');
+const toOpt=[...sel.options].find(o=>o.value&&o.value!=='declined'&&o.value!=='completed');
+const wasLane=laneOf(byHandle(subject));
+sel.value=toOpt.value; sel.dispatchEvent(new (W().Event)('change',{bubbles:true}));
+say(await until(()=>{const c=byHandle(subject); return c&&laneOf(c)===toOpt.textContent;}),
+  'moving the stage from inside the panel moves the card on the board behind it',
+  wasLane+' -> '+toOpt.textContent);
+shut();
+await until(()=>!panelOpen(),30,60);
+
+/* A CONTROL INSIDE A CARD IS NOT THE CARD. */
+const guard=cards().find(c=>c.querySelector('select'));
+guard.querySelector('select').click();
+await sleep(200);
+say(!panelOpen(),'pressing a control inside a card does not open the card underneath it');
+
+/* ════════════════════════════════════════════════════════════════════════
+   PICKING ONE UP.
+   ════════════════════════════════════════════════════════════════════════ */
+const pick=cards().find(c=>laneOf(c)!=='Declined'&&c.querySelector('select'));
+const picked=nameOf(pick);
+const fromLane=laneOf(pick);
+
+/* THE CARD MUST NOT COME AWAY IN YOUR HAND. The whole card is the grip and
+   the card holds a button and a select, so reaching for one and moving four
+   pixels used to pick the card up instead of pressing it. */
+grab(pick.querySelector('select'));
+say(!fire(pick,'dragstart',new (W().DataTransfer)()),
+  'a drag that began on a control inside the card is refused');
+say(!D().body.classList.contains('carrying'),'and nothing is picked up by it');
+
+grab(pick.querySelector('p'));
+const dt=new (W().DataTransfer)();
+fire(pick,'dragstart',dt);
+await sleep(40);
+say(dt.getData('text/plain').length>0,'a drag that began on the card itself carries which card it is', dt.getData('text/plain'));
+say(D().body.classList.contains('carrying'),'the page knows something is in the air');
+const home=lanes().find(c=>txt(c.querySelector('.pipehead strong'))===fromLane);
+say(home.classList.contains('from'),
+  'and the lane it came from says it is home, instead of silently refusing the drop', fromLane);
+
+/* THE SHUT DISCLOSURE IS STILL A PLACE TO PUT SOMETHING. Requiring the
+   panel to be opened first made the one move the board exists to end on —
+   this is done — the only one the gesture could not reach. */
+const bar=D().querySelector('.donebar');
+say(!!bar,'the completed list is shut');
+say(css(D().querySelector('.donebar-drop'),'display')!=='none',
+  'and while a card is in the air it says it can take one');
+say(!fire(bar,'dragover',dt),'the shut bar accepts a drop without being opened first');
+say(bar.classList.contains('dropping'),'and lights up while the card is held over it');
+fire(bar,'dragend',dt);
+await sleep(60);
+
+/* ════════════════════════════════════════════════════════════════════════
+   PUTTING IT DOWN.
+   ════════════════════════════════════════════════════════════════════════ */
+const toLaneNode=lanes().find(c=>{const n=txt(c.querySelector('.pipehead strong'));
+  return n!==fromLane&&n!=='Declined';});
+const toLane=txt(toLaneNode.querySelector('.pipehead strong'));
+const card2=byHandle(picked);
+grab(card2.querySelector('p'));
+const dt2=new (W().DataTransfer)();
+fire(card2,'dragstart',dt2);
+await sleep(40);
+say(!fire(toLaneNode,'dragover',dt2),'another lane accepts it');
+
+/* THE BOARD MUST NOT BLINK OUT. A move used to redraw through the page's
+   loading path, so dropping a card replaced the pipeline you were reading
+   with the word "Loading…" and then built it again. */
+let blanked=false;
+const watching=setInterval(()=>{ if(!D().querySelector('.pipeline')) blanked=true; },16);
+/* AND THE CARD HAS TO BE POINTED AT WHEN THE BOARD COMES BACK. Lanes sort
+   by value, so a dropped card does not land at the top — it lands in the
+   middle of a column nobody was looking at. Watched rather than polled for:
+   the mark is one short animation and is gone by the next frame. */
+let landed=false;
+const seen=new (W().MutationObserver)((recs)=>{
+  for(const r of recs) if(r.target.classList&&r.target.classList.contains('landed')) landed=true;
+});
+seen.observe(D().body,{subtree:true,attributes:true,attributeFilter:['class']});
+
+fire(toLaneNode,'drop',dt2);
+/* Read in the SAME TICK as the drop: the whole point is that the card is
+   where it was put before anything has come back from the source. */
+say(toLaneNode.contains(byHandle(picked)),
+  'the card is in the new lane at the moment of the drop, not two round trips later',
+  fromLane+' -> '+toLane);
+say(byHandle(picked).classList.contains('settling'),
+  'and is drawn as placed-but-unconfirmed until the write comes back');
+fire(card2,'dragend',dt2);
+
+say(await until(()=>{const c=byHandle(picked); return c&&laneOf(c)===toLane&&!c.classList.contains('settling');},60,60),
+  'the board agrees with it once the write lands');
+clearInterval(watching); seen.disconnect();
+say(!blanked,'and the board never blinked out to a loading line while that happened');
+say(landed,'the card that moved is pointed at when the board comes back, because it did not land at the top');
+say(!D().querySelectorAll('.dropping').length&&!D().querySelectorAll('.from').length,
+  'nothing is left glowing afterwards');
+say(!D().body.classList.contains('carrying'),'and the page knows the card has been put down');
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND IT CAN BE TAKEN BACK.
+
+   A drag is the cheapest write in the product to perform by accident. The
+   fix is not a confirm on every move — that would make the gesture
+   pointless — it is one press in the thing already telling you what
+   happened.
+   ════════════════════════════════════════════════════════════════════════ */
+/* THE NEWEST ONE. Two moves inside nine seconds leave two undos stacked,
+   which is why the message names the account it is about. */
+const toasts=()=>[...D().querySelectorAll('.toast')];
+const newest=()=>toasts()[toasts().length-1]||null;
+const undo=()=>newest()?.querySelector('.toast-do')||null;
+say(await until(()=>!!undo(),40,80),'the move offers a way back, where it says the move happened');
+say(txt(newest()).includes(picked),
+  'and the message names the card, so a second undo on screen cannot be mistaken for this one',
+  txt(newest()));
+say(/back to/.test(txt(undo())),'the offer names the lane it would go back to', txt(undo()));
+undo().click();
+say(await until(()=>{const c=byHandle(picked); return c&&laneOf(c)===fromLane;},60,80),
+  'pressing it puts the card back where it was', toLane+' -> '+fromLane);
+say(await until(()=>newest()&&txt(newest()).includes(fromLane)&&!newest().querySelector('.toast-do'),30,80),
+  'and the undo is not itself undoable, because two presses that reverse each other is a toggle',
+  txt(newest()));
+
+}catch(e){ say(false,'threw: '+(e&&e.message||e), (e&&e.stack||'').split('\n')[1]||''); }
+out.id='r';
+</script></body></html>

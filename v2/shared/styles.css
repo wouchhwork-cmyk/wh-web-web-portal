@@ -2309,10 +2309,27 @@
    `min-width: 0` on the card was missing; `minmax(230px, 1fr)` is the other
    half, because a card squeezed to 213px is legible and useless. Below five
    columns' worth of room the board scrolls, which is what a board does. */
+/* THE LANES ARE ALL AS TALL AS THE TALLEST, and that is a drop-target rule
+   before it is a layout one.
+
+   With `align-items: start` a lane was exactly as tall as its contents, so
+   Declined — holding one card — was a 180px strip with the page underneath
+   it. The hardest lane to drop into was the one holding the least, which is
+   backwards: the emptier a lane, the likelier the thing in your hand belongs
+   there. Stretching costs nothing visually, because `.pipecards` has no
+   border of its own until something is being dragged over it — and then the
+   ring it draws is the whole lane, which is the truth. */
 .pipeline { display: grid; grid-template-columns: repeat(5, minmax(205px, 1fr));
-  gap: 10px; align-items: start; overflow-x: auto; padding-bottom: 4px; }
+  gap: 10px; align-items: stretch; overflow-x: auto; padding-bottom: 4px; }
 .pipecol { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .pipecards { display: grid; gap: 10px; min-width: 0; }
+/* `align-content: start` or the cards themselves stretch to share the slack
+   a tall neighbour just handed this column. */
+.pipecol > .pipecards, .pipecol > .pipe-empty { flex: 1 1 auto; align-content: start; }
+/* An empty lane still draws its list, because that is what a card lands in
+   before the board has been told anything. It just takes no room until it
+   holds something — `:empty` stops matching the moment it does. */
+.pipecards:empty { display: none; }
 .pipehead {
   display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
   padding: 0 2px 8px; border-bottom: 2px solid var(--line);
@@ -2330,7 +2347,19 @@
  * on its own row pushed the value down and made every card in the column a
  * different height. */
 .pipecard-who { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; font-size: 14px; }
-.pipecard-handle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* THE NAME IS THE WAY IN. It is a button now, and it must not announce
+   itself as one: a boxed control on the title line of every card would make
+   eleven cards into eleven forms. Underlined on hover, like every other
+   thing in this product that opens something. */
+/* `display: block` IS LOAD-BEARING. The base gives every button
+   `inline-flex`, which turns this one's own text into an anonymous flex
+   item — and `text-overflow: ellipsis` does not apply to a flex item. The
+   handle did not get an ellipsis, it got CENTRED AND CLIPPED AT BOTH ENDS:
+   "@thecoffeearchive" rendered as "necoffeearch". */
+.pipecard-handle { display: block; min-width: 0; padding: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; text-align: left; cursor: pointer; }
+.pipecard:hover .pipecard-handle { text-decoration: underline; text-underline-offset: 2px; }
+.pipecard-handle:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
 .pipecard-who .badge { flex: none; }
 .pipecard-v { display: block; margin-top: 6px; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pipecard-v.unknown { font-size: 14px; font-weight: 600; color: var(--ink-faint); }
@@ -2374,6 +2403,60 @@
 .pipecol.dropping .pipe-empty { min-height: 90px; }
 .donebox { min-height: 60px; border-radius: var(--radius); }
 
+/* THE LANE IT CAME FROM, SAYING SO.
+ *
+ * `dragover` refuses the card's own column on purpose — a lane that lit up
+ * under the card already in it would be promising a move that is not a move.
+ * But refusing in silence is indistinguishable from being broken, and the
+ * first lane most people drag towards is the one they are already in. So it
+ * is marked as home: a solid rule under the header, no ring, no wash.
+ * Different from a target rather than quieter than one. */
+.pipecol.from .pipehead { border-bottom-color: var(--ink-faint); border-bottom-style: dotted; }
+.pipecol.from .pipecards, .pipecol.from .pipe-empty { opacity: .72; }
+
+/* ON ITS WAY. The card is where it was dropped and the write has not come
+   back yet, so it is drawn as placed-but-unconfirmed: the dashed edge it had
+   in the air, held for the third of a second the round trip takes. Nothing
+   moves — the position IS the feedback, and a card that animated into place
+   would be animating a fact nobody has confirmed. */
+.pipecard.settling { border-style: dashed; border-color: var(--accent-ink); }
+
+/* AND IT LANDED HERE. Lanes sort by value, so a dropped card does not arrive
+   at the top of the column — it arrives in the middle of one somebody was
+   not looking at. Without this, the gesture ends with its own question
+   unanswered. One sweep of the accent wash, then nothing: a permanent mark
+   would be a second kind of state on a board that already has five.
+
+   Drawn as a ring on a pseudo-element rather than by animating the card's
+   own background: a completed card is already tinted, the board scrolls
+   sideways so anything outside the card's box gets clipped at the first and
+   last lane, and neither of those is worth finding out about later. */
+.pipecard.landed { position: relative; }
+.pipecard.landed::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 2px var(--accent-ink);
+  pointer-events: none;
+  animation: pipe-land var(--dur-slower) var(--ease-out) 2;
+}
+@keyframes pipe-land { from { opacity: 1; } to { opacity: 0; } }
+
+/* THE SHUT DISCLOSURE IS STILL A PLACE TO PUT SOMETHING — while something is
+   in the air, and only then. A standing "drop it here" under a closed panel
+   is an instruction with no occasion; the same words during a drag are the
+   answer to where the card in your hand can go. */
+.donebar-drop { display: none; font-size: var(--text-sm); color: var(--accent-ink); font-weight: var(--weight-semi); }
+.carrying .donebar-drop { display: inline; }
+.carrying .donebar .hint { display: none; }
+.donebar.dropping {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
 /* --- what is finished ------------------------------------------------------
  *
  * The closed state is a single quiet button with its own count on it and a
@@ -2391,6 +2474,48 @@
    figure on a finished deal is a record and not a forecast. */
 .pipecard.done { background: var(--fill); }
 .pipecard.done .pipecard-v { font-weight: var(--weight-semi); color: var(--ink-soft); }
+
+/* --- one partnership, read -------------------------------------------------
+ *
+ * THE OFFER ON THE LEFT, WHAT THEY SAID ON THE RIGHT. Same shape as every
+ * other reading surface here, for the reason that shape exists: the record
+ * and the evidence for it are read together or neither is worth opening.
+ *
+ * The figure gets the size it has on the board and then some, because this
+ * is the panel somebody has opened in order to quote it — and the reasoning
+ * comes out from under the hover and sits beneath it in full. A tooltip is
+ * the right home for a caveat on a card and the wrong one in a room with
+ * space for the sentence. */
+.parv { display: flex; align-items: center; gap: var(--space-5); margin-bottom: var(--space-3); }
+.parv-n { font-size: var(--text-4xl); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums;
+  line-height: var(--leading-none); }
+.parv-n.unknown { font-size: var(--text-xl); font-weight: var(--weight-semi); color: var(--ink-faint); }
+
+/* Label and value on one row each, aligned on a column — a definition list
+   because that is what it is, and the browser's own default indentation is
+   the first thing to go. */
+.parfacts { display: grid; grid-template-columns: auto 1fr; gap: var(--space-3) var(--space-8);
+  margin: var(--space-8) 0; font-size: var(--text-md); }
+.parfacts dt { color: var(--ink-faint); }
+.parfacts dd { margin: 0; color: var(--ink); }
+
+/* WHERE THE WORDS ARE, as rows that go there. Under a thread when there is
+   one, in place of it when there is not. */
+.parsrc { padding: var(--space-8); overflow: auto; }
+.parfoot { flex: none; padding: var(--space-7) var(--space-8); border-top: 1px solid var(--line);
+  max-height: 34%; overflow: auto; }
+.parlinks { display: flex; flex-direction: column; gap: var(--space-3); }
+.parlinks-h { margin: var(--space-8) 0 var(--space-4); }
+.parlink {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: var(--space-5);
+  padding: var(--space-5) var(--space-6); border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); color: inherit; text-decoration: none; font-size: var(--text-md);
+}
+.parlink:hover { border-color: var(--accent-ink); background: var(--accent-soft); }
+.parlink-k { flex: none; font-weight: var(--weight-semi); font-size: var(--text-sm); color: var(--ink-faint);
+  text-transform: lowercase; }
+.parlink-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.parlink-when { flex: none; font-size: var(--text-sm); color: var(--ink-faint); }
 
 /* --- the outcome loop ----------------------------------------------------- */
 .outcome { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; background: var(--surface); }

@@ -39,6 +39,48 @@
  * longer scan. Completed takes them off the board and keeps them: counted,
  * totalled, one press away, and openable again at the stage they left from.
  * ──────────────────────────────────────────────────────────────────────────
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * WHAT WAS WRONG WITH THE DRAG ONCE IT EXISTED.
+ *
+ * It worked, in the sense that the card ended up in the right column. Six
+ * things about it were still wrong, and every one of them was a thing the
+ * person doing it had to absorb rather than something the board did:
+ *
+ *   THE BOARD BLINKED OUT. Every move redrew through the page's loading
+ *   path, so a successful drop replaced the whole pipeline with the word
+ *   "Loading…" and then built it again. You dropped a card and the board
+ *   you were reading disappeared. A write you asked for is not a page you
+ *   have not loaded, and it must not look like one.
+ *
+ *   NOTHING HAPPENED FOR A THIRD OF A SECOND. Two round trips — the move,
+ *   then the re-read — with the card sitting in the lane it came from the
+ *   whole time. Long enough to think the drop missed, and the second
+ *   attempt is the one that goes somewhere wrong.
+ *
+ *   A SHORT COLUMN WAS A SMALL TARGET. Lanes were only as tall as their
+ *   contents, so Declined — one card — was a 180px strip, and everything
+ *   below it was the page. The hardest lane to hit was the one holding the
+ *   least, which is backwards: the emptier a lane, the more likely the
+ *   thing you are dragging belongs in it.
+ *
+ *   FINISHING SOMETHING MEANT OPENING A PANEL FIRST. Completed is a drop
+ *   target only while its disclosure is open, so the commonest end state
+ *   in the product was the one move you could not make with the gesture.
+ *
+ *   THE CARD CAME AWAY IN YOUR HAND. The whole card is the grip, and the
+ *   card holds a button and a select — so reaching for "Take it" and
+ *   moving four pixels picked the card up instead of pressing it.
+ *
+ *   AND THE CARD VANISHED ON LANDING. Lanes sort by value, not by arrival,
+ *   so a dropped card does not land at the top. It lands somewhere in the
+ *   middle of a column you were not looking at, and the gesture ends with
+ *   the question it was supposed to answer: where did it go?
+ *
+ * All six are fixed below, and the last one is why there is an undo: a drag
+ * is the easiest write in the product to do by accident, and the toast that
+ * says what happened is the only place somebody is already looking.
+ * ──────────────────────────────────────────────────────────────────────────
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
@@ -46,6 +88,7 @@ import {
   el, mount, card, panel, count, compact, loading, badge, button, note, time, stamp,
   money, avatar, toast, confirmDialog, select, hours, explain, stampFull, fig, figures,
 } from '/shared/ui.js';
+import { openDetail, detailHead, placeHere, chatThread, atBottom } from '/shared/gallery.js';
 
 page(
   { portal: 'enterprise', title: 'Partnerships', subtitle: 'Inbound offers, by what they are worth.' },
@@ -82,6 +125,12 @@ page(
      */
     let dragRef = null;
     let dragFrom = null;
+    /* WHOSE CARD IT IS, carried for the same reason the stage is: the
+     * message that confirms the move names the account, and a drop knows
+     * only an id. Two moves inside nine seconds put two undos on the
+     * screen at once, and "Undo — back to New" on both of them is an
+     * offer nobody can safely take. */
+    let dragHandle = null;
 
     /*
      * THE STAGE VOCABULARY, HELD FROM THE LAST DRAW RATHER THAN RETYPED.
@@ -94,89 +143,163 @@ page(
     let stages = [];
     const stageWord = (key) => stages.find((st) => st.key === key)?.label ?? key ?? 'wherever it was';
 
+    /*
+     * WHICH CARD TO POINT AT WHEN THE BOARD COMES BACK.
+     *
+     * Set by a move, read once by the draw that follows it, and cleared.
+     * Without it the gesture ends in silence: the lanes sort by value, so a
+     * card dropped into Talking lands third from the top of a column nobody
+     * was looking at, and there is nothing on the screen connecting what you
+     * just did to where it went.
+     */
+    let justMoved = null;
+
+    /* Every lane that can be dropped on, by stage, rebuilt each draw. The
+     * drag needs to reach the lane a card came FROM — to mark it as home
+     * rather than leave it looking like a target that refuses — and a
+     * selector written against the DOM would be a second place that knows
+     * how a lane is built. */
+    const lanes = new Map();
+
+    /** Our ids are `par-0001` and never anything exotic, and this is still
+     *  the difference between a selector and an injection.
+     *
+     *  DECLARED ABOVE THE FIRST DRAW, not beside the thing that uses it. A
+     *  `const` arrow below `await draw()` is not initialised while that draw
+     *  is running — and the draw is what calls it. The screen paints red,
+     *  and the error names a line that looks fine. */
+    const cssRef = (refId) => String(refId).replace(/["\\]/g, '');
+
     await draw();
 
-    async function draw() {
-      await loading(body, () => data.partnerships.list(), (result) => {
-        const t = result.totals;
-        /* A total built partly from our own guesses says so, in the place
-         * the total is read rather than in a caveat underneath it.
-         *
-         * Counted by the source, not here. This line used to re-state what
-         * "open" means — `stage !== 'agreed' && stage !== 'declined'` — which
-         * put the pipeline's central definition in a view, three files away
-         * from the other copy of it. */
-        const openEstimated = t.openEstimatedCount;
-        /* The board holds the stages that are columns. The one that is not
-         * is not an exception written here — it is a flag on the stage, so
-         * a sixth lane could be added or taken away without this view
-         * learning its name. */
-        stages = result.stages;
-        const lanes = result.stages.filter((stage) => stage.board);
-        const done = result.items.filter((p) => p.stage === 'completed');
+    /**
+     * @param {object} [options]
+     * @param {boolean} [options.quiet]
+     *   REDRAW WITHOUT ANNOUNCING A LOAD.
+     *
+     *   `loading()` paints "Loading…" over its host before it fetches, which
+     *   is right the first time — the person is waiting on a screen that is
+     *   not there yet — and wrong every time after. A move is not a page
+     *   load. Somebody who has just dropped a card is looking AT the board,
+     *   and wiping it to a one-line placeholder for a third of a second to
+     *   tell them something they asked for is working is the single most
+     *   jarring thing this screen did.
+     */
+    async function draw({ quiet = false } = {}) {
+      if (!quiet) {
+        await loading(body, () => data.partnerships.list(), paint);
+        return;
+      }
+      try {
+        paint(await data.partnerships.list());
+      } catch (error) {
+        /* A quiet redraw that fails must not leave a board that silently
+         * disagrees with the truth. Say so, and keep what is on screen —
+         * which is still the last state the source confirmed. */
+        toast(error?.message || 'The board could not be refreshed.', 'bad');
+      }
+    }
 
-        mount(body, [
-          /* MONEY STILL IN PLAY IS THE LEAD. The other two are what has
-           * already been decided and what nobody has picked up — real, and
-           * not what somebody opens this screen to find out. */
-          figures([
-            fig({
-              n: `${openEstimated ? '~' : ''}${money(t.openValue, t.currency)}`,
-              k: 'still open',
-              d: `${t.openCount} ${t.openCount === 1 ? 'offer' : 'offers'} not yet agreed or declined.`
-                + (openEstimated
-                  ? ` ${openEstimated === 1 ? 'One of them is' : `${openEstimated} of them are`} our estimate, not a figure anybody named.`
-                  : ''),
-            }),
-            fig({
-              n: count(t.unowned),
-              k: t.unowned === 1 ? 'with nobody on it' : 'with nobody on them',
-              d: 'An offer nobody took is the offer that goes cold.',
-            }),
-            fig({
-              n: money(t.agreedValue, t.currency),
-              k: 'agreed',
-              d: 'Said yes and handed on.',
-            }),
-          ]),
+    function paint(result) {
+      const t = result.totals;
+      /* A total built partly from our own guesses says so, in the place
+       * the total is read rather than in a caveat underneath it.
+       *
+       * Counted by the source, not here. This line used to re-state what
+       * "open" means — `stage !== 'agreed' && stage !== 'declined'` — which
+       * put the pipeline's central definition in a view, three files away
+       * from the other copy of it. */
+      const openEstimated = t.openEstimatedCount;
+      /* The board holds the stages that are columns. The one that is not
+       * is not an exception written here — it is a flag on the stage, so
+       * a sixth lane could be added or taken away without this view
+       * learning its name. */
+      stages = result.stages;
+      const columns = result.stages.filter((stage) => stage.board);
+      const done = result.items.filter((p) => p.stage === 'completed');
+      lanes.clear();
 
-          /* The honest caveat, said once and not repeated on every card: a
-           * value we inferred is not a value somebody quoted. */
-          note('info', 'A value is whatever the sender named, or — marked “our estimate” and prefixed '
-            + 'with a tilde — what we worked out from what they described. Press and gifting carry no '
-            + 'number at all and are not worth less for it.'),
+      mount(body, [
+        /* MONEY STILL IN PLAY IS THE LEAD. The other two are what has
+         * already been decided and what nobody has picked up — real, and
+         * not what somebody opens this screen to find out. */
+        figures([
+          fig({
+            n: `${openEstimated ? '~' : ''}${money(t.openValue, t.currency)}`,
+            k: 'still open',
+            d: `${t.openCount} ${t.openCount === 1 ? 'offer' : 'offers'} not yet agreed or declined.`
+              + (openEstimated
+                ? ` ${openEstimated === 1 ? 'One of them is' : `${openEstimated} of them are`} our estimate, not a figure anybody named.`
+                : ''),
+          }),
+          fig({
+            n: count(t.unowned),
+            k: t.unowned === 1 ? 'with nobody on it' : 'with nobody on them',
+            d: 'An offer nobody took is the offer that goes cold.',
+          }),
+          fig({
+            n: money(t.agreedValue, t.currency),
+            k: 'agreed',
+            d: 'Said yes and handed on.',
+          }),
+        ]),
 
-          card(null, null, el('div.pipeline', lanes.map((stage) => {
-            const rows = result.items.filter((p) => p.stage === stage.key);
-            const value = rows.reduce((sum, p) => sum + (p.value ?? 0), 0);
+        /* The honest caveat, said once and not repeated on every card: a
+         * value we inferred is not a value somebody quoted. */
+        note('info', 'A value is whatever the sender named, or — marked “our estimate” and prefixed '
+          + 'with a tilde — what we worked out from what they described. Press and gifting carry no '
+          + 'number at all and are not worth less for it.'),
+
+        card(null, null, el('div.pipeline', columns.map((stage) => {
+          const rows = result.items.filter((p) => p.stage === stage.key);
+          const value = rows.reduce((sum, p) => sum + (p.value ?? 0), 0);
+          /*
+           * A COLUMN OF UNVALUED OFFERS IS NOT A COLUMN WORTH ZERO.
+           *
+           * Talking held one press enquiry with no number on it and the
+           * header read "1 · £0", which says we looked at it and decided it
+           * was worth nothing. Press coverage has no figure; that is not
+           * the same as having a figure of none. The count stands alone
+           * when nothing in the column has been valued.
+           */
+          const valued = rows.some((p) => p.value !== null && p.value !== undefined);
+          return dropTarget(el(`div.pipecol${rows.length ? '.on' : ''}`, [
+            explain(el('div.pipehead', [
+              el('strong', stage.label),
+              el('span', !rows.length
+                ? '—'
+                : valued
+                  ? `${rows.length} · ${money(value, t.currency)}`
+                  : `${rows.length} · not valued`),
+            ]), stage.line),
             /*
-             * A COLUMN OF UNVALUED OFFERS IS NOT A COLUMN WORTH ZERO.
+             * THE CARD LIST IS ALWAYS DRAWN, EVEN WITH NOTHING IN IT.
              *
-             * Talking held one press enquiry with no number on it and the
-             * header read "1 · £0", which says we looked at it and decided it
-             * was worth nothing. Press coverage has no figure; that is not
-             * the same as having a figure of none. The count stands alone
-             * when nothing in the column has been valued.
+             * It used to be swapped for the empty hint, which meant a lane
+             * somebody was about to drop the first card into had no list to
+             * put it in — so the optimistic landing had nowhere to go and
+             * the drop fell back to waiting for the round trip. An empty
+             * grid costs nothing and is the thing a card lands in.
              */
-            const valued = rows.some((p) => p.value !== null && p.value !== undefined);
-            return dropTarget(el(`div.pipecol${rows.length ? '.on' : ''}`, [
-              explain(el('div.pipehead', [
-                el('strong', stage.label),
-                el('span', !rows.length
-                  ? '—'
-                  : valued
-                    ? `${rows.length} · ${money(value, t.currency)}`
-                    : `${rows.length} · not valued`),
-              ]), stage.line),
-              rows.length
-                ? el('div.pipecards', rows.map((row) => pipeCard(row, t.currency)))
-                : el('div.pipe-empty', stage.line),
-            ]), stage.key);
-          }))),
+            el('div.pipecards', rows.map((row) => pipeCard(row, t.currency))),
+            rows.length ? null : el('div.pipe-empty', stage.line),
+          ].filter(Boolean)), stage.key);
+        }))),
 
-          doneSection(done, t),
-        ]);
-      });
+        doneSection(done, t),
+      ]);
+
+      /* The card that has just arrived, pointed at once. Read and cleared
+       * here rather than inside `pipeCard`, so a redraw for any other
+       * reason cannot replay a highlight for a move made a minute ago. */
+      if (justMoved) {
+        const arrived = body.querySelector(`.pipecard[data-ref="${cssRef(justMoved)}"]`);
+        justMoved = null;
+        if (arrived) {
+          arrived.classList.add('landed');
+          arrived.addEventListener('animationend', () => arrived.classList.remove('landed'), { once: true });
+        }
+      }
     }
 
     /**
@@ -192,18 +315,31 @@ page(
      * says only "Completed" is a disclosure nobody opens — there is no
      * reason to, because it promises nothing. "Completed · 2 · £7.4k" is a
      * fact in its own right, and the press is for the detail behind it.
+     *
+     * AND THE SHUT BAR IS STILL A PLACE TO DROP. Requiring the panel to be
+     * open first made the one move the board exists to end on — this is
+     * done — the only one the gesture could not reach. The bar says so
+     * while something is in the air and says nothing the rest of the time,
+     * because a permanent "drop here" on a closed disclosure is an
+     * instruction nobody has a use for.
      */
     function doneSection(rows, t) {
       if (!rows.length && !showDone) return null;
       const toggle = button(
         showDone ? 'Hide completed' : `Completed · ${count(rows.length)}`
           + (rows.some((p) => p.value) ? ` · ${money(rows.reduce((sum, p) => sum + (p.value ?? 0), 0), t.currency)}` : ''),
-        () => { showDone = !showDone; void draw(); },
+        () => { showDone = !showDone; void draw({ quiet: true }); },
         'quiet',
       );
       toggle.setAttribute('aria-expanded', showDone ? 'true' : 'false');
 
-      if (!showDone) return el('div.donebar', [toggle, el('span.hint', 'Delivered and off the board. Still counted, and openable again.')]);
+      if (!showDone) {
+        return dropTarget(el('div.donebar', [
+          toggle,
+          el('span.hint', 'Delivered and off the board. Still counted, and openable again.'),
+          el('span.donebar-drop', 'Drop it here to finish it'),
+        ]), 'completed');
+      }
 
       return panel(
         `Completed (${count(rows.length)})`,
@@ -214,9 +350,10 @@ page(
           action: toggle,
         },
         dropTarget(
-          el('div.donebox', rows.length
-            ? el('div.pipecards.donecards', rows.map((row) => pipeCard(row, t.currency)))
-            : el('div.pipe-empty', 'Nothing has been finished yet. Drop a card here when it is.')),
+          el('div.donebox', [
+            el('div.pipecards.donecards', rows.map((row) => pipeCard(row, t.currency))),
+            rows.length ? null : el('div.pipe-empty', 'Nothing has been finished yet. Drop a card here when it is.'),
+          ].filter(Boolean)),
           'completed',
         ),
       );
@@ -231,6 +368,12 @@ page(
      * the lane a card came from does not light up under it as though
      * something were about to happen.
      *
+     * THE LANE IT CAME FROM SAYS SO INSTEAD. Silently refusing is how a
+     * control teaches somebody it is broken: the first lane they try is
+     * often the one the card is already in, nothing happens, and the
+     * reasonable conclusion is that the drag does not work. `.from` is one
+     * quiet word — the lane holds its own card and admits it.
+     *
      * The tint comes off on `dragleave` AND on `drop` AND on `dragend`,
      * because exactly one of those three fires depending on how the gesture
      * ends, and a lane left glowing after a cancelled drag is a lane
@@ -238,6 +381,7 @@ page(
      */
     function dropTarget(node, stage) {
       if (!canMove) return node;
+      lanes.set(stage, node);
       node.addEventListener('dragover', (event) => {
         if (!dragRef || dragFrom === stage) return;
         event.preventDefault();
@@ -254,18 +398,69 @@ page(
         event.preventDefault();
         node.classList.remove('dropping');
         const refId = event.dataTransfer.getData('text/plain') || dragRef;
-        if (!refId || dragFrom === stage) return;
-        void moveTo(refId, stage);
+        const from = dragFrom;
+        const handle = dragHandle;
+        if (!refId || from === stage) return;
+        land(refId, node);
+        void moveTo(refId, stage, { handle, from });
       });
       return node;
     }
 
+    /**
+     * THE CARD GOES WHERE IT WAS DROPPED, BEFORE ANYBODY HAS CONFIRMED IT.
+     *
+     * Not a trick and not a lie: the write is already on its way, and in the
+     * one case where it comes back refused the redraw that follows puts
+     * everything back exactly as the source says it is. What this buys is
+     * the only thing a drag actually promises — that the thing you moved is
+     * where you put it — and it buys it at the moment of the drop rather
+     * than two round trips later.
+     *
+     * `.settling` says it is not finished. A card that looks identical to a
+     * confirmed one, in a column whose header still shows the old count, is
+     * the one version of this that would be dishonest.
+     */
+    function land(refId, laneNode) {
+      const node = body.querySelector(`.pipecard[data-ref="${cssRef(refId)}"]`);
+      const into = laneNode.querySelector('.pipecards');
+      if (!node || !into) return;
+      /* The lane it is leaving may now be empty, and the lane it is joining
+       * may have been — the hint under each follows the cards. */
+      const leaving = node.closest('.pipecol, .donebox');
+      node.classList.remove('dragging');
+      node.classList.add('settling');
+      into.append(node);
+      laneNode.querySelector('.pipe-empty')?.remove();
+      if (leaving && leaving !== laneNode && !leaving.querySelector('.pipecard')) {
+        leaving.querySelector('.pipecards')?.after(el('div.pipe-empty', 'Nothing here now.'));
+      }
+    }
+
     function pipeCard(row, currency) {
       const waiting = (Date.now() - new Date(row.firstAskedAt).getTime()) / 3600000;
+      /*
+       * THE HANDLE IS THE WAY IN, and it is a button rather than a line of
+       * text with a click handler on its card.
+       *
+       * The whole card opens too — see below — but a card is not focusable
+       * and must not become so: it already holds a button and a select, and
+       * wrapping interactive controls in another control is how a keyboard
+       * ends up with three tab stops that all do different things in the
+       * same rectangle. The name is the thing everybody already reads first
+       * and everybody already expects to be pressable.
+       */
+      const open = el('button.pipecard-handle', {
+        type: 'button',
+        title: row.handle,
+        'aria-label': `Read the offer from ${row.handle}`,
+        onclick: () => openPartnership(row.refId),
+      }, row.handle);
+
       const node = el(`div.pipecard${row.stage === 'completed' ? '.done' : ''}`, [
         el('div.pipecard-who', [
           avatar(row.handle, row.displayName),
-          el('span.pipecard-handle', { title: row.handle }, row.handle),
+          open,
           row.isVerified ? badge('verified', 'info') : null,
         ].filter(Boolean)),
 
@@ -323,12 +518,32 @@ page(
               stagePicker(row),
             ].filter(Boolean))
           : null,
-
-        row.conversationRefId
-          ? el('a.btn-link', { href: `/app/inbox.html?lane=opportunities&c=${row.conversationRefId}`, style: 'margin-top:8px;display:inline-block' },
-              'Read the conversation →')
-          : null,
       ].filter(Boolean));
+
+      node.dataset.ref = row.refId;
+
+      /*
+       * THE WHOLE CARD OPENS IT, and the controls inside it do not.
+       *
+       * A card is a row in a list of things to read, and every other list in
+       * this product opens on a press anywhere in the row. The old card put
+       * the only way in at the bottom, as a link, on the four cards out of
+       * eleven whose offer happened to arrive as a DM — so the commonest
+       * question on the board, "what did they actually say?", had no answer
+       * on most of it.
+       *
+       * `closest` on the controls, not a stack of `stopPropagation` calls:
+       * the guard belongs to the card that is opening, not scattered across
+       * every control that might one day sit inside it.
+       */
+      node.addEventListener('click', (event) => {
+        if (event.target.closest('button, select, a, input, label')) return;
+        /* A drag that ends on the card it started from fires a click in some
+         * browsers. Opening a panel because somebody picked a card up and
+         * changed their mind is the opposite of what they asked for. */
+        if (node.dataset.dragged === '1') { delete node.dataset.dragged; return; }
+        openPartnership(row.refId);
+      });
 
       /*
        * PICKED UP BY THE CARD, NOT BY A HANDLE.
@@ -340,12 +555,36 @@ page(
        */
       if (canMove) {
         node.draggable = true;
-        node.dataset.ref = row.refId;
+        /*
+         * AND NOT PICKED UP BY ITS OWN CONTROLS.
+         *
+         * Making the card the grip makes everything inside it the grip too,
+         * including the "Take it" button and the stage select. Press either
+         * one and move four pixels before letting go — which is what a hand
+         * on a trackpad does — and the browser starts a drag instead of a
+         * click. The card comes away, the press never lands, and the one
+         * thing you wanted was the button.
+         *
+         * `dragstart` cannot tell: its target is the draggable card however
+         * deep the gesture began. So the pointer is asked on the way down,
+         * where the real origin is still known.
+         */
+        let grabbed = null;
+        node.addEventListener('pointerdown', (event) => { grabbed = event.target; });
         node.addEventListener('dragstart', (event) => {
+          if (grabbed?.closest?.('button, select, a, input, label')) {
+            event.preventDefault();
+            return;
+          }
           dragRef = row.refId;
           dragFrom = row.stage;
+          dragHandle = row.handle;
+          node.dataset.dragged = '1';
           event.dataTransfer.setData('text/plain', row.refId);
           event.dataTransfer.effectAllowed = 'move';
+          document.body.classList.add('carrying');
+          lanes.get(row.stage)?.classList.add('from');
+          startEdgeScroll();
           /* Next frame: setting it synchronously changes the element the
            * browser is in the middle of photographing for the drag image,
            * and the card is dragged already half-faded. */
@@ -354,11 +593,71 @@ page(
         node.addEventListener('dragend', () => {
           dragRef = null;
           dragFrom = null;
+          dragHandle = null;
           node.classList.remove('dragging');
-          for (const lit of document.querySelectorAll('.dropping')) lit.classList.remove('dropping');
+          document.body.classList.remove('carrying');
+          stopEdgeScroll();
+          for (const lit of document.querySelectorAll('.dropping, .from')) {
+            lit.classList.remove('dropping', 'from');
+          }
+          /* The flag that suppresses the click after a real drag has to go
+           * away by itself, or the NEXT press on this card does nothing. */
+          setTimeout(() => { delete node.dataset.dragged; }, 0);
         });
       }
       return node;
+    }
+
+    /* ── THE BOARD FOLLOWS THE POINTER ──────────────────────────────────────
+     *
+     * A drag can only drop on something on the screen, and on a laptop at
+     * two columns the lane somebody wants is often below the fold. HTML drag
+     * does not scroll the page — holding a card at the bottom edge does
+     * nothing at all — so the gesture has a reachable area and it is
+     * whatever happened to be visible when it started.
+     *
+     * Speed rises with how far into the edge the pointer is, because a
+     * fixed rate is either too slow to be worth waiting for or too fast to
+     * stop on the lane you wanted. The frame loop reads the last known
+     * position rather than scrolling from the event itself: a pointer held
+     * still at the edge stops producing `dragover`, and that is exactly the
+     * moment somebody is waiting for the page to move.
+     * ───────────────────────────────────────────────────────────────────── */
+    const EDGE = 96;
+    const EDGE_MAX = 18;
+    let edgeX = 0;
+    let edgeY = 0;
+    let edgeLoop = null;
+
+    const trackEdge = (event) => { edgeX = event.clientX; edgeY = event.clientY; };
+
+    function startEdgeScroll() {
+      document.addEventListener('dragover', trackEdge);
+      if (edgeLoop === null) edgeLoop = requestAnimationFrame(edgeStep);
+    }
+
+    function stopEdgeScroll() {
+      document.removeEventListener('dragover', trackEdge);
+      if (edgeLoop !== null) cancelAnimationFrame(edgeLoop);
+      edgeLoop = null;
+    }
+
+    function edgeStep() {
+      edgeLoop = dragRef ? requestAnimationFrame(edgeStep) : null;
+      if (!dragRef) return;
+      const into = (distance) => Math.min(1, Math.max(0, distance / EDGE)) * EDGE_MAX;
+
+      const height = window.innerHeight;
+      if (edgeY < EDGE) window.scrollBy(0, -into(EDGE - edgeY));
+      else if (edgeY > height - EDGE) window.scrollBy(0, into(edgeY - (height - EDGE)));
+
+      /* The board scrolls sideways of its own accord when five lanes do not
+       * fit, and a card cannot be carried to a lane that is off its edge. */
+      const board = body.querySelector('.pipeline');
+      if (!board || board.scrollWidth <= board.clientWidth) return;
+      const box = board.getBoundingClientRect();
+      if (edgeX < box.left + EDGE) board.scrollLeft -= into(box.left + EDGE - edgeX);
+      else if (edgeX > box.right - EDGE) board.scrollLeft += into(edgeX - (box.right - EDGE));
     }
 
     /**
@@ -380,7 +679,7 @@ page(
       picker.onchange = async () => {
         const stage = picker.value;
         if (!stage) return;
-        const moved = await moveTo(row.refId, stage, row.handle);
+        const moved = await moveTo(row.refId, stage, { handle: row.handle, from: row.stage });
         if (!moved) picker.value = '';
       };
       return picker;
@@ -393,8 +692,15 @@ page(
      * "Move to…" when somebody backed out of the confirm — a select left
      * reading "Declined" on a card that is still in Talking is a control
      * lying about the thing it sits on.
+     *
+     * AND IT CAN BE TAKEN BACK. A drag is the cheapest write in the product
+     * to perform by accident — a card half-dropped on the lane next to the
+     * one you meant is a hand that moved 30 pixels — and the fix for that is
+     * not a confirm on every move, which would make the gesture pointless.
+     * It is one press in the thing that is already telling you what
+     * happened, for as long as the message is on the screen.
      */
-    async function moveTo(refId, stage, handle = null) {
+    async function moveTo(refId, stage, { handle = null, from = null, undoable = true } = {}) {
       /* Declining is the one move worth a confirm: it is the only stage
        * that reads as a decision about somebody rather than about work.
        * Completed is not — it is reversible in one press, and the card
@@ -409,15 +715,37 @@ page(
           confirmText: 'Decline it',
           cancelText: 'Keep it open',
         });
-        if (!ok) return false;
+        if (!ok) {
+          /* The card was put down optimistically before this dialog opened.
+           * Backing out has to put it back, and the cheapest correct way to
+           * do that is to ask the source what is true. */
+          await draw({ quiet: true });
+          return false;
+        }
       }
       try {
         await data.partnerships.move(refId, stage);
-        toast(`Moved to ${stageWord(stage)}.`);
-        void draw();
+        justMoved = refId;
+        /*
+         * THE UNDO IS NOT OFFERED ON THE UNDO. Two presses in the same
+         * corner of the screen that reverse each other is a toggle nobody
+         * asked for, and the second one is always pressed by somebody who
+         * thought the first had not worked.
+         */
+        toast(`${handle ? `${handle} moved` : 'Moved'} to ${stageWord(stage)}.`, 'good', undoable && from && from !== stage
+          ? {
+              action: {
+                text: `Undo — back to ${stageWord(from)}`,
+                onclick: () => { void moveTo(refId, from, { handle, undoable: false }); },
+              },
+            }
+          : undefined);
+        await draw({ quiet: true });
         return true;
       } catch (error) {
         toast(error.message || 'That did not move.', 'bad');
+        /* Whatever the card is doing on screen, it is now wrong. */
+        await draw({ quiet: true });
         return false;
       }
     }
@@ -425,8 +753,9 @@ page(
     async function reopen(row) {
       try {
         const back = await data.partnerships.reopen(row.refId);
+        justMoved = row.refId;
         toast(`${row.handle} is back at ${stageWord(back.stage)}.`);
-        void draw();
+        await draw({ quiet: true });
       } catch (error) {
         toast(error.message || 'That did not go through.', 'bad');
       }
@@ -436,10 +765,169 @@ page(
       try {
         await data.partnerships.claim(row.refId);
         toast(`${row.handle} is yours.`);
-        void draw();
+        await draw({ quiet: true });
       } catch (error) {
         toast(error.message || 'That did not go through.', 'bad');
       }
+    }
+
+    /* ══════════════════════════════════════════════════════════════════════
+       READING ONE, which is the thing the board was missing.
+       ══════════════════════════════════════════════════════════════════════
+
+       A CARD IS A SUMMARY AND A SUMMARY IS NOT EVIDENCE.
+
+       Twelve words somebody wrote about a thing somebody else said is the
+       right amount of text for a column 205px wide and the wrong amount for
+       every decision this screen asks for. Nobody declines a £48,000 trade
+       enquiry on a sentence. Nobody should have to leave the board, pick the
+       right lane of the inbox, and find a thread to read the one message the
+       decision rests on — and before this, on seven cards out of eleven,
+       there was not even a link to leave by.
+
+       SO THE OFFER IS ON THE LEFT AND WHAT THEY SAID IS ON THE RIGHT. The
+       record and its evidence, side by side, which is the shape every other
+       reading surface in this product already uses.
+
+       AND THE STAGE MOVES FROM IN HERE. Reading it and deciding it are one
+       act. Making somebody close the panel and find the card again to act on
+       what they have just read is the small, specific cruelty that turns a
+       pipeline into a thing people stop updating.
+       ══════════════════════════════════════════════════════════════════════ */
+    function openPartnership(refId) {
+      openDetail({
+        load: () => data.partnerships.get(refId),
+        bar: ({ partnership: p }) => placeHere(p.handle,
+          `${stageWord(p.stage)}${p.owner ? ` · ${p.owner.name}` : ' · nobody on it'}`),
+        render: (result, close, again) => {
+          const p = result.partnership;
+          const waiting = (Date.now() - new Date(p.firstAskedAt).getTime()) / 3600000;
+          /* Acting from in here redraws BOTH: the panel, because the thing
+           * being read has changed, and the board behind it, because it is
+           * still on the screen and would otherwise be stale the moment the
+           * panel closes. */
+          const after = () => { void again(); void draw({ quiet: true }); };
+
+          return [
+            el('div.postleft', el('div.postmeta', [
+              el('p.posthead-who', [
+                el('a.wholink', { href: `/app/person.html?h=${encodeURIComponent(p.handle)}` }, p.handle),
+                p.displayName ? el('span.hint', p.displayName) : null,
+                p.isVerified ? badge('verified', 'info') : null,
+              ].filter(Boolean)),
+
+              /* The figure, full size, with the reasoning under it rather
+               * than hidden on hover — in a panel there is room for the
+               * sentence, and this is the number people quote. */
+              el('div.parv', [
+                el('span', { class: `parv-n${p.value === null ? ' unknown' : ''}` },
+                  [p.valueEstimated ? '~' : '', money(p.value, result.currency)]),
+                p.valueEstimated ? badge('our estimate', 'warn') : null,
+              ].filter(Boolean)),
+              p.valueNote ? el('p.hint', p.valueNote) : null,
+
+              el('p', p.summary),
+
+              el('dl.parfacts', [
+                ['Stage', stageWord(p.stage)],
+                ['Owner', p.owner ? p.owner.name : 'Nobody has taken it'],
+                ['Reach', `${compact(p.followerCount)} followers`],
+                ['First asked', stampFull(p.firstAskedAt)],
+                p.stage === 'completed'
+                  ? ['Finished', `${stamp(p.completedAt)}${p.completedBy ? ` by ${p.completedBy}` : ''}`]
+                  : ['Waiting', hours(waiting)],
+              ].flatMap(([k, v]) => [el('dt', k), el('dd', v)])),
+
+              canMove
+                ? el('div.row', { style: 'gap:8px;flex-wrap:wrap' }, [
+                    p.stage === 'completed'
+                      ? button('Reopen', async () => { await reopen(p); void again(); }, 'quiet')
+                      : (p.owner ? null : button('Take it', async () => { await claim(p); void again(); }, 'quiet')),
+                    panelPicker(p, after),
+                  ].filter(Boolean))
+                : null,
+            ].filter(Boolean))),
+
+            el('div.postright', [
+              detailHead(result.messages.length
+                ? 'What they actually asked'
+                : 'Where this came from'),
+              /*
+               * THE THREAD, DRAWN THE WAY THE INBOX DRAWS IT.
+               *
+               * Not a transcript and not a summary of one — the same chat
+               * shape, so somebody reading it here and somebody reading it
+               * in the inbox are reading the same thing. Half the point of
+               * opening this is to check our summary against their words,
+               * and a second rendering of a conversation is a second thing
+               * that can disagree with the first.
+               */
+              result.messages.length
+                ? atBottom(el('div.chatbody', chatThread(result.messages, {
+                    who: { handle: p.handle, displayName: p.displayName },
+                  })))
+                : el('div.parsrc', sourceList(p, result)),
+              result.messages.length
+                ? el('div.parfoot', sourceList(p, result))
+                : null,
+            ].filter(Boolean)),
+          ];
+        },
+      });
+    }
+
+    /**
+     * EVERY WAY BACK TO THE WORDS, in one list.
+     *
+     * The linked ones first, because somebody chose those. What the same
+     * account has said elsewhere comes after and is labelled as such — on a
+     * screen whose question is "is this business worth having", a comment
+     * nobody thought to file against the partnership is still evidence, and
+     * the difference between filed and merely found is exactly the judgment
+     * being asked for.
+     */
+    function sourceList(p, result) {
+      const row = (link, filed) => el('a.parlink', { href: link.href }, [
+        el('span.parlink-k', link.kindWord),
+        el('span.parlink-w', link.what || 'Open it'),
+        el('span.parlink-when', filed && link.by ? `filed by ${link.by}` : stamp(link.at)),
+      ]);
+      const linked = p.links.filter((l) => !l.gone && l.href);
+      const lost = p.links.filter((l) => l.gone);
+
+      return [
+        linked.length
+          ? el('div.parlinks', linked.map((l) => row(l, true)))
+          : note('info', 'Nothing is linked to this one yet. It was logged as an inbound offer, '
+              + 'and the summary above is what we hold.'),
+        lost.length
+          ? note('warn', `${count(lost.length)} linked ${lost.length === 1 ? 'thing is' : 'things are'} `
+              + 'no longer there. Instagram does not keep everything, and neither can we.')
+          : null,
+        result.alsoFrom.length
+          ? el('div', [
+              el('p.hint.parlinks-h', `Also from ${p.handle}, not linked to this partnership:`),
+              el('div.parlinks', result.alsoFrom.map((l) => row(l, false))),
+            ])
+          : null,
+      ].filter(Boolean);
+    }
+
+    /** The same move, from inside the panel. One path, one confirm. */
+    function panelPicker(p, after) {
+      const picker = select('stage',
+        [{ value: '', text: 'Move to…' }].concat(
+          stages.filter((st) => st.key !== p.stage).map((st) => ({ value: st.key, text: st.label }))),
+        '');
+      picker.setAttribute('aria-label', `Move ${p.handle} to another stage`);
+      picker.onchange = async () => {
+        const stage = picker.value;
+        if (!stage) return;
+        const moved = await moveTo(p.refId, stage, { handle: p.handle, from: p.stage });
+        if (moved) after();
+        else picker.value = '';
+      };
+      return picker;
     }
   },
 );

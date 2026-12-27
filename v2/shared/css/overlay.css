@@ -397,6 +397,27 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
 .toast .icon { flex: none; margin-top: 1px; }
 .toast-t { min-width: 0; }
 
+/* THE WAY BACK, AT THE END OF THE SENTENCE THAT CAUSED IT.
+ *
+ * Underlined rather than boxed. A solid button here would be the loudest
+ * thing in the corner of the screen and would read as the thing to do —
+ * and the thing to do, nine times in ten, is nothing: the move was right.
+ * It has to be findable in a second and must not look like the point. */
+.toast-do {
+  flex: none;
+  margin-left: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--weight-semi);
+  color: var(--accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.toast-do:hover { color: var(--ink); }
+
 .toast.good { border-left-color: var(--good); }
 .toast.good .icon { color: var(--good-ink); }
 .toast.warn { border-left-color: var(--warn); }
