@@ -127,7 +127,50 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
     people, canAssign, canHandle, canReply, vocab: filterSet, after: () => redraw(),
   };
 
-  const draw = () => loading(host, () => data.people.profile({ refId, handle }), (person) => {
+  /*
+   * ═════════════════════════════════════════════════════════════════════
+   * HOW MUCH OF THEM IS ON SCREEN.
+   *
+   * Three lists on this page grow without limit: everything they sent,
+   * every post of theirs we were named on, and the pooled trail of
+   * everything we did. All three were drawn whole. A regular — the account
+   * that tags this business every week — is the person somebody most often
+   * opens this page for, and is exactly the person for whom it built four
+   * hundred cards before showing anything.
+   *
+   * Each section keeps its own count, so asking for more of one does not
+   * silently reload the other two. Null means “whatever the source gives
+   * first”, which keeps the default in one place rather than two.
+   * ═════════════════════════════════════════════════════════════════════
+   */
+  const show = { touches: null, taggedIn: null, trail: null };
+
+  /**
+   * “Showing 12 of 48” and the press that asks for the next twelve.
+   *
+   * Returns null when there is nothing held back — a line saying “all 4 of
+   * 4” under a list of four is furniture, and a disabled button under it is
+   * worse.
+   */
+  function more(person, key, { unit = '', verb = 'more' } = {}) {
+    const list = person.lists?.[key];
+    if (!list || list.shown >= list.total) return null;
+    const step = person.lists.step;
+    return el('div.showmore', [
+      /* The card's own heading says what is being counted, so the two grids
+       * pass no unit — "Showing 12 of 48 of them" under "Everything they
+       * have sent you" is the heading said twice and worse the second
+       * time. The trail passes one because it also says which end. */
+      el('p.showmore-says',
+        `Showing ${count(list.shown)} of ${count(list.total)}${unit ? ` ${unit}` : ''}.`),
+      button(`Show ${Math.min(step, list.total - list.shown)} ${verb}`, async () => {
+        show[key] = list.shown + step;
+        await redraw();
+      }, 'quiet.sm'),
+    ]);
+  }
+
+  const draw = () => loading(host, () => data.people.profile({ refId, handle, show }), (person) => {
     setTitle(person.handle);
     const standing = STANDING[person.standing] || STANDING.neutral;
 
@@ -412,7 +455,10 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
          */
         inPublic(person),
         person.touches.length
-          ? el('div.grid-gallery', person.touches.map((t) => touchTile(t, acts)))
+          ? el('div', [
+              el('div.grid-gallery', person.touches.map((t) => touchTile(t, acts))),
+              more(person, 'touches'),
+            ].filter(Boolean))
           : el('p.hint', { style: 'margin:0' }, 'Nothing from them on any post or story yet.'))),
 
       /*
@@ -432,10 +478,17 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
        */
       person.taggedIn.length
         ? card('Posts of theirs you were tagged in',
-            person.taggedIn.length === 1
+            /* THE WHOLE COUNT, not the number drawn. The subtitle names how
+             * many posts of theirs we are on; the line under the grid says
+             * how many of those are on screen. Two different facts, and the
+             * subtitle was the one that would have started lying first. */
+            person.lists.taggedIn.total === 1
               ? 'One, by somebody else.'
-              : `${person.taggedIn.length}, by other people.`,
-            el('div.grid-gallery', person.taggedIn.map((t) => taggedTile(t, acts))))
+              : `${person.lists.taggedIn.total}, by other people.`,
+            el('div', [
+              el('div.grid-gallery', person.taggedIn.map((t) => taggedTile(t, acts))),
+              more(person, 'taggedIn'),
+            ].filter(Boolean)))
         : null,
 
       /*
@@ -447,7 +500,7 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
        * no way to ask "what have we actually done for this person". Same
        * rows, one sequence.
        */
-      doneCard(person),
+      doneCard(person, more),
        ].filter(Boolean)),
 
        messagePane(person, { canAssign, onChanged: redraw, me }),
@@ -589,11 +642,21 @@ function notesCard(person, redraw) {
 /*
  * One trail out of every trail, newest last, so it reads as a sequence.
  */
-function doneCard(person) {
+function doneCard(person, more) {
   if (!person.trail?.length) return null;
+  /*
+   * EARLIER IS ABOVE, because the sequence reads downwards. The grids above
+   * are newest-first and grow at the bottom; this one is oldest-first and
+   * grows at the top, and putting its control at the foot would have asked
+   * somebody to press “show more” at the end of a list to make something
+   * appear at the start of it.
+   */
   return card('Everything we did',
     'Every tag, comment, story and message from them, in one sequence.',
-    historyTrail(person.trail));
+    el('div', [
+      more(person, 'trail', { unit: 'entries — the most recent', verb: 'earlier' }),
+      historyTrail(person.trail),
+    ].filter(Boolean)));
 }
 
 /* The EARLIER of the two, not whichever we happened to compute. Taking the

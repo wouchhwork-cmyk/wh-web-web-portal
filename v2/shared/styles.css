@@ -2616,6 +2616,18 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .boardbar .searchbox { flex: 0 1 17rem; width: 17rem; }
 .boardbar-says { margin: 0; font-size: 12px; color: var(--ink-soft); }
 
+/*
+ * A LIST THAT IS ONLY PART OF ITSELF, and the press that asks for the rest.
+ *
+ * The sentence carries it and the button follows: somebody reading down a
+ * person's history needs to know the list ENDED rather than ran out, and a
+ * bare button at the foot of a grid says neither. Baseline-aligned, because
+ * the two are one sentence.
+ */
+.showmore { display: flex; flex-wrap: wrap; align-items: baseline;
+  gap: var(--space-2) var(--space-4); margin-top: var(--space-4); }
+.showmore-says { margin: 0; font-size: 12px; color: var(--ink-soft); }
+
 .pipeline { display: grid; grid-template-columns: repeat(5, minmax(205px, 1fr));
   gap: 10px; align-items: stretch; overflow-x: auto; padding-bottom: 4px; }
 .pipecol { display: flex; flex-direction: column; gap: 10px; min-width: 0; }

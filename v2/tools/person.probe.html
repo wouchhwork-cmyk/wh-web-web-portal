@@ -234,6 +234,66 @@ const chips=[...D().querySelectorAll('.topicchips .chip')].map(n=>n.textContent.
 say(chips.every(c=>c.length<40),'topics are labels, not sentences',chips.join(' | '));
 say(new Set(chips).size===chips.length,'and none is a near-copy of another');
 
+/* ═════════════════════════════════════════════════════════════════════════
+   THREE LISTS ON THIS PAGE GREW WITHOUT LIMIT.
+
+   Everything they sent, every post of theirs we were named on, and the
+   pooled trail. A regular is the person this page is most often opened for
+   and the one it built the most DOM for.
+   ═════════════════════════════════════════════════════════════════════════ */
+const txt2=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until3=async(fn,n=60,ms=140)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+
+await go('/app/person.html?h=%40slowbrewdaily','.personhead');
+say(await until3(()=>!!D().querySelector('.showmore')),'a long history says it is only showing part of itself');
+const says3=()=>txt2(D().querySelector('.showmore-says'));
+say(/^Showing 12 of \d+ entries/.test(says3()),'twelve of them, and it says how many there are',says3());
+say(/the most recent/.test(says3()),'and which end it kept — a trail cut from the front is useless',says3());
+const trailRows=()=>D().querySelectorAll('ol.trail > li').length;
+const before3=trailRows();
+const earlier=[...D().querySelectorAll('.showmore button')].find(b=>/earlier/i.test(txt2(b)));
+say(!!earlier,'with a press for the earlier ones',txt2(earlier));
+const wanted3=Number((says3().match(/of (\d+)/)||[])[1]);
+earlier.click();
+/* The page reloads the profile, so the rows go to a skeleton and come back
+   — wait for the rows, not for the control's absence, or this measures the
+   gap between the two. */
+say(await until3(()=>trailRows()===wanted3,60,180),'pressing it brings the rest',before3+' -> '+trailRows());
+say(!D().querySelector('.showmore'),'and the control goes once there is nothing left behind it');
+
+/* A LIST WITH NOTHING HELD BACK CARRIES NO CONTROL. Four cards under a
+   heading, and a line saying "showing 4 of 4" with a dead button under it
+   would be furniture. */
+await go('/app/person.html?h=%40cliftonlarder','.personhead');
+await sleep(600);
+say(!D().querySelector('.showmore'),'a short history carries no control at all');
+
+/* ── THE CAPS ARE PER LIST, AND THE CEILING IS THE LAYER'S ──────────── */
+const mod3=await f.contentWindow.eval("import('/shared/data/index.js')");
+const whole=await mod3.data.people.profile({ handle:'@slowbrewdaily' });
+say(whole.lists.touches.shown===whole.lists.touches.total,
+  'by default the short list comes whole',JSON.stringify(whole.lists.touches));
+say(whole.lists.trail.shown===12 && whole.lists.trail.total>12,
+  'and the long one comes twelve at a time',JSON.stringify(whole.lists.trail));
+say(whole.trail.length===12,'with the array matching what it claims',whole.trail.length+'');
+
+const one3=await mod3.data.people.profile({ handle:'@slowbrewdaily', show:{ touches:1 } });
+say(one3.touches.length===1,'asking for one of a list gives one',one3.touches.length+'');
+say(one3.lists.touches.total===whole.lists.touches.total,
+  'and the total still counts everything',one3.lists.touches.total+'');
+say(one3.trail.length===12,'while the other lists are untouched by it',one3.trail.length+'');
+
+const greedy=await mod3.data.people.profile({ handle:'@slowbrewdaily', show:{ trail:999999 } });
+say(greedy.trail.length===greedy.lists.trail.total,'a big ask inside the ceiling is answered',greedy.trail.length+'');
+say(greedy.lists.trail.shown<=240,'and nothing can ask past the ceiling',greedy.lists.trail.shown+'');
+
+/* THE COUNTS ABOVE ARE OVER EVERYTHING, NOT OVER THE PAGE CARRIED. A page
+   reading "4 times they have come to you" over one card is a page
+   disagreeing with itself. */
+const cut=await mod3.data.people.profile({ handle:'@slowbrewdaily', show:{ touches:1 } });
+say(cut.interactions.total===whole.interactions.total,
+  'narrowing what is carried does not shrink the headline',cut.interactions.total+' vs '+whole.interactions.total);
+
 document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
 out.textContent += '\nDONE — '+(window.__f||0)+' failure(s)\n';
 </script></body></html>

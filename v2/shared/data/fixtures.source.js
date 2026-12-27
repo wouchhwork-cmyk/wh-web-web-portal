@@ -40,6 +40,23 @@ const MATCH_WORD = {
 const MAX_TERM_WORDS = 6;
 const MAX_BULK = 200;
 
+/*
+ * HOW MUCH OF ONE PERSON'S HISTORY AN ANSWER CARRIES.
+ *
+ * `people.profile` handed back every tag, every comment, every story, every
+ * post of theirs we were named on, and every line of the pooled trail — and
+ * the page drew all of it. On this account's fixtures that is a dozen rows.
+ * On a listings account two years in it is hundreds of cards and a thousand
+ * trail lines, built into the DOM before anything is on screen, and the
+ * person page is the one surface somebody opens FROM something urgent.
+ *
+ * Twelve is the first answer and more is asked for. `_MAX` is the ceiling
+ * on what one request may ask for, enforced here rather than in the view,
+ * because a bound a caller can lift is not a bound.
+ */
+const PERSON_LIST = 12;
+const PERSON_LIST_MAX = 240;
+
 /* --- watched terms -------------------------------------------------------- */
 
 /** One shape for the word-splitting, so preview and watch can never disagree. */
@@ -5915,8 +5932,33 @@ export const source = {
      * story mention and comment they have left us is ours, counted by us,
      * and needs nobody's permission.
      */
-    async profile({ refId = null, handle = null } = {}) {
+    async profile({ refId = null, handle = null, show = null } = {}) {
       await wait();
+      /*
+       * CLAMPED, NOT REFUSED. How much of a list to return is a view's
+       * preference with an obvious default — the same class of thing as a
+       * sort order, and refused the same way a sort order is: silently
+       * corrected. A `?of=` naming a kind that does not exist is a claim
+       * about content and is said out loud; “give me a million rows” is
+       * not a claim about anything.
+       */
+      const want = (key) => {
+        const asked = show?.[key];
+        /*
+         * NOT `Number(asked)` ON ITS OWN. `Number(null)` is 0 and 0 is
+         * finite, so a view holding `{ touches: null }` for “whatever you
+         * give me first” asked for none and got the floor — one card under
+         * a heading promising everything they ever sent. Absent is checked
+         * before the value is read as a number.
+         */
+        if (asked === null || asked === undefined || asked === '') return PERSON_LIST;
+        const n = Number(asked);
+        if (!Number.isFinite(n)) return PERSON_LIST;
+        /* Floor of one, not of twelve: twelve is what an answer carries when
+         * nobody said, and a caller that wants three is a caller that wants
+         * three. The ceiling is the bound that matters. */
+        return Math.min(Math.max(Math.trunc(n), 1), PERSON_LIST_MAX);
+      };
       const people = state.audience ?? F.AUDIENCE;
       const wanted = handle ? String(handle).trim().toLowerCase() : null;
       let person = refId
@@ -6085,6 +6127,25 @@ export const source = {
       const open = everything.filter((row) => isOpenInteraction(row));
       const openThreads = messageThreads.filter((c) => c.status === 'open');
 
+      /*
+       * THE WHOLE LISTS, SORTED ONCE. The response carries a page of each
+       * and the size of each; the counts above — how many times they have
+       * come to us, how many are open — are over everything and are NOT
+       * narrowed by what one answer happens to carry. A page that said
+       * “48 times they have come to you” over twelve cards and no
+       * explanation would be a page disagreeing with itself.
+       */
+      const touchesAll = [...everything].sort((a, b) => new Date(b.at) - new Date(a.at));
+      const taggedInAll = [...taggedIn].sort((a, b) => new Date(b.at) - new Date(a.at));
+      const trailAll = [
+        ...everything.flatMap((row) => (row.history || []).map((entry) => ({
+          ...entry, on: whatItWas(row),
+        }))),
+        ...everyThread.flatMap((c) => threadTrail(c).map((entry) => ({
+          ...entry, on: c.topic?.subject || c.subject || 'a conversation',
+        }))),
+      ].sort((a, b) => new Date(a.at) - new Date(b.at));
+
       return clone({
         ...person,
         /*
@@ -6148,24 +6209,34 @@ export const source = {
          * different things, which is worse than no list. Inside one card
          * the subject is the card; in a pooled sequence it has to be said.
          */
-        trail: [
-          ...everything.flatMap((row) => (row.history || []).map((entry) => ({
-            ...entry, on: whatItWas(row),
-          }))),
-          ...everyThread.flatMap((c) => threadTrail(c).map((entry) => ({
-            ...entry, on: c.topic?.subject || c.subject || 'a conversation',
-          }))),
-        ].sort((a, b) => new Date(a.at) - new Date(b.at)),
+        trail: trailAll.slice(Math.max(0, trailAll.length - want('trail'))),
         moods: tally('mood'),
         categories: tally('category'),
         topics,
         /* Newest first: on a person page the question is "what now", not
          * "how did this start". */
-        touches: [...everything].sort((a, b) => new Date(b.at) - new Date(a.at)),
+        touches: touchesAll.slice(0, want('touches')),
         /* Their ground, not their doing — kept apart from `touches` for the
          * same reason the headline and the breakdown are derived once: two
          * lists that mean different things must not be summed by accident. */
-        taggedIn: [...taggedIn].sort((a, b) => new Date(b.at) - new Date(a.at)),
+        taggedIn: taggedInAll.slice(0, want('taggedIn')),
+        /*
+         * WHAT WAS CUT, AND FROM WHICH END.
+         *
+         * The two grids are newest-first, so their first page IS the recent
+         * half and the rest is older. The trail is read oldest-first, like
+         * any other history here — so taking its FIRST twelve would hand
+         * back the twelve oldest lines and hide everything that has
+         * happened since, which is the opposite of useful. It is cut from
+         * the front: the most recent twelve, still in reading order, with
+         * the earlier ones behind a press.
+         */
+        lists: {
+          touches: { shown: Math.min(want('touches'), touchesAll.length), total: touchesAll.length },
+          taggedIn: { shown: Math.min(want('taggedIn'), taggedInAll.length), total: taggedInAll.length },
+          trail: { shown: Math.min(want('trail'), trailAll.length), total: trailAll.length },
+          step: PERSON_LIST,
+        },
       });
     },
 
