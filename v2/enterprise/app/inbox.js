@@ -35,6 +35,7 @@ import {
    of verbs for the whole product — the person page mounts the same three.
    See the block at the foot of gallery.js for why they are shared. */
 import { hasDraft, onDraftChange } from '/shared/drafts.js';
+import { freshBar, arrivedBar, watchReturn, listPrint } from '/shared/live.js';
 import {
   chatThread, conversationWord, atBottom, noteBox, showThreadHistory,
   replyBox, resolveAction, handAction, starButton, waited, waitClock,
@@ -194,6 +195,82 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
      * this list: a navigation here is a page load, not a re-render. */
     onDraftChange(markDrafts);
 
+    /*
+     * ══════════════════════════════════════════════════════════════════════
+     * HOW OLD IS WHAT I AM LOOKING AT.
+     *
+     * This screen fetched once and then sat there. Somebody who opened it
+     * at nine and worked out of it all morning was reading a nine o'clock
+     * list, and nothing on the screen said so — which is the failure, more
+     * than the staleness itself. A list that admits its age can be worked
+     * with; one that looks current is one people decide on.
+     *
+     * The list is NOT rebuilt on a timer. See `shared/live.js`: a repaint
+     * under somebody's hands moves the row they were about to press and
+     * throws away where they were. Coming back to the tab is checked
+     * quietly, and anything that changed is OFFERED rather than applied.
+     * ══════════════════════════════════════════════════════════════════════
+     */
+    let fetchedAt = Date.now();
+    let printed = '';
+    let checking = false;
+    let arrived = null;
+
+    /** The fresh/arrived strip, redrawn in place without touching the rows. */
+    const liveHost = el('div.livehost');
+
+    function drawLive() {
+      mount(liveHost, [
+        freshBar({
+          at: fetchedAt,
+          busy: checking,
+          noun: 'lane',
+          onRefresh: () => { arrived = null; void drawList({ keepPage: true }); },
+        }),
+        arrived
+          ? arrivedBar({
+              n: arrived.n,
+              noun: 'conversations',
+              onShow: () => { arrived = null; void drawList({ keepPage: true }); },
+            })
+          : null,
+      ].filter(Boolean));
+    }
+
+    watchReturn(async () => {
+      checking = true;
+      drawLive();
+      try {
+        const fresh = await data.inbox.list({ ...view, cursor: paging.cursor });
+        const now = listPrint(fresh.items);
+        /*
+         * HOW MANY ARE NEW, and null when we cannot honestly say. A row
+         * that moved up the lane because somebody answered it is a change
+         * worth offering and is not an arrival, so it is not counted as
+         * one — "3 new" over a list where nothing arrived is a number the
+         * screen invented.
+         */
+        if (now !== printed) {
+          const had = new Set(printed.split('|').map((p) => p.split('@')[0]));
+          const fresherCount = fresh.items.filter((row) => !had.has(row.refId)).length;
+          /*
+           * `null` INSIDE THE OBJECT IS NOT THE SAME AS NO OBJECT.
+           *
+           * No object means the lane is as we left it. An object with a
+           * null count means it changed in a way we cannot count: somebody
+           * answered a conversation and it moved, or a colleague closed
+           * one. That is worth offering and it is NOT an arrival, so it is
+           * not announced as one — "3 new" over a lane where nothing
+           * arrived is a number the screen invented.
+           */
+          arrived = { n: fresherCount || null };
+        }
+      } finally {
+        checking = false;
+        drawLive();
+      }
+    });
+
     /**
      * ONE PLACE A ROW BECOMES THE OPEN ONE, so the pointer and the keyboard
      * cannot drift apart — two code paths for "this is the thread now" is
@@ -332,6 +409,12 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
       }, (result) => {
         starred = result.starred;
         tags = result.partners;
+        /* WHAT WE HAVE, AND WHEN WE GOT IT, recorded where the rows are
+         * built rather than where the request is sent: a fetch that failed
+         * must not move the clock forward on a list that did not change. */
+        fetchedAt = Date.now();
+        printed = listPrint(result.items);
+        arrived = null;
         const lane = LANE_COPY[view.lane] || LANE_COPY.all;
         const showing = result.items.length;
 
@@ -367,6 +450,12 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                 : 'in seven days'),
             ]),
           ]),
+
+          /* HOW OLD THIS IS, AND WHAT HAS HAPPENED SINCE. Under the head
+           * and above everything that can be pressed: it is a statement
+           * about the whole list, and it must not sit below the rows it
+           * describes where a reader would reach it last. */
+          liveHost,
 
           /* The way out of a cohort, named. A filtered list with no visible
            * way back is how somebody concludes the inbox has emptied. */
@@ -468,6 +557,10 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
          */
         const stop = listHost.querySelector('li.thread.on') || listHost.querySelector('li.thread');
         if (stop) stop.tabIndex = 0;
+
+        /* The strip is an empty host until something fills it, and the card
+         * it sits in was just rebuilt around it. */
+        drawLive();
       });
     }
 

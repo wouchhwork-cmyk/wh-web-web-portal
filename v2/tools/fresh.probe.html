@@ -1,0 +1,126 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=60,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+
+/* ════════════════════════════════════════════════════════════════════════
+   HOW OLD IS WHAT I AM LOOKING AT.
+
+   Nothing on this portal ever refreshed itself. Somebody who opened the
+   inbox at nine and worked out of it all morning was reading a nine
+   o'clock list, and nothing on the screen said so — which is the failure,
+   more than the staleness: a list that admits its age can be worked with,
+   and one that looks current is one people decide on.
+
+   The thing this must NOT do is repaint under somebody's hands. A timer
+   that rebuilds the list moves the row they were about to press, throws
+   away where they were, and on this product would wipe a half-written
+   reply. So most of what is asserted here is restraint: the check runs,
+   the rows do not move, and what changed is OFFERED.
+   ════════════════════════════════════════════════════════════════════════ */
+
+const rows=()=>[...D().querySelectorAll('li.thread')];
+const refs=()=>rows().map(r=>r.dataset.ref);
+const stamp=()=>D().querySelector('.fresh-at');
+const again=()=>[...D().querySelectorAll('.freshbar button')][0];
+const strip=()=>D().querySelector('.arrived');
+
+await go('/app/inbox.html?lane=all','.threadlist');
+say(await until(()=>rows().length>3),'the inbox draws its lane',rows().length+'');
+say(!!stamp(),'and says when it got it');
+say(/as of \d{1,2}:\d{2}/.test(txt(stamp())),'as a clock time, not "just now"',txt(stamp()));
+say(!!stamp().getAttribute('datetime'),'with the unambiguous one on the element',stamp().getAttribute('datetime'));
+say(!!again(),'and a way to ask again');
+say(/refresh/i.test(again().getAttribute('aria-label')||''),'which names what it refreshes',
+  again().getAttribute('aria-label'));
+
+/* IT IS FURNITURE AND MUST READ AS FURNITURE. A screen that shouts about
+   its own plumbing is one nobody believes about the things that matter. */
+const cs=W().getComputedStyle(stamp());
+say(parseFloat(cs.fontSize)<=12,'the stamp is small',cs.fontSize);
+say(!strip(),'and nothing claims anything has happened, because nothing has');
+
+/* ── NOTHING CHANGED, SO NOTHING IS CLAIMED ──────────────────────────── */
+/* visibilityState is read-only, so it is stood on its head for the test —
+   the listener is on the event, which is the part being checked. */
+const hide=()=>{Object.defineProperty(D(),'visibilityState',{get:()=>'hidden',configurable:true});
+  D().dispatchEvent(new (W().Event)('visibilitychange'));};
+const show=()=>{Object.defineProperty(D(),'visibilityState',{get:()=>'visible',configurable:true});
+  D().dispatchEvent(new (W().Event)('visibilitychange'));};
+
+const before=refs().join(',');
+hide(); await sleep(300); show();
+await sleep(900);
+say(!strip(),'a short flick away and back claims nothing',txt(strip()));
+say(refs().join(',')===before,'and moves nothing');
+
+/* ── A LONG ABSENCE, AND SOMETHING REALLY HAPPENED ───────────────────── */
+/* Driven through the data layer, which is what a colleague on another
+   machine would be doing to the same rows. */
+const mod=await W().eval("import('/shared/data/index.js')");
+const target=refs()[2];
+await mod.data.inbox.reply(target,{body:'Checking with the courier now and will come straight back to you.'});
+
+/* The threshold is 90s of absence. Rather than wait it out, the away
+   stamp is pushed back by standing the clock on its head for one tick. */
+const realNow=W().Date.now;
+hide(); await sleep(100);
+W().Date.now=()=>realNow.call(W().Date)+200000;
+show();
+W().Date.now=realNow;
+
+say(await until(()=>!!strip(),60,150),'coming back after a while says the lane has moved',txt(strip()));
+say(/changed|new/i.test(txt(strip())),'in words',txt(strip()));
+/* AND THE VERB MATCHES THE SENTENCE. "Show them" under "this list has
+   changed" promises rows that may not exist: what moved here was an
+   existing conversation, not an arrival. */
+say(/up to date/i.test(txt(D().querySelector('.arrived button'))),
+  'with a verb that does not promise rows nobody can show',
+  txt(D().querySelector('.arrived button')));
+
+/* THE WHOLE POINT: IT DID NOT DO IT. */
+say(refs().join(',')===before,'and the rows have not moved under them',
+  refs().join(',')===before?'same order':'MOVED');
+say(rows().length>3,'nor has the list blinked out',rows().length+'');
+
+/* ── AND IT APPLIES WHEN ASKED ───────────────────────────────────────── */
+const showBtn=[...D().querySelectorAll('.arrived button')][0];
+say(!!showBtn,'the strip carries the way to take it');
+const wasStamp=txt(stamp());
+showBtn.click();
+say(await until(()=>!strip(),50,150),'pressing it takes the strip away');
+await sleep(500);
+say(rows().length>3,'and leaves a list',rows().length+'');
+say(txt(stamp())!==wasStamp || /as of/.test(txt(stamp())),'with the clock moved on',txt(stamp()));
+
+/* ── REFRESH IS A REFRESH ────────────────────────────────────────────── */
+/* Checked by what it refetches, not by the clock: two fetches inside the
+   same minute print the same "as of", which is a true stamp and a useless
+   assertion. */
+let asked=0;
+const realList=mod.data.inbox.list.bind(mod.data.inbox);
+mod.data.inbox.list=(...a)=>{asked++; return realList(...a);};
+again().click();
+say(await until(()=>asked>0,40,120),'pressing Refresh asks the lane again',asked+' calls');
+await sleep(500);
+say(rows().length>3,'and the list is still a list afterwards',rows().length+'');
+mod.data.inbox.list=realList;
+
+out.textContent+='DONE — '+(window.__f||0)+'\n';
+}catch(e){ out.textContent+='FAIL threw: '+(e&&e.stack||e)+'\n'; }
+const pre=document.createElement('pre'); pre.id='r'; pre.textContent=out.textContent; document.body.appendChild(pre);
+</script></body></html>

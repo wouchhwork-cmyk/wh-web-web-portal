@@ -223,6 +223,35 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   and is gone by the next frame, so polling for it would pass or fail by
   luck.
 
+- `fresh.probe.html` — **how old is what I am looking at.** Nothing on
+  this portal ever refreshed itself. Somebody who opened the inbox at nine
+  and worked out of it all morning was reading a nine o'clock list, and
+  nothing on the screen said so — which is the failure, more than the
+  staleness: a list that admits its age can be worked with, and one that
+  looks current is one people decide on.
+
+  Most of what this asserts is RESTRAINT, because the thing a refresh must
+  not do is repaint under somebody's hands — that moves the row they were
+  about to press, throws away where they were, and on this product would
+  wipe a half-written reply. So: the stamp is there and is a clock time
+  with the unambiguous one on the element; it is small, because a screen
+  that shouts about its own plumbing is one nobody believes about the
+  things that matter; a short flick away and back claims nothing; and
+  after a real absence, with something genuinely changed through the data
+  layer underneath, the strip appears and THE ROWS HAVE NOT MOVED. Only
+  pressing it applies the change.
+
+  Two details it pins down. The verb follows the sentence — "Show them"
+  under "this list has changed" promises rows that may not exist, since a
+  conversation that moved because somebody answered it is a change and not
+  an arrival. And Refresh is checked by what it refetches rather than by
+  the clock, because two fetches inside the same minute print the same "as
+  of", which is a true stamp and a useless assertion.
+
+  `visibilityState` is read-only, so the probe stands it on its head; the
+  listener is on the event, which is the part being tested. The 90-second
+  threshold is crossed by moving the clock rather than by waiting it out.
+
 - `sift.probe.html` — **one deal on a board that has grown.** Five cards
   need no search. Fifty are five columns nobody can read, and the
   partnerships board had none at all: "where did the Kettle & Co one get
