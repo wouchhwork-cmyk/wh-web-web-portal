@@ -223,6 +223,23 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   and is gone by the next frame, so polling for it would pass or fail by
   luck.
 
+- `twice.probe.html` — **the second press nobody meant.** Every form in
+  this product called its handler and dropped the returned promise on the
+  floor. A double-click sent it twice — two invitations to the same
+  colleague, two keys, two of whatever the form makes — and anything that
+  threw inside a handler with no `catch` of its own was an unhandled
+  rejection: a button that did nothing, said nothing, and left somebody
+  pressing it again.
+
+  Submits the same form twice IN THE SAME TICK, which is what a
+  double-click is — waiting between them would be testing two deliberate
+  saves, which are allowed — and then counts what was made. One. It also
+  checks the button is disabled and marked busy while the request is out,
+  which is the only thing on the screen that says the press was heard at
+  all, and that a form still standing afterwards can be used again: a form
+  whose screen redraws on success has no button left to re-enable, and
+  putting one back is guesswork.
+
 - `chart.probe.html` — **what happened on Tuesday.** The chart printed
   three y labels, three x labels, two totals and one figure inside the
   band — and the question somebody actually brings to a chart could not be

@@ -1,0 +1,73 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=70,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+const hit=(n)=>{for(const t of ['mousedown','mouseup','click']) n.dispatchEvent(new (W().MouseEvent)(t,{bubbles:true,cancelable:true,view:W()}));};
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE SECOND PRESS NOBODY MEANT.
+
+   Every form in this product called its handler and dropped the promise
+   on the floor. A double-click sent it twice — two invitations to the
+   same colleague, two of whatever the form makes — and anything that
+   threw inside a handler with no catch of its own was an unhandled
+   rejection: a button that did nothing, said nothing, and left somebody
+   pressing it again.
+   ════════════════════════════════════════════════════════════════════════ */
+
+await go('/app/replies.html','.replyrow, .card');
+const form=()=>[...D().querySelectorAll('form')].find(n=>n.querySelector('input[name=title]'));
+const opener=await until(()=>[...D().querySelectorAll('button')].find(b=>txt(b)==='Write a new one'));
+say(opener,'the saved-reply screen offers a new one');
+hit([...D().querySelectorAll('button')].find(b=>txt(b)==='Write a new one'));
+say(await until(()=>!!form()),'which opens a form');
+
+const before=D().body.textContent.split('Twice over').length-1;
+const title=form().querySelector('input[name=title]');
+const body=form().querySelector('[name=body]');
+say(!!title && !!body,'with the two fields it needs');
+title.value='Twice over';
+body.value='Written once, pressed twice.';
+
+/*
+ * BOTH PRESSES IN THE SAME TICK, which is what a double-click is. Waiting
+ * between them would be testing a different thing — two deliberate saves,
+ * which are allowed.
+ */
+const submit=form().querySelector('button[type=submit]');
+say(!!submit,'and a save button');
+form().requestSubmit();
+form().requestSubmit();
+say(submit.disabled===true,'the first press disables the button while the request is out');
+say(submit.getAttribute('aria-busy')==='true','and marks it busy, which is the only sign the press was heard',
+    submit.getAttribute('aria-busy')||'(none)');
+
+await sleep(1400);
+const after=D().body.textContent.split('Twice over').length-1;
+say(after>before,'the save goes through',before+' \u2192 '+after+' mentions of it on the screen');
+say(after-before===1,'ONCE, not twice',(after-before)+' copies');
+
+/* --- AND THE BUTTON COMES BACK -----------------------------------------
+   Only if it is still there: a form whose screen redraws on success has
+   no button left to re-enable, and putting one back is guesswork. ----- */
+const again=form() && form().querySelector('button[type=submit]');
+say(!again || again.disabled===false,'a form still on screen can be used again',
+    again?('disabled='+again.disabled):'(the screen redrew, as it should)');
+
+}catch(e){ say(false,'threw: '+(e&&e.message||e), (e&&e.stack||'').split('\n')[1]||''); }
+out.textContent+= (window.__f?('\n'+window.__f+' FAILED\n'):'\nall passed\n');
+</script></body></html>

@@ -855,7 +855,46 @@ export function button(text, onclick, variant) {
  * with it about whether a field is empty before it asks.
  */
 export function form(children, onSubmit) {
-  const node = el('form', { onsubmit: (e) => { e.preventDefault(); onSubmit(read(node), node); } }, children);
+  /*
+   * ONE SUBMISSION PER PRESS.
+   *
+   * The handler was called and its promise dropped on the floor, so a
+   * double-click sent the form twice — two invitations to the same
+   * colleague, two keys added, two of whatever the form makes — and
+   * anything that threw inside it with no `catch` of its own was an
+   * unhandled rejection: a button that did nothing, said nothing, and left
+   * somebody pressing it again.
+   *
+   * The button is disabled while the request is out and marked busy, which
+   * is also the only thing on the screen that says the press was heard at
+   * all. If the screen redraws on success the button is gone by then, and
+   * putting it back is skipped rather than guessed at.
+   */
+  let sending = false;
+  const node = el('form', {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      if (sending) return;
+      sending = true;
+      const submit = node.querySelector('button[type=submit], input[type=submit]');
+      if (submit) { submit.disabled = true; submit.setAttribute('aria-busy', 'true'); }
+      try {
+        await onSubmit(read(node), node);
+      } catch (error) {
+        /* A LAST RESORT, NOT THE PLACE TO HANDLE IT. Most of these handlers
+         * catch and say something specific; this is for the one that does
+         * not, so the failure is on screen rather than only in the console. */
+        toast(error?.message || 'That did not go through.', 'bad');
+        console.error(error);
+      } finally {
+        sending = false;
+        if (submit && submit.isConnected) {
+          submit.disabled = false;
+          submit.removeAttribute('aria-busy');
+        }
+      }
+    },
+  }, children);
   return node;
 }
 
