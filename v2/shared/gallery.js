@@ -27,7 +27,7 @@
  */
 import {
   el, mount, time, label, badge, compact, count, note, button, toast, confirmDialog, avatar,
-  caretTracker, explain, hours, windowChip, money, field, input, select, searchBox,
+  caretTracker, explain, hours, windowChip, money, field, input, select, searchBox, holdBehind,
 } from './ui.js';
 import { icon } from './icons.js';
 import { draftKey, readDraft, writeDraft, clearDraft } from './drafts.js';
@@ -1731,16 +1731,59 @@ export function when(at) {
  * failure lands in the same frame rather than as a toast over a screen that
  * never changed.
  */
-export function openDetail({ load, render, bar = null }) {
-  const backdrop = el('div.postback');
-  const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (event) => { if (event.key === 'Escape') close(); };
+export function openDetail({ load, render, bar = null, label = 'Details' }) {
+  /*
+   * WHERE THE KEYBOARD CAME FROM, so it can be put back. Closing a panel
+   * used to drop focus onto `<body>`: the next Tab started at the top of
+   * the document, so somebody who opened the ninth card with the keyboard
+   * and shut it again was returned to the skip link.
+   */
+  const opener = document.activeElement;
+  /*
+   * ANNOUNCED AS WHAT IT IS. This is a positioned div, not a `<dialog>`,
+   * so nothing about it says "modal" unless it says so — and the label is
+   * the only thing a screen reader has to tell one of these panels from
+   * another.
+   */
+  const backdrop = el('div.postback', {
+    role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1',
+  });
+  const release = holdBehind(backdrop);
+  const close = () => {
+    backdrop.remove();
+    document.removeEventListener('keydown', onKey);
+    release();
+    if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+  };
+  const onKey = (event) => {
+    if (event.key !== 'Escape') return;
+    /*
+     * WHATEVER IS OPEN ON TOP OF THIS PANEL OWNS THE ESCAPE.
+     *
+     * Both things that open over it put their listener on the same
+     * document this one is on, and neither stops the event: a
+     * `confirmDialog` is a real `<dialog>`, and a `menuButton` is a div
+     * that closes itself on Escape. So one press cancelled "Close this
+     * mention?" and shut the mention it was about; one press closed the
+     * menu and the panel the menu was on. Escape means "undo the last
+     * thing that opened", and the last thing is never this.
+     */
+    if (document.querySelector('dialog[open], .menu.open')) return;
+    close();
+  };
   document.addEventListener('keydown', onKey);
   backdrop.onclick = (event) => { if (event.target === backdrop) close(); };
 
   const shell = el('div.postwrap', el('div', { style: 'padding:24px' }, 'Opening…'));
   backdrop.append(shell);
   document.body.append(backdrop);
+  /*
+   * THE KEYBOARD GOES IN AT ONCE, on the panel itself rather than on
+   * whatever control happens to be first. Waiting for the content would
+   * leave the first keystrokes going somewhere else, and focusing a control
+   * makes a screen reader read that control instead of what just opened.
+   */
+  backdrop.focus({ preventScroll: true });
 
   /*
    * RELOADS IN PLACE, and never by tearing the modal down and opening a new
@@ -2812,7 +2855,26 @@ export function menuButton(items, { drop = 'up' } = {}) {
     document.removeEventListener('keydown', esc, true);
   };
   const away = (event) => { if (!node.contains(event.target)) close(); };
-  const esc = (event) => { if (event.key === 'Escape') { close(); toggle.focus(); } };
+  /*
+   * THE MENU EATS THE ESCAPE IT ANSWERS.
+   *
+   * This listener is on the document with `capture`, so it runs before
+   * anything that listens the ordinary way — including the panel a menu is
+   * usually drawn inside, which closes itself on Escape. It took the key,
+   * removed its own `open` class and let the event carry on; the panel then
+   * looked for an open menu, correctly found none, and shut. One press
+   * closed the menu and the screen the menu was on.
+   *
+   * Escape means "undo the last thing that opened". The last thing opened
+   * is this, so this is what it undoes, and nothing else hears about it.
+   */
+  const esc = (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+    toggle.focus();
+  };
 
   mount(list, kept.map((item) => {
     /*

@@ -1,0 +1,174 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=70,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+/* `.click()` does not fire mousedown, and half this product listens for it. */
+const hit=(n)=>{for(const t of ['mousedown','mouseup','click']) n.dispatchEvent(new (W().MouseEvent)(t,{bubbles:true,cancelable:true,view:W()}));};
+const esc=(target)=>target.dispatchEvent(new (W().KeyboardEvent)('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+const back=()=>D().querySelector('.postback');
+
+/* ════════════════════════════════════════════════════════════════════════
+   A PANEL THAT ONLY LOOKED MODAL.
+
+   `openDetail` draws a positioned div, not a <dialog>. It looked like
+   every other panel anybody has used and the browser knew nothing about
+   it: three hundred controls behind it still took the keyboard, nothing
+   said it had opened, the page behind it scrolled, and closing it dropped
+   focus on the floor. All of that is invisible with a mouse, which is why
+   it lasted.
+   ════════════════════════════════════════════════════════════════════════ */
+
+await go('/app/mentions.html','.gtile');
+const scrolledTo=()=>D().documentElement.scrollTop;
+/* `scroll-behavior: smooth` is on in base.css, so a plain scrollTo is an
+   animation and a probe reads 0 for the first few hundred ms. */
+W().scrollTo({top:300,behavior:'instant'});
+await sleep(150);
+const wasAt=scrolledTo();
+say(wasAt>0,'the grid is scrolled down before anything opens',wasAt+'px');
+const opener=[...D().querySelectorAll('.gtile button')].find(b=>/Open and reply/.test(txt(b)));
+say(!!opener,'the grid has a card to open');
+/*
+ * FOCUS IT FIRST, which a real click does and a dispatched one does not.
+ * Chrome focuses a button when you press it; `dispatchEvent` only runs the
+ * handlers. Without this the panel is opened from `<body>`, and "put the
+ * keyboard back where it was" has nowhere to put it — the test would be
+ * asking the wrong question and would pass whatever the product did.
+ */
+opener.focus();
+hit(opener);
+say(await until(()=>back()),'and it opens a panel');
+/*
+ * AND THEN WAIT FOR IT TO HAVE ANYTHING IN IT. `openDetail` draws the
+ * backdrop immediately with "Opening…" in it and fills it when the load
+ * resolves — so every assertion about what is inside the panel, and every
+ * count of what is reachable, is answered by an empty box if it is asked
+ * one tick too early.
+ */
+say(await until(()=>back().querySelector('.postcols')),'and fills it',
+    back().querySelectorAll('button').length+' controls in it');
+
+say(back().getAttribute('role')==='dialog','the panel says it is a dialog',back().getAttribute('role')||'(none)');
+say(back().getAttribute('aria-modal')==='true','and that it is a modal one');
+const lab=back().getAttribute('aria-label');
+say(!!lab && lab!=='Details','with a label naming WHICH panel this is',lab||'(none)');
+
+say(back().contains(D().activeElement),'the keyboard goes into it at once',
+    (D().activeElement?.tagName||'?')+'.'+(D().activeElement?.className||''));
+
+/* NOTHING BEHIND IT TAKES THE KEYBOARD ANY MORE. `inert` is the one
+   property that does untabbable AND unreadable in a single attribute the
+   browser enforces \u2014 a hand-rolled trap has to be right about every
+   focusable element there will ever be. */
+const loose=[...D().querySelectorAll('button,a[href],input,textarea,select')]
+  .filter(n=>!n.disabled && !back().contains(n) && n.closest('dialog')===null)
+  .filter(n=>!n.closest('[inert]') && !n.hasAttribute('inert'));
+say(loose.length===0,'nothing outside the panel is reachable any more',loose.length+' still loose');
+say(D().querySelector('.app').inert===true,'because the page behind it is inert');
+
+/* AND IT STOPS SCROLLING, without jumping sideways as it does. */
+const htmlOv=W().getComputedStyle(D().documentElement).overflow;
+say(htmlOv==='hidden','the page behind stops scrolling',htmlOv);
+say(scrolledTo()===wasAt,'and the page behind stays exactly where it was',wasAt+'px \u2192 '+scrolledTo()+'px');
+
+/* --- THE ESCAPE THAT TOOK TWO THINGS ---------------------------------
+   `confirmDialog` is a real <dialog>, so it lives in the same document
+   and its Escape reached the panel's own listener. One press cancelled
+   the question AND shut the thing the question was about. ------------ */
+const more=back().querySelector('button.menu-open');
+say(!!more,'the panel has a menu on it',more?more.className:'(none)');
+hit(more);
+await sleep(300);
+const closeItem=[...back().querySelectorAll('.menu.open .menu-list button')].find(b=>txt(b)==='Close');
+say(!!closeItem,'with Close in it');
+hit(closeItem);
+say(await until(()=>D().querySelector('dialog[open]'),40,120),'which asks how it ended');
+/*
+ * ESCAPE IS SENT AT THE DOCUMENT, which is where the panel listens. A
+ * synthetic key cannot cancel a native `<dialog>` — that is the browser's
+ * own action and not an event anybody can dispatch — but it reaches every
+ * JS listener on the way, which is precisely the pairing under test: the
+ * panel used to take this press and shut, out from under the question.
+ */
+esc(D());
+await sleep(400);
+say(!!back(),'with a question up, Escape does not shut the thing it is about',
+    back()?'the panel is still there':'THE PANEL WENT WITH IT');
+[...D().querySelectorAll('dialog[open] button')].filter(b=>/Cancel|Keep|Not now/i.test(txt(b))).forEach(b=>hit(b));
+say(await until(()=>!D().querySelector('dialog[open]'),40,120),'and the question is answered on its own terms');
+say(!!back(),'leaving the panel it was about standing');
+
+/* THE MENU IS THE SAME BUG WEARING A DIFFERENT SHAPE. It is a div that
+   closes itself on Escape and does not stop the event, so one press used
+   to close the menu and the panel the menu was on. */
+hit(back().querySelector('button.menu-open'));
+say(await until(()=>back().querySelector('.menu.open'),30,100),'the menu opens again');
+esc(D());
+await sleep(300);
+say(!back().querySelector('.menu.open'),'Escape closes the menu');
+say(!!back(),'and not the panel the menu is on');
+
+/* --- AND THE KEYBOARD COMES BACK TO WHERE IT STARTED ------------------ */
+esc(D());
+await sleep(300);
+say(!back(),'a second Escape, with no question up, closes the panel');
+say(D().activeElement===opener,'and the keyboard is back on the card it came from',
+    (D().activeElement?.tagName||'?')+' "'+txt(D().activeElement).slice(0,24)+'"');
+say(D().querySelector('.app').inert===false,'the page behind takes the keyboard again');
+say(W().getComputedStyle(D().documentElement).overflow!=='hidden','and scrolls again');
+say(D().documentElement.style.paddingRight==='','with nothing left holding it open',
+    '"'+D().documentElement.style.paddingRight+'"');
+
+/* --- AND IT HOLDS AGAIN THE SECOND TIME -------------------------------
+   The hold is a pair of calls, and a pair is where a leak lives: a second
+   open that does not re-apply it, or a close that restores a value some
+   earlier open had already changed. ---------------------------------- */
+hit(opener);
+await until(()=>back());
+say(D().querySelector('.app').inert===true,'opening it again holds the page behind again');
+esc(D());
+await sleep(300);
+say(!back() && D().querySelector('.app').inert===false,'and closing it lets go again, with nothing accumulated',
+    'overflow="'+D().documentElement.style.overflow+'" padding="'+D().documentElement.style.paddingRight+'"');
+say(D().documentElement.style.overflow==='','the document is left exactly as it was found');
+
+/*
+ * THE ONE THING THAT MUST NEVER GO QUIET. `inert` hides a node from
+ * assistive technology as well as from the keyboard, so an inert live
+ * region means "That did not go through" is announced to nobody — and that
+ * is the message that always has to arrive.
+ */
+/* The region is built on the first toast and not before, so it has to be
+   made to exist BEFORE the panel opens — that is the only case in which it
+   could be caught by the hold at all. */
+const tick=D().querySelector('.gtile-pick');
+tick.click();
+await until(()=>D().querySelector('.bulkbar button'),30,100);
+const assign=[...D().querySelectorAll('.bulkbar button')].find(b=>txt(b)==='Assign');
+hit(assign);   /* with nobody chosen: a refusal, and nothing written */
+say(await until(()=>[...D().body.children].some(n=>n.hasAttribute('aria-live')),40,120),
+    'a refused bulk assign puts a live region on the page');
+tick.click();
+hit(opener);
+await until(()=>back());
+const toastsLive=[...D().body.children].find(n=>n.hasAttribute('aria-live'));
+say(toastsLive && toastsLive.inert!==true,'which a panel opening over it never silences',
+    toastsLive?('inert='+toastsLive.inert):'(none)');
+
+}catch(e){ say(false,'threw: '+(e&&e.message||e), (e&&e.stack||'').split('\n')[1]||''); }
+out.textContent+= (window.__f?('\n'+window.__f+' FAILED\n'):'\nall passed\n');
+</script></body></html>

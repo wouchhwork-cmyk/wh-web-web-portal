@@ -815,6 +815,7 @@ page(
        ══════════════════════════════════════════════════════════════════════ */
     function openPartnership(refId) {
       openDetail({
+        label: 'A partnership',
         load: () => data.partnerships.get(refId),
         bar: ({ partnership: p }) => placeHere(p.handle,
           `${stageWord(p.stage)}${p.owner ? ` · ${p.owner.name}` : ' · nobody on it'}`),

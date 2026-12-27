@@ -276,6 +276,7 @@ page(
        * with them. */
       let brought = false;
       openDetail({
+        label: 'A post of yours, and its comments',
         load: () => data.interactions.post(refId, { filters: view.filters, sort: view.sort, here: view.here }),
         /* Names the place. There is no level above our own post. */
         bar: ({ post }) => placeHere('A post of yours',

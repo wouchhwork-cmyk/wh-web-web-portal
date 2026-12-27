@@ -313,6 +313,7 @@ page(
      */
     function openPost(mediaRefId) {
       openDetail({
+        label: 'The post this tag is on',
         load: () => data.interactions.mentionPost(mediaRefId),
         /* The post IS the top level here — there is nothing above it — so
          * the bar names the place rather than offering a way out of it. */
@@ -409,6 +410,7 @@ page(
      */
     function open(refId) {
       openDetail({
+        label: 'A mention, and the reply to it',
         load: async () => {
           const [detail, reply] = await Promise.all([
             data.interactions.mention(refId),

@@ -87,6 +87,62 @@ export function attach(node) {
   return node;
 }
 
+/**
+ * MAKE THE PAGE BEHIND AN OVERLAY ACTUALLY BE BEHIND IT.
+ *
+ * A `<dialog>` opened with `showModal` gets all of this from the browser:
+ * the page behind stops taking the keyboard, stops being read out, and
+ * stops scrolling. An overlay built out of a positioned `div` gets none of
+ * it, and the difference is invisible to anyone using a mouse — which is
+ * why it survived: the panel LOOKED modal, and for the three hundred
+ * controls still sitting behind it, it was not. Tab walked straight out of
+ * the panel and into a grid nobody could see.
+ *
+ * `inert` is the one property that does the whole job: untabbable AND
+ * hidden from assistive technology, in one attribute the browser enforces,
+ * rather than a hand-rolled focus trap that has to be right about every
+ * focusable element there will ever be.
+ *
+ * TWO THINGS ARE LEFT ALONE, and both for the same reason — they are not
+ * behind the overlay, they are over it. A question asked ON TOP of the
+ * panel is a `<dialog>` appended to the body like everything else, and
+ * marking it inert would make it unanswerable. And the live region that
+ * carries toasts must keep being read: `inert` hides a node from assistive
+ * technology, so an inert toast region means "That did not go through" is
+ * announced to nobody, which is the one message that must always arrive.
+ *
+ * Returns the release. Call it exactly once, when the overlay goes.
+ */
+export function holdBehind(overlay) {
+  const held = [];
+  for (const node of [...document.body.children]) {
+    if (node === overlay || node.tagName === 'DIALOG') continue;
+    if (node.hasAttribute('aria-live')) continue;
+    held.push([node, node.inert]);
+    node.inert = true;
+  }
+
+  /*
+   * AND THE PAGE BEHIND STOPS SCROLLING — without moving sideways while it
+   * does. Hiding the document's overflow takes the scrollbar away with it,
+   * and everything underneath the overlay jumps fifteen pixels to the
+   * right at the moment the panel opens. Holding its width as padding is
+   * the only fix that does not change how every other page is laid out.
+   */
+  const root = document.documentElement;
+  const wasOverflow = root.style.overflow;
+  const wasPad = root.style.paddingRight;
+  const bar = window.innerWidth - root.clientWidth;
+  root.style.overflow = 'hidden';
+  if (bar > 0) root.style.paddingRight = `${bar}px`;
+
+  return () => {
+    for (const [node, was] of held) node.inert = was;
+    root.style.overflow = wasOverflow;
+    root.style.paddingRight = wasPad;
+  };
+}
+
 /* --- formatting ---------------------------------------------------------- */
 
 /*

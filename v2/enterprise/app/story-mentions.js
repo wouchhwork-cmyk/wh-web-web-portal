@@ -228,6 +228,7 @@ page(
      */
     function open(refId) {
       openDetail({
+        label: 'A story mention, and the reply to it',
         load: async () => {
           const [detail, reply] = await Promise.all([
             data.interactions.storyMention(refId),

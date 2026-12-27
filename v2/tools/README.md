@@ -223,6 +223,40 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   and is gone by the next frame, so polling for it would pass or fail by
   luck.
 
+- `modal.probe.html` — **a panel that only looked modal.** `openDetail`
+  draws a positioned `div`, not a `<dialog>`, so it got none of what the
+  browser gives a real one: three hundred controls behind it still took the
+  keyboard, nothing said it had opened or which panel it was, the page
+  behind it scrolled, and closing it dropped focus on the floor — so
+  somebody who opened the ninth card from the keyboard and shut it again
+  was returned to the skip link. All of that is invisible with a mouse,
+  which is why it lasted this long.
+
+  Covers the whole of it: the role and the label, the keyboard going in at
+  once and coming back out onto the card it came from, `inert` on everything
+  behind (the one property that is untabbable AND unreadable, enforced by
+  the browser rather than by a hand-rolled trap that has to be right about
+  every focusable element there will ever be), the page behind held still
+  without drifting sideways as the scrollbar goes, and the hold released
+  cleanly on the second open and close so nothing accumulates.
+
+  THE ESCAPE THAT TOOK TWO THINGS, twice over. Both things that open on top
+  of the panel listen on the same document it does, and neither stopped the
+  event. A `confirmDialog` is a real `<dialog>`, so cancelling "Close this
+  mention?" shut the mention as well. A `menuButton` listens with CAPTURE,
+  so it ran first, removed its own `open` class, and let the key carry on —
+  the panel then looked for an open menu, correctly found none, and closed.
+  The menu now eats the key it answers, and the panel stands down whenever
+  anything is open over it.
+
+  ITS OWN TRAP, AND IT IS THE USUAL ONE: the backdrop is in the document a
+  tick before the content is, so "nothing outside is reachable" and every
+  count of what is inside are answered by an empty box if they are asked too
+  early. Everything here waits for `.postcols`. And the opener is FOCUSED
+  before it is clicked, because a dispatched click does not focus what a
+  real one does — without that, "put the keyboard back where it was" is
+  asked of `<body>` and passes whatever the product does.
+
 - `jump.probe.html` — **the one control that is always under your hands.**
   ⌘K could reach twenty-one screens and not one customer. Five surfaces
   learned to search, and to use any of them you first had to decide which
