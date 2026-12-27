@@ -128,7 +128,15 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
             people.items,
             { empty: 'Nobody here yet.' },
           ),
-        ]),
+          /* The invite button belongs UNDER THE LIST IT ADDS TO, the way
+           * "New role" sits under the roles. On its own below both cards it
+           * was a control with no owner — a button floating on the page
+           * background, which is the one place in the product nothing else
+           * sits. */
+          canManage && !inviting
+            ? button('Invite someone', () => { inviting = true; void draw(); })
+            : null,
+        ].filter(Boolean)),
 
         editingRoles
           ? roleEditor(people.items.find((e) => e.refId === editingRoles), roles)
@@ -145,14 +153,15 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
             ],
             roles,
           ),
-          canManageRoles ? button('New role', () => editRole(null, permissions, roles)) : null,
+          /* Quiet, not solid. Two black buttons on one screen is two
+           * first choices; inviting a person is the thing people come to
+           * this screen to do, and a new role is the thing they do once. */
+          canManageRoles ? button('New role', () => editRole(null, permissions, roles), 'quiet') : null,
         ]),
 
-        canManage
-          ? (inviting
-              ? card('Invite someone', 'They get a code at their address and choose their own password.',
-                  inviteForm(roles))
-              : el('div.row', button('Invite someone', () => { inviting = true; void draw(); })))
+        canManage && inviting
+          ? card('Invite someone', 'They get a code at their address and choose their own password.',
+              inviteForm(roles))
           : null,
       ].filter(Boolean));
 
@@ -286,7 +295,7 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
     const chosen = new Set(person.roles || []);
 
     const boxes = roles.map((r) => {
-      const box = el('input', { type: 'checkbox', style: 'width:auto', checked: chosen.has(r.name) });
+      const box = el('input', { type: 'checkbox', checked: chosen.has(r.name) });
       box.onchange = () => (box.checked ? chosen.add(r.name) : chosen.delete(r.name));
       const grants = `${r.permissions.length} ${r.permissions.length === 1 ? 'permission' : 'permissions'}`;
       return el('label', { style: 'display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-bottom:8px' }, [
@@ -328,7 +337,7 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
   function editRole(role, permissions, roles) {
     const chosen = new Set(role?.permissions || []);
     const boxes = permissions.map((p) => {
-      const box = el('input', { type: 'checkbox', style: 'width:auto', checked: chosen.has(p.code) });
+      const box = el('input', { type: 'checkbox', checked: chosen.has(p.code) });
       box.onchange = () => (box.checked ? chosen.add(p.code) : chosen.delete(p.code));
       return el('label', { style: 'display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-bottom:6px' }, [
         box,

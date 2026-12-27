@@ -201,10 +201,11 @@ page(
                 meRefId: me.employeeRefId,
                 onHistory: () => showHistory(story.refId),
               }),
+              /* No `video` here either: `mediaTile` has already put VIDEO on
+               * the picture. See the note in `gallery.js`. */
               cardFoot([
                 when(story.at),
                 story.expired ? badge('gone from Instagram · we kept it', 'info') : null,
-                story.actuallyVideo ? el('span.hint', 'video') : null,
               ]),
               /* The first half is their fact: it is gone from Instagram and
                * they can still see it. How we keep the link alive is ours,

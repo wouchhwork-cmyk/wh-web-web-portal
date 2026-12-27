@@ -16,6 +16,7 @@ import { chipMeaning } from './chip-meanings.js';
  * The tag string carries classes so call sites read like the markup they make.
  */
 import { CONFIG } from './config.js';
+import { icon } from './icons.js';
 
 export function el(spec, attrs, children) {
   const [tag, ...classes] = String(spec).split('.');
@@ -57,6 +58,33 @@ export function mount(target, ...nodes) {
   const host = typeof target === 'string' ? document.querySelector(target) : target;
   host.replaceChildren(...nodes.flat().filter(Boolean));
   return host;
+}
+
+/**
+ * Put a top-level overlay on the body, and keep it there.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * THE BUG THIS EXISTS TO STOP, WHICH SHIPPED TWICE.
+ *
+ * `mount(document.body, …)` is `replaceChildren`, and the shell calls it
+ * once, at the END of building itself. Anything that appended to the body
+ * WHILE the shell was being built — the command bar's <dialog>, the mobile
+ * drawer's scrim — was wiped by that call a few lines later. Both were
+ * built, both were wired, both were unreachable: `showModal()` on a
+ * detached <dialog> throws, and a scrim that is not in the document simply
+ * never appears.
+ *
+ * Neither failure is visible from the source and neither one failed a
+ * check. The command bar sat in the top bar of every screen, with its
+ * keyboard hint, doing nothing at all.
+ *
+ * So an overlay asks for the body at the moment it is USED, not at the
+ * moment it is made. `isConnected` is the whole fix.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+export function attach(node) {
+  if (!node.isConnected) document.body.append(node);
+  return node;
 }
 
 /* --- formatting ---------------------------------------------------------- */
@@ -457,6 +485,18 @@ export function badge(value, tone) {
 /**
  * columns: [{ head, cell(row), class }]
  * A column's `cell` may return a string or a node; both are appended safely.
+ *
+ * EVERY TABLE COMES BACK IN ITS OWN SCROLLER.
+ *
+ * `.table-wrap` existed in `css/display.css` with a paragraph explaining why
+ * a table on a phone scrolls sideways instead of reflowing into label/value
+ * pairs — and nothing in the product ever used it. Measured at 420px wide,
+ * the Team table ran 286px past the right edge of the window and took the
+ * whole page with it: the account menu left the screen, every card was cut
+ * off mid-sentence, and the body scrolled sideways. Rather than ask forty
+ * call sites to remember a wrapper, the one function that builds every table
+ * returns one. See `.table-wrap`, which only becomes a scroller at the width
+ * where it is needed, so the sticky header survives everywhere else.
  */
 export function table(columns, rows, options = {}) {
   const head = el('thead', [
@@ -468,7 +508,7 @@ export function table(columns, rows, options = {}) {
 
   if (!rows.length) {
     return el('div', [
-      el('table', [head]),
+      el('div.table-wrap', el('table', [head])),
       el('div.empty', options.empty || 'Nothing here yet.'),
     ]);
   }
@@ -486,7 +526,7 @@ export function table(columns, rows, options = {}) {
       return tr;
     }),
   );
-  return el('table', [head, body]);
+  return el('div.table-wrap', el('table', [head, body]));
 }
 
 export function card(title, hint, body) {
@@ -503,6 +543,35 @@ export function stat(key, value) {
 
 export function note(tone, text) {
   return el(`div.note.${tone}`, text);
+}
+
+/**
+ * The empty state proper — a mark, a sentence, and the way out.
+ *
+ * NOT THE SAME THING AS A NOTE. A note is an aside beside content that
+ * exists; this is what stands in for content that does not. The difference
+ * matters on the two screens you can land on with nothing at all — a person
+ * or a moment opened without a reference — where a yellow strip at the top
+ * of an otherwise blank page reads as a page that broke rather than a page
+ * waiting for a choice you have not made yet.
+ *
+ * AN EMPTY STATE WITH NO EXIT IS A DEAD END. `action` is optional because
+ * some genuinely have none, but where the product can name the next screen
+ * it should put the door in the room rather than describe where the door is.
+ *
+ * @param {object}  o
+ * @param {string}  o.mark   icon name for the round mark
+ * @param {string}  o.title  one line, sentence case, no full stop
+ * @param {string} [o.body]  one or two sentences
+ * @param {Node}   [o.action] a button or link
+ */
+export function emptyState({ mark, title, body, action }) {
+  return el('div.empty', [
+    mark ? el('div.empty-mark', icon(mark, { size: 26 })) : null,
+    el('div.empty-t', title),
+    body ? el('p', body) : null,
+    action || null,
+  ].filter(Boolean));
 }
 
 export function field(labelText, control, help) {
@@ -606,14 +675,88 @@ export function read(formNode) {
 
 /* --- feedback ------------------------------------------------------------ */
 
-export function toast(text, tone = 'good') {
-  const node = el(`div.note.${tone}`, text);
-  Object.assign(node.style, {
-    position: 'fixed', top: '14px', left: '50%', transform: 'translateX(-50%)',
-    zIndex: '100', boxShadow: '0 4px 16px rgba(0,0,0,.12)',
+/*
+ * THE LIVE REGION IS CREATED ONCE AND NEVER REMOVED.
+ *
+ * A screen reader watches `aria-live` nodes that were in the document before
+ * the change; a node inserted together with its own text is, in most of
+ * them, announced unreliably or not at all. The previous toast appended a
+ * fresh div to the body each time, so every confirmation this product gives
+ * — "Closed.", "Handed to Jo Mara." — was silent for anybody not looking at
+ * the screen, which is precisely the audience a confirmation exists for.
+ */
+let region = null;
+
+function toastRegion() {
+  if (region?.isConnected) return region;
+  region = el('div.toast-region', {
+    /*
+     * `polite` waits for a gap in speech, which is right: these report
+     * something the person just did and nothing is waiting on them. The one
+     * exception is handled per-toast — see `role` below.
+     */
+    'aria-live': 'polite',
+    'aria-atomic': 'false',
   });
-  document.body.append(node);
-  setTimeout(() => node.remove(), 3200);
+  document.body.append(region);
+  return region;
+}
+
+const TOAST_MARK = { good: 'check', warn: 'triangle-alert', bad: 'circle-alert' };
+
+/*
+ * THREE AT A TIME, OLDEST OUT FIRST.
+ *
+ * A bulk action over forty conversations can fire forty of these. Unbounded,
+ * they fill the window bottom to top and the page disappears behind its own
+ * confirmations; the fortieth is also the only one anybody could act on, and
+ * it is the one off the top of the screen.
+ */
+const MAX = 3;
+const LIFE = 4000;
+
+export function toast(text, tone = 'good') {
+  const host = toastRegion();
+  while (host.children.length >= MAX) host.firstElementChild.remove();
+
+  const node = el(`div.toast.${tone}`, {
+    /*
+     * A FAILURE INTERRUPTS; A SUCCESS WAITS ITS TURN. `alert` is assertive
+     * and cuts across whatever is being read — justified when the thing the
+     * person asked for did not happen, and rude for "Noted."
+     */
+    role: tone === 'bad' ? 'alert' : 'status',
+  }, [
+    icon(TOAST_MARK[tone] || 'info', { size: 15 }),
+    el('span.toast-t', text),
+  ]);
+
+  let gone = false;
+  const dismiss = () => {
+    if (gone) return;
+    gone = true;
+    node.classList.add('going');
+    /* Driven by the animation rather than a second timer, so the node leaves
+     * when the exit actually finishes — and immediately under reduced
+     * motion, where the animation is turned off and never fires. */
+    const done = () => node.remove();
+    node.addEventListener('animationend', done, { once: true });
+    setTimeout(done, 400);
+  };
+
+  /*
+   * CLICK TO DISMISS, AND THE POINTER PAUSES THE CLOCK. Four seconds is
+   * enough to read six words and not enough to read a sentence somebody
+   * stopped to read, and a message that disappears while being read is worse
+   * than no message.
+   */
+  node.onclick = dismiss;
+  let timer = setTimeout(dismiss, LIFE);
+  node.onmouseenter = () => clearTimeout(timer);
+  node.onmouseleave = () => { timer = setTimeout(dismiss, 1200); };
+
+  host.append(node);
+  return dismiss;
 }
 
 /**

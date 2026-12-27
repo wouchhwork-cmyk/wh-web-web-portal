@@ -39,12 +39,17 @@ page({ portal: 'staff', title: 'Assistant defaults', subtitle: 'The platform-wid
        * screen ended on a frame around a frame.
        *
        * And not amber either. The warning above it is a real one: changing
-       * this moves every business at once. This is a statement about how far
-       * the prototype goes, which is not a hazard and should not wear the
-       * same colour as one — two ambers on a six-row page taught the eye to
-       * discount both.
+       * this moves every business at once. This says where the change is
+       * made, which is not a hazard and should not wear the same colour as
+       * one — two ambers on a six-row page taught the eye to discount both.
+       *
+       * IT ALSO USED TO SAY "not wired in the prototype", which is a sentence
+       * about us, on a screen somebody is reading to find out about the
+       * platform. Nothing in this product tells the person in front of it how
+       * far the build has got; a read-only screen says what it reads and who
+       * changes it, and that is true whether or not the form exists yet.
        */
-      note('info', 'Editing is not wired in the prototype — this screen exists to prove the read, which is the half that matters for the fallback story.'),
+      note('info', 'This is read here and changed by the platform team on deploy. Nothing on this screen writes to it.'),
     ]);
   });
 });

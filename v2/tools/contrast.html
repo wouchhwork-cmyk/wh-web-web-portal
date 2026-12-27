@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>contrast</title></head>
+<body>
+<script type="module">
+/*
+ * EVERY PIECE OF TEXT ON EVERY SCREEN, MEASURED AGAINST WHAT IS BEHIND IT.
+ *
+ * Written after a primary button spent an afternoon rendering ink-on-ink:
+ * a solid black rectangle with a black label inside it, correct in the DOM,
+ * correct in the markup, the right size, and completely unreadable. Three
+ * static checkers passed it. A screenshot caught it only because somebody
+ * happened to look at that screen.
+ *
+ * This walks the rendered page instead. For each element that paints text of
+ * its own it composites the backgrounds behind it — alpha included, which is
+ * most of them — and runs the WCAG ratio. 4.5:1 for body text, 3:1 for large
+ * text, which is the actual rule rather than one threshold applied to
+ * everything.
+ *
+ * WHAT IT CANNOT SEE: text over an image, text over a gradient, and anything
+ * painted by a pseudo-element. Those are listed as `unmeasured` rather than
+ * silently passed, because a checker that quietly skips a case is worse than
+ * one that does not cover it.
+ *
+ * Usage: copy into an origin, open /contrast.html?routes=a,b,c and read the
+ * report element the script appends at the end. Its id is spelled out in the
+ * code below and deliberately NOT written in this comment: the extractor
+ * that reads the dumped DOM looks for that exact string, and a copy of it up
+ * here made the whole file match as one giant report. Deleted before commit
+ * along with the probes.
+ */
+import { makeSession } from '/shared/session.js';
+import { data } from '/shared/data/index.js';
+
+const q = new URL(location.href).searchParams;
+const portal = location.port === '5175' ? 'staff' : 'enterprise';
+const theme = q.get('theme') === 'dark' ? 'dark' : 'light';
+localStorage.setItem('wh.theme', theme);
+
+const DEFAULT = portal === 'staff'
+  ? ['/app/overview.html', '/app/businesses.html', '/app/staff.html', '/app/model-health.html',
+     '/app/ai-credentials.html', '/app/rate-limits.html', '/app/permissions.html', '/app/profile.html',
+     '/app/platform-ai.html']
+  : ['/app/today.html', '/app/inbox.html', '/app/dashboard.html', '/app/mentions.html',
+     '/app/signals.html', '/app/starred.html', '/app/posts.html', '/app/team.html',
+     '/app/account.html', '/app/billing.html', '/app/connections.html', '/app/help.html',
+     '/app/partnerships.html', '/app/permissions.html', '/app/replies.html', '/app/settings.html',
+     '/app/story-mentions.html', '/app/workload.html', '/app/audit.html', '/app/profile.html'];
+const routes = (q.get('routes') || DEFAULT.join(',')).split(',').filter(Boolean);
+
+const session = makeSession(portal);
+session.clear();
+const who = portal === 'staff' ? { email: 'staff@a.com', password: '1234' } : { email: 'a@a.com', password: '1234' };
+const r = await data.auth.login(who);
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+/* ── colour ────────────────────────────────────────────────────────────── */
+/*
+ * RESOLVED BY THE BROWSER, NOT BY A REGEX.
+ *
+ * The first version pulled the numbers out of the computed string, which is
+ * correct for `rgb(31, 32, 33)` and catastrophically wrong for everything
+ * else Chrome now serialises: `color-mix()` comes back as
+ * `color(srgb 1 1 1 / 0.86)`, where the channels are 0–1 floats. Read as
+ * 0–255 that is rgb(1,1,1) — near black — so the appbar looked like a dark
+ * slab and the brand on top of it was reported at 1.18:1 on all twenty
+ * screens. A checker that reports twenty faults that are not there is worse
+ * than no checker, because the one real fault was the twenty-first line.
+ *
+ * A 1×1 canvas resolves anything the browser can compute — `color()`,
+ * `oklch()`, `lab()`, named colours — and returns straight bytes.
+ */
+const probe = document.createElement('canvas');
+probe.width = probe.height = 1;
+const px = probe.getContext('2d', { willReadFrequently: true });
+const parse = (css) => {
+  if (!css || css === 'transparent' || css === 'none') return null;
+  px.clearRect(0, 0, 1, 1);
+  px.fillStyle = '#000';
+  px.fillStyle = css;
+  /* An unparseable value leaves fillStyle at the previous one; black is the
+   * sentinel, and a real black is indistinguishable from a failure here —
+   * which is why the sentinel is set immediately before and not once. */
+  px.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = px.getImageData(0, 0, 1, 1).data;
+  return { r, g, b, a: a / 255 };
+};
+const over = (fg, bg) => ({
+  r: fg.r * fg.a + bg.r * (1 - fg.a),
+  g: fg.g * fg.a + bg.g * (1 - fg.a),
+  b: fg.b * fg.a + bg.b * (1 - fg.a),
+  a: 1,
+});
+const lum = (c) => {
+  const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+};
+const ratio = (a, b) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, n) => n - p);
+  return (x + 0.05) / (y + 0.05);
+};
+
+function behind(node, win) {
+  /* Composite every painted layer from the element upwards until one is
+   * opaque. Stopping at the first non-transparent layer is wrong whenever a
+   * tint is semi-transparent, which in this product it usually is. */
+  const layers = [];
+  for (let el = node; el; el = el.parentElement) {
+    const cs = win.getComputedStyle(el);
+    if (cs.backgroundImage !== 'none') return { unmeasured: 'background-image' };
+    const bg = parse(cs.backgroundColor);
+    if (!bg || bg.a === 0) continue;
+    layers.push(bg);
+    if (bg.a === 1) break;
+  }
+  layers.push({ r: 255, g: 255, b: 255, a: 1 });
+  let out = layers.pop();
+  while (layers.length) out = over(layers.pop(), out);
+  return { colour: out };
+}
+
+const HIDDEN = (cs) => cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0;
+
+function audit(doc, win) {
+  const bad = [];
+  let unmeasured = 0;
+  let seen = 0;
+  for (const el of doc.body.querySelectorAll('*')) {
+    /* Only elements that paint text of their OWN — otherwise a wrapper is
+     * reported for every word inside it and one real fault reads as forty. */
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!own) continue;
+    const cs = win.getComputedStyle(el);
+    if (HIDDEN(cs)) continue;
+    const box = el.getBoundingClientRect();
+    if (!box.width || !box.height) continue;
+    seen += 1;
+    const fg = parse(cs.color);
+    if (!fg) continue;
+    const bg = behind(el, win);
+    if (bg.unmeasured) { unmeasured += 1; continue; }
+    const painted = fg.a < 1 ? over(fg, bg.colour) : fg;
+    const got = ratio(painted, bg.colour);
+    const size = parseFloat(cs.fontSize);
+    const heavy = +cs.fontWeight >= 700;
+    const large = size >= 24 || (size >= 18.66 && heavy);
+    const need = large ? 3 : 4.5;
+    if (got < need) {
+      bad.push({
+        text: el.textContent.trim().slice(0, 44).replace(/\s+/g, ' '),
+        cls: el.className?.baseVal ?? el.className ?? '',
+        tag: el.tagName.toLowerCase(),
+        got: got.toFixed(2),
+        need,
+        fg: cs.color,
+        bg: `rgb(${[bg.colour.r, bg.colour.g, bg.colour.b].map(Math.round).join(',')})`,
+      });
+    }
+  }
+  return { bad, seen, unmeasured };
+}
+
+const frame = document.createElement('iframe');
+frame.style.cssText = 'width:1440px;height:1100px;border:0;position:fixed;left:-4000px';
+document.body.appendChild(frame);
+
+const lines = [];
+let total = 0;
+for (const route of routes) {
+  frame.src = route;
+  await new Promise((res) => { frame.onload = res; });
+  await new Promise((res) => setTimeout(res, 900));
+  const { bad, seen, unmeasured } = audit(frame.contentDocument, frame.contentWindow);
+  total += bad.length;
+  lines.push(`\n── ${route}  (${seen} text nodes, ${unmeasured} over an image)`);
+  const once = new Set();
+  for (const b of bad) {
+    const key = `${b.tag}.${b.cls}|${b.fg}|${b.bg}`;
+    if (once.has(key)) continue;
+    once.add(key);
+    lines.push(`  ${b.got}:1 (need ${b.need})  ${b.tag}${b.cls ? '.' + String(b.cls).split(' ').join('.') : ''}`);
+    lines.push(`      ${b.fg} on ${b.bg}   “${b.text}”`);
+  }
+  if (!bad.length) lines.push('  clean');
+}
+
+const pre = document.createElement('pre');
+pre.id = 'out';
+pre.textContent = `${theme}: ${total} failing pair${total === 1 ? '' : 's'} across ${routes.length} screens\n${lines.join('\n')}`;
+document.body.appendChild(pre);
+document.title = 'contrast done';
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>actshot</title>
+<style>html,body{margin:0;padding:0;height:100%;overflow:hidden}iframe{display:block;border:0;width:100vw;height:100vh}</style>
+</head>
+<body>
+<script type="module">
+/*
+ * SHOT.HTML, BUT FOR A SCREEN YOU HAVE TO OPEN FIRST.
+ *
+ * Plenty of the product's states are two clicks in — an edit form behind
+ * "Change these details", a dialog behind a menu — and `shot.html` navigates
+ * away, so it cannot click anything once it arrives. This signs in the same
+ * way, then loads the page in a full-bleed iframe and presses the controls
+ * named in `?click=`, by their visible text, in order.
+ *
+ * Not part of the product. Copied into an origin only while shots are being
+ * taken, and deleted before anything is committed.
+ */
+import { makeSession } from '/shared/session.js';
+import { data } from '/shared/data/index.js';
+
+const q = new URL(location.href).searchParams;
+const to = q.get('to') || '/app/today.html';
+const clicks = (q.get('click') || '').split('|').filter(Boolean);
+const portal = q.get('portal') || (location.port === '5175' ? 'staff' : 'enterprise');
+
+const theme = q.get('theme');
+if (theme === 'light' || theme === 'dark') localStorage.setItem('wh.theme', theme);
+else localStorage.removeItem('wh.theme');
+
+const who = portal === 'staff'
+  ? { email: 'staff@a.com', password: '1234' }
+  : { email: 'a@a.com', password: '1234' };
+
+const session = makeSession(portal);
+session.clear();
+const result = await data.auth.login(who);
+if (result.outcome !== 'authenticated') {
+  document.body.textContent = `sign-in returned ${result.outcome}`;
+} else {
+  session.set({
+    me: result.me,
+    enterpriseRefId: result.enterprise?.enterpriseRefId ?? null,
+    accessToken: result.accessToken,
+  });
+  const frame = document.createElement('iframe');
+  frame.src = to;
+  document.body.append(frame);
+  await new Promise((r) => { frame.onload = r; });
+  /* A real press is mousedown, mouseup, then click. Menus that open on
+   * mousedown — so a click inside them is not eaten by the close — never
+   * open for a bare .click(), and the probe reports a working control dead. */
+  const press = (n) => {
+    const w = frame.contentWindow;
+    for (const type of ['mousedown', 'mouseup']) {
+      n.dispatchEvent(new w.MouseEvent(type, { bubbles: true, cancelable: true, view: w, button: 0 }));
+    }
+    n.click();
+  };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (const text of clicks) {
+    let hit = null;
+    for (let i = 0; i < 40 && !hit; i += 1) {
+      await sleep(100);
+      hit = text.startsWith('@')
+        ? frame.contentDocument.querySelector(text.slice(1))
+        : [...frame.contentDocument.querySelectorAll('button, a, summary, [role="button"]')]
+          .find((n) => n.textContent.trim().toLowerCase().includes(text.trim().toLowerCase()));
+    }
+    if (!hit) { document.title = `no control reading "${text}"`; break; }
+    press(hit);
+    await sleep(400);
+  }
+  await sleep(400);
+  document.title = 'ready';
+}
+</script>
+</body>
+</html>

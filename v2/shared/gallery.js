@@ -64,7 +64,36 @@ function wash(seed) {
    * separated hues, which is exactly what a sequence of ids needs.
    */
   const hue = (Math.abs(hash) * 137) % 360;
-  return `linear-gradient(140deg, hsl(${hue} 46% 87%), hsl(${(hue + 38) % 360} 42% 74%))`;
+  /*
+   * NEARLY GREY, AND DELIBERATELY SO.
+   *
+   * This is a stand-in for a photograph. It had 46% saturation, which made a
+   * grid of eight of them a wall of mint, lavender and candy pink — the
+   * single loudest thing on a screen whose actual subject is what people
+   * wrote. Worse, it looked like a decoration somebody chose, rather than
+   * like the empty frame it is.
+   *
+   * At 10% the hue still does its one job — eight cards in a row are
+   * distinguishable at a glance, which is why the wash exists — and stops
+   * doing the job nobody asked for. The `.gtile-media` rule draws a camera
+   * mark over the top, which is what actually says "a picture goes here".
+   *
+   * Lightness holds steady so the mark on top is readable at every hue, and
+   * the two stops are 24° apart rather than 38: a gradient you can name the
+   * two colours of is a gradient.
+   *
+   * AND IT HAS A DARK HALF, because this is the only colour in the product
+   * that is computed rather than read from a token, and it was the only one
+   * that never learned the theme. Eight 90%-light squares on the dark app
+   * background were eight lamps: the brightest thing on Our posts, on
+   * Mentions and on every story card, out-shouting the words they frame.
+   * Going up from the dark surface rather than down from white keeps the
+   * frame reading as an empty frame. `light-dark()` works here for the same
+   * reason it works in tokens.css — `color-scheme` is the switch, so a
+   * gradient built in a string still follows the theme control.
+   */
+  const a = (h, l) => `light-dark(hsl(${h} 10% ${l}%), hsl(${h} 14% ${l > 50 ? 20 : 15}%))`;
+  return `linear-gradient(150deg, ${a(hue, 90)}, ${a((hue + 24) % 360, 83)})`;
 }
 
 export function mediaTile(item, { label: caption = null, onclick = null } = {}) {
@@ -524,8 +553,13 @@ export function storyTile(item, {
      * Instagram" is the product working: the account cannot see this any more
      * and we can. It sits on the media corner, where a live story carries its
      * countdown, so the two read as one clock.
+     *
+     * The corner is also where the kind is said, once. A `cardFoot` reading
+     * `video` used to hang under this card, which put a bare lowercase word
+     * on its own line directly beneath a chip in the picture above already
+     * reading VIDEO — `mediaTile` has resolved `actuallyVideo` into that
+     * chip since the day it was written.
      */
-    item.actuallyVideo ? cardFoot([el('span.hint', 'video')]) : null,
     cardActions([
       openControl({ onOpen, openHref, label: canReply ? 'Open and reply' : 'Open' }),
       ...acts,

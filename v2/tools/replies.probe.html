@@ -104,8 +104,9 @@ t2.value='Order chaser'; ev(t2,'input');
 b2.value='Your order {{order_id}} is on its way and will be with you shortly.'; ev(b2,'input');
 t2.closest('form').requestSubmit(); await sleep(800);
 say(!/Order chaser/.test(all()),'a variable we cannot fill is refused');
-/* The refusal is a toast: a `.note` fixed to the top of the body. */
-const toast=[...D().body.children].reverse().find(n=>n.classList?.contains('note'));
+/* The refusal is a toast. It used to be a `.note` appended to the body; it
+   now lives in the one `.toast-region` live region — see shared/ui.js. */
+const toast=D().querySelector('.toast-region .toast:last-child');
 say(!!toast && /order_id/.test(txt(toast)),'and the refusal names it', txt(toast).slice(0,120));
 say(!!toast && /first_name|handle/.test(txt(toast)),'and says which ones exist', txt(toast).slice(-70));
 

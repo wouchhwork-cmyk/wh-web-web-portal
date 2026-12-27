@@ -138,6 +138,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
           type: 'button',
           'aria-current': here ? 'true' : null,
         }, [
+          el('span.lanetab-dot'),
           el('span.lanetab-name', lane.name),
           el('span.lanetab-n', count(lane.count)),
         ]), lane.line || null);
@@ -380,7 +381,6 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
     function tick(c) {
       const box = el('input', {
         type: 'checkbox',
-        style: 'width:auto',
         checked: picked.has(c.refId),
         'aria-label': `Select ${c.customer?.handle || c.refId}`,
       });
@@ -544,7 +544,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
     }
 
     function unansweredControl() {
-      const box = el('input', { type: 'checkbox', style: 'width:auto', checked: view.unansweredOnly });
+      const box = el('input', { type: 'checkbox', checked: view.unansweredOnly });
       box.onchange = () => { view.unansweredOnly = box.checked; push(); void drawList(); };
       return el('label', { style: 'display:flex;gap:6px;align-items:center;margin:0;white-space:nowrap' },
         [box, 'Waiting only']);

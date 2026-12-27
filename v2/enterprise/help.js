@@ -20,7 +20,7 @@ renderFormPage({
   title: 'Help',
   lead: 'Something not working, or not behaving the way you expected?',
 
-  aside: writeToUsInstead('help', 'Would rather email us? '),
+  aside: writeToUsInstead('help', 'Would you rather email us? '),
 
   intro: [
     'Tell us what you were doing and what happened instead. If it involves a '

@@ -23,6 +23,7 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import { CONFIG } from '/shared/config.js';
+import { icon } from '/shared/icons.js';
 import {
   el, mount, card, table, badge, time, stamp, loading, button, toast, note, label,
   confirmDialog, explain, stampFull,
@@ -72,11 +73,29 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
           ),
         ]),
 
-        card('What you can connect', null, el('div', providers.map((p) =>
-          el('p', [el('strong', p.name), ' — ', p.platforms.map(label).join(', '),
-            canManage ? ' ' : null,
-            canManage ? button('Connect', () => toast('Starts the Meta OAuth flow — not wired in the prototype.', 'warn'), 'quiet') : null,
-          ].filter(Boolean))))),
+        /*
+         * A ROW, NOT A SENTENCE. This was "<strong>Meta</strong> — Instagram
+         * [Connect]" in a <p>: a control dropped into running prose, on the
+         * same baseline as the words, with nothing to say where one provider
+         * ended and the next began. Everything else under Set up is a row
+         * with the action on the right, and this is not the exception.
+         */
+        card(
+          'What you can connect',
+          'Connecting happens on the platform’s own site. You sign in there and choose '
+            + 'which account to hand over; nothing is shared until you do.',
+          el('ul.providers', providers.map((p) => el('li.provider', [
+            el('div.provider-mark', icon('plug', { size: 18 })),
+            el('div', [
+              el('div.provider-n', p.name),
+              el('div.provider-p', p.platforms.map(label).join(', ')),
+            ]),
+            el('div.spacer'),
+            canManage
+              ? button('Connect', () => toast('Starts the Meta OAuth flow — not wired in the prototype.', 'warn'), 'quiet')
+              : el('span.hint', 'Needs the connected-accounts permission.'),
+          ])))
+        ),
       ]);
     });
   }
@@ -115,9 +134,12 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
    */
   function expiryCell(at) {
     const days = Math.ceil((new Date(at) - Date.now()) / 86400000);
-    if (days <= 0) return explain(el('span.bad', { text: 'Lapsed' }), `It lapsed ${stampFull(at)}.`);
+    if (days <= 0) return explain(el('span.expiry.bad', { text: 'Lapsed' }), `It lapsed ${stampFull(at)}.`);
     const text = days === 1 ? 'Tomorrow' : `In ${days} days`;
-    return explain(el(days <= 14 ? 'span.warn' : 'span', { text }), `It lapses ${stampFull(at)}.`);
+    /* `.expiry` and not a bare `.warn`: the tone words are modifiers on a
+     * dozen components here (a bar segment, a trail dot, a notice rail) and
+     * a global `.warn { color }` would tint all of them. */
+    return explain(el(`span.expiry${days <= 14 ? '.warn' : ''}`, { text }), `It lapses ${stampFull(at)}.`);
   }
 
   /*

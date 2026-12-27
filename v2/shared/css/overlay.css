@@ -1,0 +1,529 @@
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  OVERLAY — everything that is drawn over the page instead of in it.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * Menus, dialogs, tooltips and toasts. Four components with almost nothing
+ * in common except the one thing that makes them hard: they appear over
+ * content that is already there, and they have to be understandable in the
+ * two hundred milliseconds between arriving and being read.
+ *
+ * ─── THE RULES THEY ALL FOLLOW ─────────────────────────────────────────────
+ *
+ * THEY COME FROM SOMEWHERE. A panel that fades in at its final position
+ * looks like a rendering glitch; one that travels four pixels out of the
+ * thing that opened it reads as caused. Four pixels, not forty — a long
+ * slide is a thing you wait for.
+ *
+ * THEY LEAVE FASTER THAN THEY ARRIVE, and usually they do not animate out
+ * at all. Dismissing is a decision already made; animating the exit makes
+ * somebody watch their own click finish.
+ *
+ * THEY NEVER MOVE THE PAGE. Every one of these is `position: fixed` or in
+ * the top layer. The moment an overlay is in the flow, opening it reflows
+ * the thing it describes.
+ *
+ * THEIR SHADOW IS THE ONLY BIG SHADOW IN THE PRODUCT. On the page, depth is
+ * a hairline. Over the page, it is the only thing saying this rectangle is
+ * not part of what is behind it.
+ */
+
+/* ═══ MENU ══════════════════════════════════════════════════════════════ */
+
+/*
+ * A LIST OF ACTIONS, NOT A LIST OF OPTIONS. If choosing from it changes what
+ * a control says rather than doing something, that is a `<select>`.
+ */
+.menu { position: relative; display: inline-block; }
+
+/*
+ * THE OPENER IS A SECONDARY BUTTON, not a button with its own look. It had
+ * one — a 6px/10px pill with its own border colour — and the result was that
+ * the "Hand to…" menu beside a "Mark resolved" button sat two pixels lower
+ * than it and was a different height. Same stops as everything else.
+ */
+button.menu-open {
+  height: var(--control-sm);
+  min-width: 0;
+  padding-inline: var(--space-4);
+  background: var(--surface);
+  color: var(--ink-soft);
+  border-color: var(--line-control);
+  box-shadow: var(--shadow-xs);
+  font-size: var(--text-md);
+  font-weight: var(--weight-normal);
+}
+button.menu-open:hover {
+  background: var(--fill);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: var(--ink); }
+
+.menu-list {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  z-index: var(--z-dropdown);
+  min-width: 200px;
+  max-width: 320px;
+  padding: var(--space-2);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+.menu.open .menu-list {
+  display: block;
+  animation: menu-in var(--dur-fast) var(--ease-out);
+  transform-origin: bottom right;
+}
+/*
+ * Opening upwards is right on a card, where the menu is the last thing in
+ * the tile. In a panel header it is the first, and the list would open
+ * through the top of the modal, which clips it.
+ */
+.menu.down .menu-list { top: calc(100% + var(--space-2)); bottom: auto; transform-origin: top right; }
+.menu.left .menu-list { right: auto; left: 0; transform-origin: bottom left; }
+.menu.down.left .menu-list { transform-origin: top left; }
+
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: var(--control-sm);
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  text-decoration: none;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+/*
+ * HOVER AND KEYBOARD FOCUS LOOK THE SAME HERE, which is the one place in the
+ * product where that is right: in a menu there is exactly one active item at
+ * a time, and a reader arrowing down should see the same highlight the mouse
+ * would have made. The focus ring is suppressed for the same reason — a ring
+ * inside a 200px panel is a box inside a box.
+ */
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--fill);
+  outline: none;
+  text-decoration: none;
+}
+.menu-item:active { background: var(--fill-hover); }
+.menu-item[aria-disabled='true'] { color: var(--ink-faint); pointer-events: none; }
+.menu-item .icon { color: var(--ink-faint); flex: none; }
+.menu-item:hover .icon { color: var(--ink-soft); }
+
+/* Destructive items keep their colour on hover — a red row that turns grey
+ * under the pointer is reassuring at exactly the wrong moment. */
+.menu-item.danger { color: var(--bad-ink); }
+.menu-item.danger:hover,
+.menu-item.danger:focus-visible { background: var(--bad-bg); color: var(--bad-ink-strong); }
+.menu-item.danger .icon { color: inherit; }
+
+/* A trailing hint — a shortcut, a count, a current value. */
+.menu-item .menu-hint { margin-left: auto; color: var(--ink-faint); font-size: var(--text-sm); }
+
+.menu-rule { height: 1px; margin: var(--space-2) calc(var(--space-2) * -1); background: var(--line); border: 0; }
+
+.menu-head {
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semi);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* ═══ DIALOG ════════════════════════════════════════════════════════════ */
+
+/*
+ * A NATIVE `<dialog>`, in the top layer. Focus trapping, Escape and the
+ * inertness of everything behind it are all free there and all fiddly to
+ * reproduce — and a hand-built modal gets the last one wrong roughly always,
+ * leaving a screen reader free to walk straight out of the dialog into the
+ * page it is blocking.
+ */
+.modal {
+  width: calc(100vw - var(--space-10));
+  max-width: 460px;
+  padding: var(--space-9);
+  background: var(--surface-raised);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
+}
+.modal::backdrop {
+  /* Dark in both themes. A light scrim over a dark page does not read as
+   * "behind glass", it reads as a second page. */
+  background: rgb(10 11 13 / .55);
+  backdrop-filter: blur(2px);
+}
+.modal[open] { animation: modal-in var(--dur-base) var(--ease-out); }
+.modal[open]::backdrop { animation: fade-in var(--dur-base) var(--ease-out); }
+
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+.modal h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xl);
+  letter-spacing: var(--track-tight);
+}
+.modal p {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-md);
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+.modal p:last-of-type { margin-bottom: 0; }
+
+/*
+ * THE CONFIRM BUTTON IS ON THE RIGHT, AND IT IS NOT THE ONE UNDER THE
+ * CURSOR. The pointer arrives from the × or the menu that opened this, which
+ * is above and to the right; putting the irreversible action anywhere near
+ * that path is how people delete things they meant to keep.
+ */
+.modal .modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  margin-top: var(--space-9);
+}
+
+.dialog-sub {
+  margin: var(--space-7) 0 var(--space-3);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semi);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.dialog-sub:first-of-type { margin-top: var(--space-5); }
+
+/* ═══ TOOLTIP ═══════════════════════════════════════════════════════════ */
+
+/*
+ * A TOOLTIP EXPLAINS A WORD. It never holds the only copy of something, and
+ * nothing in it is clickable — a panel you have to keep the pointer inside
+ * to read is a panel some people cannot read at all.
+ *
+ * In the top layer, so it is never clipped by the card, the scroller or the
+ * detail pane it was opened from — all three of which clip their children,
+ * and between them cover most of this product.
+ */
+[data-tip] { cursor: help; }
+
+.chiptip {
+  position: fixed;
+  margin: 0;
+  max-width: 280px;
+  padding: var(--space-4) var(--space-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  /* Inverted, not surface-coloured. A tooltip that matches the cards around
+   * it has to be read before it is understood to be a tooltip. */
+  background: var(--tip-bg);
+  color: var(--tip-ink);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  box-shadow: var(--shadow-lg);
+  z-index: var(--z-tooltip);
+  animation: fade-in var(--dur-fast) var(--ease-out);
+}
+.chiptip::backdrop { background: transparent; }
+
+/* The notch, so the panel is tied to the word rather than floating near it. */
+.chiptip::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: var(--tip-bg);
+  transform: rotate(45deg);
+}
+.chiptip.below::after { bottom: auto; top: -4px; }
+
+/* ═══ TOAST ═════════════════════════════════════════════════════════════ */
+
+/*
+ * ONE REGION, AND IT IS A LIVE REGION.
+ *
+ * Toasts used to be appended straight to the body with inline styles, which
+ * meant two things at once overlapped exactly, and a person using a screen
+ * reader was told nothing at all — the whole point of the component is to
+ * confirm something happened, and it was confirming it to sighted users
+ * only. The region exists from first paint so that announcements work:
+ * `aria-live` on a node that is inserted at the same moment as its text is
+ * widely ignored.
+ *
+ * BOTTOM CENTRE. Not top — a bar across the top of a product whose top bar
+ * is already fixed reads as part of the chrome. Not a corner — the two
+ * corners of this product are occupied, by the account menu and by the
+ * dummy-data chip.
+ */
+.toast-region {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-8);
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  /* The region spans the screen so stacked toasts centre on each other, but
+   * it must not eat clicks on the page it is floating over. */
+  width: max-content;
+  max-width: calc(100vw - var(--space-10));
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: 420px;
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  color: var(--ink);
+  cursor: pointer;
+  animation: toast-in var(--dur-slow) var(--ease-out);
+}
+.toast:hover { border-color: var(--line-strong); }
+.toast .icon { flex: none; margin-top: 1px; }
+.toast-t { min-width: 0; }
+
+.toast.good { border-left-color: var(--good); }
+.toast.good .icon { color: var(--good-ink); }
+.toast.warn { border-left-color: var(--warn); }
+.toast.warn .icon { color: var(--warn-ink); }
+.toast.bad { border-left-color: var(--bad); }
+.toast.bad .icon { color: var(--bad-ink); }
+
+/* Up from below, because that is the edge it came from. */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The exit is quick and it is the only one of these that animates out: a
+ * toast that vanishes between glances looks like it was never there, and
+ * somebody who looked away misses that anything was confirmed at all. */
+.toast.going {
+  animation: toast-out var(--dur-fast) var(--ease-in) forwards;
+}
+@keyframes toast-out {
+  to { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu.open .menu-list,
+  .modal[open],
+  .modal[open]::backdrop,
+  .chiptip,
+  .cmd[open],
+  .cmd[open]::backdrop,
+  .toast,
+  .toast.going { animation: none; }
+  .toast.going { opacity: 0; }
+}
+
+/* ═══ THE COMMAND BAR ═══════════════════════════════════════════════════ */
+
+/*
+ * The trigger. It looks like a field because that is the only shape that
+ * says "type here", and it is a button because there must be exactly one
+ * place the typing happens.
+ */
+.cmd-open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 340px;
+  height: var(--control-sm);
+  min-width: 0;
+  padding-inline: var(--space-4);
+  background: var(--fill);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  color: var(--ink-faint);
+  font-size: var(--text-md);
+  font-weight: var(--weight-normal);
+  justify-content: flex-start;
+}
+.cmd-open:hover {
+  background: var(--fill-hover);
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+.cmd-open:active { transform: none; }
+.cmd-open-t { flex: 1; text-align: left; min-width: 0; }
+/* The chord is a hint, not a key to press on this element. It goes when the
+ * bar is too narrow to hold it, because the shortcut still works. */
+.cmd-open-k { flex: none; }
+@media (max-width: 860px) {
+  .cmd-open { max-width: none; }
+  .cmd-open-k { display: none; }
+}
+/*
+ * AND THE WORDS STAY UNTIL THERE IS NOWHERE TO PUT THEM.
+ *
+ * Dropping the label with the chord at 860px left a 170px pale box with a
+ * magnifier at one end and nothing else in it — which does not read as a
+ * search button, it reads as a text field that failed to load. The label is
+ * the whole reason this is shaped like a field, so it is the last thing to
+ * go; when it finally does, the control becomes a square icon button, which
+ * is a shape that means something on its own.
+ */
+@media (max-width: 460px) {
+  .cmd-open {
+    width: var(--control-sm);
+    max-width: var(--control-sm);
+    flex: 0 0 auto;
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .cmd-open-t { display: none; }
+}
+
+/*
+ * The panel. HIGH ON THE SCREEN, not centred: the list grows downwards as it
+ * fills, and a vertically centred panel moves the field the eye is reading
+ * every time a letter changes the number of results.
+ */
+.cmd {
+  width: calc(100vw - var(--space-10));
+  max-width: 560px;
+  margin: 12vh auto auto;
+  padding: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
+  overflow: hidden;
+}
+.cmd::backdrop { background: rgb(10 11 13 / .45); backdrop-filter: blur(2px); }
+.cmd[open] { animation: cmd-in var(--dur-base) var(--ease-out); }
+.cmd[open]::backdrop { animation: fade-in var(--dur-base) var(--ease-out); }
+@keyframes cmd-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+
+.cmd-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-6);
+  border-bottom: 1px solid var(--line);
+}
+.cmd-mark { color: var(--ink-faint); flex: none; }
+
+/*
+ * The field has NO BOX. It is already inside one, and a bordered input
+ * inside a bordered panel is two rectangles saying the same thing. The
+ * focus ring is suppressed for the same reason — focus is never anywhere
+ * else while this is open.
+ */
+.cmd-input {
+  flex: 1;
+  height: 52px;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: var(--text-lg);
+  color: var(--ink);
+}
+.cmd-input:focus, .cmd-input:focus-visible { outline: none; box-shadow: none; border: 0; }
+.cmd-input::placeholder { color: var(--ink-faint); }
+
+.cmd-results {
+  max-height: min(52vh, 420px);
+  overflow-y: auto;
+  padding: var(--space-3);
+  overscroll-behavior: contain;
+}
+
+.cmd-group {
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semi);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.cmd-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--control-md);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  cursor: pointer;
+}
+.cmd-row .icon { color: var(--ink-faint); flex: none; }
+/*
+ * ONE HIGHLIGHT, DRIVEN BY aria-selected. The pointer moves the selection
+ * rather than drawing a second one of its own — a mouse hover and a keyboard
+ * cursor lit at the same time in two different rows is the single most
+ * common bug in a hand-built palette, and it makes Enter unpredictable.
+ */
+.cmd-row[aria-selected='true'] { background: var(--fill); }
+.cmd-row[aria-selected='true'] .icon { color: var(--accent-ink); }
+.cmd-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.cmd-none {
+  margin: 0;
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+  font-size: var(--text-md);
+  color: var(--ink-faint);
+}
+
+.cmd-foot {
+  display: flex;
+  gap: var(--space-7);
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--line);
+  background: var(--bg-subtle);
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+.cmd-foot kbd { margin-right: 2px; }
+@media (max-width: 560px) { .cmd-foot { display: none; } }

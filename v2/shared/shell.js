@@ -16,6 +16,10 @@
  */
 
 import { el, mount, badge, when } from './ui.js';
+import { icon } from './icons.js';
+import { themeControl } from './theme.js';
+import { commandBar, commandTrigger } from './command.js';
+import { drawer } from './drawer.js';
 import { data, usingFixtures } from './data/index.js';
 import { fixtureChip, narrow } from './asrole.js';
 
@@ -101,9 +105,9 @@ import { fixtureChip, narrow } from './asrole.js';
  * that are too slow to act on and too urgent to measure.
  */
 export const ENTERPRISE_NAV = [
-  { href: 'app/today.html', text: 'Today', need: null, feature: null, group: 'Work' },
-  { href: 'app/signals.html', text: 'Signals', need: 'conversations.view', feature: null, group: 'Work' },
-  { href: 'app/partnerships.html', text: 'Partnerships', need: 'conversations.view', feature: 'partnerships', group: 'Work' },
+  { href: 'app/today.html', text: 'Today', need: null, feature: null, group: 'Work', icon: 'sun' },
+  { href: 'app/signals.html', text: 'Signals', need: 'conversations.view', feature: null, group: 'Work', icon: 'radar' },
+  { href: 'app/partnerships.html', text: 'Partnerships', need: 'conversations.view', feature: 'partnerships', group: 'Work', icon: 'handshake' },
   /*
    * NO "PEOPLE" TAB, and the capability is not the reason to have one.
    *
@@ -119,10 +123,10 @@ export const ENTERPRISE_NAV = [
    * many of them are waiting — is on Today, where it changes what you do.
    */
 
-  { href: 'app/story-mentions.html', text: 'Story mentions', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
-  { href: 'app/mentions.html', text: 'Mentions', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
-  { href: 'app/posts.html', text: 'Our posts', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
-  { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
+  { href: 'app/story-mentions.html', text: 'Story mentions', need: 'conversations.view', feature: 'inbox', group: 'Interactions', icon: 'camera' },
+  { href: 'app/mentions.html', text: 'Mentions', need: 'conversations.view', feature: 'inbox', group: 'Interactions', icon: 'at-sign' },
+  { href: 'app/posts.html', text: 'Our posts', need: 'conversations.view', feature: 'inbox', group: 'Interactions', icon: 'grid-3x3' },
+  { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox', group: 'Interactions', icon: 'inbox' },
   /*
    * AFTER THE FOUR SCREENS IT COLLECTS FROM, before the one it is most
    * likely to be confused with.
@@ -133,34 +137,34 @@ export const ENTERPRISE_NAV = [
    * exist to stop, so this is Starred and its control is a star. The word and
    * the mark agree, and neither collides with anything else in the product.
    */
-  { href: 'app/starred.html', text: 'Starred', need: 'conversations.view', feature: 'inbox', group: 'Interactions' },
+  { href: 'app/starred.html', text: 'Starred', need: 'conversations.view', feature: 'inbox', group: 'Interactions', icon: 'star' },
   /* Last in the group, after the four screens it is used from. Somebody
    * looks for it beside the box they put it in, not under Settings. */
-  { href: 'app/replies.html', text: 'Saved replies', need: 'replies.view', feature: 'saved_replies', group: 'Interactions' },
+  { href: 'app/replies.html', text: 'Saved replies', need: 'replies.view', feature: 'saved_replies', group: 'Interactions', icon: 'message-square-text' },
 
-  { href: 'app/dashboard.html', text: 'Dashboard', need: 'conversations.view', feature: null, group: 'Measure' },
-  { href: 'app/account.html', text: 'Your account', need: 'connections.view', feature: null, group: 'Measure' },
+  { href: 'app/dashboard.html', text: 'Dashboard', need: 'conversations.view', feature: null, group: 'Measure', icon: 'chart-column' },
+  { href: 'app/account.html', text: 'Your account', need: 'connections.view', feature: null, group: 'Measure', icon: 'building-2' },
 
   /* CARRYING, MAY DO, DID \u2014 in that order, because that is the order the
    * questions arrive in: somebody is overloaded, so what are they allowed to
    * hand on, and what has already been done about it. */
-  { href: 'app/workload.html', text: 'Workload', need: 'employees.view', feature: 'employees', group: 'Your team' },
-  { href: 'app/team.html', text: 'Team', need: ['employees.view', 'roles.view'], feature: null, group: 'Your team' },
-  { href: 'app/audit.html', text: 'Activity log', need: 'enterprise.view', feature: null, group: 'Your team' },
+  { href: 'app/workload.html', text: 'Workload', need: 'employees.view', feature: 'employees', group: 'Your team', icon: 'gauge' },
+  { href: 'app/team.html', text: 'Team', need: ['employees.view', 'roles.view'], feature: null, group: 'Your team', icon: 'users' },
+  { href: 'app/audit.html', text: 'Activity log', need: 'enterprise.view', feature: null, group: 'Your team', icon: 'scroll-text' },
 
-  { href: 'app/connections.html', text: 'Connected accounts', need: 'connections.view', feature: null, group: 'Set up' },
-  { href: 'app/billing.html', text: 'Billing', need: 'billing.view', feature: null, group: 'Set up' },
-  { href: 'app/settings.html', text: 'Settings', need: 'enterprise.view', feature: null, group: 'Set up' },
+  { href: 'app/connections.html', text: 'Connected accounts', need: 'connections.view', feature: null, group: 'Set up', icon: 'plug' },
+  { href: 'app/billing.html', text: 'Billing', need: 'billing.view', feature: null, group: 'Set up', icon: 'credit-card' },
+  { href: 'app/settings.html', text: 'Settings', need: 'enterprise.view', feature: null, group: 'Set up', icon: 'settings' },
 ];
 
 export const STAFF_NAV = [
-  { href: 'app/overview.html', text: 'Overview' },
-  { href: 'app/businesses.html', text: 'Businesses' },
-  { href: 'app/ai-credentials.html', text: 'AI keys' },
-  { href: 'app/platform-ai.html', text: 'Assistant defaults' },
-  { href: 'app/model-health.html', text: 'Model health' },
-  { href: 'app/rate-limits.html', text: 'Rate limits' },
-  { href: 'app/staff.html', text: 'Staff' },
+  { href: 'app/overview.html', text: 'Overview', icon: 'activity' },
+  { href: 'app/businesses.html', text: 'Businesses', icon: 'building' },
+  { href: 'app/ai-credentials.html', text: 'AI keys', icon: 'key-round' },
+  { href: 'app/platform-ai.html', text: 'Assistant defaults', icon: 'brain' },
+  { href: 'app/model-health.html', text: 'Model health', icon: 'heart-pulse' },
+  { href: 'app/rate-limits.html', text: 'Rate limits', icon: 'gauge' },
+  { href: 'app/staff.html', text: 'Staff', icon: 'users' },
 ];
 
 function allowed(item, me) {
@@ -431,35 +435,24 @@ export function renderShell({ portal, me, title, subtitle, actions, notices = fa
     return [
       heading,
       item.rule && i > 0 && i < items.length ? el('hr.nav-rule') : null,
-      el('a', {
+      /*
+       * THE ICON IS DECORATION, AND THE LABEL IS THE LINK.
+       *
+       * Both are inside the anchor so the whole row is one target, but the
+       * icon carries `aria-hidden` (see `icon()`): a screen reader that
+       * announces "inbox tray, Inbox" has read the same word twice. The
+       * mark is here to be found by eye at speed on a list somebody opens
+       * forty times a day — the word is still what settles it.
+       */
+      el('a.navlink', {
         href: `/${item.href}`,
-        text: item.text,
         'aria-current': `/${item.href}` === here ? 'page' : null,
-      }),
+      }, [
+        item.icon ? icon(item.icon, { size: 16, cls: 'navlink-i' }) : null,
+        el('span.navlink-t', item.text),
+      ].filter(Boolean)),
     ].filter(Boolean);
   }));
-
-  /*
-   * The brand and the account live in ONE BAR ACROSS THE TOP, fixed on every
-   * screen — not in the sidebar's head and the page's head respectively.
-   *
-   * Which business you are in and which person you are are the two facts that
-   * must never scroll away: they are what makes a destructive click safe to
-   * make. Splitting them put the first above the nav and the second beside
-   * the page title, so neither was anywhere in particular and both moved as
-   * the page grew.
-   *
-   * It also leaves the sidebar doing one job — where to go — and the page
-   * head doing one job: what this screen is and what you can do on it.
-   */
-  const topbar = el('header.appbar', [
-    el('a.brand', { href: HOME[portal], title: 'Back to the first screen' }, [
-      el('span', portal === 'staff' ? 'Wouchh' : me?.enterprise?.name || 'Wouchh'),
-      el('small', portal === 'staff' ? 'platform' : 'portal'),
-    ]),
-    el('div.spacer'),
-    accountMenu({ portal, me }),
-  ]);
 
   const side = el('aside.side', [
     nav,
@@ -474,6 +467,16 @@ export function renderShell({ portal, me, title, subtitle, actions, notices = fa
      * page, where it is next to the list it describes.
      */
     el('div.foot', [
+      /*
+       * THE THEME CONTROL LIVES WITH THE OTHER PREFERENCES, NOT IN THE BAR.
+       *
+       * It is a thing somebody touches once, maybe twice, in the life of
+       * their account. Putting it in the top bar would spend the most
+       * valuable strip on the screen — the one that is on every page — on a
+       * control nobody uses twice, next to the two facts that must never
+       * move. Down here it is findable and out of the way.
+       */
+      themeControl(),
       el('div.who', me?.enterprise?.name || (portal === 'staff' ? 'Platform console' : 'Not signed in')),
       /* In-portal, like the one in the account menu — a Help link inside the
        * product should not drop you out of it. */
@@ -482,7 +485,65 @@ export function renderShell({ portal, me, title, subtitle, actions, notices = fa
     ]),
   ]);
 
-  const host = el('div');
+
+  /*
+   * THE TOP BAR IS BUILT AFTER THE SIDEBAR, and that order is load-bearing.
+   *
+   * It holds the button that opens the sidebar as a drawer, and `drawer()`
+   * needs the sidebar element to attach to. Written the other way round,
+   * `const side` is in its temporal dead zone when the bar reaches for it
+   * and the whole screen renders as one line of red error text — which is
+   * exactly how it read for a minute, and is the third time this file has
+   * been bitten by a `const` used above its own declaration.
+   */
+  /*
+   * The brand and the account live in ONE BAR ACROSS THE TOP, fixed on every
+   * screen — not in the sidebar's head and the page's head respectively.
+   *
+   * Which business you are in and which person you are are the two facts that
+   * must never scroll away: they are what makes a destructive click safe to
+   * make. Splitting them put the first above the nav and the second beside
+   * the page title, so neither was anywhere in particular and both moved as
+   * the page grew.
+   *
+   * It also leaves the sidebar doing one job — where to go — and the page
+   * head doing one job: what this screen is and what you can do on it.
+   */
+  /* Built before the bar, because the bar holds the button that opens it. */
+  const sideToggle = drawer(side);
+
+  const topbar = el('header.appbar', [
+    sideToggle,
+    el('a.brand', { href: HOME[portal], title: 'Back to the first screen' }, [
+      el('span', portal === 'staff' ? 'Wouchh' : me?.enterprise?.name || 'Wouchh'),
+      el('small', portal === 'staff' ? 'platform' : 'portal'),
+    ]),
+    /*
+     * The command bar's trigger sits in the MIDDLE of the bar, between two
+     * spacers, so it stays centred as the business name on the left and the
+     * account on the right change width. A trigger that drifts is a target
+     * the hand has to look for.
+     */
+    el('div.spacer'),
+    commandTrigger(commandBar({ portal, navItems: items })),
+    el('div.spacer'),
+    accountMenu({ portal, me }),
+  ]);
+
+  /*
+   * THE HOST IS A STACK, AND IT SAYS SO.
+   *
+   * It was a bare `el('div')` — no class, no rule — so every screen's
+   * vertical rhythm came from whatever margins its own pieces happened to
+   * carry. Measured: on Today the three top blocks had 14 and 16px between
+   * them, and then five cards sat EDGE TO EDGE, separated by nothing but
+   * their own two borders. Five cards touching is one long white slab with
+   * hairlines in it, which is the opposite of what a card is for.
+   *
+   * One gap, owned here, matching the one `.main` already uses between the
+   * page head and this. See `.page-stack` in shell.css.
+   */
+  const host = el('div.page-stack');
   const main = el('main.main', [
     /*
      * The staff banner. Staff reach every business's data; a person who
@@ -504,12 +565,23 @@ export function renderShell({ portal, me, title, subtitle, actions, notices = fa
      * Named first, then told what needs doing — which is also the order the
      * notices themselves are written in.
      */
+    /*
+     * THE TITLE AND ITS LINE ARE ONE BLOCK, not two siblings of the page.
+     *
+     * They were two children of `.main`, which lays its children out with a
+     * 20px gap — so the sentence explaining a screen floated a third of the
+     * way to the first card and read as a stray note rather than as the
+     * screen's own subtitle. The gap between a heading and its own
+     * subheading is the smallest gap on the page, not the standard one.
+     */
     el('div.page-head', [
-      el('h1', title),
+      el('div.page-head-t', [
+        el('h1', title),
+        subtitle ? el('p.page-sub', subtitle) : null,
+      ].filter(Boolean)),
       el('div.spacer'),
       ...[].concat(actions || []),
     ]),
-    subtitle ? el('p.page-sub', subtitle) : null,
     notices ? noticeBar(portal) : null,
     host,
   ]);

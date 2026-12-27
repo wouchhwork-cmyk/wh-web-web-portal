@@ -18,7 +18,7 @@ import { setTitle } from '/shared/shell.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, loading, badge, time, stamp, compact, count, avatar, note, label,
-  button, toast, explain,
+  button, toast, explain, emptyState,
 } from '/shared/ui.js';
 import { chipMeaning } from '/shared/chip-meanings.js';
 /* `replyBox`, `resolveAction` and `handAction` are the Inbox's own three,
@@ -63,8 +63,19 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
   const refId = param('p');
   const handle = param('h');
   if (!refId && !handle) {
-    mount(host, note('warn', 'No person was asked for. Open one from any handle '
-      + 'on a mention, a comment or a message.'));
+    /* Landing here with no reference is not an error — it is a page waiting
+     * for a choice made somewhere else. So it names where that choice lives
+     * and puts the door in the room. */
+    mount(host, emptyState({
+      mark: 'user',
+      title: 'No person opened yet',
+      /* NOT "at the top of a thread". The word is not one this product uses
+       * anywhere a customer can read it — see the note above `dmPanel`. */
+      body: 'Every handle in the product is a way in — on a mention, under one of your '
+        + 'posts, or at the top of a direct message. Open one and their whole history '
+        + 'is here.',
+      action: el('a.btn.quiet', { href: '/app/mentions.html' }, 'Go to mentions'),
+    }));
     return;
   }
 

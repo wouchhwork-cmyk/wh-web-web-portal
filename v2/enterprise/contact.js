@@ -18,7 +18,7 @@ renderFormPage({
   title: 'Contact',
   lead: 'Tell us what you need. A person reads every one of these.',
 
-  aside: writeToUsInstead('contact', 'Would rather write your own? '),
+  aside: writeToUsInstead('contact', 'Would you rather write your own? '),
 
   fields: ({ values, problem }) => [
     field('Your name', input('name', { value: values.name || '', required: true, autofocus: true }), problem('name')),

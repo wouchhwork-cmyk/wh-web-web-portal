@@ -371,7 +371,7 @@ page(
       }
 
       const node = form([
-        el('div.row', { style: 'margin-top:14px' }, [
+        el('div.row.narrow', { style: 'margin-top:14px' }, [
           term,
           el('button', { type: 'submit', text: 'Watch it' }),
         ]),

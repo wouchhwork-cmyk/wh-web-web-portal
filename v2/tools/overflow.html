@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>overflow</title>
+<style>html,body{margin:0}iframe{position:absolute;left:-20000px;border:0}pre{font:12px ui-monospace,monospace;padding:12px;white-space:pre-wrap}</style>
+</head>
+<body>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * WHAT IS WIDER THAN THE WINDOW.
+ *
+ * Loads each screen in a frame of a given width and names every element
+ * whose box crosses the right edge, innermost first, so the one node that
+ * is actually too wide can be fixed instead of its fifteen ancestors.
+ *
+ * Not part of the product. Deleted before anything is committed.
+ */
+import { makeSession } from '/shared/session.js';
+import { data } from '/shared/data/index.js';
+
+const out = document.getElementById('r');
+const q = new URL(location.href).searchParams;
+const w = Number(q.get('w') || 420);
+const h = Number(q.get('h') || 900);
+const paths = (q.get('to') || '/app/today.html').split('|').filter(Boolean);
+const portal = q.get('portal') || (location.port === '5175' ? 'staff' : 'enterprise');
+
+const theme = q.get('theme');
+if (theme === 'light' || theme === 'dark') localStorage.setItem('wh.theme', theme);
+else localStorage.removeItem('wh.theme');
+
+const who = portal === 'staff'
+  ? { email: 'staff@a.com', password: '1234' }
+  : { email: 'a@a.com', password: '1234' };
+
+const session = makeSession(portal);
+session.clear();
+const result = await data.auth.login(who);
+const lines = [];
+if (result.outcome !== 'authenticated') {
+  out.textContent = `sign-in returned ${result.outcome}`;
+} else {
+  session.set({
+    me: result.me,
+    enterpriseRefId: result.enterprise?.enterpriseRefId ?? null,
+    accessToken: result.accessToken,
+  });
+  const name = (n) => n.tagName.toLowerCase() +
+    (n.className && typeof n.className === 'string' && n.className.trim()
+      ? `.${n.className.trim().split(/\s+/).slice(0, 3).join('.')}` : '');
+  const path = (n) => {
+    const parts = [];
+    for (let p = n; p && p.tagName && parts.length < 4; p = p.parentElement) parts.unshift(name(p));
+    return parts.join(' > ');
+  };
+  for (const to of paths) {
+    const frame = document.createElement('iframe');
+    frame.style.width = `${w}px`;
+    frame.style.height = `${h}px`;
+    frame.src = to;
+    document.body.append(frame);
+    await new Promise((r) => { frame.onload = r; });
+    await new Promise((r) => setTimeout(r, 900));
+    const doc = frame.contentDocument;
+    const over = doc.documentElement.scrollWidth - w;
+    lines.push(`\n${to}  scrollWidth=${doc.documentElement.scrollWidth} (over by ${over})`);
+    if (over > 0) {
+      const hits = [];
+      for (const n of doc.body.querySelectorAll('*')) {
+        const r = n.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        if (r.right <= w + 1) continue;
+        /* Only the innermost offenders: an ancestor is wide because of them. */
+        if ([...n.children].some((c) => c.getBoundingClientRect().right > w + 1)) continue;
+        hits.push(`    ${Math.round(r.right)}px  ${Math.round(r.width)}w  ${path(n)}`);
+      }
+      lines.push(...[...new Set(hits)].slice(0, 14));
+      if (!hits.length) {
+        lines.push('    (no leaf crosses the edge — widest boxes, and who scrolls)');
+        const all = [...doc.body.querySelectorAll('*')]
+          .map((n) => [n, n.getBoundingClientRect(), frame.contentWindow.getComputedStyle(n)])
+          .filter(([, r]) => r.width || r.height);
+        for (const [n, r, cs] of all.sort((a, b) => b[1].right - a[1].right).slice(0, 8)) {
+          lines.push(`    right=${Math.round(r.right)} w=${Math.round(r.width)} sw=${n.scrollWidth} mr=${cs.marginRight} ovf=${cs.overflowX}  ${path(n)}`);
+        }
+        for (const [n, , cs] of all) {
+          if (n.scrollWidth > n.clientWidth + 1 && cs.overflowX === 'visible') {
+            lines.push(`    SPILLS sw=${n.scrollWidth} cw=${n.clientWidth}  ${path(n)}`);
+          }
+        }
+        for (const n of doc.body.querySelectorAll('*')) {
+          const r = n.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) continue;
+          if (r.right <= w + 1) continue;
+          const cs = frame.contentWindow.getComputedStyle(n);
+          lines.push(`    ${Math.round(r.right)}px  ${Math.round(r.width)}w  minw=${cs.minWidth} ovf=${cs.overflowX}  ${path(n)}`);
+          if (lines.length > 60) break;
+        }
+      }
+    }
+    frame.remove();
+  }
+  out.textContent = lines.join('\n').trim();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,541 @@
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  DISPLAY — the things that hold or label content.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * Cards, grids, badges, avatars, tables, notes, empty states, skeletons.
+ * Nothing here is pressable; everything here is read.
+ */
+
+/* ═══ CARD ══════════════════════════════════════════════════════════════ */
+
+/*
+ * A BORDER DOES THE SEPARATING; THE SHADOW ONLY SAYS "ABOVE".
+ *
+ * The heavy drop shadow of the material era separated a card from the page
+ * by pretending it was a centimetre off it, which costs contrast around
+ * every edge and turns a page of eight cards into a page of eight bruises.
+ * A hairline plus a shadow soft enough to be deniable is what every
+ * considered product shipped instead.
+ */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: var(--space-9);
+  box-shadow: var(--shadow-xs);
+}
+
+/*
+ * A CARD TITLE SITS CLOSE TO ITS OWN SENTENCE AND FAR FROM EVERYTHING ELSE.
+ *
+ * The 4px gap below a heading is the gap to its subtitle: the two are one
+ * block, and that is right when a `.hint` follows. Two thirds of the cards
+ * in the product have no hint — a title and then straight into a table or a
+ * form — and those were inheriting the subtitle gap, so "New role" sat four
+ * pixels above the word "Name" as though the heading were its label.
+ *
+ * So the big gap is the default and the tight one is the exception, asked
+ * for by the thing that makes it an exception.
+ */
+.card > h2 {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semi);
+  letter-spacing: var(--track-snug);
+  margin-bottom: var(--space-7);
+}
+
+.card > h2:has(+ .hint) { margin-bottom: var(--space-2); }
+
+.card > .hint {
+  color: var(--ink-soft);
+  font-size: var(--text-md);
+  margin-bottom: var(--space-8);
+  max-width: var(--measure);
+  text-wrap: pretty;
+}
+
+.card > p { max-width: var(--measure); }
+
+/* A card that is only a container for a list wants no padding of its own. */
+.card.flush { padding: 0; overflow: hidden; }
+.card.flush > h2, .card.flush > .hint { padding-inline: var(--space-9); }
+.card.flush > h2 { padding-top: var(--space-9); }
+
+/* ═══ GRID ══════════════════════════════════════════════════════════════ */
+
+.grid { display: grid; gap: var(--gap); }
+.grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+@media (max-width: 1100px) {
+  .grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .grid.cols-4, .grid.cols-3, .grid.cols-2 { grid-template-columns: minmax(0, 1fr); }
+
+  /*
+   * EXCEPT A GRID OF BARE NUMBERS, WHICH STAYS TWO WIDE.
+   *
+   * One column is right for a card with a paragraph in it and wrong for a
+   * tile that is a figure and its name: the staff Overview is six of those,
+   * and stacked they cost six hundred pixels of scrolling to say six words.
+   * The test is the tile's own shape rather than the screen it is on — a
+   * `.stat` whose `.k` is its second and last child is a figure and a name
+   * and nothing else. The ones that carry a change line or a reason keep the
+   * full width, because those read as a sentence and a sentence needs room.
+   */
+  .grid.cols-4:has(> .stat > .k:nth-child(2):last-child),
+  .grid.cols-3:has(> .stat > .k:nth-child(2):last-child),
+  .grid.cols-2:has(> .stat > .k:nth-child(2):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ═══ STAT ══════════════════════════════════════════════════════════════ */
+
+/*
+ * THE FIGURE IS THE POINT, so it gets display size and tight tracking, and
+ * the words under it stay at label size. A stat tile where the number and
+ * its caption are within a few pixels of each other is a tile that has to
+ * be read rather than glanced at.
+ */
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: var(--space-8) var(--space-9);
+  box-shadow: var(--shadow-xs);
+}
+
+.stat .n {
+  font-size: var(--text-4xl);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--track-tight);
+  line-height: var(--leading-none);
+  font-variant-numeric: tabular-nums;
+}
+
+.stat .k {
+  color: var(--ink-soft);
+  font-size: var(--text-md);
+  margin-top: var(--space-4);
+}
+
+/* ═══ BADGE ═════════════════════════════════════════════════════════════ */
+
+/*
+ * SUBTLE BY DEFAULT. A badge states a fact about the row it sits in; a row
+ * of four solid-filled pills states that the row is an emergency. The solid
+ * variant exists for counts and for "live", and for nothing else.
+ */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 20px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--fill);
+  color: var(--ink-soft);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.badge.good { background: var(--good-bg); border-color: var(--good-line); color: var(--good-ink); }
+.badge.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+.badge.bad { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad-ink); }
+.badge.info { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent-ink); }
+
+.badge.pill { border-radius: var(--radius-full); padding-inline: var(--space-4); }
+
+/* A count, which is always tabular so a column of them lines up. */
+.badge.count {
+  min-width: 20px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ═══ AVATAR ════════════════════════════════════════════════════════════ */
+
+/*
+ * THE INSET RING is what stops a pale avatar dissolving into a white card.
+ * It is inside the element rather than a border, so the avatar's size never
+ * depends on whether it has one.
+ */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .07);
+  font-size: 13px;
+  font-weight: var(--weight-semi);
+  text-transform: uppercase;
+  letter-spacing: 0;
+  user-select: none;
+  overflow: hidden;
+}
+
+.avatar.xs { width: 20px; height: 20px; font-size: 8px; }
+.avatar.sm { width: 24px; height: 24px; font-size: 10px; }
+.avatar.md { width: 28px; height: 28px; font-size: 11px; }
+.avatar.lg { width: 40px; height: 40px; font-size: 16px; }
+.avatar.xl { width: 56px; height: 56px; font-size: 22px; }
+
+/* A company is a rounded square; a person is a circle. The shape alone says
+   which kind of thing is being named. */
+.avatar.org { border-radius: var(--radius-md); }
+
+/* ═══ TABLE ═════════════════════════════════════════════════════════════ */
+
+/*
+ * NEVER ZEBRA-STRIPED. Alternating fills are a 2012 tell, they fight every
+ * selected or hovered row, and they stop meaning anything the moment a row
+ * is filtered out. A hairline between rows does the same job and survives.
+ */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 32px;
+  padding: 0 var(--space-6);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  text-transform: uppercase;
+  letter-spacing: var(--track-caps);
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+
+tbody td {
+  height: 40px;
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr { transition: background var(--dur-fast) var(--ease-out); }
+tbody tr:hover { background: var(--bg-subtle); }
+
+th:first-child, td:first-child { padding-inline-start: var(--space-8); }
+th:last-child, td:last-child { padding-inline-end: var(--space-8); }
+
+/* A figure column is right-aligned and tabular, so the digits stack. */
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Identifiers, hashes, payloads — anything where the shape of the string
+ * is part of what it says. Ligatures off: `->` in an id is two characters. */
+.mono {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  font-variant-ligatures: none;
+}
+
+/*
+ * A TABLE ON A PHONE SCROLLS SIDEWAYS RATHER THAN COLLAPSING. Reflowing
+ * columns into stacked label/value pairs destroys the one thing a table is
+ * for, which is comparing a column down its length.
+ */
+/*
+ * AND IT ONLY BECOMES A SCROLLER WHERE IT HAS TO.
+ *
+ * `overflow-x: auto` computes `overflow-y` to `auto` as well, which makes
+ * the wrapper the scroll container the sticky `thead th` sticks to — and a
+ * wrapper that is as tall as its table never scrolls vertically, so the
+ * header would simply stop sticking on every screen in the product. The
+ * sideways scroll is only worth that trade on a phone, so it is only there.
+ */
+.table-wrap > table { min-width: 100%; }
+
+/*
+ * A TABLE THAT SCROLLS SIDEWAYS HAS TO SAY SO.
+ *
+ * The product already learned this the expensive way on the workload table,
+ * where `overflow-x: auto` made the only button on every row *reachable*
+ * and nobody reached it, because a column clipped flush against a card edge
+ * looks like the end of the table rather than the middle of it.
+ *
+ * Four background layers, the oldest trick there is and the only one that
+ * needs no script: two covers painted in the card's own colour that scroll
+ * WITH the content, and two soft edges that stay with the box. At rest the
+ * covers sit exactly on the edges and hide them; scroll, and the cover on
+ * that side slides away and uncovers the shadow. When nothing overflows,
+ * `local` and `scroll` agree and both shadows stay hidden — so this is
+ * inert on every table that fits, including every table on a laptop.
+ *
+ * `.slatable` is the workload and dashboard wrapper, which scrolls at all
+ * widths; it gets the same edges from the same declaration.
+ */
+.table-wrap,
+.slatable {
+  background:
+    linear-gradient(to right, var(--surface) 55%, transparent) left center / 34px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 55%, transparent) right center / 34px 100% no-repeat local,
+    linear-gradient(to right, color-mix(in oklab, var(--line-strong) 80%, transparent), transparent)
+      left center / 12px 100% no-repeat scroll,
+    linear-gradient(to left, color-mix(in oklab, var(--line-strong) 80%, transparent), transparent)
+      right center / 12px 100% no-repeat scroll;
+}
+/* The edge starts under the header rather than beside it: `thead th` paints
+ * its own `--surface` so it stays opaque when it sticks, and taking that
+ * away to run the shadow full height would let rows show through the header
+ * on every table that does not scroll sideways at all. A shadow cast from
+ * under the header band is what a header casting it would look like anyway. */
+
+@media (max-width: 860px) {
+  .table-wrap {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-gutter: stable;
+  }
+  /* Inside the scroller the table takes the width its columns ask for
+   * rather than being squeezed to the card, which is the whole point. */
+  .table-wrap > table { width: max-content; }
+}
+
+/* ═══ NOTE ══════════════════════════════════════════════════════════════ */
+
+/*
+ * A LEADING RULE, NOT A FULL BOX. A tinted panel with a border all the way
+ * round is a second card inside the card, and four of them down a screen is
+ * a screen of boxes. The colour lives on the leading edge where the eye
+ * picks it up scanning down a column, and the fill stays faint enough to
+ * read a paragraph on.
+ */
+/*
+ * A ROW THAT GOES SOMEWHERE SAYS SO BEFORE IT IS CLICKED.
+ *
+ * `table({ onRow })` has always put `.clickable` on its rows and nothing has
+ * ever styled it, so half the tables in this product opened a detail screen
+ * on click while looking exactly like the half that does nothing. The
+ * pointer is the whole affordance — there is no other way to find out short
+ * of clicking and seeing where you end up.
+ */
+/*
+ * ═══ SECONDARY TEXT ═════════════════════════════════════════════════════
+ *
+ * `.hint` IS WRITTEN 142 TIMES AND HAS NEVER HAD A RULE OF ITS OWN.
+ *
+ * Fourteen different parents style it — `.gtile-who .hint`, `.trail-head
+ * .hint`, `.targetpick .hint` — each setting its own size, and everywhere
+ * else in the product it rendered as plain body text at full strength. The
+ * timestamps, the counts, the "nobody has it", the sentence under a card
+ * title: all of them were as loud as the thing they were describing, which
+ * is why so many screens read as a wall.
+ *
+ * One rule, here, is the fix. The fourteen scoped rules still win where they
+ * exist, so nothing that was deliberately tuned changes; everything that was
+ * never styled at all now says what it is.
+ */
+.hint {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+/* A hint is frequently a <p> directly after something; it should not carry
+ * the paragraph's own top margin into a tight row. */
+p.hint { margin: var(--space-2) 0 0; }
+
+tr.clickable { cursor: pointer; }
+tr.clickable:hover > td { background: var(--fill); }
+tr.clickable:focus-visible { outline-offset: -2px; }
+
+/*
+ * A CRASH AND A CALM PIECE OF BAD NEWS ARE NOT THE SAME ELEMENT.
+ *
+ * Both render as `.note.bad`, which is right — it is bad news either way —
+ * but one of them means a screen failed to draw and somebody needs to look
+ * at it. The dashed edge is the difference, and it is deliberately the only
+ * difference: the person reading it does not need a second vocabulary, and
+ * anything watching the page automatically now has something to match on.
+ */
+.note.failed { border-inline-start-style: dashed; }
+
+.note {
+  padding: var(--space-6) var(--space-8);
+  border-radius: var(--radius-sm);
+  border-inline-start: 3px solid var(--line-strong);
+  background: var(--fill);
+  color: var(--ink-soft);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  text-wrap: pretty;
+}
+
+.note.info { border-inline-start-color: var(--accent); background: var(--accent-bg); color: var(--accent-ink-strong); }
+.note.good { border-inline-start-color: var(--good); background: var(--good-bg); color: var(--good-ink-strong); }
+.note.warn { border-inline-start-color: var(--warn); background: var(--warn-bg); color: var(--warn-ink-strong); }
+.note.bad { border-inline-start-color: var(--bad); background: var(--bad-bg); color: var(--bad-ink-strong); }
+
+/* A value in a table cell whose urgency is part of the value. The word says
+ * it first — "Lapsed", "Tomorrow" — and the colour is the second reading. */
+.expiry { font-variant-numeric: tabular-nums; }
+.expiry.warn { color: var(--warn-ink); font-weight: var(--weight-semi); }
+.expiry.bad { color: var(--bad-ink); font-weight: var(--weight-semi); }
+
+/* ═══ EMPTY STATE ═══════════════════════════════════════════════════════ */
+
+/*
+ * AN EMPTY STATE IS NOT AN ERROR AND SHOULD NOT APOLOGISE. It says what
+ * would be here, and — where there is one — offers the thing that would put
+ * something here. A centred shrug is a dead end.
+ */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 380px;
+  margin-inline: auto;
+  padding: var(--space-13) var(--space-9);
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.empty-mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--space-5);
+  border-radius: var(--radius-full);
+  background: var(--fill);
+  color: var(--ink-faint);
+}
+
+.empty-t {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semi);
+  color: var(--ink);
+  letter-spacing: var(--track-snug);
+}
+
+.empty p { font-size: var(--text-md); text-wrap: pretty; }
+.empty > button, .empty > .btn { margin-top: var(--space-6); }
+
+/* ═══ SKELETON ══════════════════════════════════════════════════════════ */
+
+/*
+ * A SKELETON, NOT A SPINNER, FOR ANYTHING WITH A KNOWN SHAPE.
+ *
+ * A spinner says "wait" and nothing else; a skeleton says "a list of rows is
+ * coming and it will be about this long", so the layout does not jump when
+ * it lands and the eye is already in the right place. Spinners are for
+ * actions whose result has no shape yet — a button mid-save.
+ *
+ * THE SHIMMER TRAVELS, IT DOES NOT PULSE. A pulsing opacity makes a whole
+ * screen breathe, which is exactly the effect `prefers-reduced-motion`
+ * exists to stop; a gradient sweeping once across a block reads as loading
+ * without the page moving. Under reduced motion it becomes a flat fill.
+ */
+.skel {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--fill);
+}
+
+.skel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  translate: -100% 0;
+  background: linear-gradient(90deg,
+    transparent,
+    color-mix(in oklab, var(--surface) 70%, transparent),
+    transparent);
+  animation: skel-sweep 1.4s var(--ease-in-out) infinite;
+}
+
+@keyframes skel-sweep { to { translate: 100% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .skel::after { animation: none; display: none; }
+}
+
+.skel-line { height: 12px; margin-block: 4px; }
+.skel-line.sm { height: 10px; }
+.skel-line.w-40 { width: 40%; }
+.skel-line.w-60 { width: 60%; }
+.skel-line.w-80 { width: 80%; }
+.skel-block { height: 72px; border-radius: var(--radius-md); }
+.skel-avatar { width: 32px; height: 32px; border-radius: var(--radius-full); flex: none; }
+
+/* ═══ DIVIDERS & FACTS ══════════════════════════════════════════════════ */
+
+/*
+ * A LABEL/VALUE LIST, aligned on the value rather than ragged. The labels
+ * sit in a fixed column so the values form an edge the eye can run down —
+ * which is the whole reason to use this instead of sentences.
+ */
+.facts { display: grid; grid-template-columns: minmax(120px, auto) minmax(0, 1fr); gap: var(--space-4) var(--space-8); }
+.facts .facts-k { color: var(--ink-faint); font-size: var(--text-md); }
+.facts .facts-v { font-size: var(--text-md); min-width: 0; }
+
+/* ═══ LAYOUT ════════════════════════════════════════════════════════════ */
+
+/*
+ * ONE ROW UTILITY, AND IT IS THE MOST-USED CLASS IN THE PRODUCT.
+ *
+ * `.row` is written two hundred times: every toolbar, every filter strip,
+ * every pair of buttons under a dialog. It is here rather than in the
+ * product stylesheet because a row of controls is not specific to any
+ * screen, and because when it briefly had no rule at all — deleted along
+ * with the forms block it happened to sit inside — every one of those two
+ * hundred toolbars became a column, and nothing in the product failed loudly
+ * enough to say so.
+ *
+ * THE GAP MATCHES THE CONTROL GAP. Two buttons side by side in a row and
+ * two buttons side by side in a dialog's action strip have to be the same
+ * distance apart, or the product has two opinions about what "next to" means.
+ */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.row.wrap { flex-wrap: wrap; row-gap: var(--space-3); }
+.row.tight { gap: var(--space-2); }
+.row.wide { gap: var(--space-7); }
+.row.top { align-items: flex-start; }
+.row.baseline { align-items: baseline; }
+/* A row that holds an answer rather than a page. Same cap as a field, so a
+ * one-word input gets the same width whether it is labelled or not — the
+ * Signals watchlist box ran a thousand pixels to collect the word "refund". */
+.row.narrow { max-width: var(--field-w); }
+
+/* A field in a row shrinks; a button in a row does not. Without these two,
+ * a long select pushes the button it sits beside off the end of a card, and
+ * the button is the half somebody needs. */
+.row > input,
+.row > select,
+.row > textarea { min-width: 0; }
+.row > button,
+.row > .btn { flex: none; white-space: nowrap; }
+
+/* Pushes whatever follows it to the far end. Named for what it is rather
+ * than for where it is used, because it is used in six places. */
+.spacer { flex: 1 1 auto; min-width: 0; }
+
+/* A column with the same rhythm. */
+.stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.stack.tight { gap: var(--space-2); }
+.stack.wide { gap: var(--space-7); }

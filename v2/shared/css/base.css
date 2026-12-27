@@ -1,0 +1,352 @@
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  BASE — the things that are true before any component exists.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * Reset, type, focus, selection, scrollbars, motion. Nothing here knows what
+ * the product is; everything here is wrong on every screen if it is wrong.
+ */
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+/*
+ * THE MARGIN RESET STOPS AT THE THINGS THAT NEED ONE.
+ *
+ * A blanket `* { margin: 0 }` means every piece of prose in the product has
+ * to re-add its own spacing, and they never agree. Only the block elements
+ * whose default margin fights a layout are zeroed; paragraphs inside prose
+ * keep a rhythm, set once, below.
+ */
+h1, h2, h3, h4, h5, h6,
+p, figure, blockquote, dl, dd, ul, ol {
+  margin: 0;
+}
+
+ul, ol { padding: 0; }
+
+html {
+  /* The 8px-ish rhythm only holds if a rem is 16px. Nothing here sets font
+     size in rem, but third-party and user-agent styles do. */
+  -webkit-text-size-adjust: 100%;
+  /*
+   * SCROLLING TO AN ANCHOR SHOULD NOT TELEPORT, but it also should not be
+   * a journey. `smooth` with a scroll-margin keeps a jumped-to heading out
+   * from under the sticky bar, which is the usual reason an anchor link
+   * "does nothing".
+   */
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  letter-spacing: var(--track-normal);
+  /*
+   * ANTIALIASING, SAID OUT LOUD. On macOS the default subpixel rendering
+   * makes light-on-dark text noticeably heavier than dark-on-light, so a
+   * product that has both themes has one of them looking bolder than the
+   * other for no reason anybody can see. Greyscale smoothing costs a hair
+   * of crispness in light mode and buys a product that weighs the same in
+   * both.
+   */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /*
+   * `cv05`/`ss01` separate 1 from l from I, and `cv11` gives a single-storey
+   * g — on a screen that is mostly handles, counts and IDs, telling those
+   * apart is not a flourish. Ignored by faces that do not have them.
+   */
+  font-feature-settings: 'cv05' 1, 'cv11' 1, 'ss01' 1;
+  text-rendering: optimizeLegibility;
+}
+
+/*
+ * ═══ TYPE ═══
+ *
+ * TRACKING TIGHTENS AS SIZE GROWS. A face drawn to be readable at 14px is
+ * drawn with the spacing 14px needs; set the same face at 30px and that
+ * spacing is visibly loose. Every display typeface compensates optically
+ * and a UI face has to be told to. This is the single change that most
+ * makes a heading look set rather than typed.
+ */
+h1, h2, h3, h4, h5, h6 {
+  font-weight: var(--weight-semi);
+  line-height: var(--leading-tight);
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+h1 { font-size: var(--text-3xl); letter-spacing: var(--track-tight); }
+h2 { font-size: var(--text-xl); letter-spacing: var(--track-snug); }
+h3 { font-size: var(--text-lg); letter-spacing: var(--track-snug); }
+h4 { font-size: var(--text-base); letter-spacing: var(--track-normal); }
+h5, h6 { font-size: var(--text-md); letter-spacing: var(--track-normal); }
+
+/*
+ * PROSE DOES NOT GET AN ORPHAN. `text-wrap: pretty` costs nothing and stops
+ * the last line of a paragraph being one word — which happens constantly in
+ * a product whose explanatory copy is this dense.
+ */
+p { text-wrap: pretty; }
+
+small { font-size: var(--text-sm); }
+
+b, strong { font-weight: var(--weight-semi); }
+
+code, kbd, samp, pre {
+  font-family: var(--mono);
+  /*
+   * A MONOSPACE FACE AT THE SAME px LOOKS BIGGER. Its x-height and advance
+   * width are both wider, so matching the number makes the code in a
+   * sentence shoulder the prose aside. `0.92em` matches it optically and
+   * follows whatever size it has been dropped into.
+   */
+  font-size: 0.92em;
+}
+
+/*
+ * ═══ FIGURES ═══
+ *
+ * TABULAR NUMERALS WHEREVER NUMBERS STACK. Proportional digits make a 1
+ * narrower than a 7, so a column of counts — every list in this product has
+ * one — comes out ragged down its own edge, and two figures on consecutive
+ * rows cannot be compared at a glance. This is the most-missed detail in
+ * otherwise careful interfaces.
+ */
+.tnum,
+table,
+.stat .n,
+time,
+[data-numeric] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ═══ LINKS ═══ */
+
+a {
+  color: var(--accent-ink);
+  text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+  transition: color var(--dur-fast) var(--ease-out),
+              text-decoration-color var(--dur-fast) var(--ease-out);
+}
+
+a:hover { text-decoration-color: currentColor; }
+
+/*
+ * ═══ FOCUS ═══
+ *
+ * :focus-visible ONLY, AND THE SAME RING EVERYWHERE.
+ *
+ * `:focus` paints a ring on anything a mouse touches, which is why so many
+ * products end up removing focus styling altogether and locking keyboard
+ * users out. `:focus-visible` is the browser's own judgement about whether
+ * the focus came from a keyboard, and it is right nearly always.
+ *
+ * TWO RINGS, NOT ONE. An outline alone disappears against a control of a
+ * similar colour; a white (or page-coloured) inner ring between the control
+ * and the accent outline guarantees separation on every surface the control
+ * can sit on. `outline` rather than `box-shadow` so it follows border-radius
+ * and never affects layout.
+ */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+.focusable:focus-visible {
+  outline: var(--focus-ring) solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* Inside a dense list a 2px offset collides with the row above; these opt
+   into a tight ring that sits on the control's own edge instead. */
+.focus-inset:focus-visible { outline-offset: -2px; }
+
+/* The browser's own ring on an element we have already ringed. */
+:focus:not(:focus-visible) { outline: none; }
+
+/*
+ * ═══ SELECTION ═══
+ *
+ * The default is the OS highlight, which is a colour from outside the
+ * product and usually clashes with it. The accent at low mix keeps the
+ * text's own colour readable rather than inverting it.
+ */
+::selection {
+  background: color-mix(in oklab, var(--accent) 24%, transparent);
+  color: var(--ink);
+}
+
+/*
+ * ═══ SCROLLBARS ═══
+ *
+ * THIN AND IN THE PRODUCT'S OWN GREYS. The platform scrollbar is a slab of
+ * chrome from another decade sitting inside a panel that was designed; on
+ * a screen with three independently-scrolling regions — this product's
+ * inbox has exactly that — it is also three slabs.
+ *
+ * `scrollbar-gutter: stable` on the regions that scroll conditionally, so
+ * content does not shift sideways by 15px the moment a list gets long
+ * enough to need a bar.
+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: var(--radius-full);
+  /* The border is the trick that makes a webkit thumb look inset rather
+     than painted edge to edge: a transparent border with a background clip
+     leaves breathing room the property itself does not offer. */
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: var(--line-control); background-clip: content-box; }
+*::-webkit-scrollbar-corner { background: transparent; }
+
+/*
+ * ═══ MEDIA & FORM DEFAULTS ═══
+ */
+img, svg, video, canvas { display: block; max-width: 100%; }
+
+/* An icon inside a line of text is the one case where block is wrong. */
+.i { display: inline-block; vertical-align: -0.15em; flex: none; }
+
+/*
+ * ZERO-SPECIFICITY, LIKE EVERY OTHER LINE OF THIS RESET.
+ *
+ * Written as a plain `button, input, …` it weighs 0,0,1 — which is MORE
+ * than the `:where(button, .btn, a.actbtn)` base in controls.css, and a
+ * reset that outweighs the system built on top of it is not a reset, it is
+ * a component with delusions. The effect was precise and invisible in the
+ * markup: `color: inherit` beat the primary button's own `color`, so every
+ * unmodified primary in the product rendered ink-on-ink — a solid black
+ * rectangle with its label still in the DOM, still the right size, and
+ * completely unreadable. "New role" and "Invite someone" sat on the Team
+ * screen as two black slabs.
+ *
+ * The lesson is the same one as the lanetab: anything that exists to be
+ * overridden has to be written so that it CAN be, and in CSS that means
+ * `:where()`, not file order.
+ */
+:where(button, input, select, textarea) {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--ink-faint);
+  /* Chrome fades the placeholder on some platforms; pinned so the measured
+     contrast is the contrast that gets rendered. */
+  opacity: 1;
+}
+
+/* A disabled control should look unavailable, not broken. */
+:where(button, input, select, textarea)[disabled] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: var(--space-9) 0;
+}
+
+/*
+ * ═══ UTILITIES ═══
+ * A deliberately tiny set. This is not a utility framework; these are the
+ * four or five things that would otherwise be rewritten on every screen.
+ */
+
+/* Visible to a screen reader, to nothing else. The clip-path is what makes
+   it survive being inside a flex container. */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* And the one exception: a skip link has to become visible when focused. */
+.sr-only:focus-visible {
+  position: fixed;
+  top: var(--space-4); left: var(--space-4);
+  width: auto; height: auto;
+  margin: 0;
+  padding: var(--space-4) var(--space-8);
+  clip-path: none;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  z-index: var(--z-toast);
+}
+
+/*
+ * ONE-LINE TRUNCATION, AND THE RULE THAT GOES WITH IT: anything truncated
+ * must carry its full text somewhere reachable — a title, a tooltip, the
+ * panel it opens. A name cut off with no way to read it is a dead end.
+ */
+.truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Several lines, then an ellipsis. Needs a min-width:0 ancestor in a grid. */
+.clamp-2, .clamp-3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.clamp-2 { -webkit-line-clamp: 2; }
+.clamp-3 { -webkit-line-clamp: 3; }
+
+.measure { max-width: var(--measure); }
+
+/*
+ * ═══ MOTION ═══
+ *
+ * EVERYTHING THAT MOVES, STOPS MOVING ON REQUEST.
+ *
+ * `prefers-reduced-motion` is not a preference about taste. For somebody
+ * with a vestibular disorder a sliding panel is nausea, and the setting is
+ * how they say so. Durations go to almost-zero rather than to zero, because
+ * a few transitions have JS waiting on `transitionend` and a 0s transition
+ * never fires one.
+ *
+ * Note this does NOT remove colour or opacity transitions — those cause
+ * nobody any trouble and removing them makes the product feel broken rather
+ * than calm. It removes transforms and anything that travels.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-instant: 0.01ms;
+    --dur-fast: 0.01ms;
+    --dur-base: 0.01ms;
+    --dur-slow: 0.01ms;
+    --dur-slower: 0.01ms;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

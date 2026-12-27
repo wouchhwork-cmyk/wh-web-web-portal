@@ -54,7 +54,7 @@ if (!post) {
       el('p.eyebrow', post.tag),
       el('h1', post.title),
       el('p.lead', post.dek),
-      el('p.postmeta', `${day(post.publishedAt)} · ${post.minutes} min read · ${post.author}`),
+      el('p.postdate', `${day(post.publishedAt)} · ${post.minutes} min read · ${post.author}`),
 
       ...post.body.map(block),
 

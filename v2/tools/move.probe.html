@@ -18,7 +18,9 @@ const gone=async(sel,n=60)=>{for(let i=0;i<n;i++){await sleep(120); if(!D().quer
 const rowFor=(name)=>[...D().querySelectorAll('tbody tr')].find(r=>r.textContent.includes(name));
 const btn=(root,label)=>[...root.querySelectorAll('button')].find(b=>b.textContent.trim()===label);
 const hasText=(re)=>re.test(D().body.textContent);
-const clearToasts=()=>[...D().querySelectorAll('.note.good,.note.bad')].forEach(n=>n.remove());
+/* The toast is `.toast` in its own live region now, not a `.note` appended
+   to the body — see shared/ui.js. */
+const clearToasts=()=>[...D().querySelectorAll('.toast')].forEach(n=>n.remove());
 
 // ═══ WORKLOAD: picking threads out of somebody's queue ═══════════════════
 await go('/app/workload.html','tbody tr');
@@ -135,7 +137,7 @@ say(/Move 2 conversations\?/.test(dlg.textContent),'the confirmation counts the 
 say(/Jo Mara/.test(dlg.textContent),'and names where they land');
 say(/promised a refund twice/.test(dlg.textContent),'and shows the note about to be attached');
 dlg.querySelector('.modal-actions button').click();
-const toast=await wait('.note.good,.note.bad');
+const toast=await wait('.toast');
 say(!!toast && /Moved 2 to Jo Mara/.test(toast.textContent),'and the result echoes the count back',
   toast?.textContent.trim().slice(0,60));
 
@@ -195,7 +197,7 @@ say(!!spare,'there is a role she does not hold',ticked+' of '+rboxes.length+' he
 spare.click();
 clearToasts();
 btn(D(),'Save').click();
-const t2=await wait('.note.good,.note.bad');
+const t2=await wait('.toast');
 say(!!t2 && !/did not save/.test(t2.textContent),'saving reports what she now holds',t2?.textContent.trim().slice(0,70));
 await sleep(900);
 const cell=rowFor('Jo Mara').querySelectorAll('td')[2].textContent;
@@ -215,7 +217,7 @@ if (owner) {
     ownerBox.click();
     clearToasts();
     btn(D(),'Save').click();
-    const t3=await wait('.note.good,.note.bad');
+    const t3=await wait('.toast');
     say(!!t3 && /Somebody has to be the owner/.test(t3.textContent),
       'the last owner cannot give the role up',t3?.textContent.trim().slice(0,70));
   } else say(true,'(only owner already unticked \u2014 invariant untested)');

@@ -16,6 +16,7 @@
 
 import { el, mount } from '/shared/ui.js';
 import { siteTopBar, siteFooter } from '/shared/site.js';
+import { figure } from '/shared/figures.js';
 import { usingFixtures } from '/shared/data/index.js';
 
 document.documentElement.dataset.portal = 'enterprise';
@@ -59,20 +60,32 @@ const SOON = [
 mount(document.body, [
   siteTopBar(),
 
+  /*
+   * TWO COLUMNS, BECAUSE THE SECOND ONE WAS ALREADY THERE AND EMPTY.
+   *
+   * The copy caps at 62ch, as prose should — which left 670px of nothing to
+   * the right of every line on a 1,440px screen. Blank space is a decision
+   * when something sits in it and an oversight when nothing does, and this
+   * read as the second. The figure is the paragraph drawn: one message, three
+   * readings hanging off it. See figures.js.
+   */
   el('section.plainband', [
-    el('div.wrap', [
-      el('p.eyebrow', 'Products'),
-      el('h1', { text: 'The Eye', style: 'font-size:38px;margin:0 0 10px;letter-spacing:-0.02em' }),
-      el('p.pcard-line', { style: 'max-width:30ch;font-size:26px;margin:0 0 22px' },
-        'Look past the interaction, into the feeling underneath it.'),
-      el('p', { style: 'max-width:62ch;margin:0 0 22px;line-height:1.7;color:var(--ink-soft)' },
-        'Your customers are already telling you how they feel. They do it in comments, in '
-        + 'replies, in the messages nobody has time to read twice. The Eye reads all of it, '
-        + 'says what it understood, and shows its working.'),
-      el('div.row', { style: 'gap:10px' }, [
-        el('a.btn.solid.big', { href: '/demo.html', text: 'Book a free demo' }),
-        el('a.btn.line.big', { href: '/signup.html', text: 'Get onboarded' }),
+    el('div.wrap.split', [
+      el('div', [
+        el('p.eyebrow', 'Products'),
+        el('h1', { text: 'The Eye', style: 'font-size:38px;margin:0 0 10px;letter-spacing:-0.02em' }),
+        el('p.pcard-line', { style: 'max-width:30ch;font-size:26px;margin:0 0 22px' },
+          'Look past the interaction, into the feeling underneath it.'),
+        el('p', { style: 'max-width:62ch;margin:0 0 22px;line-height:1.7;color:var(--ink-soft)' },
+          'Your customers are already telling you how they feel. They do it in comments, in '
+          + 'replies, in the messages nobody has time to read twice. The Eye reads all of it, '
+          + 'says what it understood, and shows its working.'),
+        el('div.row', { style: 'gap:10px' }, [
+          el('a.btn.solid.big', { href: '/demo.html', text: 'Book a free demo' }),
+          el('a.btn.line.big', { href: '/signup.html', text: 'Get onboarded' }),
+        ]),
       ]),
+      el('div.split-art', figure('eye')),
     ]),
   ]),
 
@@ -97,22 +110,27 @@ mount(document.body, [
    */
   el('section.band', [
     el('div.wrap', [
-      el('p.eyebrow', 'Included, free, always'),
-      el('h2', { style: 'font-size:30px;margin:0 0 8px;letter-spacing:-0.02em' }, 'The Pass'),
-      el('p.pcard-line', { style: 'max-width:34ch;font-size:22px;margin:0 0 20px' },
-        'Letting somebody answer your DMs should not mean letting them post.'),
-      el('p', { style: 'max-width:62ch;margin:0 0 26px;line-height:1.7;color:var(--ink-soft)' },
-        'A brand\u2019s social team is a lot of people \u2014 an agency, community managers, regional '
-        + 'staff, somebody covering the weekend. Instagram has one way to let any of them in: '
-        + 'give them the account. And the account is all of it. Whoever signs in can post, delete '
-        + 'a post, read every private message, reply as you to anyone, rewrite the bio and lock '
-        + 'out the person who let them in.'),
-      el('p', { style: 'max-width:62ch;margin:0 0 26px;line-height:1.7;color:var(--ink-soft)' },
-        'The Pass makes the sentence sayable. You connect the account once, and each person '
-        + 'gets a key to one surface: this one answers direct messages and cannot post, cannot '
-        + 'see the comments, cannot touch the profile. Take the key back in a click \u2014 no '
-        + 'password change, nobody else disturbed.'),
-      el('div.three', [
+      el('div.split', [
+        el('div', [
+          el('p.eyebrow', 'Included, free, always'),
+          el('h2', { style: 'font-size:30px;margin:0 0 8px;letter-spacing:-0.02em' }, 'The Pass'),
+          el('p.pcard-line', { style: 'max-width:34ch;font-size:22px;margin:0 0 20px' },
+            'Letting somebody answer your DMs should not mean letting them post.'),
+          el('p', { style: 'max-width:62ch;margin:0 0 26px;line-height:1.7;color:var(--ink-soft)' },
+            'A brand\u2019s social team is a lot of people \u2014 an agency, community managers, regional '
+            + 'staff, somebody covering the weekend. Instagram has one way to let any of them in: '
+            + 'give them the account. And the account is all of it. Whoever signs in can post, delete '
+            + 'a post, read every private message, reply as you to anyone, rewrite the bio and lock '
+            + 'out the person who let them in.'),
+          el('p', { style: 'max-width:62ch;margin:0;line-height:1.7;color:var(--ink-soft)' },
+            'The Pass makes the sentence sayable. You connect the account once, and each person '
+            + 'gets a key to one surface: this one answers direct messages and cannot post, cannot '
+            + 'see the comments, cannot touch the profile. Take the key back in a click \u2014 no '
+            + 'password change, nobody else disturbed.'),
+        ]),
+        el('div.split-art', figure('pass')),
+      ]),
+      el('div.three', { style: 'margin-top:34px' }, [
         el('div', [
           el('h3', 'DMs only, and it means only'),
           el('p', 'Direct messages, comments and mentions are separate passes, and so are reading '

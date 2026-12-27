@@ -19,7 +19,7 @@ renderFormPage({
   title: 'Careers',
   lead: 'Small team, early product, a lot still to decide.',
 
-  aside: writeToUsInstead('careers', 'Would rather send it yourself? '),
+  aside: writeToUsInstead('careers', 'Would you rather send it yourself? '),
 
   intro: [
     'We are not running a list of open roles. If you can see where you would '

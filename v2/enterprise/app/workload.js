@@ -215,7 +215,7 @@ page(
               style: `width:${Math.min(p.open / 25, 1) * 100}%`,
               class: p.status !== 'active' && p.open ? 'bad' : p.open > 20 ? 'warn' : '',
             })),
-            el('span', { style: 'font-variant-numeric:tabular-nums' },
+            el('span', { style: 'font-variant-numeric:tabular-nums;white-space:nowrap' },
               p.open ? `${p.open} open` : '—'),
           ]),
         },

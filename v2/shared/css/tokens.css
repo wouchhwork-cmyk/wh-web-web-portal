@@ -1,0 +1,512 @@
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  TOKENS — the only file in the product that is allowed to name a colour,
+ *  a size, a duration or a shadow.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * EVERY VALUE HERE WAS MEASURED, NOT PICKED. The ramps are generated in
+ * OKLCh — a space where a step of equal lightness looks like an equal step,
+ * which plain HSL does not give you — and then every pair a component can
+ * actually produce is run through WCAG contrast before the file is written.
+ * The generator refuses to emit if one fails, which is why there is no
+ * "mostly accessible" state for this palette to drift into.
+ *
+ * The one that mattered: the old faint ink sat at 3.31:1 on white. It is on
+ * nearly every card in the product — timestamps, counts, "nobody has it" —
+ * and it was below AA everywhere it appeared. The replacement is solved for
+ * the LIGHTEST grey that still clears 4.5:1 against the card, the page
+ * behind the card, and the filled element it also lands in.
+ *
+ * ─── light-dark(), NOT TWO BLOCKS ──────────────────────────────────────────
+ *
+ * Every colour is `light-dark(a, b)` and `color-scheme` decides which half
+ * applies. Two advantages over a duplicated `@media (prefers-color-scheme)`
+ * block, and both are about things going wrong rather than about elegance:
+ * a token cannot exist in one theme and not the other, and the two halves of
+ * a decision sit on one line where they can be read against each other.
+ *
+ * DARK IS NOT AN INVERSION. Going down from white, a step of equal lightness
+ * is a big visible jump; going up from near-black, the eye is far more
+ * sensitive. The two ramps therefore have different lightness curves, and
+ * the dark one starts well above black — an app background of #000 makes
+ * every surface above it read as the same hole.
+ *
+ * ─── WHAT IS NOT HERE ──────────────────────────────────────────────────────
+ *
+ * No component ever names a ramp step. Steps are the raw material; the
+ * semantic names below them (--ink, --line, --surface) are the vocabulary,
+ * and a component that reaches past them for `--neutral-7` has just made
+ * itself impossible to retheme. The ramps are exposed only because the
+ * semantic layer is built from them and because a chart occasionally needs
+ * a scale rather than a role.
+ */
+
+:root {
+  /*
+   * THE SWITCH. `light dark` means "follow the system"; the two overrides
+   * below are what the theme control writes. Setting `color-scheme` rather
+   * than a class also fixes the form controls, the scrollbars and the
+   * caret, which a class cannot reach.
+   */
+  color-scheme: light dark;
+}
+
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+:root {
+  /* ═══ THE RAMPS ═══ 1 app bg · 2 raised · 3 element · 4 hover ·
+     5 active · 6 selected · 7 hairline · 8 border · 9 SOLID ·
+     10 solid hover · 11 soft ink · 12 strong ink */
+
+  /* neutral */
+  --neutral-1: light-dark(#f7f7f7, #111111);
+  --neutral-2: light-dark(#f3f3f4, #181819);
+  --neutral-3: light-dark(#efeff1, #202021);
+  --neutral-4: light-dark(#eaebed, #262728);
+  --neutral-5: light-dark(#e5e7e9, #2c2d2e);
+  --neutral-6: light-dark(#e0e1e4, #343537);
+  --neutral-7: light-dark(#d8dadd, #414245);
+  --neutral-8: light-dark(#c5c7cb, #535659);
+  --neutral-9: light-dark(#8a8e93, #6b6f74);
+  --neutral-10: light-dark(#7d8186, #787c81);
+  --neutral-11: light-dark(#64676a, #b1b4b8);
+  --neutral-12: light-dark(#1f2021, #eceef0);
+
+  /* accent */
+  --accent-1: light-dark(#f0f9fc, #0c1214);
+  --accent-2: light-dark(#e6f7fc, #0e1b1e);
+  --accent-3: light-dark(#d9f5fe, #0d242a);
+  --accent-4: light-dark(#cdf3fe, #092c34);
+  --accent-5: light-dark(#c0f0ff, #01333e);
+  --accent-6: light-dark(#b1edfe, #003c49);
+  --accent-7: light-dark(#9ce8fe, #004b5a);
+  --accent-8: light-dark(#6bd8f6, #006074);
+  --accent-9: light-dark(#00809a, #00809a);
+  --accent-10: light-dark(#007289, #007289);
+  --accent-11: light-dark(#00738a, #55c4e1);
+  --accent-12: light-dark(#00242d, #d3f5ff);
+
+  /* staff */
+  --staff-1: light-dark(#faf5fc, #131014);
+  --staff-2: light-dark(#f9f0fc, #1c161e);
+  --staff-3: light-dark(#f8eafd, #261c2a);
+  --staff-4: light-dark(#f7e3fd, #2f2034);
+  --staff-5: light-dark(#f6ddfe, #37243d);
+  --staff-6: light-dark(#f3d5fd, #422a4a);
+  --staff-7: light-dark(#f0cafc, #53345d);
+  --staff-8: light-dark(#e4b2f4, #6e417b);
+  --staff-9: light-dark(#9e59b3, #9e59b3);
+  --staff-10: light-dark(#904ca5, #904ca5);
+  --staff-11: light-dark(#7f528d, #d09edf);
+  --staff-12: light-dark(#2b1532, #f9e7ff);
+
+  /* good */
+  --good-1: light-dark(#f3f9f4, #0e120f);
+  --good-2: light-dark(#ecf7ef, #131b15);
+  --good-3: light-dark(#e4f5e7, #17241b);
+  --good-4: light-dark(#dbf2e0, #1a2c1f);
+  --good-5: light-dark(#d3f0d9, #1c3322);
+  --good-6: light-dark(#c8ecd0, #1e3d27);
+  --good-7: light-dark(#bbe7c5, #254c31);
+  --good-8: light-dark(#9cd8ac, #2a643d);
+  --good-9: light-dark(#28854b, #28854b);
+  --good-10: light-dark(#14783e, #14783e);
+  --good-11: light-dark(#3c754d, #89c498);
+  --good-12: light-dark(#0a2613, #d6f8de);
+
+  /* warn */
+  --warn-1: light-dark(#fbf6f0, #14110c);
+  --warn-2: light-dark(#fbf2e8, #1d1710);
+  --warn-3: light-dark(#fceddc, #291e11);
+  --warn-4: light-dark(#fce8d0, #322411);
+  --warn-5: light-dark(#fbe2c5, #3b290f);
+  --warn-6: light-dark(#fadcb7, #472f0e);
+  --warn-7: light-dark(#f9d3a5, #5a3b0d);
+  --warn-8: light-dark(#efbd7f, #764b00);
+  --warn-9: light-dark(#a26900, #a26900);
+  --warn-10: light-dark(#915d00, #915d00);
+  --warn-11: light-dark(#895c1a, #daa96c);
+  --warn-12: light-dark(#2f1b00, #ffebd2);
+
+  /* bad */
+  --bad-1: light-dark(#fff4f3, #160f0e);
+  --bad-2: light-dark(#ffefee, #211514);
+  --bad-3: light-dark(#ffeae8, #2f1a18);
+  --bad-4: light-dark(#ffe4e1, #3a1d1b);
+  --bad-5: light-dark(#ffdedb, #46201e);
+  --bad-6: light-dark(#ffd6d2, #542422);
+  --bad-7: light-dark(#ffccc7, #6a2d2a);
+  --bad-8: light-dark(#ffb0a8, #8c3532);
+  --bad-9: light-dark(#cc4744, #cc4744);
+  --bad-10: light-dark(#bd3837, #bd3837);
+  --bad-11: light-dark(#a04743, #f6958d);
+  --bad-12: light-dark(#3a0f0e, #ffe8e6);
+
+  /* ═══ SURFACES ═══
+     Four planes, and no component invents a fifth. A page sits on --bg, the
+     things on it sit on --surface, anything that floats over them sits on
+     --surface-raised, and a well pressed into a card is --surface-sunk. */
+  --bg: light-dark(#f7f7f7, #111111);
+  --bg-subtle: light-dark(#f3f3f4, #111111);
+  --surface: light-dark(#ffffff, #181819);
+  --surface-raised: light-dark(#ffffff, #202021);
+  --surface-sunk: light-dark(#efeff1, #111111);
+
+  /* The quiet fills an element uses for its own states. */
+  --fill: light-dark(#efeff1, #202021);
+  --fill-hover: light-dark(#eaebed, #262728);
+  --fill-active: light-dark(#e5e7e9, #2c2d2e);
+  /* SELECTION IS IDENTITY, NOT DEPTH. This was neutral[5] — two steps
+   * darker than --fill — and the rendered-page audit caught five muted
+   * strings sitting on it below AA in the open Inbox conversation. The
+   * accent's own tint carries every ink the product writes, cannot be
+   * mistaken for the grey of hover, and says "this one" in the same
+   * colour as the focus ring and the links. See tokens.py's audit. */
+  --fill-selected: light-dark(#d9f5fe, #0d242a);
+
+  /* ═══ LINES ═══
+     --line is a hairline between two planes and is not meant to be seen so
+     much as felt. --line-control is the boundary that TELLS somebody a
+     control is a control, and WCAG 1.4.11 asks 3:1 of it; it is solved
+     against both the card and the page, because inputs sit on both. */
+  --line: light-dark(#d8dadd, #414245);
+  --line-strong: light-dark(#c5c7cb, #535659);
+  --line-control: light-dark(#8b8e94, #62666a);
+
+  /* ═══ INK ═══ */
+  --ink: light-dark(#1f2021, #eceef0);
+  --ink-soft: light-dark(#64676a, #b1b4b8);
+  --ink-faint: light-dark(#676d73, #83888f);
+  /* On a solid fill. White in both themes, because the solids are solved to
+     carry white in both themes. */
+  --ink-on-solid: #ffffff;
+
+  /* ═══ THE PRIMARY ACTION ═══
+     Ink, not accent. The highest-contrast rectangle available, so the one
+     button that matters wins on contrast rather than on hue — which leaves
+     the accent free to mean "this is the one you are looking at" instead of
+     "this is a button". It inverts with the theme, text and all. */
+  --primary: light-dark(#1f2021, #eceef0);
+  --primary-hover: light-dark(#343537, #d4d6d8);
+  --primary-ink: light-dark(#ffffff, #111111);
+
+  /* ═══ THE TOOLTIP PLANE ═══
+     Inverted in light mode, RAISED in dark. A tooltip has to read as "not
+     part of the page", and in light mode the loudest way to say that is to
+     go dark. Applying the same inversion in dark mode would put a white
+     card over a dark screen — a flare at the exact moment somebody is
+     reading a definition. Dark mode instead goes two steps lighter than the
+     surface, which is the same message in the only direction left. */
+  --tip-bg: light-dark(#1f2021, #2c2d2e);
+  --tip-ink: light-dark(#ffffff, #eceef0);
+
+  /* ═══ ACCENT — the product ═══ */
+  --accent: light-dark(#00809a, #00809a);
+  --accent-hover: light-dark(#007289, #007289);
+  --accent-ink: light-dark(#00738a, #55c4e1);
+  --accent-ink-strong: light-dark(#00242d, #d3f5ff);
+  --accent-bg: light-dark(#d9f5fe, #0d242a);
+  --accent-bg-hover: light-dark(#cdf3fe, #092c34);
+  --accent-line: light-dark(#9ce8fe, #004b5a);
+  --accent-line-strong: light-dark(#6bd8f6, #006074);
+  /* ═══ GOOD ═══ */
+  --good: light-dark(#28854b, #28854b);
+  --good-hover: light-dark(#14783e, #14783e);
+  --good-ink: light-dark(#3c754d, #89c498);
+  --good-ink-strong: light-dark(#0a2613, #d6f8de);
+  --good-bg: light-dark(#e4f5e7, #17241b);
+  --good-bg-hover: light-dark(#dbf2e0, #1a2c1f);
+  --good-line: light-dark(#bbe7c5, #254c31);
+  --good-line-strong: light-dark(#9cd8ac, #2a643d);
+  /* ═══ WARN ═══ */
+  --warn: light-dark(#a26900, #a26900);
+  --warn-hover: light-dark(#915d00, #915d00);
+  --warn-ink: light-dark(#895c1a, #daa96c);
+  --warn-ink-strong: light-dark(#2f1b00, #ffebd2);
+  --warn-bg: light-dark(#fceddc, #291e11);
+  --warn-bg-hover: light-dark(#fce8d0, #322411);
+  --warn-line: light-dark(#f9d3a5, #5a3b0d);
+  --warn-line-strong: light-dark(#efbd7f, #764b00);
+  /* ═══ BAD ═══ */
+  --bad: light-dark(#cc4744, #cc4744);
+  --bad-hover: light-dark(#bd3837, #bd3837);
+  --bad-ink: light-dark(#a04743, #f6958d);
+  --bad-ink-strong: light-dark(#3a0f0e, #ffe8e6);
+  --bad-bg: light-dark(#ffeae8, #2f1a18);
+  --bad-bg-hover: light-dark(#ffe4e1, #3a1d1b);
+  --bad-line: light-dark(#ffccc7, #6a2d2a);
+  --bad-line-strong: light-dark(#ffb0a8, #8c3532);
+
+  /* ═══ TYPE ═══
+     ONE FAMILY, AND THE PLATFORM'S OWN. A webfont is a request that can be
+     slow, can fail, and shifts every line of text when it lands; the system
+     stack is already excellent on every platform this runs on, and the
+     craft that makes it look designed is in the scale and the tracking
+     below, not in the name of the font.
+
+     The feature settings are the part people forget: `cv11` gives Inter and
+     the newer system faces a single-storey a... and more usefully `ss01`
+     and `cv05` disambiguate 1/l/I, which matters on a screen full of
+     counts and handles. Harmless where the face does not have them. */
+  --font: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text',
+          'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* A MAJOR-THIRD SCALE, FLATTENED AT THE BOTTOM. A pure 1.25 ratio puts a
+     gap between 13 and 16 that an interface has no use for, so the small
+     end steps by 1px: an interface spends most of its life between 12 and
+     15, and that is where the fine control is needed. */
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-lg: 15px;
+  --text-xl: 17px;
+  --text-2xl: 20px;
+  --text-3xl: 24px;
+  --text-4xl: 30px;
+  --text-5xl: 38px;
+
+  /* TRACKING GOES NEGATIVE AS SIZE GOES UP. Type drawn for body sizes looks
+     loose when it is set large; every display face compensates optically
+     and a UI face has to be told. This is the single change that most makes
+     a heading look typeset rather than typed. */
+  --track-tight: -0.022em;
+  --track-snug: -0.014em;
+  --track-normal: -0.006em;
+  --track-wide: 0.02em;
+  --track-caps: 0.06em;
+
+  --leading-none: 1;
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-loose: 1.65;
+
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semi: 560;
+  --weight-bold: 650;
+
+  /* ═══ SPACE ═══ 4px base. Everything is a multiple, so nothing lands
+     half a pixel off a neighbour that was eyeballed. */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 14px;
+  --space-8: 16px;
+  --space-9: 20px;
+  --space-10: 24px;
+  --space-11: 32px;
+  --space-12: 40px;
+  --space-13: 48px;
+  --space-14: 64px;
+
+  /* ═══ RADII ═══
+     THE NESTED-RADIUS RULE: an inner radius is the outer one minus the gap
+     between them, or the corners run at different curvatures and the inside
+     of the card looks slightly wrong in a way nobody can name. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+  --radius-full: 999px;
+
+  /* ═══ ELEVATION ═══
+     A BORDER FIRST, A SHADOW SECOND. The modern look is a hairline that
+     does the separating and a shadow so soft it only says "this is above
+     that" — two layers, a tight dark one for the contact edge and a wide
+     soft one for the ambient fall.
+
+     IN DARK MODE A SHADOW IS ALMOST INVISIBLE, because there is nothing
+     darker than the background to cast onto. Depth there comes from the
+     surface getting LIGHTER as it rises, which is why --surface-raised is
+     a step up in dark and identical to --surface in light. The shadows are
+     kept and deepened anyway, for the contact edge. */
+  --shadow-xs: 0 1px 2px light-dark(rgb(15 18 25 / .05), rgb(0 0 0 / .32));
+  --shadow-sm:
+    0 1px 2px light-dark(rgb(15 18 25 / .06), rgb(0 0 0 / .34)),
+    0 1px 1px light-dark(rgb(15 18 25 / .04), rgb(0 0 0 / .22));
+  --shadow-md:
+    0 2px 4px light-dark(rgb(15 18 25 / .05), rgb(0 0 0 / .36)),
+    0 4px 12px light-dark(rgb(15 18 25 / .07), rgb(0 0 0 / .30));
+  --shadow-lg:
+    0 2px 4px light-dark(rgb(15 18 25 / .04), rgb(0 0 0 / .38)),
+    0 8px 24px light-dark(rgb(15 18 25 / .09), rgb(0 0 0 / .40));
+  --shadow-xl:
+    0 4px 8px light-dark(rgb(15 18 25 / .05), rgb(0 0 0 / .44)),
+    0 16px 48px light-dark(rgb(15 18 25 / .13), rgb(0 0 0 / .52));
+
+  /* ═══ MOTION ═══
+     FAST ENOUGH NOT TO BE A DELAY. Anything a pointer triggers has to be
+     under ~120ms or it feels like the machine is thinking; anything that
+     moves a large surface needs longer or it looks like a jump cut.
+
+     The curves matter more than the numbers. `--ease-out` is the workhorse:
+     things that ENTER should decelerate, because that is how a thing that
+     has arrived behaves. Nothing in this product uses a bounce. */
+  --dur-instant: 70ms;
+  --dur-fast: 110ms;
+  --dur-base: 160ms;
+  --dur-slow: 240ms;
+  --dur-slower: 340ms;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+
+  /* ═══ LAYERS ═══
+     Named, so nobody ever writes z-index: 9999 again. */
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-appbar: 40;
+  --z-drawer: 60;
+  --z-dropdown: 80;
+  --z-modal: 100;
+  --z-toast: 120;
+  --z-tooltip: 140;
+
+  /* ═══ FRAME ═══ */
+  --appbar-h: 52px;
+  --side-w: 240px;
+  --side-w-narrow: 56px;
+  /*
+   * THE RAIL IS A STEP BACK FROM THE PAGE IN LIGHT AND LEVEL WITH IT IN DARK.
+   *
+   * In light mode a nav one step darker than the canvas reads as the frame
+   * around the work. Doing the same in dark makes it read as RAISED — a
+   * lighter plane means "nearer" there — so it would float in front of the
+   * cards it is meant to sit behind. In dark the rail is the same plane as
+   * the page and the border alone separates them.
+   */
+  --side-bg: light-dark(#f3f3f5, #111112);
+
+  /* Control heights, one system for every control in the product. */
+  --control-xs: 24px;
+  --control-sm: 28px;
+  --control-md: 32px;
+  --control-lg: 40px;
+  --measure: 72ch;
+
+  /* How wide a control is allowed to get.
+   *
+   * A SETTINGS SELECT IS NOT A BANNER. Two 1,090px-wide dropdowns reading
+   * "Europe/London" is what a form looks like when nothing caps it, and the
+   * only thing that width communicates is that nobody decided. These are the
+   * two decisions: a value you pick or type on one line, and a box you write
+   * prose into. Anything that genuinely needs the whole column asks for it
+   * by name (`.field.wide`). */
+  --field-w: 30rem;
+  --field-prose-w: 44rem;
+  --focus-ring: 2px;
+}
+
+/*
+ * ═══ THE STAFF CONSOLE ═══════════════════════════════════════════════════
+ *
+ * Staff act across every business, so the console must never be mistaken
+ * for one business's portal. It remaps the accent family wholesale rather
+ * than overriding a handful of rules, which means every control, chip,
+ * link and focus ring in the product turns purple without any of them
+ * knowing that staff exist.
+ */
+[data-portal='staff'] {
+  --accent-1: var(--staff-1);
+  --accent-2: var(--staff-2);
+  --accent-3: var(--staff-3);
+  --accent-4: var(--staff-4);
+  --accent-5: var(--staff-5);
+  --accent-6: var(--staff-6);
+  --accent-7: var(--staff-7);
+  --accent-8: var(--staff-8);
+  --accent-9: var(--staff-9);
+  --accent-10: var(--staff-10);
+  --accent-11: var(--staff-11);
+  --accent-12: var(--staff-12);
+  --accent: var(--staff-9);
+  --accent-hover: var(--staff-10);
+  --accent-ink: var(--staff-11);
+  --accent-ink-strong: var(--staff-12);
+  --accent-bg: var(--staff-3);
+  --accent-bg-hover: var(--staff-4);
+  --accent-line: var(--staff-7);
+  --accent-line-strong: var(--staff-8);
+}
+
+/*
+ * ═══ MOOD, THE PRODUCT'S MOST-USED ENCODING ══════════════════════════════
+ *
+ * Every signal row, every post, every day of the week. These are FILLS, not
+ * text: contrast against the surface is 3.2–7.6, which is right for a mark
+ * and short of the 4.5 a label needs. Legends and values stay in the text
+ * inks with a swatch beside them.
+ *
+ * MEASURED IN OKLab WITH CVD SIMULATED, because hue is the first thing to
+ * collapse for the one man in twelve who cannot separate red from green,
+ * and mood is encoded in exactly that axis. When hue goes, LIGHTNESS is the
+ * only channel left carrying a difference, which is why all three trios
+ * below run monotonically from happy (lightest) through neutral to unhappy.
+ *
+ *   light    happy/neutral  16.5 normal · 16.4 worst CVD
+ *            happy/unhappy  28.2 normal ·  7.1 worst CVD
+ *            neutral/unhappy 23.9 normal ·  7.0 worst CVD
+ *
+ *   dark     happy/neutral  18.4 normal · 10.3 worst CVD
+ *            happy/unhappy  32.1 normal · 15.4 worst CVD
+ *            neutral/unhappy 17.5 normal · 10.6 worst CVD
+ *
+ * The light trio is the one the product shipped with and its figures came
+ * from a different CVD model; the dark trio was searched for here, against
+ * the dark surface, and comes out better on the worst pair. Both clear the
+ * 15 normal-vision floor on every pair, which is the one that cannot be
+ * bought off with a legend. SECONDARY ENCODING IS STILL NOT OPTIONAL: a
+ * legend with the counts, and a texture rather than a fourth hue for
+ * "could not tell".
+ */
+:root {
+  --mood-happy: light-dark(#3d9466, #4ac777);
+  --mood-neutral: light-dark(#5d5d5d, #8f9299);
+  --mood-unhappy: light-dark(#e24135, #c34f4b);
+
+  /* The unfilled part of a bar: a workload lane's remainder, a gauge's
+     track, the lighter stripe of the "could not tell" texture. Dark enough
+     to read as a track, light enough never to compete with the fill. */
+  --track: light-dark(#dcdee4, #2f3237);
+}
+
+/*
+ * ═══ NAMES THE OLD STYLESHEET STILL USES ═════════════════════════════════
+ *
+ * TEMPORARY, AND DELIBERATELY UGLY SO IT GETS DELETED. Three thousand lines
+ * of component CSS were written against the previous token names. Renaming
+ * them all in one commit would mean one enormous diff where a single typo
+ * is invisible, and it would hold the whole revamp behind a rename.
+ *
+ * Instead the old names are re-pointed at the new ones here, so every
+ * existing screen picks up the new palette AND DARK MODE without being
+ * touched. They are deleted a section at a time as each component is
+ * rewritten; when this block is empty the migration is done.
+ */
+:root {
+  --accent-soft: var(--accent-bg);
+  --accent-edge: var(--accent-line);
+  --good-soft: var(--good-bg);
+  --warn-soft: var(--warn-bg);
+  --bad-soft: var(--bad-bg);
+  /* `info` was retired as its own hue — see FAMILIES in tokens.py. */
+  --info: var(--accent);
+  --info-ink: var(--accent-ink);
+  --info-ink-strong: var(--accent-ink-strong);
+  --info-bg: var(--accent-bg);
+  --info-line: var(--accent-line);
+  --info-soft: var(--accent-bg);
+  --radius: var(--radius-md);
+  --gap: var(--space-8);
+}

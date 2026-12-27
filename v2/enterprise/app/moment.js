@@ -21,7 +21,7 @@ import { setTitle } from '/shared/shell.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, count, compact, columns, meter, loading, badge, stamp, time,
-  note, avatar, button, toast, form, input, confirmDialog, windowChip, select,
+  note, avatar, button, toast, form, input, confirmDialog, windowChip, select, emptyState,
 } from '/shared/ui.js';
 
 /**
@@ -48,7 +48,16 @@ const MOODS = [
 page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host }) => {
   const refId = param('m');
   if (!refId) {
-    mount(host, note('warn', 'No moment was asked for. Pick one from Signals.'));
+    /* A moment is always arrived at from somewhere. Landing here cold is not
+     * an error state, so it does not wear one — it says what a moment is and
+     * opens the screen that lists them. */
+    mount(host, emptyState({
+      mark: 'radar',
+      title: 'No moment opened yet',
+      body: 'A moment is one spike with its explanation attached — how big it is, who '
+        + 'drove it, and what they said. Signals is where this week’s are listed.',
+      action: el('a.btn.quiet', { href: '/app/signals.html' }, 'Go to Signals'),
+    }));
     return;
   }
 

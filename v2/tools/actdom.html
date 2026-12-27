@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>actdom</title>
+<style>html,body{margin:0;padding:0}iframe{position:absolute;left:-10000px;border:0}pre{font:12px ui-monospace,monospace;padding:12px;white-space:pre-wrap}</style>
+</head>
+<body>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * ACTSHOT, BUT IT REPORTS NUMBERS INSTEAD OF A PICTURE.
+ *
+ * Signs in, loads the page in a 1440x1100 frame, presses the controls named
+ * in ?click=, then prints the geometry of every element matching ?m= so a
+ * stray overlay can be named rather than guessed at from a screenshot.
+ *
+ * Not part of the product. Deleted before anything is committed.
+ */
+import { makeSession } from '/shared/session.js';
+import { data } from '/shared/data/index.js';
+
+const out = document.getElementById('r');
+const q = new URL(location.href).searchParams;
+const to = q.get('to') || '/app/today.html';
+const clicks = (q.get('click') || '').split('|').filter(Boolean);
+const sels = (q.get('m') || '').split('|').filter(Boolean);
+const portal = q.get('portal') || (location.port === '5175' ? 'staff' : 'enterprise');
+
+const theme = q.get('theme');
+if (theme === 'light' || theme === 'dark') localStorage.setItem('wh.theme', theme);
+else localStorage.removeItem('wh.theme');
+
+const who = portal === 'staff'
+  ? { email: 'staff@a.com', password: '1234' }
+  : { email: 'a@a.com', password: '1234' };
+
+const lines = [];
+const session = makeSession(portal);
+session.clear();
+const result = await data.auth.login(who);
+if (result.outcome !== 'authenticated') {
+  out.textContent = `sign-in returned ${result.outcome}`;
+} else {
+  session.set({
+    me: result.me,
+    enterpriseRefId: result.enterprise?.enterpriseRefId ?? null,
+    accessToken: result.accessToken,
+  });
+  const vw = Number(q.get('w') || 1440);
+  const vh = Number(q.get('h') || 1100);
+  const frame = document.createElement('iframe');
+  frame.style.width = `${vw}px`;
+  frame.style.height = `${vh}px`;
+  frame.src = to;
+  document.body.append(frame);
+  await new Promise((r) => { frame.onload = r; });
+  /* A real press is mousedown, mouseup, then click. Menus that open on
+   * mousedown — so a click inside them is not eaten by the close — never
+   * open for a bare .click(), and the probe reports a working control dead. */
+  const press = (n) => {
+    const w = frame.contentWindow;
+    for (const type of ['mousedown', 'mouseup']) {
+      n.dispatchEvent(new w.MouseEvent(type, { bubbles: true, cancelable: true, view: w, button: 0 }));
+    }
+    n.click();
+  };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const doc = frame.contentDocument;
+  for (const text of clicks) {
+    let hit = null;
+    for (let i = 0; i < 40 && !hit; i += 1) {
+      await sleep(100);
+      hit = text.startsWith('@')
+        ? doc.querySelector(text.slice(1))
+        : [...doc.querySelectorAll('button, a, summary, [role="button"]')]
+          .find((n) => n.textContent.trim().toLowerCase().includes(text.trim().toLowerCase()));
+    }
+    lines.push(hit ? `clicked: ${text}` : `NO CONTROL READING "${text}"`);
+    if (!hit) break;
+    press(hit);
+    await sleep(400);
+  }
+  await sleep(500);
+
+  const name = (n) => n.tagName.toLowerCase() + (n.id ? `#${n.id}` : '') +
+    (n.className && typeof n.className === 'string' ? `.${n.className.trim().split(/\s+/).join('.')}` : '');
+
+  for (const sel of sels) {
+    const found = [...doc.querySelectorAll(sel)];
+    if (!found.length) { lines.push(`${sel}: none`); continue; }
+    found.forEach((n, i) => {
+      const r = n.getBoundingClientRect();
+      const cs = frame.contentWindow.getComputedStyle(n);
+      lines.push(`${sel}[${i}] ${name(n)} ${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)} vis=${cs.visibility} disp=${cs.display} z=${cs.zIndex} pos=${cs.position} bg=${cs.backgroundColor}`);
+    });
+  }
+
+  /* Anything painted over the viewport that nobody asked about. */
+  for (const n of doc.body.querySelectorAll('*')) {
+    const cs = frame.contentWindow.getComputedStyle(n);
+    if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const r = n.getBoundingClientRect();
+    if (r.width < 40 || r.height < 40) continue;
+    if (r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
+    lines.push(`FIXED ${name(n)} ${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)} z=${cs.zIndex} bg=${cs.backgroundColor}`);
+  }
+  out.textContent = lines.join('\n');
+}
+</script>
+</body>
+</html>

@@ -54,7 +54,7 @@ export function siteTopBar({ home = '/' } = {}) {
         ? [
             el('span', { text: current.me.enterprise?.name || 'Signed in', style: 'font-size:13px;color:var(--ink-faint)' }),
             el('a.btn.solid', { href: '/app/today.html', text: 'Go to your portal' }),
-            el('a.btn.plain', { href: '/signin.html?signout=1', text: 'Sign out' }),
+            el('a.btn.plain.signout', { href: '/signin.html?signout=1', text: 'Sign out' }),
           ]
         : [
             /*
@@ -242,34 +242,6 @@ export function renderFormPage({ title, lead, intro, aside, fields, actionText, 
       ask(err, values);
     }
   }
-}
-
-/**
- * A page that exists but has not been written.
- *
- * DELIBERATELY SAYS SO. The alternative — a heading with nothing under it — is
- * indistinguishable from a page that failed to load, and somebody always
- * reports it as a bug. This says the words are coming and offers the way on.
- */
-export function renderStubPage({ title, lead }) {
-  document.documentElement.dataset.portal = 'enterprise';
-  document.title = `${title} · Wouchh`;
-
-  mount(document.body, [
-    siteTopBar(),
-    el('article.legal.stub', [
-      el('div.wrap', [
-        el('h1', title),
-        lead ? el('p.lead', lead) : null,
-        el('div.note.warn', { style: 'max-width:60ch' },
-          'Not written yet. This page exists so the link works and so there is somewhere for the content to go.'),
-        el('p', { style: 'margin-top:20px' }, [
-          el('a.btn.line', { href: '/', text: '← Back to the home page' }),
-        ]),
-      ]),
-    ]),
-    siteFooter(),
-  ]);
 }
 
 /**

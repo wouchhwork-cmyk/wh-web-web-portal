@@ -40,7 +40,7 @@ mount(document.body, [
         el('p.eyebrow', lead.tag),
         el('h2', lead.title),
         el('p.postlead-dek', lead.dek),
-        el('p.postmeta', `${day(lead.publishedAt)} · ${lead.minutes} min read`),
+        el('p.postdate', `${day(lead.publishedAt)} · ${lead.minutes} min read`),
       ]),
 
       el('div.postlist', rest.map((post) =>
@@ -48,7 +48,7 @@ mount(document.body, [
           el('p.eyebrow', post.tag),
           el('h3', post.title),
           el('p', post.dek),
-          el('p.postmeta', `${day(post.publishedAt)} · ${post.minutes} min read`),
+          el('p.postdate', `${day(post.publishedAt)} · ${post.minutes} min read`),
         ]))),
     ]),
   ]),

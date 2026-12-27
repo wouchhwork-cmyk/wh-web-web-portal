@@ -16,7 +16,9 @@
  * had its selector removed.
  *
  * So: walk the file, and flag any rule whose prelude contains a `;` or a `}`.
- * No selector may contain either, which makes it a cheap and exact test.
+ * No selector may contain either, which makes it a cheap and exact test. The
+ * one exception is a statement at-rule — `@import …;` — which is a whole rule
+ * with no block, and is skipped.
  *
  *   node tools/css.mjs v2
  */
@@ -40,6 +42,18 @@ function orphans(css) {
         if (/[;}]/.test(prelude)) found.push({ at: start, prelude: prelude.trim() });
         prelude = '';
         depth = 1;
+      } else if (c === ';' && /^\s*@/.test(prelude)) {
+        /*
+         * A STATEMENT AT-RULE ENDS IN A SEMICOLON AND HAS NO BLOCK.
+         *
+         * `@import url('./css/tokens.css');` and `@charset` are complete
+         * rules on their own. Counting their `;` as part of the NEXT rule's
+         * selector reported the file's first real rule as eaten, every run,
+         * which is exactly the kind of permanent false alarm that teaches
+         * people to stop reading a checker's output.
+         */
+        prelude = '';
+        start = i + 1;
       } else {
         if (!prelude.trim() && !/\s/.test(c)) start = i;
         prelude += c;
@@ -64,6 +78,43 @@ async function walk(dir) {
 }
 await walk(root);
 
+/*
+ * ═══ A RAMP'S SOLID STEP IS NOT A TEXT COLOUR ═══════════════════════════
+ *
+ * `--bad`, `--warn`, `--good`, `--accent` and `--staff` are step 9 of their
+ * ramp: the fill of a button, solved so that WHITE text on top of it clears
+ * 4.5:1. Against a page or a card they are a 3.8:1 — enough for a border or
+ * a dot, and below AA for anything anybody has to read.
+ *
+ * The product had 118 rules painting text with them: every status chip,
+ * every tally, every notice tag, the big number on a hero card. All of them
+ * were a shade too light to read and all of them looked deliberate, which is
+ * why nobody caught it by eye. Step 11, `--bad-ink`, is the same hue solved
+ * for text, and this check is here so the next person who reaches for the
+ * solid finds out in a second rather than in an audit.
+ */
+const SOLIDS = ['accent', 'staff', 'good', 'warn', 'bad'];
+const SOLID_AS_TEXT = new RegExp(
+  `(^|[^-\\w])color\\s*:\\s*var\\(\\s*--(${SOLIDS.join('|')})\\s*\\)`, 'g',
+);
+
+/*
+ * ═══ EVERY var() RESOLVES ═══════════════════════════════════════════════
+ *
+ * `var(--page)` with no fallback had been sitting in a hover rule since the
+ * day it was written. CSS does not complain about an unknown custom
+ * property — the declaration is simply thrown away — so the hover did
+ * nothing, forever, and looked like a design decision.
+ *
+ * A `var(--x, something)` with a fallback is fine and is not reported: that
+ * is the one case where an undefined name is deliberate.
+ */
+const declared = new Set();
+for (const file of files) {
+  const css = decomment(await readFile(file, 'utf8'));
+  for (const m of css.matchAll(/(--[\w-]+)\s*:/g)) declared.add(m[1]);
+}
+
 let bad = 0;
 for (const file of files) {
   const css = decomment(await readFile(file, 'utf8'));
@@ -73,8 +124,19 @@ for (const file of files) {
     console.log(`    ${prelude.replace(/\s+/g, ' ').slice(0, 100)}`);
     bad += 1;
   }
+  for (const m of css.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)) {
+    if (declared.has(m[1])) continue;
+    const line = css.slice(0, m.index).split('\n').length;
+    console.log(`${file}:${line}  var(${m[1]}) is never defined — the declaration is discarded`);
+    bad += 1;
+  }
+  for (const m of css.matchAll(SOLID_AS_TEXT)) {
+    const line = css.slice(0, m.index).split('\n').length;
+    console.log(`${file}:${line}  text painted with --${m[2]}, the solid step (3.8:1). Use --${m[2]}-ink.`);
+    bad += 1;
+  }
 }
 console.log(bad
-  ? `${bad} orphaned declaration block(s) across ${files.length} stylesheet(s)`
-  : `no orphaned declaration blocks (${files.length} stylesheet${files.length === 1 ? '' : 's'})`);
+  ? `${bad} problem${bad === 1 ? '' : 's'} across ${files.length} stylesheet(s)`
+  : `no orphaned blocks, no solid-step text, no unresolved var() (${files.length} stylesheet${files.length === 1 ? '' : 's'})`);
 process.exit(bad ? 1 : 0);

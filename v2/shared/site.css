@@ -1,5 +1,5 @@
 /*
- * The public site: landing page, prose pages, stubs.
+ * The public site: the landing page and the prose pages behind it.
  *
  * Everything behind the sign-in is a dense working surface and uses
  * styles.css. This is the half read by somebody who has not decided yet, so it
@@ -7,6 +7,16 @@
  */
 
 :root { --wrap: 1100px; }
+
+/*
+ * THE FOOTER GOES TO THE BOTTOM OF THE WINDOW, NOT TO THE BOTTOM OF THE
+ * WORDS. A short page — About, Careers, a 404 — ended its footer two
+ * thirds down the screen with a band of page background below it, which
+ * reads as content that failed to load rather than as a page that is short.
+ * One flex column, and the footer takes the slack.
+ */
+body { min-height: 100dvh; display: flex; flex-direction: column; }
+body > .sitefoot { margin-top: auto; }
 
 .wrap { max-width: var(--wrap); margin: 0 auto; padding-inline: 28px; }
 
@@ -55,29 +65,48 @@
   font-weight: 500;
 }
 .topbar nav a:hover { background: var(--bg); color: var(--ink); }
-.topbar nav a[aria-current='page'] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.topbar nav a[aria-current='page'] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 
 .topbar .spacer { flex: 1; }
 .topbar .account { display: flex; gap: 8px; align-items: center; }
 
-/* One button, three weights. Used in the bar and on the prose pages. */
+/*
+ * ONE BUTTON LANGUAGE ACROSS BOTH SIDES OF THE DOOR.
+ *
+ * The public site and the portal are the same product and share a reader:
+ * somebody clicks "Log in" on one and lands in the other inside a second.
+ * Three weights here, and each is the SAME weight as the portal's — solid is
+ * the portal's primary, line is its `.quiet`, plain is its `.ghost`. It is
+ * not a coincidence to be maintained by hand: css/controls.css already
+ * defines `.btn`, and these only set what this page needs on top of it.
+ *
+ * Every variant names its own background. Before it did, `.btn.plain` set a
+ * colour and nothing else, inherited the primary's ink fill from the shared
+ * base, and rendered "Log in" as a solid black pill beside a solid teal one —
+ * two primaries in a header that should have had at most one.
+ */
 .btn {
-  display: inline-block;
-  padding: 8px 15px;
-  border-radius: 7px;
-  font-weight: 600;
-  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-md);
+  padding-inline: var(--space-6);
+  border-radius: var(--radius-sm);
+  font-weight: var(--weight-medium);
+  font-size: var(--text-md);
   text-decoration: none;
   border: 1px solid transparent;
   white-space: nowrap;
 }
-.btn.solid { background: var(--accent); color: #fff; }
-.btn.solid:hover { filter: brightness(1.07); }
-.btn.line { background: var(--surface); color: var(--ink); border-color: var(--line); }
-.btn.line:hover { background: var(--bg); }
-.btn.plain { color: var(--ink-soft); }
-.btn.plain:hover { background: var(--bg); color: var(--ink); }
-.btn.big { padding: 11px 20px; font-size: 15px; }
+.btn.solid { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+.btn.solid:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.btn.line {
+  background: var(--surface); color: var(--ink);
+  border-color: var(--line-control); box-shadow: var(--shadow-xs);
+}
+.btn.line:hover { background: var(--fill); border-color: var(--line-strong); }
+.btn.plain { background: transparent; color: var(--ink-soft); box-shadow: none; }
+.btn.plain:hover { background: var(--fill); color: var(--ink); }
+.btn.big { height: var(--control-lg); padding-inline: var(--space-8); font-size: var(--text-lg); }
 
 /* --- the banner scroller -------------------------------------------------- */
 
@@ -249,6 +278,23 @@ section.band + section.band { border-top: 0; }
   margin: 0 0 18px;
 }
 
+/*
+ * COPY LEFT, DRAWING RIGHT.
+ *
+ * Prose caps at 62ch because that is how far an eye tracks comfortably; a
+ * section does not cap at all, because a band runs edge to edge. Put the two
+ * together with nothing on the right and you get 670px of empty page beside
+ * every line — which reads as a layout waiting for an asset, not as air.
+ *
+ * 1.15fr / 1fr rather than even halves: the words are the thing, and the
+ * figure is beside them rather than opposite them. `start` on the art, not
+ * `center`, so a tall left column does not float the drawing into the middle
+ * of nowhere.
+ */
+.split { display: grid; grid-template-columns: 1.15fr 1fr; gap: 56px; align-items: center; }
+.split-art { align-self: start; justify-self: center; width: 100%; max-width: 420px; }
+.split-art > .figure { display: block; width: 100%; height: auto; }
+
 .three { display: grid; gap: 26px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .three h3 { font-size: 16px; margin: 0 0 6px; }
 .three p { margin: 0; color: var(--ink-soft); font-size: 14px; }
@@ -295,15 +341,15 @@ section.band + section.band { border-top: 0; }
    * randomly highlighted. Top-to-bottom crosses the whole block once however
    * it wraps.
    */
-  background: linear-gradient(180deg, var(--ink) 0%, var(--accent) 125%);
-  -webkit-background-clip: text;
-          background-clip: text;
-  color: transparent;
-}
-/* A gradient that will not paint is an invisible sentence, so anything that
-   cannot clip to text keeps ordinary ink. */
-@supports not ((background-clip: text) or (-webkit-background-clip: text)) {
-  .pcard-line { background: none; color: var(--ink); }
+  /*
+   * PLAIN INK. This was a gradient clipped to the text, fading from ink into
+   * the accent down the block. It is a technique with exactly one honest
+   * use — a logotype — and on a sentence it does two bad things at once:
+   * the second half of the line is always lower-contrast than the first, and
+   * the whole thing is the single most recognisable mark of a page nobody
+   * designed. A product line is a sentence. It is set as one.
+   */
+  color: var(--ink);
 }
 
 .pcard-list { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 10px; }
@@ -385,7 +431,7 @@ footer.sitefoot .wrap { padding-block: 48px 56px; }
 .legal p { margin: 0 0 12px; color: var(--ink); line-height: 1.7; }
 .legal ul { margin: 0 0 14px; padding-left: 20px; color: var(--ink); line-height: 1.7; }
 .legal li { margin-bottom: 6px; }
-.legal a { color: var(--accent); }
+.legal a { color: var(--accent-ink); }
 .legal .role {
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -396,14 +442,20 @@ footer.sitefoot .wrap { padding-block: 48px 56px; }
 .legal .role h3 { margin: 0 0 4px; }
 .legal .role p { margin: 0; color: var(--ink-soft); font-size: 14px; }
 
-.legal.stub .wrap { padding-block: 64px 96px; }
-.legal.stub .lead { margin-bottom: 20px; }
+/* A list of decisions, each in its own box. `.role` carries the box; this
+ * only stops the last one's margin from leaking into the heading below. */
+.role-list { display: grid; }
 
 /* --- narrow --------------------------------------------------------------- */
 
 @media (max-width: 860px) {
   .topbar nav { display: none; }
   .three, .product .three { grid-template-columns: 1fr; }
+  /* The figure is a second reading of the paragraph, never the only one, so
+   * on a narrow screen it goes rather than stacking under the words and
+   * pushing the next section a drawing's height further down. */
+  .split { grid-template-columns: 1fr; gap: 0; }
+  .split-art { display: none; }
   .footgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
   .footbrand { grid-column: 1 / -1; }
 }
@@ -417,6 +469,20 @@ footer.sitefoot .wrap { padding-block: 48px 56px; }
    first: it is also reachable from Contact and the footer. */
 @media (max-width: 680px) {
   .btn.demo { display: none; }
+
+  /*
+   * AND THE SIGNED-IN BAR SHEDS THE TWO THINGS THAT ARE NOT THE WAY BACK IN.
+   *
+   * Somebody who is already signed in and lands on a marketing page sees
+   * their business name, "Go to your portal" and "Sign out" — measured at
+   * 420px that ran 23px past the right edge of every public page, and the
+   * page scrolled sideways. The name is a reassurance rather than a control,
+   * and signing out belongs on the screens where you are signed in, so the
+   * bar out here keeps the door and drops the rest.
+   */
+  .topbar .wrap { gap: 14px; padding-inline: 18px; }
+  .topbar .account > span { display: none; }
+  .topbar .account .signout { display: none; }
 }
 
 /* --- forms on the public pages ------------------------------------------ */
@@ -449,7 +515,7 @@ footer.sitefoot .wrap { padding-block: 48px 56px; }
   font-size: 15px;
   color: var(--ink-soft);
 }
-.contact-direct a { color: var(--accent); }
+.contact-direct a { color: var(--accent-ink); }
 
 /*
  * The vocabulary line under a reading's heading on the products page.
@@ -461,7 +527,7 @@ footer.sitefoot .wrap { padding-block: 48px 56px; }
 .three .values {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12.5px;
-  color: var(--accent);
+  color: var(--accent-ink);
   margin: 0 0 10px;
   letter-spacing: -0.01em;
 }
@@ -491,7 +557,7 @@ footer.sitefoot .wrap { padding-block: 48px 56px; }
   color: inherit;
   margin-bottom: 20px;
 }
-.postlead:hover { border-color: var(--accent); }
+.postlead:hover { border-color: var(--accent-ink); }
 .postlead h2 { font-size: 30px; margin: 4px 0 10px; letter-spacing: -0.02em; line-height: 1.2; }
 .postlead-dek { font-size: 17px; color: var(--ink-soft); margin: 0 0 14px; max-width: 62ch; line-height: 1.6; }
 
@@ -505,18 +571,46 @@ footer.sitefoot .wrap { padding-block: 48px 56px; }
   text-decoration: none;
   color: inherit;
 }
-.postcard:hover { border-color: var(--accent); }
+.postcard:hover { border-color: var(--accent-ink); }
 .postcard h3 { font-size: 19px; margin: 4px 0 8px; letter-spacing: -0.01em; line-height: 1.3; }
 .postcard p { margin: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.6; }
-.postmeta { color: var(--ink-faint); font-size: 13px; margin: 12px 0 0; }
+/*
+ * `.postdate`, NOT `.postmeta` — TWO STYLESHEETS, ONE STRING.
+ *
+ * The app already has a `.postmeta`: the header strip on an opened post,
+ * which carries `padding: 14px 16px`. Both files load on every public page,
+ * so the blog's date line was quietly inheriting 16px of left padding and
+ * sitting indented from the eyebrow and the headline directly above it —
+ * on every card, in both grids, since the day the two names met.
+ *
+ * Renamed here rather than there because this one is a date and says so.
+ * `tools/classes.mjs` checks that every class has a rule; it cannot see two
+ * unrelated components agreeing on a name, which is what a word this
+ * generic buys you.
+ */
+.postdate { color: var(--ink-faint); font-size: 13px; margin: 12px 0 0; }
 /* `.postcard p` zeroes every paragraph inside a card, the date line
    included, which left it welded to the last line of the dek. */
-.postcard .postmeta { margin-top: 12px; }
+.postcard .postdate { margin-top: 12px; }
 
 /* --- the post itself ------------------------------------------------------ */
+
+/*
+ * A POST IS READ, SO IT GETS A MEASURE.
+ *
+ * `.legal .wrap` is 820px because a terms page is SCANNED — somebody is
+ * hunting one clause and a wide column gets them there in fewer screens.
+ * A post is read start to finish, and at 820px its lines ran to about 95
+ * characters, which is half again past where an eye reliably finds the
+ * start of the next one. The column stays 820 so the quote rule, the stat
+ * card and the headings keep their width; the running text caps inside it.
+ */
+.post > .wrap > p,
+.post .backlink { max-width: 68ch; }
+
 .post .backlink { margin: 0 0 18px; font-size: 14px; }
 .post h1 { line-height: 1.15; margin-bottom: 10px; }
-.post .postmeta { margin: 0 0 30px; }
+.post .postdate { margin: 0 0 30px; }
 .post p { line-height: 1.75; font-size: 16px; }
 /* A terms page is scanned for one clause; a post is read in order and
    needs its sections to stand off the body at a glance, so the shared

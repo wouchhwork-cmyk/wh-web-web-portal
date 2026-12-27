@@ -1,11 +1,19 @@
 /*
- * One stylesheet, both portals.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  THE SCREENS. One stylesheet, both portals.
+ * ═══════════════════════════════════════════════════════════════════════════
  *
- * DELIBERATELY PLAIN. This prototype exists to exercise the API in depth, and
- * every hour spent here is an hour not spent on a flow. What it does buy is
- * consistency: a handful of tokens and primitives so twenty screens look like
- * one product rather than twenty, which matters when the point is to SEE
- * whether a flow makes sense.
+ * THE SIX FILES ABOVE THIS LINE ARE THE SYSTEM; THIS ONE IS THE PRODUCT.
+ *
+ * css/tokens, base, shell, controls, display and overlay hold everything
+ * that is true of a button, a card or a menu anywhere. What is left here is
+ * the part that is only true of THIS product: the lane strip, the thread
+ * row, the reply composer, the model-health table. If a rule in this file
+ * would make sense in a different product, it is in the wrong file.
+ *
+ * That split is the whole point. A component defined once in css/ changes
+ * everywhere at once; a component defined here changes one screen, which is
+ * what you want for the screen's own furniture and a disaster for a button.
  *
  * The one visual job that is not cosmetic: the two portals must never be
  * mistaken for each other. Staff act across every business, so the staff
@@ -14,344 +22,30 @@
  * worth designing against.
  */
 
-:root {
-  --bg: #f7f7f8;
-  --surface: #ffffff;
-  --line: #e3e3e7;
-  --ink: #1b1b1f;
-  --ink-soft: #5f6168;
-  --ink-faint: #8b8d95;
-
-  --accent: #2f5bd8;
-  --accent-soft: #eaefff;
-  /*
-   * THE EDGE OF A SOFT TINT, because the tint alone is not an edge.
-   *
-   * --accent-soft sits 1.07 against a card, which is right for a FILL behind
-   * text and useless as a boundary: a variable chip in a sentence, a pill in
-   * a composer and a pick-one button all read as flat text until the pointer
-   * happened to be on them, and the pointer is not where somebody's eye
-   * starts. Stepped until it separates on its own \u2014 1.53 against a card,
-   * 1.47 against the page \u2014 which is a border's job and not a fill's.
-   */
-  --accent-edge: #c3d0f7;
-  /*
-   * AND A REAL CONTROL BORDER, which is a different requirement again.
-   *
-   * --accent-edge separates a tint from the surface under it, and for a
-   * chip sitting inside a sentence that is all it should do: a hard line
-   * around four words of prose shouts. A BUTTON is held to a different
-   * standard \u2014 its boundary is the only thing saying it can be pressed, and
-   * WCAG asks 3:1 of it against what it sits on. This clears that (3.29
-   * against a card, 3.15 against the page) and nothing softer does.
-   */
-  --accent-line: #6b8ae4;
-  --good: #11794b;
-  --good-soft: #e6f4ed;
-  --warn: #8a5a00;
-  --warn-soft: #fdf3e0;
-  --bad: #b3261e;
-  --bad-soft: #fdeceb;
-  /*
-   * The quiet aside — see `.note.info`. Carries no status meaning, which is
-   * the whole point of it.
-   *
-   * The other four soft tints are told apart by HUE, and separate from the
-   * surfaces they sit on by almost nothing: 1.03–1.07 against the page,
-   * 1.10–1.15 against a card. A grey has no hue to spend, so this one is
-   * stepped darker until it earns its edge without one:
-   *
-   *     vs page #f7f7f8   1.15        vs card #ffffff   1.23
-   *     --ink-soft on it  5.03:1      --ink on it      13.98:1
-   *
-   * Better separation on both surfaces than any of the four it joins, and
-   * text on it still clears 4.5:1. The page figure is the one that matters:
-   * an info note is the only one that regularly sits outside a card.
-   */
-  --info-soft: #e4e8f0;
-
-  /* The unfilled part of a bar: a workload lane's remainder, a rate-limit
-   * gauge's track, the lighter stripe of the "could not tell" texture. Dark
-   * enough to read as a track against a card rather than as nothing, light
-   * enough that it never competes with the fill in front of it. */
-  --track: #dcdee4;
-
-  /*
-   * ─── CHART FILLS, SEPARATE FROM THE STATUS COLOURS ───────────────────────
-   *
-   * Mood is the product's most-used encoding — every signal row, every post,
-   * every day of the week — and until this was measured it was drawn in the
-   * status greens and reds. Measured, in OKLab, with the three common kinds
-   * of colour blindness simulated:
-   *
-   *     happy #11794b / unhappy #b3261e   deuteranopia  ΔE 4.6
-   *     happy #11794b / neutral #5f6168   deuteranopia  ΔE 3.5
-   *
-   * The target is 8. At 3.5 a deuteranope — about one man in twelve — cannot
-   * tell the happy bar from the neutral one AT ALL, and 12.1 normal-vision
-   * separation means plenty of full-colour readers were struggling too.
-   *
-   * These steps were searched for rather than picked: hue held, lightness and
-   * chroma moved, because when hue collapses under CVD lightness is the only
-   * channel still carrying a difference. The result:
-   *
-   *     happy / neutral    normal 16.5   worst CVD 10.8
-   *     happy / unhappy    normal 28.2   worst CVD  8.0
-   *     neutral / unhappy  normal 23.9   worst CVD  8.0
-   *
-   * All three clear the 15 normal-vision floor, which is the one that cannot
-   * be bought off with a legend. The two 8.0 pairs sit exactly at target, so
-   * SECONDARY ENCODING IS NOT OPTIONAL anywhere these appear: a legend with
-   * the counts, and a texture rather than a fourth hue for "could not tell".
-   *
-   * THEY ARE FILLS, NOT TEXT. Contrast against white is 3.7 and 4.2 — right
-   * for a mark, short of the 4.5 a label needs. Legends and values stay in
-   * the text inks with a swatch beside them, which is the rule anyway: text
-   * never wears the series colour.
-   */
-  --mood-happy: #3d9466;
-  --mood-neutral: #5d5d5d;
-  --mood-unhappy: #e24135;
-
-  --radius: 8px;
-  --gap: 16px;
-  /* Prose stops being readable past about 75 characters. Measured in ch so it
-   * follows the font rather than a guess in pixels. */
-  --measure: 74ch;
-  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-/* The staff console, visibly not a business's portal. */
-[data-portal='staff'] {
-  --accent: #6b3fa0;
-  --accent-soft: #f1ebf9;
-  --accent-edge: #d6c6ea;
-  --accent-line: #9b79c4;
-}
-
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--ink);
-  font: 15px/1.5 var(--font);
-}
-
-a { color: var(--accent); }
-
-/* --- the shell --------------------------------------------------------- */
-
-.app { min-height: 100vh; }
-
 /*
- * One bar across the top, on every screen, and it does not scroll away.
+ * THE TOKENS COME FIRST, AND FROM A GENERATED FILE.
  *
- * Which business you are in and which person you are are the two facts that
- * make a destructive click safe to make — so they are the two that stay put.
- * It is `sticky` rather than `fixed` so it occupies its own space and nothing
- * underneath has to be padded out of the way by a number that goes stale the
- * moment the bar's height changes.
+ * `shared/css/tokens.css` is written by a script that builds the ramps in
+ * OKLCh and then runs every pair a component can produce through WCAG
+ * contrast — it refuses to write the file if one fails. Editing a colour
+ * here instead of there would put an unmeasured value into the product and
+ * be silently overwritten the next time the generator runs.
  */
-.appbar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 56px;
-  padding: 0 20px 0 16px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-}
-.appbar .spacer { flex: 1; }
+@import url('./css/tokens.css');
+@import url('./css/base.css');
+@import url('./css/shell.css');
+@import url('./css/controls.css');
+@import url('./css/display.css');
+@import url('./css/overlay.css');
 
-.app-body { display: grid; grid-template-columns: 220px 1fr; align-items: start; }
+/* --- surfaces, grids, stats, tables, notes, empties -----------------------
+   Moved to css/display.css. */
 
-.side {
-  background: var(--surface);
-  border-right: 1px solid var(--line);
-  padding: 16px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  /* Its own scroll, under the bar, so a long nav never pushes the page down. */
-  position: sticky;
-  top: 56px;
-  min-height: calc(100vh - 56px);
-}
+/* --- badges --------------------------------------------------------------
+   The badge itself moved to css/display.css. Its tone variants (.good /
+   .warn / .bad / .info) went with it; what stays here is the self-explaining
+   chip, which is behaviour rather than appearance. */
 
-.brand {
-  font-weight: 650;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  /* It is an anchor now — home, the way a logo always is. */
-  color: var(--ink);
-  text-decoration: none;
-  padding: 4px 8px;
-  margin-left: -8px;
-  border-radius: 6px;
-}
-.brand:hover { background: var(--bg); }
-.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
-.brand small {
-  font-weight: 500;
-  color: var(--accent);
-  background: var(--accent-soft);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.side nav a {
-  display: block;
-  padding: 7px 10px;
-  border-radius: 6px;
-  color: var(--ink-soft);
-  text-decoration: none;
-}
-.side nav a:hover { background: var(--bg); }
-.side nav a[aria-current='page'] { background: var(--accent-soft); color: var(--accent); font-weight: 550; }
-
-.side .foot {
-  margin-top: auto;
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-  font-size: 13px;
-  display: grid;
-  gap: 2px;
-}
-.side .foot .who { color: var(--ink); font-weight: 550; padding: 0 10px 6px; }
-/* The two ways out sit like nav items, because that is what they are. */
-.side .foot a {
-  display: block;
-  padding: 6px 10px;
-  border-radius: 6px;
-  color: var(--ink-soft);
-  text-decoration: none;
-}
-.side .foot a:hover { background: var(--bg); color: var(--ink); }
-
-.main { padding: 24px 28px 64px; min-width: 0; }
-
-.page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
-.page-head h1 { font-size: 21px; margin: 0; }
-.page-head .spacer { flex: 1; }
-.page-sub { color: var(--ink-soft); margin: 0 0 20px; max-width: var(--measure); }
-
-/*
- * A banner that cannot be dismissed, on every staff screen. Being in the wrong
- * console is the expensive mistake here, not an ugly bar.
- */
-.reach {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-  border-radius: var(--radius);
-  padding: 8px 12px;
-  font-size: 13px;
-  margin-bottom: 18px;
-}
-
-/* --- surfaces ---------------------------------------------------------- */
-
-.card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 18px;
-  margin-bottom: var(--gap);
-}
-.card > h2 { font-size: 15px; margin: 0 0 4px; }
-.card > .hint { color: var(--ink-soft); font-size: 13px; margin: 0 0 14px; max-width: var(--measure); }
-/* Explanatory prose inside a card is read, not scanned, so it is capped at a
- * line somebody can get back from without losing their place. Numbers, rows
- * and charts still take the full width — only the sentences are capped. */
-.card > p { max-width: var(--measure); }
-/* The same cap for the explanatory paragraphs that sit under charts, rules
- * and tables. They are prose wherever they appear, and nested a level or
- * two down they were escaping the rule above and running the full width of
- * a 1,140px card. A `span.hint` is unaffected: it is never a paragraph. */
-p.hint { max-width: var(--measure); }
-
-.grid { display: grid; gap: var(--gap); }
-.grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-/* Four stat tiles and two cards side by side stop being readable long before
- * a phone — they wrap at the width where the numbers would start to crowd. */
-@media (max-width: 860px) {
-  .grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .grid.cols-3, .grid.cols-2 { grid-template-columns: 1fr; }
-}
-
-.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
-.stat .n { font-size: 24px; font-weight: 600; }
-.stat .k { color: var(--ink-soft); font-size: 13px; }
-
-/* --- table ------------------------------------------------------------- */
-
-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-th {
-  text-align: left;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--ink-faint);
-  font-weight: 600;
-  padding: 0 10px 8px;
-  border-bottom: 1px solid var(--line);
-}
-td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-tr:last-child td { border-bottom: 0; }
-tbody tr.clickable:hover { background: var(--bg); cursor: pointer; }
-/*
- * A COUNT COLUMN IS AS WIDE AS THE COUNT.
- *
- * `table { width: 100% }` with auto layout hands every column a roughly equal
- * share, so "People: 4" and "Channels: 2" each took as much of the Businesses
- * table as the name of the business did. Shrinking the numeric columns to
- * their content gives that width back to the columns made of words, which are
- * the ones that were wrapping.
- */
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; width: 1%; white-space: nowrap; }
-/* The same shrink for a column of short fixed vocabulary — a status, a badge,
- * a four-character key hint. Use it on columns whose widest value is known
- * and small, never on every column: a table with no flexible column collapses
- * to the left and leaves the slack as a margin. */
-td.tight, th.tight { width: 1%; white-space: nowrap; }
-.mono { font-family: var(--mono); font-size: 13px; }
-
-/* The key/value block built by `facts()` — see the note there for why the key
- * column shrinks to its content instead of taking a fixed share of the card.
- * The cap stops one unusually long key from undoing it. */
-.facts .facts-k {
-  color: var(--ink-faint);
-  width: 1%;
-  white-space: nowrap;
-  max-width: 30ch;
-  padding-right: 26px;
-}
-
-.empty { color: var(--ink-faint); padding: 28px 10px; text-align: center; }
-
-/* --- badges ------------------------------------------------------------ */
-
-.badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 550;
-  background: var(--bg);
-  color: var(--ink-soft);
-  border: 1px solid var(--line);
-}
 /* A chip that can explain itself says so before anybody tries. The cursor is
    the whole signal: an underline or a mark would compete with the word, and
    on these the word is the thing.
@@ -361,138 +55,18 @@ td.tight, th.tight { width: 1%; white-space: nowrap; }
    back to an arrow at the moment the answer appeared. */
 [data-tip] { cursor: help; }
 
-/* The panel itself. In the top layer, so it is never clipped by the card,
-   the scroller or the detail pane it was opened from — all three of which
-   clip their children, and between them cover most of this product. */
-.chiptip {
-  position: fixed;
-  margin: 0;
-  max-width: 280px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--surface);
-  font-size: 12px;
-  line-height: 1.45;
-  box-shadow: 0 8px 24px rgb(16 24 40 / 18%);
-  z-index: 60;
-}
-.chiptip::backdrop { background: transparent; }
-/* The notch, so the panel is tied to the word rather than floating near it. */
-.chiptip::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -5px;
-  width: 8px;
-  height: 8px;
-  margin-left: -4px;
-  background: var(--ink);
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  transform: rotate(45deg);
-}
-.chiptip.below::after {
-  bottom: auto;
-  top: -5px;
-  border: 0;
-  border-left: 1px solid var(--line);
-  border-top: 1px solid var(--line);
-}
-.badge.good { background: var(--good-soft); color: var(--good); border-color: transparent; }
-.badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
-.badge.bad  { background: var(--bad-soft);  color: var(--bad);  border-color: transparent; }
-.badge.info { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+/* The tooltip panel and its notch moved to css/overlay.css, and lost the
+   hand-rolled shadow and border on the way: it is now one inverted plane
+   with a token shadow, which is also how it gained a dark theme. */
+/* The four tones moved to css/display.css, and changed while they moved:
+   they painted the SOLID step as text on the tint, which is the one step of
+   a ramp never meant to be read — "dealt with" in #28854b on #e8f9ec is
+   4.0:1. They now use the ink step, which is solved for 4.5:1 on its own
+   tint. */
 
-/* --- forms ------------------------------------------------------------- */
-
-label { display: block; font-size: 13px; font-weight: 550; margin-bottom: 5px; }
-.field { margin-bottom: 14px; }
-/* The help under a field is prose and was the last prose in the product still
- * running the full 1,140px of a card — on Settings it put a 130-character
- * line under a control holding twenty. */
-.field .help { color: var(--ink-faint); font-size: 12px; margin-top: 4px; max-width: var(--measure); }
-
-/*
- * A CONTROL IS AS WIDE AS WHAT GOES IN IT.
- *
- * `width: 100%` is right for a field in a 380px sign-in card and absurd in a
- * 1,140px one: Settings drew a time-zone select 1,120px wide to hold
- * "Europe/London", with the arrow a hand's width from the text, and sized the
- * choice of a fallback owner exactly the same as it. Width is a claim about
- * how much a thing matters, and every control making the maximum claim is
- * the same as none of them making any.
- *
- * Caps rather than widths, so the narrow cases are untouched — a 380px card
- * still fills, because 100% of 380 is below every ceiling here.
- *
- * Three ceilings, by what the control actually holds: a line of text, a
- * paragraph of it, or a number/date that is a handful of characters.
- */
-.field > input, .field > select { max-width: 420px; }
-.field > textarea { max-width: var(--measure); }
-.field > input[type='number'], .field > input[type='date'], .field > input[type='time'] { max-width: 180px; }
-
-input, select, textarea {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font: inherit;
-  background: var(--surface);
-  color: var(--ink);
-}
-input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-
-/*
- * A CONTROL THAT NAVIGATES IS AN ANCHOR, AND IT STILL LOOKS LIKE A BUTTON.
- *
- * `a.actbtn` is the one place the two meet. On a card's own screen "Open"
- * is a button, because opening is a panel sliding in beside the list and
- * nothing about the address changes. Reached from a collection — Starred,
- * and whatever follows it — the same word means go to another screen, and
- * middle-click, open-in-new-tab, copy-link and "where does this go" in the
- * status bar are all things a <button> silently fails to do.
- *
- * So the element changes and the appearance does not: somebody should not
- * have to notice which of the two they are looking at.
- */
-button, a.actbtn {
-  font: inherit;
-  font-weight: 550;
-  padding: 8px 14px;
-  border-radius: 6px;
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: #fff;
-  cursor: pointer;
-}
-a.actbtn { display: inline-block; text-decoration: none; }
-button.quiet, a.actbtn.quiet { background: var(--surface); color: var(--ink); border-color: var(--line); }
-button.danger { background: var(--bad); border-color: var(--bad); }
-/*
- * A DESTRUCTIVE ACTION THAT REPEATS ON EVERY ROW IS NOT AN EMPHASIS.
- *
- * Filled red is for the one irreversible button on a screen — the confirm in
- * a dialog, the Suspend on a single business. On the AI keys table it landed
- * once per row, and two solid red blocks became the most prominent thing on
- * the page: the eye reached "Disable" before it reached the name of the key
- * being disabled, on a screen whose whole job is to be read carefully before
- * anything is clicked.
- *
- * The outline keeps the warning in the word and the colour, and gives the
- * weight back to the row. The confirm dialog is still where the red fill
- * belongs, and it is still there.
- */
-button.quiet.danger { background: var(--surface); color: var(--bad); border-color: var(--line); }
-button.quiet.danger:hover { border-color: var(--bad); }
-button:disabled { opacity: 0.5; cursor: not-allowed; }
-.row { display: flex; gap: 8px; align-items: center; }
-/* The field gives way, the button does not: "Write it down" was breaking
- * across two lines beside an input that had three hundred pixels to spare. */
-.row > input, .row > select, .row > textarea { min-width: 0; }
-.row > button { flex: none; white-space: nowrap; }
+/* --- forms and buttons ---------------------------------------------------
+   Moved to css/controls.css. Everything a person presses or types into now
+   shares one height system (24/28/32/40) and one focus treatment. */
 
 /* --- messages ---------------------------------------------------------- */
 
@@ -500,9 +74,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
  * about 150 characters a line, which is twice what anybody reads back from
  * without losing their place. */
 .note { border-radius: 6px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; max-width: var(--measure); }
-.note.bad { background: var(--bad-soft); color: var(--bad); }
-.note.good { background: var(--good-soft); color: var(--good); }
-.note.warn { background: var(--warn-soft); color: var(--warn); }
+.note.bad { background: var(--bad-soft); color: var(--bad-ink); }
+.note.good { background: var(--good-soft); color: var(--good-ink); }
+.note.warn { background: var(--warn-soft); color: var(--warn-ink); }
 /*
  * THE TONE THAT HAD NO RULE.
  *
@@ -530,10 +104,46 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* --- sign in ----------------------------------------------------------- */
 
-.signin { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+/* ─── THE DOOR ────────────────────────────────────────────────────────────
+ *
+ * NOT CENTRED ON THE VERTICAL. `place-items: center` puts the card in the
+ * exact middle of the viewport, which is the one position that makes a form
+ * move every time it grows a field — and this one grows twice, into a code
+ * challenge and then into a list of businesses. Pinned a little above
+ * centre, the heading stays where the eye left it through all three steps.
+ *
+ * It is the only screen in the product with no chrome at all: no bar, no
+ * nav, nothing to click but the form. Somebody who is not signed in has
+ * exactly one thing to do here. */
+.signin {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: 1fr auto 1.4fr;
+  justify-items: center;
+  padding: var(--space-8);
+  background: var(--bg);
+}
+.signin > * { grid-row: 2; width: 100%; max-width: 380px; }
 .signin .card { width: 100%; max-width: 380px; margin: 0; }
-.signin h1 { font-size: 19px; margin: 0 0 2px; }
-.signin .sub { color: var(--ink-soft); font-size: 13px; margin: 0 0 20px; }
+.signin h1 {
+  font-size: var(--text-2xl);
+  letter-spacing: var(--track-tight);
+  margin: 0 0 var(--space-1);
+}
+.signin > div > .sub {
+  color: var(--ink-faint);
+  font-size: var(--text-md);
+  margin: 0 0 var(--space-8);
+}
+/* The one full-width button in the product, because it is the only action
+   on the screen and the form is 380px wide: a 64px button floating at the
+   left of a 380px card looks unfinished rather than restrained. */
+.signin form button[type='submit'] { width: 100%; }
+/* AND THE ROW UNDER IT DIVIDES THE SAME WIDTH. "Send another code" sat at
+   143px against a 380px card with a full-width button directly above it,
+   which left the card ragged down its right edge. One button in the row
+   fills it; two share it; either way the stack has one edge. */
+.signin .row > button { flex: 1; width: auto; }
 
 /*
  * The fixture banner. Loud on purpose: every number on every screen is
@@ -545,7 +155,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   right: 10px;
   bottom: 10px;
   background: var(--warn-soft);
-  color: var(--warn);
+  color: var(--warn-ink);
   border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
   border-radius: 999px;
   padding: 5px 12px;
@@ -557,7 +167,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .fixture-flag[role='button']:hover { background: color-mix(in srgb, var(--warn) 22%, transparent); }
 /* Viewing as somebody smaller is a state worth seeing from across the room:
  * a portal quietly showing two thirds of itself looks broken, not restricted. */
-.fixture-flag.viewing { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.fixture-flag.viewing { background: var(--accent-soft); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 
 /* --- the interactions gallery ---------------------------------------------
    The one place this product borrows the platform's shape: somebody checking
@@ -579,9 +189,41 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .gtile-line > .hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gtile-when { margin-left: auto; flex: none; font-size: 11px; color: var(--ink-faint); }
 .gtile-sub > .badge { margin-left: auto; flex: none; }
+/*
+ * THE EMPTY FRAME SAYS IT IS EMPTY.
+ *
+ * We do not hold the picture — Instagram does, behind a URL that expires —
+ * and a flat coloured rectangle where a photograph should be reads as a
+ * design choice rather than as an absence. The camera mark is drawn by the
+ * frame itself so that every tile in the product gets it without a single
+ * call site changing, and it sits at 22% so it is unmistakably furniture.
+ *
+ * Under a real image the mark is covered, which is the right behaviour: it
+ * is a placeholder, and the moment there is something to place it is gone.
+ */
 .gtile-media { position: relative; aspect-ratio: 1; display: block; }
+/* The mark is MASKED, not drawn: a stroke colour baked into a data URI is
+   the one ink in the product that cannot follow the theme, and a black
+   camera on the dark wash was invisible. The shape comes from the mask and
+   the colour from a `light-dark()` fill, alpha and all. */
+.gtile-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: light-dark(rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.3));
+  -webkit-mask: no-repeat center / 28px 28px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z'/%3E%3Ccircle cx='12' cy='13' r='3'/%3E%3C/svg%3E");
+  mask: no-repeat center / 28px 28px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z'/%3E%3Ccircle cx='12' cy='13' r='3'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+.gtile-media:has(img)::after, .gtile-media.has-media::after { content: none; }
 .gtile-media[role='button'] { cursor: pointer; }
-.gtile-media[role='button']:hover { filter: brightness(0.96); }
+/* A wash that goes DARKER on hover is a wash nobody sees move in dark mode.
+   An inset overlay that knows the theme moves in both. */
+.gtile-media[role='button']:hover {
+  box-shadow: inset 0 0 0 999px light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.07));
+}
 .gtile-kind {
   position: absolute; left: 8px; top: 8px; background: rgba(15, 23, 42, 0.55); color: #fff;
   border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
@@ -614,6 +256,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
    caption above it is theirs, everything below the rule is ours. */
 .reading { margin: 10px 12px 0; padding: 8px 10px; border-left: 2px solid var(--line);
   background: var(--bg); border-radius: 0 6px 6px 0; }
+/* Nothing was read, so the rule is dashed: the mark that normally sets our
+   reading apart from the customer's words is still there, drawn as an
+   absence rather than removed, which keeps the block the same height
+   wherever it appears. */
+.reading.reading-none { border-left-style: dashed; }
 .reading-top { display: flex; align-items: center; gap: 8px; }
 .reading-mark { font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
   color: var(--ink-faint); white-space: nowrap; }
@@ -668,7 +315,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border: 1px solid var(--line); border-radius: 999px;
   background: var(--surface); color: var(--ink-soft); cursor: pointer; }
 .filterchip:hover { border-color: var(--ink-faint); color: var(--ink); }
-.filterchip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.filterchip.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
 /* Not a point on the scale: the absence of a reading, set off from the three
    that are an ordered scale. */
 .filterchip.apart { margin-left: 8px; border-style: dashed; }
@@ -678,42 +325,31 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .filtern { min-width: 17px; padding: 3px 5px; border-radius: 999px;
   background: var(--bg); color: var(--ink-faint); font-size: 11px; text-align: center;
   font-variant-numeric: tabular-nums; }
-.filterchip.on .filtern { background: rgba(255, 255, 255, .25); color: #fff; }
+/* Lifted out of the fill rather than tinted over it, so the count stays
+   legible whichever way the fill flips with the theme. */
+.filterchip.on .filtern { background: color-mix(in oklab, var(--primary-ink) 22%, transparent); color: inherit; }
 /* Tone rides the count and only where it is not zero — there is no bad news
    in a chip reading nought. */
-.filtern.n-warn { background: var(--warn-soft); color: var(--warn); }
-.filtern.n-bad { background: var(--bad-soft); color: var(--bad); }
-.filtern.n-accent { background: var(--accent-soft); color: var(--accent); }
-.filterchip.on .filtern.n-warn, .filterchip.on .filtern.n-bad {
-  background: rgba(255, 255, 255, .25); color: #fff; }
+.filtern.n-warn { background: var(--warn-soft); color: var(--warn-ink); }
+.filtern.n-bad { background: var(--bad-soft); color: var(--bad-ink); }
+.filtern.n-accent { background: var(--accent-soft); color: var(--accent-ink); }
+/* Inside the chosen chip the tone has nothing left to say — the chip is
+   already the loudest thing in the strip — so the count goes back to the
+   neutral treatment rather than fighting the fill it is sitting on. */
+.filterchip.on .filtern.n-warn,
+.filterchip.on .filtern.n-bad,
+.filterchip.on .filtern.n-accent {
+  background: color-mix(in oklab, var(--primary-ink) 22%, transparent);
+  color: inherit;
+}
 .filterchip.empty { opacity: .45; cursor: default; }
 .filterchip.empty:hover { border-color: var(--line); color: var(--ink-soft); }
 .filterclear { padding: 4px 8px; font-size: 12px; line-height: 1; border: 0;
-  background: none; color: var(--accent); cursor: pointer; text-decoration: underline;
+  background: none; color: var(--ink-soft); cursor: pointer; text-decoration: underline;
   font-family: inherit; }
 
-/* One primary button and one menu. */
-.menu { position: relative; display: inline-block; }
-.menu-open { padding: 6px 10px; font-size: 14px; line-height: 1; border: 1px solid var(--line);
-  border-radius: 6px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
-.menu-open:hover { border-color: var(--ink-faint); color: var(--ink); }
-.menu-list { display: none; position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 30;
-  min-width: 190px; padding: 4px; background: var(--surface); border: 1px solid var(--line);
-  border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,.14); }
-.menu.open .menu-list { display: block; }
-/* Opening upwards is right on a card, where the menu is the last thing in
-   the tile. In a panel header it is the first, and the list would open
-   through the top of the modal, which clips it. */
-.menu.down .menu-list { top: calc(100% + 6px); bottom: auto; }
-.menu-item { display: block; width: 100%; padding: 7px 10px; font: inherit; font-size: 13px;
-  text-align: left; text-decoration: none; color: var(--ink); background: none; border: 0;
-  border-radius: 5px; cursor: pointer; }
-.menu-item:hover { background: var(--bg); }
-.menu-item.danger { color: var(--bad); }
-/* Above it, things that change what our own staff see; below it, the two
-   that change what the public sees. Eight items in one undifferentiated run
-   made those read as equivalent. */
-.menu-rule { height: 1px; margin: 4px 0; background: var(--line); }
+/* The menu moved to css/overlay.css. `.menu-open` stayed a bare button
+   here only as long as it took to rewrite it; it is a `.quiet.sm` now. */
 
 /* The trail. One column of what happened, oldest first. */
 .trail { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow: auto; }
@@ -739,9 +375,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .tallies + .tallies { padding-top: 4px; }
 .tally { display: inline-flex; align-items: baseline; gap: 4px; }
 .tally strong { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink); }
-.tally.good strong { color: var(--good); }
-.tally.warn strong { color: var(--warn); }
-.tally.bad strong { color: var(--bad); }
+.tally.good strong { color: var(--good-ink); }
+.tally.warn strong { color: var(--warn-ink); }
+.tally.bad strong { color: var(--bad-ink); }
 .tallies-cap { flex: none; min-width: 94px; font-size: 10px; letter-spacing: .08em;
   text-transform: uppercase; color: var(--ink-faint); align-self: center; }
 /*
@@ -781,7 +417,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .gtile-foot:has(+ .gtile-acts) { padding-bottom: 8px; }
 .gtile-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   padding: 8px 12px 0; font-size: 12px; }
-.gtile-state .unassigned { color: var(--warn); }
+.gtile-state .unassigned { color: var(--warn-ink); }
 .reopened { margin: 8px 12px 0; padding: 8px 10px; font-size: 12px; line-height: 1.5;
   background: var(--warn-soft); color: var(--ink); border-radius: 6px; }
 .postmeta .gtile-state, .postmeta .reopened { padding-left: 0; margin-left: 0; margin-right: 0; }
@@ -834,13 +470,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .composer { border-top: 1px solid var(--line); padding: 12px 16px; background: var(--surface); }
 .composer-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
 .handlechip { padding: 4px 9px; font-size: 12px; line-height: 1; border: 1px solid var(--accent);
-  border-radius: 999px; background: var(--accent-soft); color: var(--accent); cursor: pointer; }
-.handlechip:hover { background: var(--accent); color: #fff; }
+  border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); cursor: pointer; }
+.handlechip:hover { background: var(--accent); color: var(--ink-on-solid); }
 /* THE BOX OWNS THE BORDER so that what goes into the box can sit inside it.
    The mirror and the input must keep identical metrics or the @tag wash
    drifts off the words, so both keep their border and only lose its colour. */
 .composer-box { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.composer-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.composer-box:focus-within { border-color: var(--accent-ink); box-shadow: 0 0 0 3px var(--accent-soft); }
 .composer-box > .ctools { padding: 0 8px 8px; }
 /* A plain textarea in the same shell — the saved-reply editor writes the
    same kind of words into the same kind of box. Border kept and only
@@ -863,7 +499,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .composer-input:focus { outline: 0; }
 /* A wash, not a solid chip: it promises this reads as a tag, not that the
    account exists — see gallery.js. */
-.tagwash { background: var(--accent-soft); color: var(--accent); border-radius: 4px; }
+.tagwash { background: var(--accent-soft); color: var(--accent-ink); border-radius: 4px; }
 .composer-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px;
   margin-top: 8px; }
 /* WHERE THE REPLY LANDS, chosen before it is written. Two bold labels side by
@@ -901,12 +537,12 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .targetpick .hint { font-size: 11px; line-height: 1.4; color: var(--ink-soft); }
 .targetpick.is-comment .hint { display: -webkit-box; -webkit-line-clamp: 2;
   -webkit-box-orient: vertical; overflow: hidden; }
-.targetpick.on { border-color: var(--accent); background: var(--accent-soft);
+.targetpick.on { border-color: var(--accent-ink); background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent); }
 
 .targetdot { position: absolute; left: 11px; top: 12px; width: 12px; height: 12px;
   border: 1px solid var(--ink-faint); border-radius: 50%; background: var(--surface); }
-.targetpick.on .targetdot { border-color: var(--accent); border-width: 4px; }
+.targetpick.on .targetdot { border-color: var(--accent-ink); border-width: 4px; }
 
 /* Four bars: ours highlighted, at the top level or indented under somebody
    else's. Says where the reply sits before the words are read. */
@@ -921,8 +557,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Whether somebody already answered this one, on the control that picks it —
    a second reply under the same comment is the mistake this is placed to stop. */
 .targetstate { font-size: 10px; letter-spacing: .03em; text-transform: uppercase;
-  color: var(--warn); }
-.targetstate.done { color: var(--good); }
+  color: var(--warn-ink); }
+.targetstate.done { color: var(--good-ink); }
 
 /* A DM thread inside an opened view. The story card mirrors how the platform
    shows a story mention in a conversation — see gallery.js. */
@@ -1054,9 +690,20 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .picklist > label { display: flex; gap: 10px; align-items: flex-start;
   padding: 7px 9px; margin: 0; border-radius: 7px; font-weight: 400;
   cursor: pointer; }
-.picklist > label:hover { background: var(--page); }
-.picklist > label > input[type='checkbox'] { flex: none; width: auto;
-  margin: 2px 0 0; }
+/* `--page` was never a token in this product — the hover had done nothing
+   since the day it was written. The page plane is `--bg`. */
+.picklist > label:hover { background: var(--fill); }
+/*
+ * NO `width: auto` HERE ANY MORE.
+ *
+ * It was countering a global `input { width: 100% }` that filled a field
+ * with its control. css/controls.css now gives a checkbox an explicit 16px
+ * box — it is `appearance: none`, so its width is the whole of it — and
+ * `auto` on a box with no intrinsic content collapses it to about two
+ * pixels. The tickbox was still there, still clickable by its label, and
+ * two pixels wide; the geometry probe caught it at 2x16.
+ */
+.picklist > label > input[type='checkbox'] { flex: none; margin: 2px 0 0; }
 /* flex:1 so the text takes the width the row has, min-width:0 so a subject
    longer than that ellipses instead of widening the panel. Without the grow,
    the column sizes to its own content and a long subject is cut short with
@@ -1099,7 +746,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   background: var(--bg); color: var(--ink); border: 1px solid var(--line);
   border-radius: 999px; padding: 4px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
 }
-.viewas-presets button:hover { border-color: var(--accent); color: var(--accent); }
+.viewas-presets button:hover { border-color: var(--accent-ink); color: var(--accent-ink); }
 .viewas-group { padding: 10px 0; border-top: 1px solid var(--line); }
 .viewas-area { display: block; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 6px; }
 .viewas-group label.inline { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; font-size: 13px; }
@@ -1190,7 +837,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   font-size: 13px;
   cursor: pointer;
 }
-.dial-option.on { background: var(--accent); color: #fff; }
+.dial-option.on { background: var(--fill-selected); color: var(--ink); font-weight: var(--weight-medium); }
 .dial-option[aria-selected='true']:not(.on) { font-weight: 600; }
 .dial-empty { padding: 8px; font-size: 13px; color: var(--ink-faint); }
 
@@ -1289,7 +936,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .notices-toggle {
   background: none;
   border: 0;
-  color: var(--accent);
+  color: var(--accent-ink);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -1323,9 +970,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border-radius: 5px;
   margin-top: 1px;
 }
-.notice-tag.bad  { background: var(--bad-soft);  color: var(--bad); }
-.notice-tag.warn { background: var(--warn-soft); color: var(--warn); }
-.notice-tag.info { background: var(--accent-soft); color: var(--accent); }
+.notice-tag.bad  { background: var(--bad-soft);  color: var(--bad-ink); }
+.notice-tag.warn { background: var(--warn-soft); color: var(--warn-ink); }
+.notice-tag.info { background: var(--accent-soft); color: var(--accent-ink); }
 
 .notice-body { flex: 1; min-width: 0; }
 .notice-body strong { display: block; font-size: 14px; }
@@ -1336,7 +983,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   flex: 0 0 auto;
   font-size: 13px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-ink);
   text-decoration: none;
   padding: 4px 8px;
   border: 1px solid var(--line);
@@ -1384,7 +1031,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   height: 28px;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--ink-on-solid);
   display: grid;
   place-items: center;
   font-size: 11px;
@@ -1429,24 +1076,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .acct-items a:hover { background: var(--bg); }
 .acct-items a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.acct-items a.danger { color: var(--bad); }
+.acct-items a.danger { color: var(--bad-ink); }
 
-/* --- asking before something irreversible -------------------------------- */
-
-.modal {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-  padding: 20px 22px;
-  max-width: 440px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, .18);
-}
-.modal::backdrop { background: rgba(14, 16, 20, .42); }
-.modal h2 { margin: 0 0 8px; font-size: 16px; }
-.modal p { margin: 0 0 10px; font-size: 14px; color: var(--ink-soft); }
-.modal p:last-of-type { margin-bottom: 0; }
-.modal .modal-actions { margin-top: 18px; }
+/* The dialog moved to css/overlay.css, where it also picked up the entry
+   animation, the blurred backdrop and a right-aligned action row. */
 
 /* --- what a business bought --------------------------------------------- */
 
@@ -1502,13 +1135,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 @media (max-width: 720px) {
   .acct-who { display: none; }
   .notice { flex-wrap: wrap; }
-  /* The sidebar stops being a column and becomes a strip above the page; the
-   * bar keeps the brand and the account, which is the point of it being up
-   * there in the first place. */
-  .app-body { grid-template-columns: 1fr; }
-  .side { position: static; min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); }
-  .side nav { display: flex; flex-wrap: wrap; gap: 2px; }
-  .side .foot { display: none; }
+  /* The sidebar's small-screen behaviour moved to shell.css, where it is a
+     drawer rather than a wrapped strip — seventeen links wrapped across the
+     top of a phone is a block of text, not a nav. */
 }
 
 /* --- the permission list ------------------------------------------------ */
@@ -1604,7 +1233,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border-radius: 6px;
   border-left: 3px solid var(--good);
 }
-.ticket-answer strong { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--good); }
+.ticket-answer strong { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--good-ink); }
 .ticket-answer p { margin: 3px 0 4px; font-size: 14px; max-width: var(--measure); }
 .ticket-waiting { margin: 10px 0 0; font-size: 13px; color: var(--ink-faint); }
 
@@ -1617,8 +1246,6 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* would have to be re-checked for contrast and for colour vision, and   */
 /* would read as a different product on the same page.                   */
 /* ===================================================================== */
-
-.nav-rule { border: 0; border-top: 1px solid var(--line); margin: 10px 12px; }
 
 /* --- the hero strip ------------------------------------------------------ */
 
@@ -1637,7 +1264,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   text-decoration: none;
   color: inherit;
 }
-.hero:hover { border-color: var(--accent); }
+.hero:hover { border-color: var(--accent-ink); }
 .hero:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /*
  * NO COLOUR BY POSITION.
@@ -1657,9 +1284,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
  * Emphasis now comes from the tone the data sets — the same rule the rest
  * of the product follows, and the reason a tone exists at all.
  */
-.hero.warn .hero-n { color: var(--warn); }
-.hero.bad .hero-n  { color: var(--bad); }
-.hero.good .hero-n { color: var(--good); }
+.hero.warn .hero-n { color: var(--warn-ink); }
+.hero.bad .hero-n  { color: var(--bad-ink); }
+.hero.good .hero-n { color: var(--good-ink); }
 /* The tone is never only a colour: the tile wears a matching edge so it is
  * still marked where hue is unavailable. */
 .hero.warn { border-left: 3px solid var(--warn); }
@@ -1678,10 +1305,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border-radius: 8px;
   padding: 13px 15px;
 }
-.finding.bad { border-left-color: var(--bad); }
-.finding.warn { border-left-color: var(--warn); }
-.finding.good { border-left-color: var(--good); }
-.finding.info { border-left-color: var(--accent); }
+.finding.bad { border-left-color: var(--bad-ink); }
+.finding.warn { border-left-color: var(--warn-ink); }
+.finding.good { border-left-color: var(--good-ink); }
+.finding.info { border-left-color: var(--accent-ink); }
 .finding-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
 .finding-metric { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
 .finding-metric strong { font-size: 19px; }
@@ -1694,8 +1321,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 /* --- deltas -------------------------------------------------------------- */
 
 .delta { font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
-.delta.good { color: var(--good); }
-.delta.bad { color: var(--bad); }
+.delta.good { color: var(--good-ink); }
+.delta.bad { color: var(--bad-ink); }
 .delta.flat, .delta.new { color: var(--ink-faint); font-weight: 500; }
 .delta.up { color: var(--ink-soft); font-weight: 500; }
 /* A movement the caller makes no claim about. Readable, and not a verdict. */
@@ -1828,9 +1455,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border: 1px solid var(--line); border-left: 3px solid var(--ink-faint);
   border-radius: 8px; padding: 12px 14px;
 }
-.moment.good { border-left-color: var(--good); }
-.moment.bad { border-left-color: var(--bad); }
-.moment:hover { border-color: var(--accent); }
+.moment.good { border-left-color: var(--good-ink); }
+.moment.bad { border-left-color: var(--bad-ink); }
+.moment:hover { border-color: var(--accent-ink); }
 .moment-head { display: flex; align-items: center; gap: 9px; }
 .moment-head strong { font-size: 15px; }
 .moment p { margin: 5px 0 6px; font-size: 14px; color: var(--ink-soft); }
@@ -1843,8 +1470,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border-top: 3px solid var(--ink-faint);
   border-radius: var(--radius); padding: 18px 20px; margin-bottom: var(--gap);
 }
-.momenthead.good { border-top-color: var(--good); }
-.momenthead.bad { border-top-color: var(--bad); }
+.momenthead.good { border-top-color: var(--good-ink); }
+.momenthead.bad { border-top-color: var(--bad-ink); }
 .momenthead-top { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
 .momenthead h2 { margin: 0 0 5px; font-size: 21px; }
 .momenthead p { margin: 0; color: var(--ink-soft); }
@@ -1898,23 +1525,55 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .inboxgrid > * { min-height: 0; overflow: auto; }
 .inboxgrid > * > .card { margin-bottom: 0; }
 
-.lanetabs { display: flex; gap: 6px; margin-bottom: var(--gap); flex-wrap: wrap; }
-.lanetab {
-  display: flex; align-items: baseline; gap: 8px;
-  background: var(--surface); border: 1px solid var(--line);
-  border-radius: 999px; padding: 7px 14px;
-  font: inherit; font-size: 13px; color: var(--ink-soft);
-  cursor: pointer; width: auto;
+/*
+ * THE LANE STRIP. Six filters that are always visible, so they have to be
+ * quiet enough to sit above a list all day.
+ *
+ * THE TONE IS A DOT, NOT THE WORD. Painting "Complaints" red and "Praise"
+ * green turns a row of six filters into a row of six competing signals, and
+ * a reader scanning for the one they want has to read past five colours to
+ * find it. A 5px dot carries the same information in a place the eye can
+ * skip. The words all share one ink, so the row reads as one control.
+ *
+ * SELECTED IS INK, NOT ACCENT. Same reason the primary button is ink: this
+ * is the single strongest state on the screen, and strength here is
+ * contrast, not hue.
+ */
+.lanetabs {
+  display: flex; gap: var(--space-2); margin-bottom: var(--gap);
+  flex-wrap: wrap;
 }
-.lanetab:hover { border-color: var(--ink-faint); }
-.lanetab.on { background: var(--ink); border-color: var(--ink); color: #fff; }
-.lanetab-name { font-weight: 550; }
-.lanetab-n { font-variant-numeric: tabular-nums; opacity: .75; }
-/* The lane's own tone as a dot before its name, so the strip is readable
- * before anything is selected. */
-.lanetab.bad:not(.on) .lanetab-name { color: var(--bad); }
-.lanetab.warn:not(.on) .lanetab-name { color: var(--warn); }
-.lanetab.good:not(.on) .lanetab-name { color: var(--good); }
+.lanetab {
+  display: inline-flex; align-items: center; gap: var(--space-3);
+  height: var(--control-sm); min-width: 0; padding-inline: var(--space-5);
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  font: inherit; font-size: var(--text-sm); font-weight: var(--weight-medium);
+  color: var(--ink-soft); box-shadow: none; cursor: pointer; width: auto;
+}
+.lanetab:hover { background: var(--fill); border-color: var(--line-strong); color: var(--ink); }
+.lanetab.on,
+.lanetab.on:hover {
+  background: var(--primary); border-color: var(--primary); color: var(--primary-ink);
+}
+.lanetab-name { font-weight: inherit; }
+.lanetab-n {
+  font-variant-numeric: tabular-nums; font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+.lanetab.on .lanetab-n { color: inherit; opacity: .64; }
+
+/* The dot. `currentColor` is wrong here — it would vanish into the fill when
+ * the lane is selected, which is exactly when the reader is most sure what
+ * they picked and least needs it to shout. It keeps its own tone instead. */
+.lanetab-dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--ink-faint); flex: none;
+}
+.lanetab.bad .lanetab-dot { background: var(--bad); }
+.lanetab.warn .lanetab-dot { background: var(--warn); }
+.lanetab.good .lanetab-dot { background: var(--good); }
+.lanetab.on .lanetab-dot { box-shadow: 0 0 0 2px var(--primary); }
 
 .listhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
 .listhead h2 { margin: 0 0 2px; font-size: 16px; }
@@ -1922,8 +1581,21 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .listhead-n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .listhead-n strong { display: block; font-size: 21px; }
 .listhead-n span { font-size: 11px; color: var(--ink-faint); }
-.listcontrols { flex-wrap: wrap; margin-bottom: 12px; }
-.listcontrols select { width: auto; }
+/*
+ * ONE LINE, FOUR CONTROLS. At the default 32px stop the fourth — "Anyone or
+ * nobody" — wrapped onto a line of its own inside a 460px column, so the
+ * filter strip read as two rows of unrelated controls with a stray checkbox
+ * between them. One stop down and they fit, which is also the right weight:
+ * these refine a list, they are not the subject of the screen.
+ */
+.listcontrols { flex-wrap: wrap; row-gap: var(--space-3); margin-bottom: var(--space-6); }
+.listcontrols select,
+.listcontrols button {
+  width: auto;
+  height: var(--control-sm);
+  font-size: var(--text-sm);
+}
+.listcontrols label { font-size: var(--text-sm); color: var(--ink-soft); }
 
 .threadlist { list-style: none; margin: 0; padding: 0; }
 .thread {
@@ -1957,15 +1629,33 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .thread.still { cursor: default; }
 .thread.still:hover { background: transparent; }
 .threadlist li:last-child { border-bottom: 0; }
-.thread:hover { background: var(--bg); }
-.thread.on { background: var(--accent-soft); }
+.thread:hover { background: var(--fill); }
+/*
+ * THE OPEN ROW IS MARKED ON ITS EDGE, NOT FLOODED.
+ *
+ * It was filled with the accent tint, which on a list of twenty rows made
+ * the open one the brightest rectangle on a screen whose actual subject is
+ * the conversation in the pane beside it. The reader already knows which one
+ * they clicked; the row only has to answer "which one am I reading?" when
+ * they look back at the list, and a 2px edge answers that from the far side
+ * of the room.
+ *
+ * The fill underneath is the neutral selected step, so the row still reads
+ * as held rather than merely hovered — hover is one step lighter, and the
+ * two are distinguishable without either of them being loud.
+ */
+.thread.on {
+  background: var(--fill-selected);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.thread.on:hover { background: var(--fill-selected); }
 .thread-main { min-width: 0; }
 .thread-who { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .thread-who strong { font-size: 14px; }
 .thread-what { margin: 3px 0 5px; font-size: 14px; color: var(--ink-soft); overflow-wrap: anywhere; }
 .thread-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .thread-meta .hint { font-size: 12px; }
-.hint.unassigned { color: var(--warn); }
+.hint.unassigned { color: var(--warn-ink); }
 /* TWO CELLS, NOT FOUR. `.thread` is shared with the inbox list, which fills
    all four of its columns; the person page fills two, so its timestamp was
    parked in column 2 right beside the subject with 600px of empty grid to
@@ -1976,7 +1666,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .thread-right { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .thread-reach { display: block; font-size: 15px; font-weight: 600; }
 .thread-right .hint { font-size: 11px; display: block; }
-.thread-wait { display: block; font-size: 12px; color: var(--warn); font-weight: 550; margin-top: 3px; }
+.thread-wait { display: block; font-size: 12px; color: var(--warn-ink); font-weight: 550; margin-top: 3px; }
 
 .bulkbar {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -2004,10 +1694,13 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   cursor: pointer; width: auto;
 }
 .chip:hover { border-color: var(--ink-faint); }
-.chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
-.chip.good:not(.on) { color: var(--good); }
-.chip.warn:not(.on) { color: var(--warn); }
-.chip.bad:not(.on) { color: var(--bad); }
+/* Ink in light, near-white in dark, with the text flipping to match —
+   `var(--ink)` with a hardcoded white was white-on-white the moment this
+   product grew a dark theme. See --primary in tokens.css. */
+.chip.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.chip.good:not(.on) { color: var(--good-ink); }
+.chip.warn:not(.on) { color: var(--warn-ink); }
+.chip.bad:not(.on) { color: var(--bad-ink); }
 
 .people { list-style: none; margin: 0; padding: 0; }
 .person {
@@ -2028,7 +1721,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .person-right { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .person-reach { display: block; font-size: 17px; font-weight: 600; }
 .person-right .hint { font-size: 11px; display: block; }
-.person-waiting { display: block; font-size: 12px; color: var(--warn); font-weight: 550; margin-top: 3px; }
+.person-waiting { display: block; font-size: 12px; color: var(--warn-ink); font-weight: 550; margin-top: 3px; }
 
 .personhead {
   display: flex; align-items: center; gap: 14px;
@@ -2053,17 +1746,17 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border-radius: 6px; padding: 11px 14px; margin-bottom: var(--gap);
   font-size: 14px; color: var(--ink-soft);
 }
-.standingnote.good { border-left-color: var(--good); }
-.standingnote.warn { border-left-color: var(--warn); }
-.standingnote.bad { border-left-color: var(--bad); }
+.standingnote.good { border-left-color: var(--good-ink); }
+.standingnote.warn { border-left-color: var(--warn-ink); }
+.standingnote.bad { border-left-color: var(--bad-ink); }
 .standingnote strong { color: var(--ink); }
-.stat.bad .n { color: var(--bad); }
+.stat.bad .n { color: var(--bad-ink); }
 
 /* ─── The one sentence the three tiles were making you derive ──────── */
 .owed { margin: 0 0 14px; font-size: 15px; font-weight: 550; color: var(--ink); }
-.owed.bad { color: var(--bad); }
-.owed.warn { color: var(--warn); }
-.owed.good { color: var(--good); }
+.owed.bad { color: var(--bad-ink); }
+.owed.warn { color: var(--warn-ink); }
+.owed.good { color: var(--good-ink); }
 .owed.flat { color: var(--ink-soft); font-weight: 400; }
 /* Inside a card, so they drop the second border the page already drew. */
 .owed-stats .stat { background: var(--bg); }
@@ -2138,7 +1831,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   background: var(--ink-faint); }
 .dmchip.open .dmchip-dot { background: var(--warn); }
 .dmchip-state { flex: none; font-size: 10.5px; color: var(--ink-faint); }
-.dmchip.open .dmchip-state { color: var(--warn); font-weight: 600; }
+.dmchip.open .dmchip-state { color: var(--warn-ink); font-weight: 600; }
 
 .dmmark { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   margin: 14px 0 8px; padding: 7px 9px;
@@ -2153,7 +1846,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .dmmark-acts button { padding: 4px 9px; font-size: 11.5px; }
 /* The answer to a press, and not a state: it fades, because a marker that
    stayed lit would be claiming something about where you are. */
-.dmmark.lit { border-color: var(--accent); background: var(--accent-soft); }
+.dmmark.lit { border-color: var(--accent-ink); background: var(--accent-soft); }
 .dmmark { transition: background .25s ease, border-color .25s ease; }
 
 /* Which stretch the box is about to add to. Said, because "which of these
@@ -2187,9 +1880,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   border: 1px dashed #c9cad0; border-radius: 9px; cursor: pointer; }
 .addnote::before { content: '\002b'; font-size: 14px; font-weight: 600; line-height: 1;
   color: var(--ink-faint); }
-.addnote:hover { color: var(--accent); background: var(--accent-soft);
-  border-color: var(--accent); border-style: solid; }
-.addnote:hover::before { color: var(--accent); }
+.addnote:hover { color: var(--accent-ink); background: var(--accent-soft);
+  border-color: var(--accent-ink); border-style: solid; }
+.addnote:hover::before { color: var(--accent-ink); }
 .addnote:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .topicchips { list-style: none; margin: 0; padding: 0; display: flex; gap: 7px; flex-wrap: wrap; }
@@ -2202,12 +1895,12 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   line-height: 1; border-radius: 6px; color: var(--ink-faint);
   font-size: 17px; align-self: center;
 }
-.star:hover { color: var(--warn); background: var(--warn-soft); }
+.star:hover { color: var(--warn-ink); background: var(--warn-soft); }
 .star:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .star[disabled] { opacity: .5; cursor: default; }
 /* Filled AND coloured AND a different glyph. The fill is the signal that
    survives greyscale; the colour is the third, redundant one. */
-.star.on { color: var(--warn); }
+.star.on { color: var(--warn-ink); }
 .star-i { display: block; }
 /* The star and "starred 2h ago", kept together wherever they are dropped in
    as one node — the comment row joins its meta with middots, and a middot
@@ -2261,7 +1954,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .watchask { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
 .watchest { margin: 0; font-size: 13.5px; }
-.watchproblem { margin: 0; color: var(--bad); }
+.watchproblem { margin: 0; color: var(--bad-ink); }
 .watchmatch { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .watchmatch li {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
@@ -2326,6 +2019,16 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .inboxgrid > * { overflow: visible; }
   .chatpane { height: auto; max-height: calc(100vh - 150px); }
   .signal { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  /*
+   * STACKED, EVERYTHING LINES UP ON THE LEFT.
+   *
+   * `justify-self: end` is right when the chart is the middle column of
+   * three; once the row becomes one column it pins 164px of bars to the
+   * right edge and leaves an empty half under the legend, which reads as a
+   * column that failed to draw. A little wider, and against the same margin
+   * as the headline above it.
+   */
+  .signal-chart { width: min(100%, 240px); justify-self: start; }
   .signal-go { flex-direction: row; justify-content: flex-start; }
 }
 @media (max-width: 720px) {
@@ -2333,8 +2036,47 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .loadrow { grid-template-columns: 1fr; gap: 4px; }
   .watchrow { grid-template-columns: minmax(0, 1fr) auto; }
   .watchwho { display: none; }
-  .thread, .thread:not(:has(input[type="checkbox"])) { grid-template-columns: auto minmax(0, 1fr); }
-  .thread-right { grid-column: 2; text-align: left; }
+  /*
+   * THE FOLLOWER COUNT GOES UNDER THE SENTENCE, NOT BESIDE IT.
+   *
+   * This asked for two columns and then let `.thread-main` sit in the `auto`
+   * one, so the text claimed its max-content width and the right-hand block
+   * was squeezed to what was left. Measured at 420px: `.thread-right` had an
+   * 18px box holding 71px of content, every row spilled, and the page itself
+   * scrolled sideways by twenty pixels.
+   *
+   * The columns now only ever hold the tick box and the avatar — the two
+   * things with a fixed size — and everything made of words takes the last
+   * one, with the reach and the wait dropping beneath the meta line as a
+   * single strip. `-2 / -1` is that last column whether or not the tick box
+   * is there, so one declaration covers the inbox, the view-only inbox and
+   * the Starred list.
+   */
+  /*
+   * AND THE THREAD'S OWN VERBS GET A SECOND LINE RATHER THAN THE PAVEMENT.
+   *
+   * `.chathead-acts` is `flex: 0 0 auto` so the buttons keep their labels
+   * instead of turning into three narrow slivers — correct, until the pane
+   * is 320px wide and the row has nowhere to put them. Measured at 360px:
+   * the last button ran 43px past the window. Letting the top row wrap puts
+   * the actions under the handle, which is where a phone keeps them.
+   */
+  .chathead-top { flex-wrap: wrap; }
+  .chathead-acts { flex-wrap: wrap; }
+
+  .thread { grid-template-columns: auto auto minmax(0, 1fr); align-items: start; }
+  .thread:not(:has(input[type="checkbox"])) { grid-template-columns: auto minmax(0, 1fr); }
+  .threadlist.plain .thread { grid-template-columns: minmax(0, 1fr); }
+  .thread > input[type="checkbox"] { margin-top: 4px; }
+  .thread-right {
+    grid-column: -2 / -1;
+    display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px;
+    margin-top: 6px; text-align: left; white-space: normal;
+  }
+  .thread-right > .thread-reach,
+  .thread-right > .hint,
+  .thread-right > .thread-wait { display: inline; margin: 0; }
+  .threadlist.plain .thread-right { padding-top: 0; }
   .personsplit { grid-template-columns: 1fr; }
   .personsplit-side { position: static; }
 }
@@ -2347,19 +2089,6 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
    re-checking every adjacent pair for colour-vision separation, and nothing
    here needs one: every state that matters carries a word as well as a fill.
    ══════════════════════════════════════════════════════════════════════════ */
-
-/* --- nav groups ---------------------------------------------------------- */
-.nav-group {
-  display: block;
-  margin: 18px 0 6px;
-  padding: 0 10px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
-nav .nav-group:first-child { margin-top: 2px; }
 
 /* --- the reply-window chip ------------------------------------------------ */
 .wchip {
@@ -2377,8 +2106,8 @@ nav .nav-group:first-child { margin-top: 2px; }
   background: var(--surface);
 }
 .wchip .wdot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
-.wchip.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, var(--line)); background: var(--warn-soft); }
-.wchip.bad  { color: var(--bad);  border-color: color-mix(in srgb, var(--bad) 35%, var(--line));  background: var(--bad-soft); }
+.wchip.warn { color: var(--warn-ink); border-color: color-mix(in srgb, var(--warn) 35%, var(--line)); background: var(--warn-soft); }
+.wchip.bad  { color: var(--bad-ink);  border-color: color-mix(in srgb, var(--bad) 35%, var(--line));  background: var(--bad-soft); }
 
 /* --- line chart ----------------------------------------------------------- */
 .chartwrap { display: block; }
@@ -2456,13 +2185,13 @@ nav .nav-group:first-child { margin-top: 2px; }
 }
 .pipehead strong { font-size: 13px; }
 .pipehead span { font-size: 12px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
-.pipecol.on .pipehead { border-bottom-color: var(--accent); }
+.pipecol.on .pipehead { border-bottom-color: var(--accent-ink); }
 .pipecard { min-width: 0; }
 .pipecard {
   display: block; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--surface); text-decoration: none; color: inherit;
 }
-.pipecard:hover { border-color: var(--accent); }
+.pipecard:hover { border-color: var(--accent-ink); }
 /* One line: the handle gives way before the badge does. A wrapped "Verified"
  * on its own row pushed the value down and made every card in the column a
  * different height. */
@@ -2536,11 +2265,11 @@ nav .nav-group:first-child { margin-top: 2px; }
 /* The open editor keeps the card's own white: it holds a preview box and a
    row of chips that separate themselves against white and vanish against
    --bg. The accent border and halo mark it instead of the fill. */
-.replyrow.editing { border-color: var(--accent); background: var(--surface);
+.replyrow.editing { border-color: var(--accent-ink); background: var(--surface);
   box-shadow: 0 0 0 3px var(--accent-soft); }
 /* And the one a link named — marked, not opened. A read-only record must
    not drop somebody into a form that can change what it recorded. */
-.replyrow.here { border-color: var(--accent); box-shadow: inset 2px 0 0 var(--accent);
+.replyrow.here { border-color: var(--accent-ink); box-shadow: inset 2px 0 0 var(--accent);
   background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
 
 /* A VARIABLE, DRAWN AS WHAT IT FILLS. Somebody scanning the library is
@@ -2550,7 +2279,7 @@ nav .nav-group:first-child { margin-top: 2px; }
    padding between the word and the comma after it, and "their first name ,"
    reads as a typo rather than as a marked-up template. */
 .varchip { display: inline-block; padding: 0 4px; border-radius: 3px;
-  background: var(--accent-soft); border: 1px solid var(--accent-edge); color: var(--accent);
+  background: var(--accent-soft); border: 1px solid var(--accent-edge); color: var(--accent-ink);
   font-size: 12px; font-weight: 600; white-space: nowrap; }
 
 /* The vocabulary, with what each one fills from under it. Five bare tokens
@@ -2574,16 +2303,16 @@ nav .nav-group:first-child { margin-top: 2px; }
   background: var(--accent); color: #fff;
   font-size: 12px; font-weight: 700; line-height: 17px; text-align: center; }
 .varpick-text { min-width: 0; }
-.varpick:hover { border-color: var(--accent); background: var(--accent-soft); }
+.varpick:hover { border-color: var(--accent-ink); background: var(--accent-soft); }
 .varpick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* ALREADY IN THE MESSAGE, said in words with the fill as the second signal.
    A chip that only changed colour tells a screenshot nothing, and tells
    somebody who cannot see the tint nothing at all. */
 .varpick.on { background: var(--accent-soft); }
-.varpick.on { border-color: var(--accent); }
+.varpick.on { border-color: var(--accent-ink); }
 /* It landed. The caret may be four lines up or scrolled out of the box, so
    without this the click felt like nothing happening. */
-.varpick.just { border-color: var(--accent); background: var(--accent-soft);
+.varpick.just { border-color: var(--accent-ink); background: var(--accent-soft);
   box-shadow: 0 0 0 3px var(--accent-soft); }
 .varpick strong { display: block; font-size: 12.5px; }
 /* 11px at --ink-faint is 3.2:1, which is below the 4.5 small text is held
@@ -2592,7 +2321,7 @@ nav .nav-group:first-child { margin-top: 2px; }
 .varpick .hint { display: block; margin-top: 2px; font-size: 11px; line-height: 1.4;
   color: var(--ink-soft); }
 .varpick-state:not(:empty) { display: block; margin-top: 3px;
-  font-size: 11px; font-weight: 600; color: var(--accent); }
+  font-size: 11px; font-weight: 600; color: var(--accent-ink); }
 
 /* ─── What it comes out as ──────────────────────────────────────────────────
    BOTH ENDS OF THE RANGE, side by side. One line for a thread where we know
@@ -2619,22 +2348,28 @@ nav .nav-group:first-child { margin-top: 2px; }
    already addressed to the person on the other side of that box. */
 .srb { position: relative; flex: 0 0 auto; }
 .composer-foot > .srb { margin-right: auto; }
-.srb-open { padding: 5px 10px; border: 1px solid var(--accent-line); border-radius: 999px;
-  background: var(--surface); font: inherit; font-size: 12px; color: var(--ink);
-  cursor: pointer; white-space: nowrap; }
-.srb-open:hover, .srb.open .srb-open { border-color: var(--accent); color: var(--accent);
-  background: var(--accent-soft); }
+/* A SECONDARY BUTTON, on the system's stops. It was a 999px pill with an
+   accent border, which made the one control in the composer that is not the
+   send button look like the most important thing in the footer. */
+.srb-open {
+  height: var(--control-sm); min-width: 0; padding-inline: var(--space-5);
+  border: 1px solid var(--line-control); border-radius: var(--radius-sm);
+  background: var(--surface); font-size: var(--text-sm); font-weight: var(--weight-normal);
+  color: var(--ink-soft); white-space: nowrap; box-shadow: var(--shadow-xs);
+}
+.srb-open:hover { background: var(--fill); border-color: var(--line-strong); color: var(--ink); }
+.srb.open .srb-open { background: var(--fill-hover); border-color: var(--line-strong); color: var(--ink); }
 .srb-sheet { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 30;
   width: 340px; max-height: 320px; overflow: auto; padding: 6px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-  box-shadow: 0 14px 34px rgba(16, 18, 26, .18); }
+  background: var(--surface-raised); border: 1px solid var(--line);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
 .srb-wait { margin: 0; padding: 10px; font-size: 12px; color: var(--ink-faint); }
 .srb-list { list-style: none; margin: 0; padding: 0; }
 .srb-item { display: block; width: 100%; text-align: left; padding: 8px 10px;
   border: 0; border-radius: 6px; background: none; font: inherit; cursor: pointer; }
 .srb-list li + li { border-top: 1px solid var(--line); }
 .srb-item:hover, .srb-item:focus-visible { background: var(--accent-soft); outline: 0; }
-.srb-item:hover strong, .srb-item:focus-visible strong { color: var(--accent); }
+.srb-item:hover strong, .srb-item:focus-visible strong { color: var(--accent-ink); }
 .srb-item strong { display: block; font-size: 12.5px; }
 /* THE RESOLVED TEXT, not the template. What is on this button is exactly
    what lands in the box. */
@@ -2642,7 +2377,7 @@ nav .nav-group:first-child { margin-top: 2px; }
   color: var(--ink-soft); }
 /* Where we guessed. "Hi there" instead of "Hi Priya" is correct behaviour
    and also what reads as carelessness when the name is two lines up. */
-.srb-guess { display: block; margin-top: 4px; font-size: 11px; color: var(--warn); }
+.srb-guess { display: block; margin-top: 4px; font-size: 11px; color: var(--warn-ink); }
 
 /* ─── What goes INTO the box, attached to the box ───────────────────────────
    The library and the emoji are the same kind of thing: neither is a verb on
@@ -2652,15 +2387,24 @@ nav .nav-group:first-child { margin-top: 2px; }
 .ctools { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 
 .emj { position: relative; flex: 0 0 auto; }
-.emj-open { width: 28px; height: 28px; padding: 0; border: 1px solid var(--accent-line);
-  border-radius: 999px; background: var(--surface); font-size: 15px; line-height: 1;
-  cursor: pointer; }
-.emj-open:hover, .emj.open .emj-open { border-color: var(--accent); background: var(--accent-soft); }
-.emj-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Square, transparent and the same height as the control beside it. An
+   emoji in a bordered circle reads as a chosen emoji rather than as a way to
+   choose one, which is what it was doing in the footer. */
+.emj-open {
+  width: var(--control-sm); height: var(--control-sm); min-width: 0; padding: 0;
+  border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: transparent; font-size: 15px; line-height: 1; box-shadow: none;
+  /* The base paints a primary: white on ink. Clearing the fill without
+     clearing the text colour leaves white glyphs on the page background —
+     survivable for an emoji, which carries its own colours, and invisible
+     for anything else that ever goes in here. */
+  color: var(--ink);
+}
+.emj-open:hover, .emj.open .emj-open { background: var(--fill); border-color: var(--line); }
 .emj-sheet { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 30;
   width: 290px; max-height: 320px; overflow: auto; padding: 8px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-  box-shadow: 0 14px 34px rgba(16, 18, 26, .18); }
+  background: var(--surface-raised); border: 1px solid var(--line);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
 .emj-search { width: 100%; padding: 6px 9px; margin-bottom: 8px; border: 1px solid var(--line);
   border-radius: 6px; font: inherit; font-size: 12px; }
 .emj-search:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -2722,7 +2466,7 @@ nav .nav-group:first-child { margin-top: 2px; }
 .logsaid { padding: 10px 12px; border-radius: var(--radius);
   background: var(--warn-soft); border-left: 2px solid var(--warn); }
 .logsaid-ask { display: block; margin-bottom: 4px; font-size: 10px;
-  letter-spacing: .04em; text-transform: uppercase; color: var(--warn); }
+  letter-spacing: .04em; text-transform: uppercase; color: var(--warn-ink); }
 .logsaid p { margin: 0; font-size: 13.5px; line-height: 1.55; }
 
 /* And why, in the person's own words. Never published — same mark as every
@@ -2763,6 +2507,34 @@ tr.asbrand td:first-child { box-shadow: inset 2px 0 0 var(--warn); }
 tr.spot td { background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); }
 tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 
+/* --- what you can connect ------------------------------------------------- */
+/* A provider was a paragraph: "Meta — Instagram [Connect]", a bold word, an
+ * em dash and a button all on one text baseline. It read as a sentence that
+ * happened to contain a control. It is a row like every other row in Set up:
+ * a mark, what it is, what it covers, and the action on the right. */
+.providers { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.provider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.provider-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  background: var(--fill);
+  color: var(--ink-soft);
+}
+.provider-n { font-size: 15px; font-weight: 600; }
+.provider-p { margin-top: 2px; font-size: 12px; color: var(--ink-faint); }
+
 /* --- the account page ----------------------------------------------------- */
 .blocked { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .blocked li { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
@@ -2781,20 +2553,64 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 .postrow-n div strong { font-size: 17px; }
 
 /* --- the dashboard -------------------------------------------------------- */
-.periods { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.periods button {
-  border: 0; border-right: 1px solid var(--line); background: var(--surface); color: var(--ink-soft);
-  padding: 7px 14px; font: inherit; font-size: 13px; cursor: pointer;
+/* ─── TWO WAYS TO SHOW "ONE OF THESE IS CHOSEN", AND THE DIFFERENCE IS REAL
+ *
+ * A SEGMENTED CONTROL is ONE control: a recessed track with the chosen
+ * segment lifted out of it on a raised surface. It is for switching between
+ * views of the same panel — seven days, twenty-eight, ninety — where the
+ * options are fixed, short, and never wrap.
+ *
+ * A PILL STRIP is a row of SEPARATE filters that happen to be exclusive:
+ * the inbox lanes, the mood chips. They carry counts, there can be eight of
+ * them, and they have to wrap on a narrow screen — none of which a track can
+ * do. Those fill with ink when chosen, because a pill with nothing around it
+ * has no track to be lifted out of.
+ *
+ * Neither of them is the accent colour any more. Both were, and a screen
+ * with a period selector, a lane strip and a filter row had three saturated
+ * rectangles on it before a single piece of content. */
+.periods {
+  display: inline-flex;
+  gap: 0;
+  padding: 2px;
+  background: var(--fill);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
 }
-.periods button:last-child { border-right: 0; }
-.periods button.on { background: var(--accent); color: #fff; font-weight: 600; }
+.periods button {
+  height: var(--control-sm); min-width: 0; padding-inline: var(--space-6);
+  border: 1px solid transparent; border-radius: var(--radius-xs);
+  background: transparent; color: var(--ink-soft);
+  font-size: var(--text-sm); font-weight: var(--weight-normal); box-shadow: none;
+}
+.periods button:hover { background: color-mix(in oklab, var(--surface) 55%, transparent); color: var(--ink); }
+.periods button:active { transform: none; }
+.periods button.on {
+  background: var(--surface); color: var(--ink); font-weight: var(--weight-semi);
+  box-shadow: var(--shadow-xs), 0 0 0 1px color-mix(in oklab, var(--line) 70%, transparent);
+}
 /* THE WRAPPER IS THERE TO SCROLL, so it scrolls. This div held nothing but
    descendant rules, and at 1280px — a 13-inch laptop — the table's own
    minimum width was 957px inside a 951px card, so six pixels of the last
    column were painted outside the card's border. Six pixels is not the
    point: the table has eleven columns and gets wider with the team. */
+/*
+ * TEN COLUMNS DO NOT FIT IN NINE COLUMNS' WORTH OF ROOM.
+ *
+ * This ran 39px past the card on a 1,440px screen, and the 39px it lost was
+ * the right-hand column — so the only button on every row read "Manag",
+ * cut off against the card's edge. `overflow-x: auto` meant it was
+ * reachable, which is not the same as present: nobody scrolls a table
+ * sideways to find out there was an action there.
+ *
+ * Two cuts, both from width nothing was using: the heads of a ten-column
+ * table wrap rather than each claiming one unbroken line, and the bars are
+ * a comparison between four people rather than a measuring stick — 92px
+ * says the same thing 120px did.
+ */
 .slatable { overflow-x: auto; }
-.slatable td .bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; width: 120px; flex: none; }
+.slatable thead th { white-space: normal; line-height: var(--leading-snug); vertical-align: bottom; padding-block: var(--space-3); }
+.slatable td .bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; width: 92px; flex: none; }
 .slatable td .bar span { display: block; height: 100%; border-radius: 3px; background: var(--good); }
 .slatable td .bar span.warn { background: var(--warn); }
 .slatable td .bar span.bad { background: var(--bad); }
@@ -2825,8 +2641,7 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
  *
  * `.field label` is a block with weight, which is right for a form label
  * above a control and wrong for the words beside a tickbox — it stacked the
- * label over the box and bolded it. The box keeps its own width because the
- * global input rule stretches controls to fill the field.
+ * label over the box and bolded it.
  */
 label.inline {
   display: inline-flex;
@@ -2836,7 +2651,8 @@ label.inline {
   margin: 0;
   cursor: pointer;
 }
-label.inline input[type='checkbox'] { width: auto; margin: 0; }
+/* See the note on .picklist's tickbox: `auto` collapses it. */
+label.inline input[type='checkbox'] { margin: 0; }
 
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -2914,7 +2730,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .chat-reveal { padding: 3px 10px; font: inherit; font-size: 12px;
   color: var(--ink); background: var(--surface); border: 1px solid var(--line);
   border-radius: 999px; cursor: pointer; }
-.chat-reveal:hover { border-color: var(--accent); color: var(--accent); }
+.chat-reveal:hover { border-color: var(--accent-ink); color: var(--accent-ink); }
 
 /* Instagram puts a story mention in the DM as a thumbnail with a caption
    above it. Somebody reconciling this screen against their phone is looking
@@ -2933,10 +2749,10 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .chatnote { display: contents; }
 .chatnote-mark { display: inline-flex; align-items: center; gap: 4px; flex: none;
   margin-bottom: 3px; padding: 2px 8px 2px 6px; font: inherit; font-size: 11px;
-  font-weight: 600; line-height: 1.5; color: var(--warn);
+  font-weight: 600; line-height: 1.5; color: var(--warn-ink);
   background: var(--warn-soft); border: 1px solid #f0dfbe; border-radius: 999px;
   cursor: pointer; }
-.chatnote-mark:hover { border-color: var(--warn); }
+.chatnote-mark:hover { border-color: var(--warn-ink); }
 .chatnote-mark:focus-visible { outline: 2px solid var(--warn); outline-offset: 1px; }
 .chatnote-glyph { font-size: 12px; line-height: 1; }
 
@@ -2948,7 +2764,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   background: var(--warn-soft); border: 1px solid #f0dfbe; border-radius: 8px;
   box-shadow: 0 10px 28px rgba(11, 18, 32, .20); }
 .chatnote-cap { display: block; font-size: 10px; font-weight: 600;
-  letter-spacing: .04em; text-transform: uppercase; color: var(--warn); }
+  letter-spacing: .04em; text-transform: uppercase; color: var(--warn-ink); }
 .chatnote-said { margin: 4px 0 6px; font-size: 13px; line-height: 1.5;
   white-space: pre-wrap; overflow-wrap: anywhere; }
 .chatnote-foot { display: block; font-size: 11px; color: var(--ink-soft); }
@@ -2984,7 +2800,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .chathead-who > .wholink strong { text-decoration: underline;
   text-decoration-color: #c9cad0; text-underline-offset: 3px;
   text-decoration-thickness: 1px; }
-.chathead-who > .wholink:hover strong { text-decoration-color: var(--accent); }
+.chathead-who > .wholink:hover strong { text-decoration-color: var(--accent-ink); }
 /* The thread's own verbs, where every messaging product keeps them. */
 .chathead-acts { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .chathead-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -3005,11 +2821,19 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   font: inherit; font-size: 14px; line-height: 1.45; color: var(--ink);
   background: none; border: 0; resize: none; }
 .chatbox textarea:focus { outline: none; }
-.chatbox:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.chatsend { flex: 0 0 auto; padding: 7px 16px; font: inherit; font-size: 13px;
-  font-weight: 600; color: #fff; background: var(--accent); border: 0;
-  border-radius: 999px; cursor: pointer; }
-.chatsend:disabled { background: var(--line); color: var(--ink-faint); cursor: default; }
+.chatbox:focus-within { border-color: var(--accent-ink); box-shadow: 0 0 0 3px var(--accent-soft); }
+/* THE ONE PRIMARY ON THE SCREEN. It is ink rather than accent for the same
+   reason every primary in the product is — and in a composer that already
+   has a library button, an emoji button and a textarea, it is the only thing
+   that should be filled at all. */
+.chatsend {
+  flex: 0 0 auto; height: var(--control-sm); padding-inline: var(--space-6);
+  font-size: var(--text-sm); font-weight: var(--weight-semi);
+  color: var(--primary-ink); background: var(--primary);
+  border: 1px solid var(--primary); border-radius: var(--radius-sm);
+}
+.chatsend:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+.chatsend:disabled { background: var(--fill); border-color: var(--line); color: var(--ink-faint); cursor: default; }
 
 .igc { border-top: 1px solid var(--line); margin-top: 12px; }
 /* STICKY, because the section is reached by scrolling past the post and its
@@ -3048,7 +2872,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 
 .igc-main { min-width: 0; flex: 1 1 auto; }
 .igc-flag { display: inline-block; margin-bottom: 3px; font-size: 10px;
-  letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+  letter-spacing: .04em; text-transform: uppercase; color: var(--accent-ink); }
 .igc-text { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .igc-who { font-weight: 600; margin-right: 2px; }
 .igc-anon { color: var(--ink-faint); font-style: italic; margin-right: 2px; }
@@ -3076,12 +2900,12 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .igc-state { flex: 0 0 auto; margin-right: 5px; padding: 1px 7px; border-radius: 999px;
   font-size: 10.5px; font-weight: 600; letter-spacing: .01em;
   background: var(--bg); color: var(--ink-soft); }
-.igc-state.is-todo, .igc-state.is-warn { background: var(--warn-soft); color: var(--warn); }
-.igc-state.is-good { background: var(--good-soft); color: var(--good); }
-.igc-state.is-gone { background: var(--bad-soft); color: var(--bad); }
+.igc-state.is-todo, .igc-state.is-warn { background: var(--warn-soft); color: var(--warn-ink); }
+.igc-state.is-good { background: var(--good-soft); color: var(--good-ink); }
+.igc-state.is-gone { background: var(--bad-soft); color: var(--bad-ink); }
 .igc-state.is-done { background: var(--bg); color: var(--ink-soft); }
 .igc-open { padding: 0; border: 0; background: none; font: inherit; font-size: 11px;
-  color: var(--accent); cursor: pointer; text-decoration: underline; }
+  color: var(--accent-ink); cursor: pointer; text-decoration: underline; }
 .igc-read { margin: 4px 0 0; font-size: 11px; line-height: 1.45; color: var(--ink-soft); }
 
 /*
@@ -3106,10 +2930,10 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
    it printed "Enquiry \2014" and stopped, which reads as a sentence that failed
    to load rather than as a row we have nothing to say about. */
 .igc-cat.leads::after { content: ' \2014'; font-weight: 400; color: var(--ink-faint); }
-.igc-cat.is-good { color: var(--good); }
-.igc-cat.is-bad { color: var(--bad); }
-.igc-cat.is-warn { color: var(--warn); }
-.igc-cat.is-accent { color: var(--accent); }
+.igc-cat.is-good { color: var(--good-ink); }
+.igc-cat.is-bad { color: var(--bad-ink); }
+.igc-cat.is-warn { color: var(--warn-ink); }
+.igc-cat.is-accent { color: var(--accent-ink); }
 
 /* Where the app puts the heart: top right of the row, level with the handle. */
 .igc-menu { flex: 0 0 auto; margin-left: 2px; }
@@ -3141,7 +2965,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .igc-row.gone .igc-text .hint { text-decoration: none; }
 .igc-row.gone .igc-who { color: var(--ink-faint); text-decoration: none; }
 .igc-gone { display: block; margin-bottom: 3px; font-size: 10px;
-  letter-spacing: .04em; text-transform: uppercase; color: var(--bad); }
+  letter-spacing: .04em; text-transform: uppercase; color: var(--bad-ink); }
 
 /* ─────────────────────────────────────────────────────────────────────────
    OUR OWN COMMENT, IN THE STREAM.
@@ -3158,7 +2982,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .igc-row.us { border-left: 2px solid var(--good); padding-left: 10px;
   border-radius: 0 6px 6px 0; }
 .igc-us { display: block; margin-bottom: 3px; font-size: 10px;
-  letter-spacing: .04em; text-transform: uppercase; color: var(--good); }
+  letter-spacing: .04em; text-transform: uppercase; color: var(--good-ink); }
 .igc-row.us .trail-note { margin-top: 4px; }
 
 /* A comment that is on whoever is reading. The tint is the same wash the
@@ -3182,7 +3006,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   background: var(--warn-soft); border: 1px solid #f0dfbe; border-radius: 6px; }
 .notewrap-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 5px; }
 .notelabel { font-size: 11px; font-weight: 600; letter-spacing: .03em;
-  text-transform: uppercase; color: var(--warn); }
+  text-transform: uppercase; color: var(--warn-ink); }
 .notewrap-head .hint { font-size: 11px; }
 .notewrap-head .hint:last-child { margin-left: auto; }
 .notebox { display: block; width: 100%; box-sizing: border-box; padding: 7px 9px;
@@ -3229,21 +3053,21 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   flex: 0 0 auto; }
 .standing-now.warn .standing-dot { background: var(--warn); }
 .standing-now.good .standing-dot { background: var(--good); }
-.standing-now.warn strong { color: var(--warn); }
-.standing-now.good strong { color: var(--good); }
+.standing-now.warn strong { color: var(--warn-ink); }
+.standing-now.good strong { color: var(--good-ink); }
 .standing-who { color: var(--ink-soft); font-size: 13px; }
-.standing-who.none { color: var(--warn); }
+.standing-who.none { color: var(--warn-ink); }
 .standing-tag { margin-left: auto; padding: 2px 8px; font-size: 11px; font-weight: 600;
   color: var(--ink-faint); background: var(--surface); border: 1px solid var(--line);
   border-radius: 999px; }
-.standing-tag.good { color: var(--good); background: var(--good-soft); border-color: transparent; }
+.standing-tag.good { color: var(--good-ink); background: var(--good-soft); border-color: transparent; }
 /* Which object a pooled trail's row belongs to. */
 .trail-on { padding: 1px 7px; font-size: 11px; color: var(--ink-soft);
   background: var(--bg); border-radius: 999px; }
 /* A real button, not a text link: opening the record is the one thing you
    can do on this line, and at 12px underlined it read as a footnote. */
 .standing-more { padding: 3px 9px; font: inherit; font-size: 12px; font-weight: 600;
-  color: var(--accent); background: var(--surface);
+  color: var(--accent-ink); background: var(--surface);
   border: 1px solid var(--accent-line); border-radius: 999px; cursor: pointer; }
 .standing-more:hover { background: var(--accent-soft); }
 .standing-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -3271,7 +3095,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   margin: 12px 16px 0; padding: 10px 12px; font: inherit; text-align: left;
   color: var(--ink); background: var(--bg);
   border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
-.wayup:hover { background: var(--accent-soft); border-color: var(--accent); }
+.wayup:hover { background: var(--accent-soft); border-color: var(--accent-ink); }
 .wayup:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .wayup-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px;
   font-size: 14px; font-weight: 700; line-height: 1; color: #fff;
@@ -3280,10 +3104,10 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .wayup-what { font-size: 13px; font-weight: 600; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; }
 .wayup-why { font-size: 11.5px; color: var(--ink-faint); }
-.wayup-why.warn { color: var(--warn); font-weight: 600; }
+.wayup-why.warn { color: var(--warn-ink); font-weight: 600; }
 /* The shape that says "this row goes somewhere". */
 .wayup-go { flex: none; font-size: 17px; line-height: 1; color: var(--ink-faint); }
-.wayup:hover .wayup-go { color: var(--accent); }
+.wayup:hover .wayup-go { color: var(--accent-ink); }
 
 /* The top bar's label: where you are. Not a control, and it no longer has to
    pretend to be one. */
@@ -3296,7 +3120,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .pmrow { display: block; width: 100%; padding: 10px 12px; font: inherit;
   text-align: left; color: var(--ink); background: var(--surface);
   border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
-.pmrow:hover { border-color: var(--accent); background: var(--accent-soft); }
+.pmrow:hover { border-color: var(--accent-ink); background: var(--accent-soft); }
 .pmrow-who { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 13px; }
 .pmrow-said { margin: 0 0 6px; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
 .posthead-who { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: 14px; }
@@ -3307,7 +3131,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   color: var(--ink); background: var(--warn-soft); border-radius: 5px; }
 .trail-only { display: inline-block; margin-right: 6px; font-size: 10px;
   font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
-  color: var(--warn); }
+  color: var(--warn-ink); }
 
 /* The most recent internal note, on the card — a note only in the history is
    a note nobody reads. */
@@ -3332,7 +3156,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   font-family: inherit; font-weight: 400; color: var(--ink-faint);
   background: none; border: 1px solid var(--line); border-radius: 999px;
   cursor: pointer; }
-.reading-edit:hover { color: var(--accent); border-color: var(--accent); }
+.reading-edit:hover { color: var(--accent-ink); border-color: var(--accent-ink); }
 .reading.corrected { border-left: 2px solid var(--accent); }
 .reading-was { margin: 5px 0 0; font-size: 11px; line-height: 1.45; }
 .reading-was strong { font-weight: 600; }
@@ -3346,9 +3170,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .moodpick:last-child { border-right: 0; }
 .moodpick:hover { background: var(--bg); color: var(--ink); }
 .moodpick.on { background: var(--accent); color: #fff; }
-.dialog-sub { margin: 14px 0 6px; font-size: 11px; letter-spacing: .04em;
-  text-transform: uppercase; color: var(--ink-faint); }
-.dialog-sub:first-of-type { margin-top: 10px; }
+/* .dialog-sub moved to css/overlay.css, beside the dialog it labels. */
 
 /* The handle is a door — written on every card and in every comment section,
    and the one thing all of those surfaces know about the person. */
@@ -3356,11 +3178,11 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 /* Both forms: the handle wrapped in a <strong> (cards, the inbox header) and
    the bare one (a tagged tile's "Tagged by"). The second had no hover state
    at all, so on that tile the door looked like text. */
-.wholink:hover, .wholink:hover strong { color: var(--accent); text-decoration: underline; }
+.wholink:hover, .wholink:hover strong { color: var(--accent-ink); text-decoration: underline; }
 .wholink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .igc-who { font-weight: 600; margin-right: 2px; color: var(--ink);
   text-decoration: none; }
-.igc-who:hover { color: var(--accent); text-decoration: underline; }
+.igc-who:hover { color: var(--accent-ink); text-decoration: underline; }
 
 /* Where the interactions came from: four threads and four tags are a
    different relationship from eight of either. */
@@ -3379,7 +3201,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
 .peopleline { margin: -2px 0 16px; font-size: 13.5px;
   line-height: 1.6; color: var(--ink-soft); max-width: var(--measure); }
 .peopleline strong { color: var(--ink); font-weight: 600; }
-.peopleline-wait strong { color: var(--warn); }
+.peopleline-wait strong { color: var(--warn-ink); }
 /* The caveat is not the headline: its own line, smaller, so the sentence
  * above can be read without stepping over it. */
 .peopleline .hint { display: block; font-size: 12px; margin-top: 3px; }
@@ -3395,7 +3217,7 @@ label.inline input[type='checkbox'] { width: auto; margin: 0; }
   margin: 12px 0 0; padding: 11px 2px 0; border-top: 1px solid var(--line);
   font-size: 12.5px; color: var(--ink-soft); }
 .breakdown-cell strong { font-variant-numeric: tabular-nums; color: var(--ink); }
-.breakdown-cell a { color: var(--accent); }
+.breakdown-cell a { color: var(--accent-ink); }
 .breakdown-cell.none { color: var(--ink-faint); }
 .breakdown-cell.none strong { color: var(--ink-faint); }
 
