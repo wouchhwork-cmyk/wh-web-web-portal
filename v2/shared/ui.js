@@ -844,8 +844,71 @@ export function select(name, options, value) {
   return node;
 }
 
+/**
+ * ──────────────────────────────────────────────────────────────────────────
+ * A BUTTON WHOSE REQUEST FAILS MUST NOT SIT THERE LOOKING FINE.
+ *
+ * `form()` was fixed for exactly this and buttons were left: a handler that
+ * returns a promise had it dropped on the floor, so anything that threw
+ * inside one with no `catch` of its own was an unhandled rejection. The
+ * press did nothing, said nothing, and left somebody pressing it again —
+ * which is the worst available outcome, because the next press might be
+ * the one that works and sends the thing twice.
+ *
+ * "History" on a card is the plainest case. It fetches the trail and opens
+ * a dialog; if the fetch fails, the button is simply dead. Nobody reports
+ * that as a bug, because it looks like a button they misunderstood.
+ *
+ * SO THE CONTROL OWNS IT, not the sixty handlers. Three things, all of them
+ * the same three `form()` does:
+ *
+ *   the press is heard — disabled and `aria-busy` while the work is out,
+ *   which is also the only thing on screen saying anything is happening;
+ *
+ *   it cannot be pressed twice into the same request;
+ *
+ *   and a failure nobody caught lands on the screen rather than only in
+ *   the console. This is a LAST RESORT and not the place to handle it:
+ *   most handlers here catch and say something specific, and this is for
+ *   the one that does not.
+ *
+ * A HANDLER THAT RETURNS NOTHING IS UNTOUCHED, which is nearly all of them.
+ * No await, no disable, no change in timing — so a synchronous press still
+ * happens inside the same tick and nothing that depends on that moves.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
 export function button(text, onclick, variant) {
-  return el(`button${variant ? '.' + variant : ''}`, { text, onclick, type: 'button' });
+  let running = false;
+  const node = el(`button${variant ? '.' + variant : ''}`, {
+    type: 'button',
+    text,
+    onclick: typeof onclick === 'function'
+      ? (event) => {
+          if (running) return undefined;
+          const result = onclick(event);
+          /* Only a thenable gets the treatment. Everything else has already
+           * finished by the time we are back here. */
+          if (!result || typeof result.then !== 'function') return result;
+          running = true;
+          node.disabled = true;
+          node.setAttribute('aria-busy', 'true');
+          return result
+            .catch((error) => {
+              toast(error?.message || 'That did not go through.', 'bad');
+              console.error(error);
+            })
+            .finally(() => {
+              running = false;
+              /* A press that redraws the screen leaves no button to put
+               * back; restoring one would be guesswork. */
+              if (!node.isConnected) return;
+              node.disabled = false;
+              node.removeAttribute('aria-busy');
+            });
+        }
+      : onclick,
+  });
+  return node;
 }
 
 /**

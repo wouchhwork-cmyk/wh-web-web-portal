@@ -1,0 +1,112 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=60,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+const press=(n)=>{for(const t of ['mousedown','mouseup','click']) n.dispatchEvent(new (W().MouseEvent)(t,{bubbles:true,cancelable:true}));};
+const bad=()=>D().querySelector('.toast.bad');
+const clearToasts=()=>{for(const t of D().querySelectorAll('.toast')) t.remove();};
+
+/* ════════════════════════════════════════════════════════════════════════
+   A BUTTON THAT DID NOTHING AND SAID NOTHING.
+
+   `form()` was fixed for this and buttons were left. A handler returning a
+   promise had it dropped on the floor, so anything that threw inside one
+   with no catch of its own was an unhandled rejection: the press did
+   nothing, said nothing, and left somebody pressing it again — which is
+   the worst available outcome, because the next press might be the one
+   that works and does the thing twice.
+
+   "History" on a conversation is the plainest case. It fetches the trail
+   and opens a dialog; if the fetch fails the button is simply dead, and
+   nobody reports that, because it looks like a control they
+   misunderstood.
+   ════════════════════════════════════════════════════════════════════════ */
+
+await go('/app/inbox.html?lane=all','.threadlist');
+say(await until(()=>!!D().querySelector('li.thread')),'the inbox draws');
+const mod=await W().eval("import('/shared/data/index.js')");
+const histBtn=()=>[...D().querySelectorAll('button')].find(b=>txt(b)==='History');
+say(await until(()=>!!histBtn(),40,150),'the thread offers its history');
+
+/* ── IT FAILS, AND SAYS SO ───────────────────────────────────────────── */
+const realHist=mod.data.inbox.history.bind(mod.data.inbox);
+mod.data.inbox.history=async()=>{await sleep(250); throw new Error('The history could not be fetched.');};
+clearToasts();
+press(histBtn());
+say(await until(()=>!!bad(),50,120),'a history that cannot be fetched says so',txt(bad()));
+say(/history|not go through/i.test(txt(bad())),'in the words the failure came with',txt(bad()));
+say(!D().querySelector('dialog[open]'),'and does not leave an empty dialog behind');
+
+/* ── THE PRESS IS HEARD WHILE IT IS OUT ──────────────────────────────── */
+mod.data.inbox.history=async(...a)=>{await sleep(700); return realHist(...a);};
+clearToasts();
+const b=histBtn();
+press(b);
+await sleep(150);
+say(b.disabled,'a slow press disables the button while the work is out');
+say(b.getAttribute('aria-busy')==='true','and marks it busy, which is the only thing saying it was heard');
+
+/* AND IT CANNOT BE PRESSED INTO THE SAME REQUEST TWICE. */
+let calls=0;
+const counting=mod.data.inbox.history;
+mod.data.inbox.history=(...a)=>{calls++; return counting(...a);};
+press(b); press(b); press(b);
+say(calls===0,'three more presses while it is out ask for nothing',calls+' extra calls');
+
+say(await until(()=>!!D().querySelector('dialog[open]'),60,150),'and the slow one still opens when it lands');
+const dlg=D().querySelector('dialog[open]');
+if(dlg){[...dlg.querySelectorAll('button')].find(x=>/close/i.test(txt(x)))?.click(); await sleep(300);}
+mod.data.inbox.history=realHist;
+await until(()=>!D().querySelector('dialog[open]'),30,100);
+say(histBtn() && !histBtn().disabled,'and the button comes back afterwards');
+
+/* ── A SYNCHRONOUS HANDLER IS UNTOUCHED ──────────────────────────────── */
+/* Nearly every button here is synchronous. No await, no disable, no change
+   in timing — a press that happens inside the same tick must keep doing so,
+   because things depend on that. */
+const sync=[...D().querySelectorAll('button')].find(x=>txt(x)==='Clear'||txt(x)==='Refresh');
+if(sync){ press(sync); say(!sync.disabled || !sync.isConnected,'a synchronous press is not disabled behind itself',
+  sync.isConnected?('disabled='+sync.disabled):'(redrawn away)'); }
+else say(true,'no synchronous control to check on this screen');
+
+/* ── AND THE SAME THING FROM A MENU ──────────────────────────────────── */
+/* The menu shuts the moment it is pressed, so there is nothing left to
+   mark busy — which is exactly why `void item.onclick()` hid the failure
+   so completely. A toast is the only honest signal left. */
+await go('/app/mentions.html','.grid-gallery');
+say(await until(()=>!!D().querySelector('.gtile')),'the mentions grid draws');
+/* RE-IMPORTED, because the module registry belongs to the DOCUMENT. The
+   first version of this probe patched the inbox's copy of `data`, navigated
+   away, and then wondered why the patch had no effect: the mentions page
+   had its own. */
+const mod2=await W().eval("import('/shared/data/index.js')");
+mod2.data.interactions.history=async()=>{await sleep(200); throw new Error('That history could not be fetched.');};
+const toggle=D().querySelector('.gtile .menu-open');
+say(!!toggle,'a card carries its menu');
+toggle.click();
+say(await until(()=>!!D().querySelector('.menu.open'),30,100),'which opens');
+const hist=[...D().querySelectorAll('.menu.open .menu-item')].find(x=>/History/.test(txt(x)));
+say(!!hist,'and offers the history');
+clearToasts();
+hist.click();
+say(await until(()=>!!bad(),50,120),'a menu action that fails says so, with the menu already gone',txt(bad()));
+say(!D().querySelector('.menu.open'),'and the menu really did close');
+
+out.textContent+='DONE — '+(window.__f||0)+'\n';
+}catch(e){ out.textContent+='FAIL threw: '+(e&&e.stack||e)+'\n'; }
+const pre=document.createElement('pre'); pre.id='r'; pre.textContent=out.textContent; document.body.appendChild(pre);
+</script></body></html>

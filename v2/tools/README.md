@@ -223,6 +223,35 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   and is gone by the next frame, so polling for it would pass or fail by
   luck.
 
+- `dud.probe.html` — **a button that did nothing and said nothing.**
+  `form()` was fixed for this and buttons were left. A handler that returns
+  a promise had it dropped on the floor, so anything that threw inside one
+  with no `catch` of its own was an unhandled rejection: the press did
+  nothing, said nothing, and left somebody pressing it again — which is the
+  worst available outcome, because the next press might be the one that
+  works and does the thing twice.
+
+  "History" on a conversation is the plainest case: it fetches the trail
+  and opens a dialog, and if the fetch fails the button is simply dead.
+  Nobody reports that, because it looks like a control they
+  misunderstood.
+
+  Fails the fetch and checks the failure lands on the screen in the words
+  it came with; makes it slow and checks the button is disabled and marked
+  busy while the work is out — the only thing on screen saying the press was
+  heard — and that three more presses ask for nothing; checks the slow one
+  still opens when it lands and that the button comes back. Then the same
+  thing from a menu, where the menu has already shut and a toast is the only
+  honest signal left.
+
+  It also pins down what must NOT change: a synchronous handler is
+  untouched, no await and no disable, because nearly every button here is
+  synchronous and things depend on the press happening inside the tick.
+
+  The module registry belongs to the DOCUMENT: the first version patched
+  the inbox's copy of `data`, navigated away, and wondered why the patch
+  had no effect.
+
 - `fresh.probe.html` — **how old is what I am looking at.** Nothing on
   this portal ever refreshed itself. Somebody who opened the inbox at nine
   and worked out of it all morning was reading a nine o'clock list, and

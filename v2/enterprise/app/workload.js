@@ -502,8 +502,13 @@ page(
       ], '');
       picker.setAttribute('aria-label', `Move ${person.name}’s work to`);
 
-      const movePicked = button('Move the picked', () => void run([...picked]));
-      const moveAll = button(`Move everything open (${person.open})`, () => void run(null), 'quiet');
+      /* RETURNED, NOT VOIDED. `run` confirms, reassigns and redraws, and
+       * voiding it meant the button could be pressed again while the first
+       * move was still out — two dialogs, two reassignments of the same
+       * conversations. `button` disables itself for any handler that hands
+       * it a promise, which is the whole of the fix. */
+      const movePicked = button('Move the picked', () => run([...picked]));
+      const moveAll = button(`Move everything open (${person.open})`, () => run(null), 'quiet');
 
       /* The primary button counts what is ticked, so the press and the thing
        * it does are described by the same number. */

@@ -2943,7 +2943,23 @@ export function menuButton(items, { drop = 'up' } = {}) {
         rel: item.external ? 'noreferrer' : null, role: 'menuitem' }, item.label);
     }
     const row = el(`button.menu-item${item.tone ? '.' + item.tone : ''}`, { type: 'button', role: 'menuitem', text: item.label });
-    row.onclick = () => { close(); void item.onclick(); };
+    row.onclick = () => {
+      close();
+      /*
+       * THE MENU IS GONE BY THE TIME THE WORK FINISHES, so there is nothing
+       * left to mark busy — but a failure still has to land somewhere.
+       * `void` on the promise is how "History" became a button that did
+       * nothing at all when the fetch behind it failed: no dialog, no
+       * message, nothing in the console anybody would see. Nobody reports
+       * that as a bug, because it looks like a control they misunderstood.
+       */
+      Promise.resolve()
+        .then(() => item.onclick())
+        .catch((error) => {
+          toast(error?.message || 'That did not go through.', 'bad');
+          console.error(error);
+        });
+    };
     return row;
   }));
 

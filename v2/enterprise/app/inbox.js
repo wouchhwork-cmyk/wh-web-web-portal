@@ -982,7 +982,10 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                    * set it, when, or what they said while doing it.
                    */
                   starButton(c.refId, { starred: starred.has(c.refId) }),
-                  button('History', () => { void showThreadHistory(c.refId); }, 'quiet'),
+                  /* RETURNED, NOT VOIDED. `button` marks itself busy and reports a
+                   * failure for any handler that hands it a promise — and
+                   * `void` is precisely the thing that hides one. */
+                  button('History', () => showThreadHistory(c.refId), 'quiet'),
                   resolveAction(c, { onChanged: refresh }),
                   handAction(c, { canAssign, onChanged: refresh }),
                   /*
