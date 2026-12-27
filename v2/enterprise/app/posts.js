@@ -29,12 +29,12 @@ import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, panel, count, compact, loading, badge, note, button, toast, stamp,
-  select, searchBox, pageState, pager, showingLine,
+  searchBox, pageState, pager, showingLine,
   fig, figures,
 } from '/shared/ui.js';
 import {
   mediaTile, cardFoot, cardActions, when, openDetail, detailHead,
-  filterBar, handleActions, kindStrip, workStrip,
+  filterBar, handleActions, kindStrip, workStrip, sortControl,
   composer, menuButton, placeHere, commentSection, starButton, partnerControl, partnerTags,
 } from '/shared/gallery.js';
 
@@ -51,18 +51,6 @@ const SORTS = [
   { key: 'oldest', label: 'Oldest first' },
   { key: 'unanswered', label: 'Unanswered first' },
 ];
-
-/* Ordering, in the control this product uses for ordering everywhere else.
-   Three buttons in a segmented strip spent 170px saying what 120px of
-   <select> says, in a column where every pixel above the first comment is
-   paid for by the comment. */
-function sortSelect(view, reload) {
-  const node = select('sort', SORTS.map(({ key, label }) => ({ value: key, text: label })), view.sort);
-  node.classList.add('tiny');
-  node.setAttribute('aria-label', 'Order the comments');
-  node.onchange = () => { view.sort = node.value; void reload(); };
-  return node;
-}
 
 page(
   { portal: 'enterprise', title: 'Our posts', subtitle: 'What we published, and what came back.' },
@@ -392,7 +380,10 @@ page(
                   open: view.moreFilters,
                   onToggle: (next) => { view.moreFilters = next; void reload(); },
                   compact: true,
-                  extra: sortSelect(view, reload),
+                  extra: sortControl(SORTS, view.sort, (next) => {
+                    view.sort = next;
+                    void reload();
+                  }, { label: 'Order the comments' }),
                 }),
                 hiddenByFilter
                   ? el('p.hint', { style: 'margin:0' },

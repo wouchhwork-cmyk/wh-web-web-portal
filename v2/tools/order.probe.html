@@ -1,0 +1,175 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=60,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE ORDER TWO HUNDRED CARDS ARE READ IN.
+
+   Both tag grids came back newest first and only newest first. Newest is
+   the right default — it is the platform's own order — but it is the wrong
+   order for every other question anybody brings to the screen: "what have
+   we not got to yet" sits at the BOTTOM of it, which is how a backlog
+   becomes permanent, and "which of these matters" is reach, scattered
+   evenly through a list ordered by time.
+
+   This checks the control is there, that it CHANGES THE ORDER rather than
+   merely redrawing, that each order is the order it claims to be — read
+   off the rendered cards, not asked of the data layer, which would be the
+   data layer agreeing with itself — that the order survives a reload, that
+   a mistyped one does not take the screen down, and that paging under an
+   order with ties never shows the same card twice.
+   ════════════════════════════════════════════════════════════════════════ */
+
+const cards=()=>[...D().querySelectorAll('.gtile')];
+const refs=()=>cards().map(c=>c.dataset.ref);
+const sortBox=()=>D().querySelector('.facets-fill select[name=sort]');
+
+/* "2.4k followers" back into 2400, because the assertion is about what is
+   on the card and not about what the fixture holds. A card with nobody
+   counted prints no reach at all, which sorts as nought. */
+const reachOf=(card)=>{
+  const m=txt(card).match(/([\d.]+)([kM]?) followers/);
+  if(!m) return 0;
+  return Number(m[1]) * (m[2]==='k'?1e3:m[2]==='M'?1e6:1);
+};
+/* Case-insensitively, because the badge title-cases what it is given and
+   the first draft of this probe read every card as open. */
+const CLOSED=/dealt with|nothing needed|not valid/i;
+const isOpen=(card)=>!CLOSED.test(txt(card.querySelector('.gtile-state')));
+
+await go('/app/mentions.html','.grid-gallery');
+say(await until(()=>cards().length>3),'the mentions grid draws its cards',cards().length+'');
+say(!!sortBox(),'and carries an ordering control');
+say(!!sortBox()?.getAttribute('aria-label'),'which says what it orders',sortBox()?.getAttribute('aria-label')||'');
+const opts=[...(sortBox()?.options||[])].map(o=>o.value);
+say(opts.join(',')==='newest,oldest,reach,open','four orders, served rather than typed into the screen',opts.join(','));
+say(sortBox().value==='newest','newest first is the default, as it was before there was a control');
+say(!W().location.search.includes('sort='),'and a default order says nothing in the URL',W().location.search||'(empty)');
+
+/* EVERY CARD CARRIES ITS OWN NAME. Without it, "the pager never repeats a
+   card" is not a question that can be asked from out here. */
+say(refs().every(Boolean),'every card says which one it is',refs().slice(0,3).join(' '));
+
+const newestRefs=refs().join(',');
+const newestOrder=refs();
+say(cards().some(c=>!isOpen(c)) && cards().some(isOpen),
+  'the grid holds both finished and unfinished work, so order can be asked about at all',
+  cards().map(c=>isOpen(c)?'o':'x').join(''));
+
+/* ── FURTHEST REACH FIRST ─────────────────────────────────────────────── */
+const pick=async(value)=>{
+  sortBox().value=value;
+  sortBox().dispatchEvent(new (W().Event)('change',{bubbles:true}));
+  await until(()=>cards().length>0 && D().querySelector('.grid-gallery'),40,120);
+  await sleep(400);
+};
+await pick('reach');
+say(refs().join(',')!==newestRefs,'picking an order changes what is on screen, not just the control');
+const reaches=cards().map(reachOf);
+say(reaches.every((n,i)=>i===0||reaches[i-1]>=n),'furthest reach first really descends',
+  reaches.slice(0,5).join(' > '));
+say(W().location.search.includes('sort=reach'),'and the URL says so, so the grid can be sent to somebody',
+  W().location.search);
+
+/* ── IT SURVIVES THE RELOAD ───────────────────────────────────────────── */
+const sent=W().location.pathname+W().location.search;
+await go(sent,'.grid-gallery');
+await until(()=>cards().length>3);
+say(sortBox().value==='reach','opening that link lands on the same order',sortBox().value);
+const back=cards().map(reachOf);
+say(back.every((n,i)=>i===0||back[i-1]>=n),'and the same list',back.slice(0,4).join(' > '));
+
+/* ── STILL OPEN FIRST ─────────────────────────────────────────────────── */
+await pick('open');
+const states=cards().map(isOpen);
+const firstClosed=states.indexOf(false);
+say(firstClosed===-1||!states.slice(firstClosed).some(Boolean),
+  'still open first puts every open card above every closed one',
+  states.map(o=>o?'o':'x').join(''));
+
+/* ── A MISTYPED ORDER IS NOT A CRASH ──────────────────────────────────── */
+/* The data layer refuses an order it does not define, which is right for a
+   caller and wrong for a URL somebody fat-fingered. */
+await go('/app/mentions.html?sort=banana','.grid-gallery');
+say(await until(()=>cards().length>3),'a nonsense order still draws the grid',cards().length+' cards');
+say(!D().querySelector('.retry'),'rather than the red "this screen did not finish loading"');
+say(sortBox()?.value==='newest','falling back to the default');
+
+/* ── TIES ARE BROKEN, NOT LEFT LOOSE ──────────────────────────────────── */
+/*
+   These lists are paged, and a comparator that leaves ties in an arbitrary
+   order lets the same card appear on page two and page three while another
+   never appears at all. Ties are the common case here and not the edge:
+   every account we cannot size counts as nought.
+
+   The fixture is thirteen cards against a page of twenty, so the pager
+   itself cannot be driven here. What CAN be checked is the rule the pager
+   depends on: cards of equal reach must fall through to the same order they
+   have under newest-first. If that holds, the sequence is total, and a
+   cursor walking it cannot repeat or skip.
+*/
+await go('/app/mentions.html?sort=reach','.grid-gallery');
+await until(()=>cards().length>3);
+const byReach=cards().map(c=>({ref:c.dataset.ref,reach:reachOf(c)}));
+const groups=new Map();
+for(const row of byReach){ groups.set(row.reach,[...(groups.get(row.reach)||[]),row.ref]); }
+const tied=[...groups.values()].filter(g=>g.length>1);
+say(tied.length>0,'the fixture really does hold cards of equal reach, so this is not a vacuous check',
+  tied.map(g=>g.join('=')).join(' | ')||'no ties');
+const rank=(ref)=>newestOrder.indexOf(ref);
+const kept=tied.every(g=>g.every((ref,i)=>i===0||rank(g[i-1])<rank(ref)));
+say(kept,'and cards of equal reach keep the order they have under newest first',
+  tied.map(g=>g.map(r=>r+'#'+rank(r)).join(' ')).join(' | '));
+
+/* ── THE OPEN CARD IS A LINK, AND ONLY WHILE IT IS OPEN ───────────────── */
+/*
+   The first version of the URL work wiped the whole query string on every
+   draw, which quietly broke the deep link a person's page depends on: every
+   tile there points at `?i=<ref>`, and the grid was throwing it away a
+   moment after arriving. Keeping it is half the fix — the other half is
+   taking it out again on close, or a reload reopens a panel somebody shut.
+*/
+await go('/app/mentions.html?sort=reach','.grid-gallery');
+await until(()=>cards().length>3);
+const firstRef=refs()[0];
+cards()[0].querySelector('.gtile-media').click();
+say(await until(()=>!!D().querySelector('.postback .postcols'),60,150),'a card opens its panel');
+say(W().location.search.includes('i='+firstRef),'and the URL names the card that is open',
+  W().location.search);
+say(W().location.search.includes('sort=reach'),'without losing the order it was opened from');
+D().querySelector('.postback button.x').click();
+say(await until(()=>!D().querySelector('.postback'),40,120),'closing it shuts the panel');
+say(!W().location.search.includes('i='),'and takes the card back out of the URL, so a reload does not reopen it',
+  W().location.search);
+say(W().location.search.includes('sort=reach'),'while the order stays',W().location.search);
+
+/* ── THE OTHER GRID HAS IT TOO ────────────────────────────────────────── */
+await go('/app/story-mentions.html','.grid-gallery');
+say(await until(()=>cards().length>1),'story mentions draws its cards',cards().length+'');
+say(!!sortBox(),'and has the same control');
+say([...(sortBox()?.options||[])].map(o=>o.value).join(',')==='newest,oldest,reach,open',
+  'with the same four orders, from the same served list');
+await pick('reach');
+const sr=cards().map(reachOf);
+say(sr.every((n,i)=>i===0||sr[i-1]>=n),'ordering story mentions by reach descends too',sr.join(' > '));
+say(refs().every(Boolean),'and its cards say which one they are');
+
+out.textContent+='DONE — '+(window.__f||0)+'\n';
+}catch(e){ out.textContent+='FAIL threw: '+(e&&e.stack||e)+'\n'; }
+const pre=document.createElement('pre'); pre.id='r'; pre.textContent=out.textContent; document.body.appendChild(pre);
+</script></body></html>

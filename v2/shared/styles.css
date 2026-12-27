@@ -528,8 +528,15 @@
 .postcontrols .facets-more { padding: 2px 0 0; }
 /* `width: 100%` is the base rule for every input in this stylesheet, and in
    a flex row that makes one control eat the line and push the rest onto a
-   second. Sized to its own content here. */
-.postcontrols select.tiny { width: auto; padding: 3px 22px 3px 9px;
+   second. Sized to its own content here.
+
+   NOT SCOPED TO `.postcontrols` ANY MORE. It was, because the comment sort
+   was the only one of these; when the tag grids got the same control it
+   landed in the filter bar unscoped, grew to 1,000px, and pushed the search
+   box onto a line of its own — exactly the fault this rule was written to
+   fix, one bar over. `flex: 0 0 auto` says the same thing to the flex
+   parent that `width: auto` says to the box. */
+select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   font-size: 12px; color: var(--ink-soft); border-radius: 999px; }
 .reopenwhy { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
   font: inherit; font-size: 13px; resize: vertical; }

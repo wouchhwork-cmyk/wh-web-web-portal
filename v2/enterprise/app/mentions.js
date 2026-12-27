@@ -45,7 +45,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
   filterBar, handledChips, noteStrip, handleActions, composer, commentSection, menuButton,
-  bulkStrip, bulkTick,
+  bulkStrip, bulkTick, sortControl,
   starButton, mentionTile, partnerControl, partnerTags, partnerBar,
   wayUp, placeHere,
   standingBar, showHistory,
@@ -64,7 +64,15 @@ page(
      * is now two chips in the Where facet, beside the on-ours/on-theirs
      * split that decides far more and could not be filtered on at all.
      */
-    const view = { filters: [], moreFilters: false, term: null };
+    /*
+     * WHAT THE URL SAYS, so a narrowed grid is a thing you can send somebody.
+     *
+     * The search box and the order were held in a closure and nowhere else:
+     * reloading threw both away, and "the unanswered ones from the kettle
+     * people" could only be reached by typing it again. Both are read from
+     * the URL here and written back on every change.
+     */
+    const view = { filters: [], moreFilters: false, term: param('q') || null, sort: 'newest', open: null };
     const paging = pageState();
     /*
      * HELD ACROSS REDRAWS, so a page change or a search does not quietly
@@ -89,6 +97,13 @@ page(
     const [people, filterSet] = await Promise.all([
       data.team.employees({}), data.interactions.filters(),
     ]);
+    /* A HAND-TYPED `?sort=` MUST NOT RED-SCREEN THE GRID. The data layer
+     * refuses an order it does not define, which is right for a caller and
+     * wrong for a URL somebody mistyped: the screen falls back to its own
+     * default rather than showing a stack of apparatus where the mentions
+     * should be. */
+    const asked = param('sort');
+    if (asked && filterSet.sorts.some((o) => o.key === asked)) view.sort = asked;
     const canAssign = me.permissions.includes('conversations.assign');
     /* Replying is a write and so is closing. A role granted `conversations.view`
      * alone is here to read, and must not be shown controls that change what
@@ -104,7 +119,6 @@ page(
      * are panels with no border, nothing separated them at all. */
     const body = el('div.page-stack');
     mount(host, [filters, body]);
-    await draw();
 
     /*
      * ARRIVING AT ONE ITEM. A person's page lists everything they have ever
@@ -112,9 +126,29 @@ page(
      * grid, newest first, with the thing they clicked somewhere inside it.
      * The click was spent getting to the right screen and the finding was
      * left to the eye. `?i=<ref>` opens the one they picked.
+     *
+     * READ BEFORE THE FIRST DRAW, because the draw rewrites the URL to say
+     * what is being shown and `i` is not part of that — it is an arrival,
+     * not a state. Leaving it in would re-open a panel somebody had closed
+     * every time they reloaded.
      */
     const wanted = param('i');
+    await draw();
     if (wanted) open(wanted);
+
+    /** What is on screen, in the address bar, so it can be sent to somebody. */
+    function push() {
+      const url = new URL(location.href);
+      url.search = '';
+      if (view.sort !== 'newest') url.searchParams.set('sort', view.sort);
+      if (view.term) url.searchParams.set('q', view.term);
+      /* THE CARD THAT IS OPEN, while it is open. The inbox does the same
+       * with the conversation it is reading: a panel somebody wants a
+       * colleague to look at has to be a link, and a panel they have shut
+       * must not come back on the next reload. */
+      if (view.open) url.searchParams.set('i', view.open);
+      history.replaceState(null, '', url);
+    }
 
     function drawFilters(counts) {
       mount(filters, filterBar(filterSet.items, filterSet.groups, view.filters, counts, (next) => {
@@ -132,6 +166,12 @@ page(
           label: 'Search mentions',
           onChange: (next) => { view.term = next; void draw(); },
         },
+        /* Ordering, on the line with the count, because narrowing and
+         * ordering are the same question asked two ways. */
+        extra: sortControl(filterSet.sorts, view.sort, (next) => {
+          view.sort = next;
+          void draw();
+        }, { label: 'Order the mentions' }),
         /* The one number that is not a chip. It used to head a second strip
          * of four numerals whose other three WERE chips, in a different
          * typeface, twenty pixels away. */
@@ -146,12 +186,13 @@ page(
        * Staying on page three of a list that just became four rows long is
        * an empty screen with no cause on it. */
       if (!keepPage) { paging.cursor = null; paging.back = []; }
+      push();
       await loading(body, async () => {
         /* One call for the whole grid, not one per card. The stars are a set
          * of ids; every card asks the set rather than the server. */
         const [result, starred, partners] = await Promise.all([
           data.interactions.mentions({
-            filters: view.filters, term: view.term, cursor: paging.cursor,
+            filters: view.filters, term: view.term, sort: view.sort, cursor: paging.cursor,
           }),
           data.starred.keys(),
           partnerTags(me),
@@ -183,7 +224,12 @@ page(
            */
           panel(
             'Everywhere you were named',
-            'Newest first.',
+            /* SAID ONCE, NOT TWICE. This line read "Newest first." as a
+             * literal, which was true until the order became a control and
+             * then was a heading that disagreed with the list under it.
+             * Taken from the same served list the control is built from, so
+             * the two cannot drift apart. */
+            `${filterSet.sorts.find((o) => o.key === view.sort)?.label ?? 'Newest first'}.`,
             result.items.length
               ? el('div.grid-gallery', result.items.map(tile))
               : note('info', view.term
@@ -409,8 +455,11 @@ page(
      * the same post — is one click up through the crumb.
      */
     function open(refId) {
+      view.open = refId;
+      push();
       openDetail({
         label: 'A mention, and the reply to it',
+        onClose: () => { view.open = null; push(); },
         load: async () => {
           const [detail, reply] = await Promise.all([
             data.interactions.mention(refId),

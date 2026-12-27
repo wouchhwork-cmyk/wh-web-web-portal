@@ -223,6 +223,32 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   and is gone by the next frame, so polling for it would pass or fail by
   luck.
 
+- `order.probe.html` — **two hundred cards and one order.** Both tag grids
+  came back newest-first and only newest-first. Newest is the right default
+  — it is the platform's own order — but it is the wrong order for every
+  other question anybody brings to the screen: "what have we not got to
+  yet" sits at the BOTTOM of it, which is how a backlog becomes permanent,
+  and "which of these matters" is reach, scattered evenly through a list
+  ordered by time.
+
+  Checks the control is there and says what it orders, that the four orders
+  are SERVED rather than typed into the screen, and then that each order is
+  the order it claims to be — read off the rendered cards, not asked of the
+  data layer, which would be the data layer agreeing with itself. Reach is
+  parsed back out of "2.4k followers" and asserted to descend; "still open
+  first" is asserted against the handled badges, after first proving the
+  grid holds both kinds (the first draft read every card as open, because
+  the badge title-cases what it is given).
+
+  Then the three things around the edges: the order survives being sent to
+  somebody, because it is in the URL; a mistyped `?sort=` falls back to the
+  default instead of red-screening the grid, since the data layer refuses an
+  order it does not define; and ties are broken rather than left loose. The
+  fixture is thirteen cards against a page of twenty so the pager cannot be
+  driven here, but the rule it depends on can: cards of equal reach must
+  keep the order they have under newest-first. If that holds the sequence is
+  total, and a cursor walking it cannot repeat a card or skip one.
+
 - `walk.probe.html` — **twenty conversations and no way down them.**
   The rows in the inbox list were plain `<li>` elements with an `onclick`:
   not focusable, not announced as a list of anything, unreachable without

@@ -1429,7 +1429,11 @@ export function mentionTile(item, {
   pick = null,
 } = {}) {
   const open = onOpen || (openHref ? () => { location.href = openHref; } : null);
-  return el(`div.gtile${pick?.checked ? '.picked' : ''}`, [
+  /* WHICH CARD THIS IS, on the card. Not decoration: the grid pages, and a
+   * pager over an order with unstable ties can show the same row twice and
+   * another never — which is unfalsifiable from the outside unless the rows
+   * say who they are. */
+  return el(`div.gtile${pick?.checked ? '.picked' : ''}`, { 'data-ref': item.refId }, [
     /*
      * The time and the reach live in the head with the handle, the way the
      * app puts them, instead of in a footer three blocks down. The card reads
@@ -1481,7 +1485,8 @@ export function storyTile(item, {
   me = null, onOpen = null, openHref = null, canReply = false, acts = [], pick = null,
 } = {}) {
   const open = onOpen || (openHref ? () => { location.href = openHref; } : null);
-  return el(`div.gtile${item.expired ? '.gone' : ''}${pick?.checked ? '.picked' : ''}`, [
+  return el(`div.gtile${item.expired ? '.gone' : ''}${pick?.checked ? '.picked' : ''}`,
+    { 'data-ref': item.refId }, [
     authorHead(item, { at: item.at }),
     /* The corner carries the story's own clock: how long is left, or that it
      * has run out and this is the copy nobody else still has. */
@@ -1731,7 +1736,14 @@ export function when(at) {
  * failure lands in the same frame rather than as a toast over a screen that
  * never changed.
  */
-export function openDetail({ load, render, bar = null, label = 'Details' }) {
+export function openDetail({
+  load, render, bar = null, label = 'Details',
+  /* Run when the panel goes away, however it went: the close button, the
+   * backdrop, or Escape. The grids use it to take the open card back out of
+   * the URL — three closes, one of which forgets, is how a reload reopens
+   * something somebody had already shut. */
+  onClose = null,
+}) {
   /*
    * WHERE THE KEYBOARD CAME FROM, so it can be put back. Closing a panel
    * used to drop focus onto `<body>`: the next Tab started at the top of
@@ -1754,6 +1766,7 @@ export function openDetail({ load, render, bar = null, label = 'Details' }) {
     document.removeEventListener('keydown', onKey);
     release();
     if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+    onClose?.();
   };
   const onKey = (event) => {
     if (event.key !== 'Escape') return;
@@ -2666,6 +2679,32 @@ export function commentSection(room, {
  * facets are AND-ed, which is the right model and is not self-evident from a
  * row of pills, so the bar writes the current selection out in words.
  */
+/**
+ * THE ORDER A LIST IS READ IN, in one control instead of three.
+ *
+ * Posts had this and the two tag grids did not, which meant two hundred
+ * mentions could only ever be read newest-first — so "what have we not got
+ * to yet" lived at the bottom of the list and nobody ever reached it.
+ *
+ * A <select> rather than a segmented strip: three buttons spent 170px
+ * saying what 120px of <select> says, in a head row where every pixel
+ * above the first card is paid for by the card. It sits in the filter
+ * bar's `extra` slot, on the line with the count, because ordering and
+ * narrowing are the same question asked two ways and separating them put
+ * one of them where nobody looked.
+ *
+ * `label` is required and is not decoration: a <select> with no label is
+ * announced as its current value and nothing else, so a screen reader
+ * hears "Newest first" with no clue that it is a control at all.
+ */
+export function sortControl(options, value, onChange, { label: described } = {}) {
+  const node = select('sort', options.map(({ key, label: text }) => ({ value: key, text })), value);
+  node.classList.add('tiny');
+  node.setAttribute('aria-label', described);
+  node.onchange = () => onChange(node.value);
+  return node;
+}
+
 export function filterBar(options, groups, active, counts, onChange, {
   only = null, total = null, noun = 'items', open = false, onToggle = null,
   /*

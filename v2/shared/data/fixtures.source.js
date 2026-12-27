@@ -2053,6 +2053,79 @@ const COMMENT_SORTS = {
 };
 
 /**
+ * THE ORDER TAGS ARE READ IN, for the same reason comments have one.
+ *
+ * Mentions and story mentions came back newest first and only newest first,
+ * over a list that runs to two hundred rows on this fixture alone. Newest is
+ * the right default — it is the platform's own order, and it matches what
+ * somebody half-remembers scrolling past — but it is the wrong order for
+ * every other question anybody brings to this screen:
+ *
+ *   "What have we not got to yet?" is at the BOTTOM of newest-first, which
+ *   is how a backlog becomes permanent: the oldest unanswered tag is the one
+ *   that has cost the most and the one nobody ever scrolls to.
+ *
+ *   "Which of these matters?" is reach, and reach is scattered through a
+ *   list ordered by time. A 184k-follower tag and a 40-follower tag are the
+ *   same size on this grid and in this order.
+ *
+ * EVERY COMPARATOR ENDS THE SAME WAY, and that is not tidiness. These lists
+ * are paged. A comparator that leaves ties in an arbitrary order lets the
+ * same row appear on page two and page three while another never appears at
+ * all — and ties are the common case here, not the edge: `followerCount` is
+ * null for anybody we cannot size, and `handled` has five values across two
+ * hundred rows. So each one falls through to the timestamp and then to the
+ * ref, which is unique.
+ */
+const tieBreak = (a, b) => (new Date(b.at) - new Date(a.at))
+  || String(a.refId).localeCompare(String(b.refId));
+
+export const TAG_SORTS = {
+  newest: tieBreak,
+  oldest: (a, b) => (new Date(a.at) - new Date(b.at))
+    || String(a.refId).localeCompare(String(b.refId)),
+  /* Unknown reach sorts as zero rather than being dropped or floated: a
+   * person we cannot size is not a person with no audience, but they are
+   * also not evidence that this tag is the one to read first. The screens
+   * that print the number already say "unknown" where it is unknown. */
+  reach: (a, b) => ((b.followerCount ?? 0) - (a.followerCount ?? 0)) || tieBreak(a, b),
+  /* Still open first, oldest of those first — the backlog order. Within the
+   * answered half, newest first, because that half is being scanned rather
+   * than worked through. */
+  open: (a, b) => {
+    const aOpen = isOpenInteraction(a);
+    const bOpen = isOpenInteraction(b);
+    if (aOpen !== bOpen) return aOpen ? -1 : 1;
+    if (aOpen) {
+      return (new Date(a.at) - new Date(b.at))
+        || String(a.refId).localeCompare(String(b.refId));
+    }
+    return tieBreak(a, b);
+  },
+};
+
+/** The order a screen may ask for, and what it is called on screen. */
+export const TAG_SORT_OPTIONS = [
+  { key: 'newest', label: 'Newest first' },
+  { key: 'oldest', label: 'Oldest first' },
+  { key: 'reach', label: 'Furthest reach first' },
+  { key: 'open', label: 'Still open first' },
+];
+
+/**
+ * Refuses an order nobody defined rather than silently serving another one:
+ * a screen that asks for `?sort=reach` and gets newest back looks like a
+ * product that ignores its own controls.
+ */
+function tagSort(sort) {
+  const pick = TAG_SORTS[sort ?? 'newest'];
+  if (!pick) {
+    throw new FixtureError('VALIDATION_FAILED', 'That is not an order these can be read in.', 422);
+  }
+  return pick;
+}
+
+/**
  * WHICH OF THE THREE REPLY ACTS APPLIES, derived from the object itself.
  *
  * Everything here maps onto something the backend can actually perform. A
@@ -4405,8 +4478,11 @@ export const source = {
      * but expired ones are kept and can be asked for, because our copy
      * outlives the story and that is the whole point of holding them.
      */
-    async storyMentions({ includeExpired = false, filters = [], term = null, cursor = null } = {}) {
+    async storyMentions({
+      includeExpired = false, filters = [], term = null, sort = 'newest', cursor = null,
+    } = {}) {
       await wait();
+      const order = tagSort(sort);
       const needle = needleOf(term);
       /*
        * THE SEARCH NARROWS THE UNIVERSE; THE CHIPS NARROW WITHIN IT.
@@ -4422,10 +4498,11 @@ export const source = {
         .filter((m) => (includeExpired ? true : !m.expired))
         .filter((m) => saysAny(needle, [m.handle, m.displayName, m.caption, m.reading, m.handledBy]));
       const rows = applyInteractionFilters(inWindow, filters, F.ME.enterprise.employeeRefId)
-        .sort((a, b) => new Date(b.at) - new Date(a.at));
+        .sort(order);
       return clone({
         ...page(rows, cursor),
         term: needle || null,
+        sort,
         matched: rows.length,
         /* Counted over the window, not over the filtered rows: the chips are
          * how somebody decides what to press, and a count that only described
@@ -4446,11 +4523,14 @@ export const source = {
       });
     },
 
-    async mentions({ kind = null, filters = [], term = null, cursor = null } = {}) {
+    async mentions({
+      kind = null, filters = [], term = null, sort = 'newest', cursor = null,
+    } = {}) {
       await wait();
       if (kind && !['post', 'comment'].includes(kind)) {
         throw new FixtureError('VALIDATION_FAILED', 'That is not a kind of mention.', 422);
       }
+      const order = tagSort(sort);
       const needle = needleOf(term);
       /* The search narrows the universe the chips are counted over — see
        * the note in storyMentions. */
@@ -4465,10 +4545,11 @@ export const source = {
           ...(m.notes || []).map((n) => n.body),
         ]));
       const rows = applyInteractionFilters(ofKind, filters, F.ME.enterprise.employeeRefId)
-        .sort((a, b) => new Date(b.at) - new Date(a.at));
+        .sort(order);
       return clone({
         ...page(rows, cursor),
         term: needle || null,
+        sort,
         matched: rows.length,
         counts: interactionCounts(ofKind, F.ME.enterprise.employeeRefId),
         /* Being talked about is not being talked to, and the split is worth
@@ -4881,6 +4962,11 @@ export const source = {
       return clone({
         items: INTERACTION_FILTERS, groups: FILTER_GROUPS, outcomes: OUTCOME_LABEL,
         categories: READING_CATEGORIES, moods: READING_MOODS,
+        /* SERVED, for the same reason the filter list is: the orders a list
+         * can be read in are a contract, and a screen that offers one this
+         * layer will refuse leaves somebody with an error for answering a
+         * question the screen itself asked. */
+        sorts: TAG_SORT_OPTIONS,
       });
     },
 

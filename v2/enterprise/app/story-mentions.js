@@ -37,7 +37,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, chatThread, readingBlock,
   filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, menuButton,
-  bulkStrip, bulkTick,
+  bulkStrip, bulkTick, sortControl,
   starButton, storyTile, storyLeft, partnerControl, partnerTags, partnerBar,
   standingBar, showHistory, placeHere,
   correctReadingDialog,
@@ -46,7 +46,12 @@ import {
 page(
   { portal: 'enterprise', title: 'Story mentions', subtitle: 'Who put you on their story.' },
   async ({ host, me }) => {
-    const view = { includeExpired: true, filters: [], moreFilters: false, term: null };
+    /* What the URL says, so a narrowed grid is a thing you can send
+     * somebody — see the note on Mentions, which does the same. */
+    const view = {
+      includeExpired: true, filters: [], moreFilters: false,
+      term: param('q') || null, sort: 'newest', open: null,
+    };
     const paging = pageState();
     /* Held across redraws, so a page change or a search does not quietly
      * drop half a selection somebody is still building. */
@@ -63,6 +68,10 @@ page(
     const [people, filterSet] = await Promise.all([
       data.team.employees({}), data.interactions.filters(),
     ]);
+    /* A hand-typed `?sort=` falls back to the default rather than red-screening
+     * the grid; the data layer refuses what it does not define. */
+    const asked = param('sort');
+    if (asked && filterSet.sorts.some((o) => o.key === asked)) view.sort = asked;
     const canAssign = me.permissions.includes('conversations.assign');
     /* Replying is a write and so is closing. A role granted `conversations.view`
      * alone is here to read, and must not be shown controls that change what
@@ -78,7 +87,6 @@ page(
      * are panels with no border, nothing separated them at all. */
     const body = el('div.page-stack');
     mount(host, [filters, body]);
-    await draw();
 
     /*
      * ARRIVING AT ONE ITEM. A person's page lists everything they have ever
@@ -86,9 +94,27 @@ page(
      * grid, newest first, with the thing they clicked somewhere inside it.
      * The click was spent getting to the right screen and the finding was
      * left to the eye. `?i=<ref>` opens the one they picked.
+     *
+     * Read before the first draw, which rewrites the URL to say what is on
+     * screen. `i` is an arrival, not a state, so it is not written back.
      */
     const wanted = param('i');
+    await draw();
     if (wanted) open(wanted);
+
+    /** What is on screen, in the address bar, so it can be sent to somebody. */
+    function push() {
+      const url = new URL(location.href);
+      url.search = '';
+      if (view.sort !== 'newest') url.searchParams.set('sort', view.sort);
+      if (view.term) url.searchParams.set('q', view.term);
+      /* THE CARD THAT IS OPEN, while it is open. The inbox does the same
+       * with the conversation it is reading: a panel somebody wants a
+       * colleague to look at has to be a link, and a panel they have shut
+       * must not come back on the next reload. */
+      if (view.open) url.searchParams.set('i', view.open);
+      history.replaceState(null, '', url);
+    }
 
     function drawFilters(counts) {
       mount(filters, filterBar(filterSet.items, filterSet.groups, view.filters, counts, (next) => {
@@ -105,6 +131,11 @@ page(
           label: 'Search story mentions',
           onChange: (next) => { view.term = next; void draw(); },
         },
+        /* Ordering, on the line with the count. */
+        extra: sortControl(filterSet.sorts, view.sort, (next) => {
+          view.sort = next;
+          void draw();
+        }, { label: 'Order the story mentions' }),
         total: counts.total, noun: counts.total === 1 ? 'story mention' : 'story mentions',
         open: view.moreFilters,
         onToggle: (next) => { view.moreFilters = next; drawFilters(counts); },
@@ -115,11 +146,12 @@ page(
       /* A change to what is being searched or filtered starts at page one;
        * acting on one row does not move you off the page it was on. */
       if (!keepPage) { paging.cursor = null; paging.back = []; }
+      push();
       await loading(body, async () => {
         const [result, keys, partners] = await Promise.all([
           data.interactions.storyMentions({
             includeExpired: view.includeExpired, filters: view.filters,
-            term: view.term, cursor: paging.cursor,
+            term: view.term, sort: view.sort, cursor: paging.cursor,
           }),
           data.starred.keys(),
           partnerTags(me),
@@ -227,8 +259,11 @@ page(
      * reading "[story mention]" makes them do the matching in their head.
      */
     function open(refId) {
+      view.open = refId;
+      push();
       openDetail({
         label: 'A story mention, and the reply to it',
+        onClose: () => { view.open = null; push(); },
         load: async () => {
           const [detail, reply] = await Promise.all([
             data.interactions.storyMention(refId),
