@@ -3665,6 +3665,48 @@ export const source = {
       });
     },
 
+    /**
+     * WHAT IT IS WORTH, CHANGED WITHOUT TOUCHING ANYTHING ELSE.
+     *
+     * `tag()` can set a figure too, and must not be used for this: it is
+     * addressed to an INTERACTION and links that interaction to the
+     * partnership as part of doing its job. Editing the revenue from a
+     * mention that nobody filed against the deal would quietly file it,
+     * which is a different act from the one being asked for and the kind of
+     * side effect nobody finds until the counts are wrong.
+     *
+     * So this is addressed to the PARTNERSHIP, and does one thing.
+     */
+    async value(refId, { value, estimated = false } = {}) {
+      await wait();
+      const row = state.partnerships.find((p) => p.refId === refId);
+      if (!row) throw notFound('PARTNERSHIP');
+      const amount = readValue(value);
+      /* `undefined` is "I am not saying", which is not the same as "none"
+       * and must not be recorded as a change. */
+      if (amount === undefined) return clone(withLinks(row));
+
+      const was = row.value;
+      const wasEstimated = Boolean(row.valueEstimated);
+      row.value = amount;
+      row.valueEstimated = amount === null ? false : Boolean(estimated);
+      row.valueNote = amount === null
+        ? 'The figure was taken off.'
+        : estimated
+          ? `Worked out by ${F.ME.enterprise.person.name} — they named no figure.`
+          : `Named by them, entered by ${F.ME.enterprise.person.name}.`;
+      savePartnerships();
+
+      const say = (v, est) => (v === null || v === undefined
+        ? 'not valued'
+        : `${est ? 'our estimate ~' : ''}${logMoney(v)}`);
+      recordAudit('Changed what a partnership is worth', row.handle, {
+        detail: `${say(was, wasEstimated)} to ${say(row.value, row.valueEstimated)}`,
+        link: '/app/partnerships.html',
+      });
+      return clone(withLinks(row));
+    },
+
     async move(refId, stage) {
       await wait();
       const row = state.partnerships.find((p) => p.refId === refId);

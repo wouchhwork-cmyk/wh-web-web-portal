@@ -1267,11 +1267,19 @@ export function avatar(handle, displayName) {
  * answer on a partnerships pipeline — press coverage has no number — and is
  * printed as words rather than as £0, because zero is a different claim.
  */
-export function money(amount, currency = CONFIG.currency, { unknown = 'Not valued' } = {}) {
+export function money(amount, currency = CONFIG.currency, { unknown = 'Not valued', exact = false } = {}) {
   if (amount === null || amount === undefined) return unknown;
   const n = Number(amount);
   if (!Number.isFinite(n)) return unknown;
-  if (Math.abs(n) >= 1000) return `${currency.symbol}${compact(n)}`;
+  /*
+   * `exact` IS FOR WHERE THE FIGURE IS THE SUBJECT, NOT A STAT.
+   *
+   * "£48k" is right on a card in a column of cards. It is wrong beside the
+   * box you edit it in, where the box says 48000 and the line above it says
+   * something else, and wrong where somebody is deciding whether to agree
+   * to it: £48k is anything from £47,500 to £48,499.
+   */
+  if (!exact && Math.abs(n) >= 1000) return `${currency.symbol}${compact(n)}`;
   return `${currency.symbol}${n.toLocaleString(currency.locale)}`;
 }
 

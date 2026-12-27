@@ -2056,6 +2056,54 @@
   white-space: nowrap;
 }
 
+/* ── THE PARTNERSHIP STRIP ───────────────────────────────────────────────
+ *
+ * One row, on every opened interaction, in both states. It is NOT a panel
+ * and must not look like one: it sits between the header and the thing
+ * being read, so anything with weight here is weight taken off the
+ * conversation, which is what people came for.
+ *
+ * Hence a tinted rule rather than a card — the same accent wash the lit
+ * handshake uses, so the two read as one idea — and controls at `sm`,
+ * which is the size the rest of the product uses for a control that is
+ * present but not the point.
+ *
+ * It wraps. Stage, figure, the word and two buttons is more than a 420px
+ * pane holds, and the alternative to wrapping is the same crush that took
+ * the thread header's name down to 59px. */
+.parbar.wait { display: none }
+
+.parbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+  padding: var(--space-5) var(--space-7);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--fill);
+  font-size: var(--text-md);
+}
+.parbar.on { border-color: var(--accent-ink); background: var(--accent-soft); }
+.parbar > .icon { flex: none; color: var(--ink-faint); }
+.parbar.on > .icon { color: var(--accent-ink); }
+.parbar-k { flex: none; font-weight: var(--weight-semi); }
+/* Pushes everything after it to the far end — the removal is kept away
+   from the controls you reach for all day, for the reason
+   `.modal-actions` gives about where a pointer arrives. */
+.parbar-gap { flex: 1 1 auto; }
+.parbar-no, .parbar-un { color: var(--ink-faint); font-size: var(--text-sm); }
+.parbar-v { font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+.parbar-v.unknown { font-weight: var(--weight-normal); color: var(--ink-faint); }
+.parbar-c { color: var(--ink-faint); }
+.parbar-in { width: 7rem; min-width: 0; }
+.parbar-est { font-size: var(--text-sm); }
+/* The house select fills its field; here it is one control in a row of
+   them, and a full-width stage pushed the figure onto a line of its own —
+   which is how a strip meant to be read at a glance becomes a form. */
+.parbar select { width: auto; min-width: 11rem; flex: 0 0 auto; }
+.parbar .parbar-in { flex: 0 0 auto; }
+
 /* The star and "starred 2h ago", kept together wherever they are dropped in
    as one node — the comment row joins its meta with middots, and a middot
    between a mark and its own date would read as two separate facts. */

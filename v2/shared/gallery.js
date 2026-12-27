@@ -27,7 +27,7 @@
  */
 import {
   el, mount, time, label, badge, compact, count, note, button, toast, confirmDialog, avatar,
-  caretTracker, explain, hours, windowChip, money, field, input,
+  caretTracker, explain, hours, windowChip, money, field, input, select,
 } from './ui.js';
 import { icon } from './icons.js';
 import { EMOJI, EMOJI_FLAT } from './emoji.js';
@@ -775,7 +775,9 @@ export async function partnerDialog(refId) {
         const row = result.partnership;
         const worth = row.value === null || row.value === undefined
           ? ''
-          : ` · ${row.valueEstimated ? '~' : ''}${money(row.value)}${row.valueEstimated ? ' (our estimate)' : ''}`;
+          /* Exact: this is reading back a number somebody just typed, and
+           * "£5.1k" in answer to 5100 asks them to check it was taken. */
+          : ` · ${row.valueEstimated ? '~' : ''}${money(row.value, undefined, { exact: true })}${row.valueEstimated ? ' (our estimate)' : ''}`;
         toast(result.started
           ? `${row.handle} is in Partnerships at ${stageOf(stages, stage)}${worth}.`
           : `${row.handle} — ${stageOf(stages, stage)}${worth}.`);
@@ -911,6 +913,271 @@ export function partnerControl(refId, { tags = null, me = null, after = null, ca
    */
   if (!can || !canPartner(me)) return null;
   return partnerButton(refId, { tag: tags?.get(refId) || null, after, label });
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   THE PARTNERSHIP, ON THE INTERACTION, WITHOUT PRESSING ANYTHING.
+   ══════════════════════════════════════════════════════════════════════════
+
+   A BUTTON THAT OPENS A QUESTION IS NOT THE SAME AS AN ANSWER ON THE PAGE.
+
+   The handshake had already been made findable — given a word, an outline
+   and the stage. It was still a button, and everything it holds was still
+   one press and one dialog away: the stage you could only CHANGE by opening
+   it, the figure you could not see at all, the removal you had to go
+   looking for. Asked three times where these were, which is three times
+   more than a thing needs to be asked before the answer is that it is in
+   the wrong place.
+
+   WHAT A PERSON READING A CONVERSATION ACTUALLY NEEDS is the state and the
+   two changes they make most, in front of them: which stage this deal is
+   at, what we think it is worth, and the way to move either. Not a door to
+   a room containing those things.
+
+   So this is a strip, not a button. It is on every opened interaction, in
+   both states, because "is this business?" is a question you ask about a
+   conversation BEFORE you know the answer — a control that appears only
+   once the answer is yes is a control nobody can use to say yes.
+
+   THE DIALOG SURVIVES AND IS NOT A DUPLICATE. It is where an account is
+   put into the pipeline for the first time — a decision with a stage, a
+   figure and a link in it — and it is reached from here. What is inline is
+   the editing of something that already exists.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * @param {string} refId The interaction this is being read on.
+ * @param {object} [options]
+ * @param {boolean} [options.can] False where there is no account behind the
+ *   row at all — our own comment, or one Instagram will not name.
+ */
+export function partnerBar(refId, { me = null, after = null, can = true } = {}) {
+  if (!can || !canPartner(me)) return null;
+  /*
+   * IT STARTS WITH NOTHING IN IT, AND DRAWS NOTHING WHILE IT HAS NOTHING.
+   *
+   * A strip that says the word "Partnership" and no more for the length of
+   * a round trip is a box that looks broken, and on a comment Instagram
+   * will not name an author for it never fills in — it just sits there.
+   * `.wait` keeps it out of the layout until there is an answer to show.
+   */
+  const node = el('div.parbar.wait');
+  let context = null;
+  let editing = false;
+
+  const settle = async () => {
+    /* Everything else on the page that shows this account's state moves with
+     * it — the cards behind the panel, the row in the list underneath. */
+    await repaintPartners();
+    if (after) await after();
+  };
+
+  const load = async () => {
+    try {
+      context = await data.partnerships.forInteraction(refId);
+    } catch {
+      /*
+       * NO ACCOUNT HERE, OR THE FEATURE SAID NO. Either way there is
+       * nothing to show and nothing to apologise for — an empty strip
+       * reading "Partnership —" on a comment Instagram will not name an
+       * author for is chrome about our own plumbing.
+       */
+      node.remove();
+      return;
+    }
+    paint();
+  };
+
+  function money2(row) {
+    if (row.value === null || row.value === undefined) {
+      return el('span.parbar-v.unknown', 'Not valued');
+    }
+    return el('span.parbar-v',
+      `${row.valueEstimated ? '~' : ''}${money(row.value, context.currency, { exact: true })}`);
+  }
+
+  /* ── EDITING THE FIGURE, IN PLACE ────────────────────────────────────── */
+  function editor(row) {
+    const box = input('value', {
+      type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'no figure',
+      value: row.value === null || row.value === undefined ? '' : String(row.value),
+    });
+    box.classList.add('parbar-in');
+    const est = input('estimated', { type: 'checkbox', checked: Boolean(row.valueEstimated) });
+    const save = el('button.sm', { type: 'button', text: 'Save' });
+    const cancel = el('button.sm.quiet', { type: 'button', text: 'Cancel' });
+
+    save.onclick = async () => {
+      save.disabled = true; cancel.disabled = true;
+      try {
+        await data.partnerships.value(row.refId, {
+          /* An empty box is "take the figure off", which is a real answer
+           * and the reason this sends '' rather than skipping the call. */
+          value: box.value.trim(), estimated: est.checked,
+        });
+        editing = false;
+        toast('Noted.');
+        await load();
+        await settle();
+      } catch (error) {
+        toast(error.message || 'That did not go through.', 'bad');
+        save.disabled = false; cancel.disabled = false;
+      }
+    };
+    cancel.onclick = () => { editing = false; paint(); };
+
+    return [
+      el('span.parbar-c', context.currency.symbol),
+      box,
+      el('label.check.parbar-est', [est, el('span', 'our estimate')]),
+      save,
+      cancel,
+    ];
+  }
+
+  /* ── THE STAGE, AS THE BOARD'S OWN LIST ──────────────────────────────── */
+  function stagePick(row) {
+    const picker = select('stage',
+      context.stages.map((st) => ({ value: st.key, text: st.label })), row.stage);
+    picker.classList.add('sm');
+    picker.setAttribute('aria-label', `Move ${row.handle} to another stage`);
+    picker.onchange = async () => {
+      const stage = picker.value;
+      if (stage === row.stage) return;
+      /*
+       * THE SAME CONFIRM THE BOARD ASKS. Declining is the one move that
+       * reads as a decision about somebody rather than about work, and a
+       * guard that exists on one route and not another is not a guard.
+       */
+      if (stage === 'declined') {
+        const ok = await confirmDialog({
+          title: `Decline ${row.handle}?`,
+          body: [
+            'It moves to Declined and stops appearing in the open total.',
+            'Nothing is sent. They are not told anything by this.',
+          ],
+          confirmText: 'Decline it',
+          cancelText: 'Keep it open',
+        });
+        if (!ok) { picker.value = row.stage; return; }
+      }
+      picker.disabled = true;
+      try {
+        await data.partnerships.move(row.refId, stage);
+        toast(`${row.handle} — ${stageOf(context.stages, stage)}.`);
+        await load();
+        await settle();
+      } catch (error) {
+        toast(error.message || 'That did not move.', 'bad');
+        picker.value = row.stage;
+        picker.disabled = false;
+      }
+    };
+    return picker;
+  }
+
+  function paint() {
+    node.classList.remove('wait');
+    const row = context.partnership;
+
+    /* NOT IN THE PIPELINE, AND SAYING SO RATHER THAN SAYING NOTHING. */
+    if (!row) {
+      const add = el('button.sm', { type: 'button', text: 'Add to Partnerships' });
+      add.onclick = async () => {
+        add.disabled = true;
+        const result = await partnerDialog(refId);
+        add.disabled = false;
+        if (result) { await load(); await settle(); }
+      };
+      node.replaceChildren(
+        icon('handshake', { size: 15 }),
+        el('span.parbar-k', 'Partnership'),
+        el('span.parbar-no', 'Not in the pipeline'),
+        el('span.parbar-gap'),
+        add,
+      );
+      node.classList.remove('on');
+      return;
+    }
+
+    const bits = [
+      icon('handshake', { size: 15 }),
+      el('span.parbar-k', 'Partnership'),
+      stagePick(row),
+    ];
+
+    if (editing) {
+      bits.push(...editor(row));
+    } else {
+      bits.push(money2(row));
+      if (row.valueEstimated) bits.push(badge('our estimate', 'warn'));
+      const change = el('button.sm.quiet', {
+        type: 'button',
+        /* The word follows what is there. "Change the figure" on something
+         * that has never had one asks you to change nothing into something,
+         * which is not what the word means. */
+        text: row.value === null || row.value === undefined ? 'Put a figure on it' : 'Change the figure',
+        onclick: () => { editing = true; paint(); },
+      });
+      bits.push(change);
+    }
+
+    bits.push(el('span.parbar-gap'));
+
+    /*
+     * LINKED AND IN THE PIPELINE ARE TWO FACTS, and the right-hand control
+     * is a different act for each. An account can be in the pipeline from a
+     * DM last week while the mention being read is attached to nothing:
+     * there is no link to take off, and offering "Remove" would either lie
+     * or delete the wrong thing.
+     */
+    if (context.linked && context.removal) {
+      const rm = el('button.sm.danger.quiet', { type: 'button', text: context.removal.label });
+      rm.onclick = async () => {
+        const ok = await confirmDialog({
+          title: context.removal.label + '?',
+          body: [context.removal.line, 'Nothing is sent. They are not told anything by this.'],
+          confirmText: context.removal.label,
+          cancelText: 'Leave it',
+        });
+        if (!ok) return;
+        rm.disabled = true;
+        try {
+          const result = await data.partnerships.untag(refId);
+          toast(result.removed
+            ? `${result.handle} is out of Partnerships.`
+            : `Unlinked. ${result.handle} is still in Partnerships.`);
+          await load();
+          await settle();
+        } catch (error) {
+          toast(error.message || 'That did not go through.', 'bad');
+          rm.disabled = false;
+        }
+      };
+      bits.push(rm);
+    } else {
+      const link = el('button.sm.quiet', { type: 'button', text: 'Link this one too' });
+      link.onclick = async () => {
+        link.disabled = true;
+        try {
+          await data.partnerships.tag(refId, { stage: row.stage });
+          toast(`Linked to ${row.handle}.`);
+          await load();
+          await settle();
+        } catch (error) {
+          toast(error.message || 'That did not go through.', 'bad');
+          link.disabled = false;
+        }
+      };
+      bits.push(el('span.parbar-un', 'This one is not part of it'), link);
+    }
+
+    node.replaceChildren(...bits);
+    node.classList.add('on');
+  }
+
+  void load();
+  return node;
 }
 
 export function cardActions(parts) {

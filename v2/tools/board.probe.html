@@ -272,44 +272,125 @@ say(await until(()=>!panelOpen(),30,80),'with the panel closing behind it');
 /* ════════════════════════════════════════════════════════════════════════
    FROM INSIDE AN INTERACTION — WHERE THE WORK ACTUALLY HAPPENS.
 
-   The handshake was on all these surfaces already and nobody could find
-   it: an unlabelled icon beside three buttons made of words reads as a
-   badge, not a control.
+   Asked for three times, and refused three times for the same reason: all
+   of it was one press away behind an icon, and one press away is where
+   things go to not be found. The state belongs on the thing being read,
+   and so do the two changes anybody makes to it.
    ════════════════════════════════════════════════════════════════════════ */
-await go('/app/inbox.html?lane=opportunities&c=cnv-0105','.chathead-acts');
-const head=()=>D().querySelector('.chathead-acts .partner');
-say(await until(()=>!!head()),'the opened conversation carries the handshake');
-say(head().classList.contains('worded'),'and here it wears a word, not only an icon');
-say(/Partnership/.test(txt(head())),'saying what it is',txt(head()));
-say(!head().classList.contains('on')||/·/.test(txt(head())),
-  'and when the account is already in the pipeline, the stage with it',txt(head()));
-const worded=txt(head());
+await go('/app/inbox.html?lane=opportunities&c=cnv-0105','.chathead');
+/* `.wait` is the strip before its answer arrives: it draws nothing at all,
+   so an empty bordered box never flashes under the header, and on a comment
+   with no nameable author it simply never appears. */
+const strip=()=>D().querySelector('.chathead .parbar:not(.wait)');
+say(await until(()=>!!strip()),'the opened conversation carries the partnership strip');
+say(!D().querySelector('.chathead .parbar.wait'),'and it waited until it had something to say');
+say(/Partnership/.test(txt(strip())),'which says what it is in a word');
 
-head().click();
+/* THE KANBAN STAGES, AS A CONTROL AND NOT A LABEL. */
+const stageSel=()=>strip().querySelector('select');
+say(!!stageSel(),'the stage is a control right here, so the board is not the only way to move it');
+say(stageSel().options.length===6,'offering every stage the board has, Completed included',
+  stageSel().options.length+'');
+say([...stageSel().options].map(o=>o.textContent).join(' ').includes('Talking'),
+  'in the board\u2019s own words');
+say(stageSel().value==='reviewing','and set to where this one actually stands',stageSel().value);
+
+/* THE FIGURE, EDITABLE WHERE IT IS SHOWN. */
+say(/48/.test(txt(strip())),'the figure is on the strip, not behind a press',txt(strip()));
+const change=()=>[...strip().querySelectorAll('button')].find(b=>/figure/i.test(b.textContent));
+say(!!change(),'with an edit beside it',txt(change()));
+change().click();
+const box2=()=>strip().querySelector('.parbar-in');
+say(await until(()=>!!box2()),'pressing it opens the box in place rather than a dialog');
+say(box2().value==='48000','prefilled with what is there, so a change is a change and not a retype',
+  box2().value);
+const est2=strip().querySelector('input[name=estimated]');
+say(!!est2&&est2.checked,'and the estimate box remembers that this figure is ours');
+box2().value='4200';
+[...strip().querySelectorAll('button')].find(b=>b.textContent.trim()==='Save').click();
+say(await until(()=>!!strip()&&/4,200/.test(txt(strip())),50,100),
+  'saving writes the new figure where it was read',txt(strip()));
+say(/~/.test(txt(strip())),'still ours, because editing a figure is not a claim about who named it');
+say(/our estimate/i.test(txt(strip())),'said in words beside the tilde, because a glyph is not a sentence');
+
+/* ── MOVING IT, FROM THE CONVERSATION ────────────────────────────────── */
+stageSel().value='agreed';
+stageSel().dispatchEvent(new (W().Event)('change',{bubbles:true}));
+say(await until(()=>/Agreed/.test(txt(newest())),50,100),
+  'the stage moves from here and the page says so',txt(newest()));
+
+/* ── AND THE WAY OUT, ON THE SAME STRIP ──────────────────────────────── */
+const rm2=()=>[...strip().querySelectorAll('button')].find(b=>/remove|unlink/i.test(b.textContent));
+say(await until(()=>!!rm2(),40,100),'taking it out of Partnerships is here too, where it was asked for',
+  txt(rm2()));
+const rmWord=txt(rm2());
+rm2().click();
+say(await until(()=>!!D().querySelector('dialog[open]')),'and it asks first, as the board does');
+[...D().querySelectorAll('dialog[open] button')].find(b=>txt(b)===rmWord).click();
+/*
+ * UNLINKED IS NOT REMOVED, and the strip has to say which one happened.
+ * This partnership arrived as an offer rather than being made by tagging,
+ * so it has a value and an owner on it that unlinking one conversation was
+ * never asking to throw away — an "out of Partnerships" here would be a lie
+ * about work that is still open.
+ */
+say(await until(()=>!!strip()&&/not part of it/i.test(txt(strip())),60,100),
+  'afterwards the strip says THIS one is out, not that the account is',txt(strip()));
+say(/Link this one too/.test(txt(strip())),'and offers to put it back, in those words');
+say(!/not in the pipeline/i.test(txt(strip())),
+  'without claiming the account left the pipeline, because it did not');
+[...strip().querySelectorAll('button')].find(b=>/Link this one too/.test(b.textContent)).click();
+say(await until(()=>!!strip()&&/remove|unlink/i.test(txt(strip())),60,100),
+  'and pressing that links it back',txt(strip()));
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND ON AN ACCOUNT THAT IS IN NOTHING, THE SAME STRIP IS THE WAY IN.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/inbox.html?lane=all','.thread');
+const cold=[...D().querySelectorAll('.thread')].find(r=>{
+  const h=r.querySelector('.partner'); return h&&!h.classList.contains('on');});
+say(!!cold,'the list has a conversation with no partnership on it');
+cold.click();
+say(await until(()=>!!strip()&&/not in the pipeline/i.test(txt(strip())),80,120),
+  'and opening it says so outright rather than saying nothing',txt(strip()));
+
+const add=()=>[...strip().querySelectorAll('button')].find(b=>/Add to Partnerships/.test(b.textContent));
+say(!!add(),'with the way in on the strip itself, not behind it');
+add().click();
 const dlg=()=>D().querySelector('dialog.partnermodal');
 say(await until(()=>!!dlg()),'pressing it opens the question');
 
-/* THE KANBAN STAGES, REACHABLE FROM THE CONVERSATION. */
 const picks=[...dlg().querySelectorAll('.stagepick')];
 say(picks.length===6,'every stage on the board is offered from in here',picks.length+'');
 say(picks.every(n=>txt(n).length>20),'each with the sentence that says what it means');
+picks.find(n=>/Talking/.test(txt(n))).click();
 
 /* THE FIGURE, AND WHOSE FIGURE IT IS. */
 const box=dlg().querySelector('input[name=value]');
-say(!!box,'the figure can be set from in here too');
+say(!!box,'the figure can be set as it goes in');
 const est=dlg().querySelector('input[name=estimated]');
-say(!!est,'and it can be marked as our estimate rather than a figure they named');
+say(!!est,'and marked as our estimate rather than a figure they named');
 say(est.type==='checkbox','as a choice, not a guess the product makes for us');
-box.value='4200'; box.dispatchEvent(new (W().Event)('input',{bubbles:true}));
-est.checked=true;
+box.value='5100'; box.dispatchEvent(new (W().Event)('input',{bubbles:true}));
+est.checked=true; est.dispatchEvent(new (W().Event)('change',{bubbles:true}));
 [...dlg().querySelectorAll('button')].find(b=>/^(Save|Add to Partnerships|Link this one too)$/.test(b.textContent.trim())).click();
 say(await until(()=>!dlg(),40,80),'saving closes it');
-say(await until(()=>/our estimate/i.test(txt(D().querySelector('.toast'))),30,80),
-  'and says the figure went in as an estimate',txt(D().querySelector('.toast')));
+say(await until(()=>/our estimate/i.test(txt(newest())),30,80),
+  'and says the figure went in as an estimate',txt(newest()));
+say(await until(()=>!!strip()&&/5,100/.test(txt(strip())),60,100),
+  'with the strip underneath already showing it',txt(strip()));
+say(/£5,100/.test(txt(strip())),
+  'at full precision, because the figure is the subject here and not a statistic',txt(strip()));
+const coldHandle=(txt(newest()).match(/@[\w.]+/)||[''])[0];
+say(!!coldHandle,'and the message names the account it went in under',coldHandle);
 
 await go('/app/partnerships.html','.pipecol');
+const newcomer=byHandle(coldHandle);
+say(!!newcomer,'that account is now on the board',coldHandle);
+say(laneOf(newcomer)==='Talking','in the stage chosen from inside the conversation',laneOf(newcomer));
 const marked=byHandle('@kettle.and.co');
-say(!!marked,'the account is on the board');
+say(!!marked,'and the one that was already there is still there');
+say(laneOf(marked)==='Agreed','in the lane its own conversation moved it to',laneOf(marked));
 say(/~/.test(txt(marked.querySelector('.pipecard-v'))),
   'with the tilde that separates a forecast from a quote',txt(marked.querySelector('.pipecard-v')));
 say(/our estimate/i.test(txt(marked)),'and the chip that says so in a word');
@@ -325,6 +406,9 @@ say(/Linked something to a partnership|Started a partnership/.test(log()),'so is
 say(/our estimate/i.test(log()),'and the line says whose figure it was, not just that a figure changed',
   (log().match(/our estimate[^|]{0,30}/)||[''])[0]);
 say(/£4,200/.test(log()),'with the figure itself, at full precision because a log is read in an argument');
+say(/Changed what a partnership is worth/.test(log()),'changing a figure from inside a conversation is logged');
+say(/£5,100/.test(log()),'with the new figure',(log().match(/£5,100/)||[''])[0]);
+say(/Moved a partnership/.test(log()),'and so is moving the stage from in there');
 say(/Reviewing|New|Talking|Agreed|Declined|Completed/.test(log()),'and the stage in words rather than a key');
 
 }catch(e){ say(false,'threw: '+(e&&e.message||e), (e&&e.stack||'').split('\n')[1]||''); }

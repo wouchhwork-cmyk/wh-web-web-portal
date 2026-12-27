@@ -821,7 +821,8 @@ page(
                * sentence, and this is the number people quote. */
               el('div.parv', [
                 el('span', { class: `parv-n${p.value === null ? ' unknown' : ''}` },
-                  [p.valueEstimated ? '~' : '', money(p.value, result.currency)]),
+                  [p.valueEstimated ? '~' : '',
+                    money(p.value, result.currency, { exact: true })]),
                 p.valueEstimated ? badge('our estimate', 'warn') : null,
               ].filter(Boolean)),
               p.valueNote ? el('p.hint', p.valueNote) : null,

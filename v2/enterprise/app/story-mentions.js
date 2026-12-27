@@ -36,7 +36,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, chatThread, readingBlock,
   filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, menuButton,
-  starButton, storyTile, storyLeft, partnerControl, partnerTags,
+  starButton, storyTile, storyLeft, partnerControl, partnerTags, partnerBar,
   standingBar, showHistory, placeHere,
   correctReadingDialog,
 } from '/shared/gallery.js';
@@ -227,6 +227,15 @@ page(
                 ? note('info', 'This has expired on Instagram, so nobody can see it there any more '
                     + '— including the person who posted it. You can still see it here.')
                 : null,
+              /*
+               * THE PIPELINE STATE, ON THE THING ITSELF.
+               *
+               * The handshake above opens a question; this IS the answer,
+               * and the two changes anybody makes to it. Asked for three
+               * times, which is the point at which "it is one press away"
+               * stops being a defence.
+               */
+              partnerBar(story.refId, { me, after: reload }),
             ].filter(Boolean)),
           ]),
 
@@ -248,9 +257,6 @@ page(
             detailHead(story.replied ? 'The conversation' : 'The conversation · not answered',
               el('div.headacts', [
                 starButton(story.refId, { starred: starred.has(story.refId) }),
-                /* Worded, for the reason the inbox head is: beside a
-                 * menu made of words, an icon stops reading as a control. */
-                partnerControl(story.refId, { tags, me, label: true }),
               menuButton(handleActions(story, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
                 /* Both, and in this order: the panel is redrawn in place so

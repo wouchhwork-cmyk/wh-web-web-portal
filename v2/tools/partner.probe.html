@@ -62,7 +62,7 @@ await go('/app/inbox.html?lane=all','.thread');
 say([...D().querySelectorAll('.thread .partner')].length>=10,'every inbox row carries one',
   D().querySelectorAll('.thread .partner').length+'');
 await sleep(600);
-say(!!D().querySelector('.chathead-acts .partner'),'and so does the opened conversation');
+say(!!D().querySelector('.chathead .parbar'),'and the opened conversation carries the whole strip');
 
 /* ════════════════════════════════════════════════════════════════════════
    WHAT IS ALREADY IN THE PIPELINE SAYS SO, AND SAYS WHERE.

@@ -44,7 +44,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
   filterBar, handledChips, noteStrip, handleActions, composer, commentSection, menuButton,
-  starButton, mentionTile, partnerControl, partnerTags,
+  starButton, mentionTile, partnerControl, partnerTags, partnerBar,
   wayUp, placeHere,
   standingBar, showHistory,
   correctReadingDialog,
@@ -413,6 +413,15 @@ page(
                 ? el('a.btn-link', { href: mention.permalink, target: '_blank', rel: 'noreferrer' },
                     'See it on Instagram →')
                 : el('p.hint', 'No link to it.'),
+              /*
+               * THE PIPELINE STATE, ON THE THING ITSELF.
+               *
+               * The handshake above opens a question; this IS the answer,
+               * and the two changes anybody makes to it. Asked for three
+               * times, which is the point at which "it is one press away"
+               * stops being a defence.
+               */
+              partnerBar(mention.refId, { me, after: reload }),
             ].filter(Boolean)),
             /*
              * THE ROOM THE MENTION IS IN. Under the post, as the app has it,
@@ -470,10 +479,6 @@ page(
                 /* The same control as the card, because deciding to keep
                  * something is what reading it leads to. */
                 starButton(mention.refId, { starred: starred.has(mention.refId) }),
-                /* Worded: this row already holds a menu button made of
-                 * words, and the stage is worth saying on the thing being
-                 * read rather than only in the tint. */
-                partnerControl(mention.refId, { tags, me, label: true }),
               menuButton(handleActions(mention, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
                 moderate: mention.ours === true,
