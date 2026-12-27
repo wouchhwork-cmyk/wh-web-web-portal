@@ -29,7 +29,7 @@ import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, panel, count, compact, loading, badge, note, button, toast, stamp,
-  select,
+  select, searchBox, pageState, pager, showingLine,
   fig, figures,
 } from '/shared/ui.js';
 import {
@@ -107,6 +107,12 @@ page(
      */
     let tags = new Map();
 
+    /* The grid's own state. The comment list inside an opened post keeps a
+     * `view` of its own — they filter different things, and one name for
+     * both would be two things to get wrong. */
+    const gridView = { term: null };
+    const paging = pageState();
+
     await draw();
 
     /*
@@ -129,24 +135,30 @@ page(
     const wanted = param('p');
     if (wanted) openPost(wanted, param('c'));
 
-    async function draw() {
+    async function draw({ keepPage = false } = {}) {
+      if (!keepPage) { paging.cursor = null; paging.back = []; }
       await loading(body, async () => {
         const [result, keys, partners] = await Promise.all([
-          data.interactions.ourPosts(), data.starred.keys(), partnerTags(me),
+          data.interactions.ourPosts({ term: gridView.term, cursor: paging.cursor }),
+          data.starred.keys(), partnerTags(me),
         ]);
         return { ...result, starred: new Set(keys), partners };
       }, (result) => {
         starred = result.starred;
         tags = result.partners;
-        const unanswered = result.items.reduce((sum, p) => sum + p.unansweredComments, 0);
         mount(body, [
           figures([
-            hero(count(result.items.length), 'posts', 'Everything published on the account.'),
+            /* ACCOUNT-WIDE, AND SAID TO BE. These were summed over the rows
+             * the grid happened to be holding, which was every row until
+             * the grid learned to page and to search — at which point
+             * "everything published on the account" would have started
+             * describing twenty of them. */
+            hero(count(result.postCount), 'posts', 'Everything published on the account.'),
             /* The caveat stays — it is a number people act on and it can
              * overstate — but said from their side. "Invisible to us" and
              * "errs high rather than low" describe our measurement; what they
              * need to know is that answering in the app does not count here. */
-            hero(count(unanswered), 'comments left unanswered',
+            hero(count(result.unansweredComments), 'comments left unanswered',
               'A reply sent from the Instagram app is not counted here, so this can read higher '
               + 'than the truth. It will never read lower.'),
             hero(count(result.stats.mine), 'assigned to you',
@@ -170,8 +182,37 @@ page(
               workStrip(result.stats, 'Where it stands'),
             ].filter(Boolean))),
 
-          panel('Everything we published', 'Newest first. Open one to read what was said under it.',
-            el('div.grid-gallery', result.items.map(postTile))),
+          panel('Everything we published', {
+            hint: 'Newest first. Open one to read what was said under it.',
+            /* THE CAPTION IS HOW A POST IS REMEMBERED. Nobody holds a post's
+             * ref or its date; they hold "the packaging one" or "the
+             * sourcing report". The grid gave them a wall of pictures and
+             * their own memory. */
+            action: searchBox({
+              value: gridView.term,
+              placeholder: 'Search captions…',
+              label: 'Search our posts',
+              onChange: (next) => { gridView.term = next; void draw(); },
+            }),
+          }, el('div', [
+            result.items.length
+              ? el('div.grid-gallery', result.items.map(postTile))
+              : note('info', gridView.term
+                  ? `No post says “${gridView.term}”.`
+                  : 'Nothing published yet.'),
+            result.items.length
+              ? el('p.hint.listshowing', showingLine({
+                  shown: result.items.length,
+                  start: result.pagination.start,
+                  matched: result.pagination.matched,
+                  total: result.postCount,
+                  unit: result.postCount === 1 ? 'post' : 'posts',
+                  whole: 'on the account',
+                  hiddenBy: 'the search above',
+                }))
+              : null,
+            pager(result.pagination, paging, () => { void draw({ keepPage: true }); }),
+          ].filter(Boolean))),
         ]);
       });
     }

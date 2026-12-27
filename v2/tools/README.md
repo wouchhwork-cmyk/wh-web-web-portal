@@ -118,6 +118,34 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   the lane moving with the reading and surviving the walk to another screen,
   which it did not: the log said it moved and the inbox said it had not.
 
+- `find.probe.html` — **going back to one row you remember.** Every list in
+  this product was built for the arrival case and could be narrowed only by
+  category: 282 conversations in a week, thirteen mentions, nine stories,
+  four posts, a saved-reply library, and no way to ask for the one about the
+  courier except to read the lane. Search existed on two screens out of
+  nineteen.
+
+  Covers the five it now exists on and the things that are easy to get
+  wrong about each: that the inbox reads the MESSAGE BODIES and not only our
+  own summary of them (the probe searches a word that is in no subject
+  line); that the headline number stops claiming "282 in seven days" over a
+  handful of hits; that the term is in the URL and comes back off it; that
+  the chip counts on a grid follow the search rather than describing a list
+  nobody is looking at; that "everything published on the account" keeps
+  counting the account after the grid learns to page; and that an empty
+  result quotes the word back and leaves the box on screen, because it is
+  the only way out of it.
+
+  TWO TRAPS IT WAS WRITTEN INTO. A list that is about to redraw shows
+  `Loading…` with no rows in it, so "fewer rows than before" is answered by
+  the spinner every time — three assertions in the first draft of this file
+  passed against an empty screen. And a search box rebuilt by its own
+  redraw loses the caret and the word: the probe types, waits, and then
+  checks the box still holds what was typed.
+
+  Also the keyboard send in the public composer — ⌘↩ opens the same last
+  look the button does, and Enter alone still means newline.
+
 - `board.probe.html` — **the pipeline as a board you can work on.** The
   sibling of `partner.probe.html`: that one checks the pipeline is reachable
   from a conversation, this one checks what happens once you are on it.

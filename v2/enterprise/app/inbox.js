@@ -29,7 +29,7 @@ import { data } from '/shared/data/index.js';
 import {
   el, mount, card, table, badge, time, label, loading, button, note, toast, select,
   compact, count, avatar, confirmDialog,
-  windowChip, hours, explain, pageState, pager, showingLine,
+  windowChip, hours, explain, pageState, pager, showingLine, searchBox,
 } from '/shared/ui.js';
 /* `replyBox`, `resolveAction` and `handAction` are one composer and one pair
    of verbs for the whole product — the person page mounts the same three.
@@ -123,6 +123,17 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
        * point at work.
        */
       signal: param('signal') || null,
+      /*
+       * THE WORDS SOMEBODY REMEMBERS. 282 conversations in a week and the
+       * only way back to one of them was to page through the lane reading
+       * handles — which is what everybody actually did, and the reason
+       * people keep a separate note of the ones they care about.
+       *
+       * In the URL with the rest of the view, for the same reason the rest
+       * of it is: "the delivery complaints that mention Tuesday" is a thing
+       * somebody pastes into a message to a colleague.
+       */
+      term: param('q') || null,
     };
     let selected = param('c');
     /* Held across redraws so a tick survives a sort change — otherwise
@@ -234,8 +245,12 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                * screen is said underneath, in a sentence, because "282" and
                * "showing 20" side by side read as one number somebody got
                * wrong. */
-              el('span', topic
-                ? (showing === 1 ? 'conversation here' : 'conversations here')
+              /* "282 in seven days" is the lane's real volume and the
+               * right thing to head it with. Over a search it would be a
+               * claim we did not make: we searched the sample this screen
+               * holds, not the week. The noun says which. */
+              el('span', topic || view.term
+                ? (result.total === 1 ? 'conversation found' : 'conversations found')
                 : 'in seven days'),
             ]),
           ]),
@@ -281,10 +296,14 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
             ? note('info', windowLine(result.closing, result.closed))
             : null,
 
-          el('div.row.listcontrols', [sortControl(), moodControl(), unansweredControl(), ownerControl()]),
+          el('div.row.listcontrols', [
+            findControl(), sortControl(), moodControl(), unansweredControl(), ownerControl(),
+          ]),
 
           showing === 0
-            ? el('p.empty', 'Nothing here matches.')
+            ? el('p.empty', view.term
+                ? `No conversation in this lane says “${view.term}”.`
+                : 'Nothing here matches.')
             : el('ul.threadlist', result.items.map(threadRow)),
 
           /* WHAT IS ON SCREEN, SAID IN WORDS. `matched` is what this lane
@@ -574,6 +593,26 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
       return node;
     }
 
+    /**
+     * SEARCH, AND WHY IT IS FIRST ON THE ROW.
+     *
+     * The three controls beside it narrow by category; this one narrows by
+     * memory, and the order is how somebody actually arrives: they know
+     * roughly what was said before they know which lane it landed in. It
+     * reads the message bodies as well as our own summary of them — see
+     * the data layer — because the half-sentence people remember is the
+     * customer's, not ours.
+     */
+    function findControl() {
+      return searchBox({
+        value: view.term,
+        placeholder: 'Search this lane…',
+        label: 'Search conversations in this lane',
+        onChange: (next) => { view.term = next; push(); void drawList(); },
+        className: 'listfind',
+      });
+    }
+
     function unansweredControl() {
       const box = el('input', { type: 'checkbox', checked: view.unansweredOnly });
       box.onchange = () => { view.unansweredOnly = box.checked; push(); void drawList(); };
@@ -663,6 +702,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
       if (view.unansweredOnly) url.searchParams.set('unanswered', 'true');
       if (view.assigned) url.searchParams.set('assigned', view.assigned);
       if (view.signal) url.searchParams.set('signal', view.signal);
+      if (view.term) url.searchParams.set('q', view.term);
       if (selected) url.searchParams.set('c', selected);
       history.replaceState(null, '', url);
     }

@@ -59,7 +59,7 @@ import { data } from '/shared/data/index.js';
 import { emojiButton } from '/shared/gallery.js';
 import {
   el, mount, card, loading, badge, button, note, time, count,
-  form, field, input, toast, confirmDialog,
+  form, field, input, toast, confirmDialog, searchBox,
 } from '/shared/ui.js';
 
 page(
@@ -87,30 +87,56 @@ page(
     const wanted = param('r');
     let brought = false;
 
+    /*
+     * A LIBRARY IS A THING YOU LOOK SOMETHING UP IN.
+     *
+     * Ordered by use, which is the right default and the wrong answer to
+     * "where is the one about the courier". Forty templates ordered by a
+     * number is forty titles to read, every time, and the screen was the
+     * one place in the product where the words somebody wants are literally
+     * written down.
+     */
+    let term = null;
+
     await draw();
 
     async function draw() {
-      await loading(host2, () => data.replies.list(), ({ items, vocabulary }) => {
+      await loading(host2, () => data.replies.list({ term }), ({ items, vocabulary, total }) => {
         mount(host2, [
           card(
             'The library',
-            items.length
+            total
               /* WHAT THE RULE ACTUALLY IS. This said "anyone with the
                * permission can change these", which stopped being true the
                * moment only an author could: an Owner holding all seventeen
                * permissions reads that line and then finds no Edit on half
-               * the list. */
-              ? `${count(items.length)}, most used first. ${canWrite
+               * the list.
+               *
+               * THE LIBRARY'S SIZE, NOT THE SEARCH'S. It counted the rows on
+               * screen, which was every row until the screen learned to
+               * search — at which point "2, most used first" would be
+               * describing a filtered view as though it were the shelf. */
+              ? `${count(total)}, most used first. ${canWrite
                 ? 'Everyone\u2019s shared ones are here, and your own. You can change the ones '
                   + 'you wrote \u2014 every change is in the activity log.'
                 : 'You can use these when answering. Writing or changing one needs a '
                   + 'permission you do not hold.'}`
               : null,
             el('div', [
+              /* The box stays on screen when a search finds nothing — it
+                 is the only way back. */
+              total > 0 ? el('div.row.replyfind', [searchBox({
+                value: term,
+                placeholder: 'Search titles and wording…',
+                label: 'Search the saved replies',
+                onChange: (next) => { term = next; void draw(); },
+              })]) : null,
               items.length
                 ? el('ul.replies', items.map((row) => rowNode(row, vocabulary)))
-                : note('info', 'Nothing saved yet. Start with whatever is at the top of the '
-                    + 'unanswered-questions list on the Dashboard \u2014 that is where the hours go.'),
+                : note('info', term
+                    ? `Nothing saved here says “${term}”. ${count(total)} saved in all.`
+                    : 'Nothing saved yet. Start with whatever is at the top of the '
+                      + 'unanswered-questions list on the Dashboard — that is where the hours go.'),
               canWrite && editing !== 'new'
                 ? el('div.row', { style: 'margin-top:16px' },
                     button('Write a new one', () => { editing = 'new'; void draw(); }))

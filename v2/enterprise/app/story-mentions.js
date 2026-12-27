@@ -32,6 +32,7 @@ import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, panel, loading, badge, note, hours, button, toast,
+  pageState, pager, showingLine,
 } from '/shared/ui.js';
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, chatThread, readingBlock,
@@ -44,7 +45,8 @@ import {
 page(
   { portal: 'enterprise', title: 'Story mentions', subtitle: 'Who put you on their story.' },
   async ({ host, me }) => {
-    const view = { includeExpired: true, filters: [], moreFilters: false };
+    const view = { includeExpired: true, filters: [], moreFilters: false, term: null };
+    const paging = pageState();
     /* Starred by this person, one call per draw. See the same note on
      * Mentions \u2014 the set is held here so no row renderer can be missed. */
     let starred = new Set();
@@ -88,17 +90,30 @@ page(
         void draw();
       }, {
         only: 'story',
+        /* A story is a picture with a few words on it, so the words are
+         * most of what there is to go on — that and the handle. Both are
+         * searched; neither is a chip. */
+        search: {
+          value: view.term,
+          placeholder: 'Search the handle, or what it said…',
+          label: 'Search story mentions',
+          onChange: (next) => { view.term = next; void draw(); },
+        },
         total: counts.total, noun: counts.total === 1 ? 'story mention' : 'story mentions',
         open: view.moreFilters,
         onToggle: (next) => { view.moreFilters = next; drawFilters(counts); },
       }));
     }
 
-    async function draw() {
+    async function draw({ keepPage = false } = {}) {
+      /* A change to what is being searched or filtered starts at page one;
+       * acting on one row does not move you off the page it was on. */
+      if (!keepPage) { paging.cursor = null; paging.back = []; }
       await loading(body, async () => {
         const [result, keys, partners] = await Promise.all([
           data.interactions.storyMentions({
             includeExpired: view.includeExpired, filters: view.filters,
+            term: view.term, cursor: paging.cursor,
           }),
           data.starred.keys(),
           partnerTags(me),
@@ -131,12 +146,27 @@ page(
               + 'for everybody else and still here — filter by Where to see only one or the other.',
               result.items.length
                 ? el('div.grid-gallery', result.items.map(tile))
-                : note('info', view.filters.length
-                    ? 'Nothing matches all of those at once. Take one of the chips off.'
-                    : 'Nobody has mentioned you in a story today. '
-                      + 'They arrive here the moment somebody does.'),
+                : note('info', view.term
+                    ? `Nothing here says “${view.term}”.`
+                    : view.filters.length
+                      ? 'Nothing matches all of those at once. Take one of the chips off.'
+                      : 'Nobody has mentioned you in a story today. '
+                        + 'They arrive here the moment somebody does.'),
             ),
-          ]);
+            /* The grid drew every row it held and had no second page. Fine
+             * at nine stories; not fine on an account that gets ninety. */
+            result.items.length
+              ? el('p.hint.listshowing', showingLine({
+                  shown: result.items.length,
+                  start: result.pagination.start,
+                  matched: result.pagination.matched,
+                  total: result.counts.total,
+                  unit: result.counts.total === 1 ? 'story mention' : 'story mentions',
+                  whole: 'in this list',
+                }))
+              : null,
+            pager(result.pagination, paging, () => { void draw({ keepPage: true }); }),
+          ].filter(Boolean));
         });
     }
 
@@ -157,7 +187,7 @@ page(
           starButton(item.refId, { starred: starred.has(item.refId) }),
           partnerControl(item.refId, { tags, me }),
           menuButton(handleActions(item, {
-            people: people.items, canAssign, canHandle, after: draw, vocab: filterSet,
+            people: people.items, canAssign, canHandle, after: () => draw({ keepPage: true }), vocab: filterSet,
             links: item.conversationRefId
               ? [{ label: 'Open the conversation', href: `/app/inbox.html?c=${item.conversationRefId}` }]
               : [],

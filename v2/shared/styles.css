@@ -335,9 +335,29 @@
 .facets-total { font-size: 13px; color: var(--ink-soft); }
 .facets-total strong { font-size: 16px; color: var(--ink);
   font-variant-numeric: tabular-nums; }
+/* TAKES THE REST OF THE ROW rather than being pushed to the end of it.
+   `margin-left: auto` did the same job until the row gained a search box:
+   a wrapping flex container sized by its own margin sizes to its contents'
+   MINIMUM, so a 15rem box and a "More filters" beside it folded onto two
+   lines inside 1,083px of empty row. Claiming the space and aligning the
+   contents to its end puts them where the margin did and lets them lie
+   down flat. */
 .facets-fill { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px;
-  margin-left: auto; }
+  flex: 1 1 auto; justify-content: flex-end; }
 .facets-says { font-size: 12px; color: var(--ink-soft); }
+
+/* SEARCH SITS ON THE HEAD ROW, NOT ABOVE THE BAR. A second strip above a
+   strip is how this bar got into trouble the first time: one row of
+   controls, with the typed one in it, beside the pressed ones. It does not
+   grow to fill the row — a 400px box next to six chips reads as the main
+   event, and it is not. */
+.facets-search { flex: 0 1 15rem; min-width: 9rem; width: auto; }
+
+/* The same box anywhere else — a panel header, for one. It sizes to its
+   slot rather than to the width of its container, because a full-width
+   search box above a grid reads as the subject of the screen. */
+.searchbox { width: auto; min-width: 9rem; max-width: 18rem; }
+.panel-h .searchbox { flex: 0 1 15rem; }
 .facets-rows { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px;
   padding: 12px 14px; }
 
@@ -1699,6 +1719,16 @@
   font-size: var(--text-sm);
 }
 .listcontrols label { font-size: var(--text-sm); color: var(--ink-soft); }
+/* THE SEARCH BOX TAKES THE WHOLE FIRST LINE, which is not a layout
+   compromise. The four controls beside it refine a list somebody is already
+   reading; this one is how they get back to a conversation they remember,
+   and it is asked first. A fifth control squeezed onto their line would wrap
+   one of them anyway inside a 460px column — see the note above. */
+.listcontrols .listfind { flex: 1 1 100%; width: auto; }
+/* The library's own one sits over the list, full width of the card: there
+   is nothing beside it to share the line with. */
+.replyfind { margin-bottom: var(--space-5); }
+.replyfind .searchbox { flex: 1 1 auto; max-width: none; }
 
 .threadlist { list-style: none; margin: 0; padding: 0; }
 .thread {
@@ -2829,10 +2859,16 @@
 }
 .srb-open:hover { background: var(--fill); border-color: var(--line-strong); color: var(--ink); }
 .srb.open .srb-open { background: var(--fill-hover); border-color: var(--line-strong); color: var(--ink); }
+/* THE FILTER STAYS PUT AND THE ROWS SCROLL UNDER IT. The sheet used to
+   scroll as one block, which would carry the box somebody is typing in off
+   the top of its own results. */
 .srb-sheet { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 30;
-  width: 340px; max-height: 320px; overflow: auto; padding: 6px;
+  display: flex; flex-direction: column; gap: 6px;
+  width: 340px; max-height: 320px; padding: 6px;
   background: var(--surface-raised); border: 1px solid var(--line);
   border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+.srb-find { flex: 0 0 auto; width: 100%; }
+.srb-rows { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .srb-wait { margin: 0; padding: 10px; font-size: 12px; color: var(--ink-faint); }
 .srb-list { list-style: none; margin: 0; padding: 0; }
 .srb-item { display: block; width: 100%; text-align: left; padding: 8px 10px;

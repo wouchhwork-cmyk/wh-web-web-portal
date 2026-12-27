@@ -224,6 +224,57 @@ export function count(n) {
  */
 
 /** Forward-only cursor, plus the stack that makes "Newer" possible. */
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * A SEARCH BOX THAT SURVIVES ITS OWN REDRAW.
+ *
+ * Every list on this product rebuilds its controls when the result comes
+ * back. A search box built inline by that rebuild is thrown away mid-word:
+ * the fourth character lands nowhere, the caret jumps to the end, and the
+ * term stops at three letters. It narrows correctly and the words you typed
+ * are not in the box — a fault that is invisible to a DOM probe, which
+ * reads the value it just set, and maddening to use.
+ *
+ * The old box is still mounted and still focused at the moment this runs
+ * (the redraw is what mounts the replacement, afterwards), so the caret can
+ * be read off it here and put back once the new one is on screen.
+ *
+ * NOT SUBMITTED, and not a button. A box with a button beside it gets
+ * pressed once and then abandoned; what people actually do is type half a
+ * handle and watch the list shorten. `wait` is the pause before that costs
+ * a round trip.
+ * ══════════════════════════════════════════════════════════════════════════
+ */
+export function searchBox({
+  value = '', placeholder = 'Search\u2026', label: name = null, onChange, wait = 250,
+  className = 'searchbox',
+} = {}) {
+  const previous = document.activeElement;
+  const hadFocus = Boolean(previous?.classList?.contains(className));
+  const caret = hadFocus ? previous.selectionStart : null;
+
+  const node = el(`input.${className}.sm`, {
+    type: 'search',
+    value: value || '',
+    placeholder,
+    'aria-label': name || placeholder,
+  });
+  let timer = null;
+  node.oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => onChange(node.value.trim() || null), wait);
+  };
+  if (hadFocus) {
+    queueMicrotask(() => {
+      if (!node.isConnected) return;
+      node.focus();
+      const at = Math.min(caret ?? node.value.length, node.value.length);
+      node.setSelectionRange(at, at);
+    });
+  }
+  return node;
+}
+
 export function pageState() {
   return { cursor: null, back: [] };
 }

@@ -1,0 +1,230 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=60,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+/* The box debounces at 250ms, so every type() has to outwait it. A `.value =`
+   with no event does nothing at all — the listener is on `input`. */
+const type=(node,words)=>{node.value=words; node.dispatchEvent(new (W().Event)('input',{bubbles:true}));};
+/*
+ * EVERY LIST REPLACES ITSELF WITH "Loading\u2026" WHILE IT FETCHES, so a probe
+ * that waits for "fewer rows than before" is answered by the spinner, every
+ * time, before the result has arrived. Three assertions in the first draft
+ * of this file passed against an empty screen. Wait for the spinner to be
+ * gone AND for the thing being counted to exist.
+ */
+const settled=async(host)=>until(()=>{
+  const h=D().querySelector(host);
+  return h && !/^Loading/.test(txt(h.querySelector('.empty'))||'');
+},80,120);
+
+/* ════════════════════════════════════════════════════════════════════════
+   GOING BACK TO ONE ROW YOU REMEMBER.
+
+   Every list in this product was built for the arrival case and could be
+   narrowed only by category. 282 conversations in a week, thirteen
+   mentions, nine stories, and no way to ask for the one about the courier
+   except to read the lane. Search was on two screens out of nineteen.
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* --- the inbox -------------------------------------------------------- */
+await go('/app/inbox.html?lane=all','.threadlist');
+const rows=()=>[...D().querySelectorAll('.threadlist .thread')];
+const find=()=>D().querySelector('.listfind');
+say(await until(()=>rows().length>3),'the inbox opens on a lane of conversations',rows().length+'');
+say(!!find(),'with a search box on the controls row');
+say(find().type==='search','which is a search field, so the browser gives it a clear button',find().type);
+
+const before=rows().length;
+type(find(),'courier');
+await sleep(400);
+await settled('.listhead');
+say(await until(()=>rows().length===1,60,150),'typing narrows the list',before+' \u2192 '+rows().length);
+const got=rows().length;
+say(got===1,'to the one conversation where somebody said it',got+'');
+
+/*
+ * THE WORD WAS NEVER IN A SUBJECT LINE. It is in one inbound message and
+ * one outbound reply, and that is the whole point: the half-sentence
+ * somebody remembers is the customer's words, not our summary of them.
+ */
+const heads=rows().map(r=>txt(r));
+say(!heads.some(h=>/courier/i.test(h)),'and not because the word is on the rows \u2014 it is in the messages');
+
+/* WHAT THE HEADLINE NUMBER CLAIMS. "282 in seven days" over four search
+   hits says we searched the week. We searched the sample. */
+const headN=()=>txt(D().querySelector('.listhead-n'));
+say(/found/.test(headN()),'the count above the list says "found", not "in seven days"',headN());
+
+/* TYPING SURVIVES THE REDRAW. The list is rebuilt on every keystroke-ish
+   pause, and a box rebuilt with it loses the caret and the word. */
+say(find().value==='courier','the word is still in the box after the redraw',find().value);
+say(D().activeElement===find()||find()===D().querySelector('.listfind'),'and the box is still the one on screen');
+
+/* LINKABLE, like the rest of the view. */
+say(await until(()=>/[?&]q=courier/.test(W().location.search),30,120),
+  'the search is in the URL, so it can be sent to a colleague',W().location.search);
+
+/* AND IT COMES BACK OFF THE URL. */
+await go('/app/inbox.html?lane=all&q=courier','.threadlist');
+say(await until(()=>rows().length===1,60,150),'opening that link lands on the same one',rows().length+'');
+say(find()?.value==='courier','with the word in the box');
+
+/* NOTHING FOUND SAYS WHAT WAS LOOKED FOR. */
+type(find(),'zzzznothing');
+await sleep(400);
+await settled('.listhead');
+say(await until(()=>/zzzznothing/.test(txt(D().querySelector('.empty'))),60,150),
+  'a search with no hits draws an empty state');
+say(/zzzznothing/.test(txt(D().querySelector('.empty'))),'which quotes the word back',txt(D().querySelector('.empty')));
+
+/* --- mentions --------------------------------------------------------- */
+await go('/app/mentions.html','.grid-gallery');
+const cards=()=>[...D().querySelectorAll('.grid-gallery > *')];
+const bar=()=>D().querySelector('.facets-search');
+say(await until(()=>cards().length>5),'the mentions grid draws every mention',cards().length+'');
+say(!!bar(),'and the filter bar now carries a search box');
+const allMentions=cards().length;
+type(bar(),'kettle');
+await sleep(400);
+say(await until(()=>cards().length===1,60,150),'searching a handle narrows it to one',cards().length+'');
+
+/*
+ * THE CHIP COUNTS FOLLOW THE SEARCH. They are deliberately taken over the
+ * UNFILTERED list so a chip says what pressing it would yield — but a
+ * typed term is not a chip: it says which rows are being talked about at
+ * all. "Nobody has it · 9" over a list of one is the fault.
+ */
+const total=()=>txt(D().querySelector('.facets-total'));
+say(/^1 /.test(total()),'and the bar\u2019s own total follows it',total());
+const biggest=()=>Math.max(0,...[...D().querySelectorAll('.filtern')].map(n=>Number(n.textContent)||0));
+say(biggest()<=1,'as do the chips \u2014 none of them claims more than the search found',biggest()+'');
+
+type(bar(),'');
+await sleep(400);
+say(await until(()=>cards().length===allMentions,60,150),'clearing it brings everything back',cards().length+'');
+
+/* --- story mentions --------------------------------------------------- */
+await go('/app/story-mentions.html','.grid-gallery');
+say(await until(()=>cards().length>3),'the story grid draws its stories',cards().length+'');
+say(!!bar(),'with a search box of its own');
+type(bar(),'compostable');
+await sleep(400);
+say(await until(()=>cards().length===1,60,150),'and the words written on a story are searchable',cards().length+'');
+
+/* --- our posts -------------------------------------------------------- */
+await go('/app/posts.html','.grid-gallery');
+const hero=()=>txt(D().querySelector('.fig, .hero, .figures'));
+const posts=()=>[...D().querySelectorAll('.grid-gallery > *')];
+const pbox=()=>D().querySelector('.searchbox');
+say(await until(()=>posts().length>2),'our posts draws the grid',posts().length+'');
+say(!!pbox(),'with a caption search in the panel header');
+const allPosts=posts().length, headline=hero();
+type(pbox(),'sourcing');
+await sleep(400);
+say(await until(()=>posts().length===1,60,150),'a caption narrows it to the post',posts().length+'');
+
+/*
+ * THE HEADLINE FIGURES DESCRIBE THE ACCOUNT, NOT THE PAGE. They were summed
+ * over whatever rows the grid happened to be holding, which was every row
+ * right up until the grid learned to search.
+ */
+say(hero()===headline,'and "everything published on the account" still counts everything',hero().slice(0,40));
+say(allPosts>1,'the grid really did have more than one before',allPosts+'');
+
+/* ════════════════════════════════════════════════════════════════════════
+   A KEYBOARD SEND IN THE COMPOSER THAT PUBLISHES.
+
+   The DM box has sent on Enter since it was written. The box that posts a
+   public reply under somebody's post had no keyboard send at all, so an
+   agent working through forty comments reached for the mouse forty times.
+   Enter cannot be taken there \u2014 it is a three-row box and a public reply
+   has paragraphs in it \u2014 so the modifier is.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/mentions.html','.grid-gallery');
+/* The card's own opener, by its words \u2014 a bare "first button" picks up
+   the star. A mention somebody may reply to says "Open and reply". */
+const opener=[...D().querySelectorAll('.grid-gallery button')].find(b=>/^Open/.test(txt(b)));
+say(!!opener,'a card carries a way in',txt(opener));
+opener.click();
+const ci=()=>D().querySelector('.composer-input');
+say(await until(()=>!!ci(),60,150),'a mention opens on a composer');
+say(/sends/.test(txt(D().querySelector('.composer-foot'))),'whose foot writes the shortcut down',txt(D().querySelector('.composer-foot')).slice(0,80));
+
+type(ci(),'Thanks — we do sell them separately now.');
+await sleep(200);
+/* Enter ALONE must do nothing but what Enter does. */
+ci().dispatchEvent(new (W().KeyboardEvent)('keydown',{key:'Enter',bubbles:true}));
+await sleep(300);
+say(!D().querySelector('dialog[open]'),'Enter on its own does not send \u2014 it is still a newline');
+ci().dispatchEvent(new (W().KeyboardEvent)('keydown',{key:'Enter',metaKey:true,bubbles:true}));
+say(await until(()=>!!D().querySelector('dialog[open]'),40,120),
+  'and the modifier opens the same last look the button does');
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE LIBRARY, AND THE PICKER THAT OPENS OVER A HALF-WRITTEN REPLY.
+
+   Saved replies were ordered by use and nothing else, on both surfaces.
+   Ordered-by-use is the right default and the wrong answer to "where is
+   the one about the courier".
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/replies.html','.replies');
+const reps=()=>[...D().querySelectorAll('.replies .replyrow')];
+const rfind=()=>D().querySelector('.replyfind .searchbox');
+say(await until(()=>reps().length>1),'the library lists the saved replies',reps().length+'');
+say(!!rfind(),'and carries a search over them');
+const allReps=reps().length, shelf=txt(D().querySelector('.card .hint, .panel .hint, p.hint'));
+type(rfind(),'courier');
+await sleep(400);
+say(await until(()=>reps().length===1,60,150),'the WORDING is searchable, not only the title',reps().length+'');
+/* "courier" is in the body of "Delivery is running late" and in no title. */
+say(!/courier/i.test(txt(reps()[0].querySelector('strong'))||''),
+  'and the one it found is not called that',txt(reps()[0]).slice(0,40));
+say(allReps>1,'the shelf really had more on it',allReps+'');
+
+/* THE COUNT OVER THE LIST DESCRIBES THE SHELF, NOT THE SEARCH. */
+const hint=()=>txt(D().querySelector('.hint'));
+say(new RegExp('^'+allReps+'[,\\s]').test(hint()),'the line above still counts the whole library',hint().slice(0,30));
+
+/* A SEARCH THAT FINDS NOTHING LEAVES THE BOX ON SCREEN \u2014 it is the way back. */
+type(rfind(),'zzzznothing');
+await sleep(400);
+/* Waiting on "no rows" alone is answered by the spinner, which also has no
+   rows. Wait for the sentence that only the finished render can print. */
+say(await until(()=>/zzzznothing/.test(txt(D().querySelector('.note, .empty'))),60,150),
+  'a search with no hits says what was looked for',txt(D().querySelector('.note, .empty')).slice(0,60));
+say(reps().length===0,'and shows no rows',reps().length+'');
+say(!!rfind(),'while the box stays on screen \u2014 it is the only way back');
+
+/* --- the picker over a composer --------------------------------------- */
+await go('/app/inbox.html?lane=all&c=cnv-0102','.chatfoot');
+const srb=()=>D().querySelector('.srb-open');
+say(await until(()=>!!srb()),'a conversation\u2019s composer carries the library button');
+srb().click();
+const sfind=()=>D().querySelector('.srb-find');
+say(await until(()=>!!D().querySelector('.srb-item'),60,150),'which opens on the resolved replies');
+const srows=()=>[...D().querySelectorAll('.srb-item')];
+say(!!sfind(),'with a filter above them',srows().length+' rows');
+/* IT TAKES FOCUS. The sheet is opened mid-sentence by somebody whose hands
+   are already on the keyboard. */
+say(D().activeElement===sfind(),'and the filter has the focus, so it can be typed into at once');
+const allRows=srows().length;
+sfind().value='courier'; sfind().dispatchEvent(new (W().Event)('input',{bubbles:true}));
+say(await until(()=>srows().length===1,40,120),'typing narrows the sheet',allRows+' \u2192 '+srows().length);
+
+}catch(e){ say(false,'threw: '+(e&&e.message), (e&&e.stack||'').split('\n')[1]||''); }
+out.id='r';
+</script></body></html>

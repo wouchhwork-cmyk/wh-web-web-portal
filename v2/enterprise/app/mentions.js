@@ -40,6 +40,7 @@ import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, panel, count, compact, loading, badge, note, button, toast,
+  pageState, pager, showingLine,
 } from '/shared/ui.js';
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
@@ -62,7 +63,8 @@ page(
      * is now two chips in the Where facet, beside the on-ours/on-theirs
      * split that decides far more and could not be filtered on at all.
      */
-    const view = { filters: [], moreFilters: false };
+    const view = { filters: [], moreFilters: false, term: null };
+    const paging = pageState();
     /*
      * WHICH OF THESE THIS PERSON HAS STARRED, fetched once per draw beside
      * the list itself. Held here rather than threaded through `tile` because
@@ -110,6 +112,16 @@ page(
         void draw();
       }, {
         only: 'mention',
+        /* WHAT THEY WROTE, WHO WROTE IT, AND WHOSE POST IT IS ON. The third
+         * is the one people actually use: "the one under Ben's post" is how
+         * these get referred to, and it is the one fact the chips cannot
+         * narrow by. */
+        search: {
+          value: view.term,
+          placeholder: 'Search what was said, or who said it…',
+          label: 'Search mentions',
+          onChange: (next) => { view.term = next; void draw(); },
+        },
         /* The one number that is not a chip. It used to head a second strip
          * of four numerals whose other three WERE chips, in a different
          * typeface, twenty pixels away. */
@@ -119,12 +131,18 @@ page(
       }));
     }
 
-    async function draw() {
+    async function draw({ keepPage = false } = {}) {
+      /* Any change to what is being searched or filtered starts at page one.
+       * Staying on page three of a list that just became four rows long is
+       * an empty screen with no cause on it. */
+      if (!keepPage) { paging.cursor = null; paging.back = []; }
       await loading(body, async () => {
         /* One call for the whole grid, not one per card. The stars are a set
          * of ids; every card asks the set rather than the server. */
         const [result, starred, partners] = await Promise.all([
-          data.interactions.mentions({ filters: view.filters }),
+          data.interactions.mentions({
+            filters: view.filters, term: view.term, cursor: paging.cursor,
+          }),
           data.starred.keys(),
           partnerTags(me),
         ]);
@@ -150,11 +168,28 @@ page(
             'Newest first.',
             result.items.length
               ? el('div.grid-gallery', result.items.map(tile))
-              : note('info', view.filters.length
-                  ? 'Nothing matches all of those at once. Take one of the chips off.'
-                  : 'Nothing here yet.'),
+              : note('info', view.term
+                  ? `Nothing here says \u201C${view.term}\u201D.`
+                  : view.filters.length
+                    ? 'Nothing matches all of those at once. Take one of the chips off.'
+                    : 'Nothing here yet.'),
           ),
-        ]);
+          /* WHAT IS ON SCREEN, SAID IN WORDS — and the way to the rest of
+           * it. This grid drew every row it was given and had no second page
+           * at all, which is invisible at thirteen mentions and is the whole
+           * screen at nine hundred. */
+          result.items.length
+            ? el('p.hint.listshowing', showingLine({
+                shown: result.items.length,
+                start: result.pagination.start,
+                matched: result.pagination.matched,
+                total: result.counts.total,
+                unit: result.counts.total === 1 ? 'mention' : 'mentions',
+                whole: 'in this list',
+              }))
+            : null,
+          pager(result.pagination, paging, () => { void draw({ keepPage: true }); }),
+        ].filter(Boolean));
       });
     }
 
@@ -204,7 +239,7 @@ page(
            * scroll. */
           partnerControl(item.refId, { tags, me }),
           menuButton(handleActions(item, {
-            people: people.items, canAssign, canHandle, after: draw, vocab: filterSet,
+            people: people.items, canAssign, canHandle, after: () => draw({ keepPage: true }), vocab: filterSet,
             /* ONLY ON OUR OWN MEDIA. On somebody else's post Instagram gives
              * us no endpoint at all, and an act that is going to be refused
              * does not belong in a menu. */

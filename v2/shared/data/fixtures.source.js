@@ -903,6 +903,38 @@ const SORTS = {
 const wait = () => new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
 const clone = (value) => (value === undefined ? value : JSON.parse(JSON.stringify(value)));
 
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * SEARCH, AND WHY IT IS A SEAM AND NOT A SCREEN'S BUSINESS.
+ *
+ * Every list in this product was built for the arrival case — what came in,
+ * sorted by what it costs to miss — and that is the right default. It is
+ * also the wrong tool for the second most common thing anybody does with a
+ * list, which is go back to one particular row they half remember: the
+ * account with the kettle in the name, the complaint that said "ninth day",
+ * the post about the spring series. Chips cannot answer that. Nothing in the
+ * product could, outside the activity log, and the way somebody found a
+ * conversation was to page through the lane reading handles.
+ *
+ * TWO RULES, both the same ones the activity log's search has kept:
+ *
+ *   BOUNDED. A free-text term is a scan, and an unbounded one is a scan
+ *   nobody asked for over a table that only grows. Sixty characters is more
+ *   than any remembered fragment and short enough to be cheap.
+ *
+ *   THE WORDS THEMSELVES ARE SEARCHABLE, not only the summaries. Somebody
+ *   arrives holding a phrase a customer used. Searching only our own
+ *   categorisation of what they said would answer every question except the
+ *   one they have.
+ * ══════════════════════════════════════════════════════════════════════════
+ */
+const needleOf = (term) => String(term ?? '').trim().slice(0, MAX_TERM).toLowerCase();
+
+/** True when any of `values` contains the needle. An empty needle matches. */
+const saysAny = (needle, values) => !needle || values
+  .filter(Boolean)
+  .some((value) => String(value).toLowerCase().includes(needle));
+
 /**
  * Paginates in memory the way the API paginates in SQL: an opaque cursor, a
  * bounded page, and `hasMore` decided by the server rather than inferred by the
@@ -4357,13 +4389,28 @@ export const source = {
      * but expired ones are kept and can be asked for, because our copy
      * outlives the story and that is the whole point of holding them.
      */
-    async storyMentions({ includeExpired = false, filters = [] } = {}) {
+    async storyMentions({ includeExpired = false, filters = [], term = null, cursor = null } = {}) {
       await wait();
-      const inWindow = state.storyMentions.filter((m) => (includeExpired ? true : !m.expired));
+      const needle = needleOf(term);
+      /*
+       * THE SEARCH NARROWS THE UNIVERSE; THE CHIPS NARROW WITHIN IT.
+       *
+       * Order matters here and it is not arbitrary. The chip counts are
+       * deliberately taken over the unfiltered list, so a chip reading "4"
+       * tells somebody what pressing it would yield. A typed term is not a
+       * chip: it is somebody saying which rows they are talking about at
+       * all. Counting the chips over everything while showing two search
+       * hits would put "Nobody has it · 9" above a list of two.
+       */
+      const inWindow = state.storyMentions
+        .filter((m) => (includeExpired ? true : !m.expired))
+        .filter((m) => saysAny(needle, [m.handle, m.displayName, m.caption, m.reading, m.handledBy]));
       const rows = applyInteractionFilters(inWindow, filters, F.ME.enterprise.employeeRefId)
         .sort((a, b) => new Date(b.at) - new Date(a.at));
       return clone({
-        items: rows,
+        ...page(rows, cursor),
+        term: needle || null,
+        matched: rows.length,
         /* Counted over the window, not over the filtered rows: the chips are
          * how somebody decides what to press, and a count that only described
          * what is already on screen would read zero for every chip they have
@@ -4383,16 +4430,30 @@ export const source = {
       });
     },
 
-    async mentions({ kind = null, filters = [] } = {}) {
+    async mentions({ kind = null, filters = [], term = null, cursor = null } = {}) {
       await wait();
       if (kind && !['post', 'comment'].includes(kind)) {
         throw new FixtureError('VALIDATION_FAILED', 'That is not a kind of mention.', 422);
       }
-      const ofKind = state.mentions.filter((m) => (kind ? m.kind === kind : true));
+      const needle = needleOf(term);
+      /* The search narrows the universe the chips are counted over — see
+       * the note in storyMentions. */
+      const ofKind = state.mentions
+        .filter((m) => (kind ? m.kind === kind : true))
+        /* WHOSE POST IT IS, SEARCHABLE TOO. Half of these sit under somebody
+         * else's post, and "the one under Ben's" is how people refer to
+         * them — more often than by the handle that did the tagging. */
+        .filter((m) => saysAny(needle, [
+          m.handle, m.displayName, m.caption, m.reading,
+          m.mediaOwnerHandle, m.mediaOwnerName, m.handledBy,
+          ...(m.notes || []).map((n) => n.body),
+        ]));
       const rows = applyInteractionFilters(ofKind, filters, F.ME.enterprise.employeeRefId)
         .sort((a, b) => new Date(b.at) - new Date(a.at));
       return clone({
-        items: rows,
+        ...page(rows, cursor),
+        term: needle || null,
+        matched: rows.length,
         counts: interactionCounts(ofKind, F.ME.enterprise.employeeRefId),
         /* Being talked about is not being talked to, and the split is worth
          * stating: half of these sit under somebody else's post where no
@@ -4899,9 +4960,15 @@ export const source = {
     },
 
     /** Our own posts, newest first, each carrying its latest comment. */
-    async ourPosts() {
+    async ourPosts({ term = null, cursor = null } = {}) {
       await wait();
+      const needle = needleOf(term);
       const rows = [...F.POSTS]
+        /* The caption and the topic the Eye read off the comments — the two
+         * things anybody would have in mind when they say "the packaging
+         * one". The comments themselves are searched on the post's own
+         * screen, where they are the content rather than a count. */
+        .filter((post) => saysAny(needle, [post.caption, post.topTopic]))
         .sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt))
         .map((post) => {
           const comments = state.postComments[post.refId] || [];
@@ -4921,7 +4988,23 @@ export const source = {
        * stops trusting.
        */
       const everything = F.POSTS.flatMap((post) => state.postComments[post.refId] || []);
-      return clone({ items: rows, stats: commentStats(everything) });
+      return clone({
+        ...page(rows, cursor),
+        term: needle || null,
+        matched: rows.length,
+        /*
+         * THE HEADLINE FIGURES DESCRIBE THE ACCOUNT, NOT THE PAGE.
+         *
+         * "Everything published on the account" over a count of the twenty
+         * posts on screen is the fault this product keeps catching itself
+         * at: a number that is checkable right up until the list is long
+         * enough to page, and then quietly wrong. The grid below pages and
+         * searches; these two do neither.
+         */
+        postCount: F.POSTS.length,
+        unansweredComments: everything.filter((c) => !c.answered).length,
+        stats: commentStats(everything),
+      });
     },
 
     /**
@@ -5109,15 +5192,25 @@ export const source = {
    * ──────────────────────────────────────────────────────────────────────
    */
   replies: {
-    async list() {
+    async list({ term = null } = {}) {
       await wait();
+      const needle = needleOf(term);
       return clone({
         /* Shared with the team, plus this person's own. Filtered here and
          * not on the screen, because a page can only hide what it was given
          * and a private reply handed to the wrong browser is already out. */
         items: visibleReplies()
+          /* THE WORDING, NOT ONLY THE TITLE. A library is searched by the
+           * sentence somebody half remembers writing — "the one about the
+           * courier" — and the title is our name for it, which is often
+           * not the words in it. */
+          .filter((row) => saysAny(needle, [row.title, row.body, row.scope]))
           .sort((a, b) => b.usedCount - a.usedCount)
           .map((row) => ({ ...withVariables(row), mine: isMine(row) })),
+        term: needle || null,
+        /* The library's real size, so the screen can say how many of them
+         * the search is hiding rather than how many it found. */
+        total: visibleReplies().length,
         /* The vocabulary travels with the list, for the same reason the
          * filter vocabulary does: it is a contract, and the same list
          * validates what comes back the other way. A screen holding its own
@@ -5300,9 +5393,7 @@ export const source = {
       if (who && !everyone.includes(who)) {
         throw new FixtureError('VALIDATION_FAILED', 'Nobody by that name has done anything here.', 422);
       }
-      /* Bounded like every other free-text term in this layer: an unbounded
-       * one is a scan nobody asked for, over a table that only grows. */
-      const needle = String(term ?? '').trim().slice(0, MAX_TERM).toLowerCase();
+      const needle = needleOf(term);
 
       const matches = (row) => {
         if (asBrandOnly && !row.asBrand) return false;
@@ -5316,9 +5407,7 @@ export const source = {
          * searching only the summaries would answer every question except
          * that one.
          */
-        return [row.who, row.what, row.target, row.detail, row.body, row.note, row.role]
-          .filter(Boolean)
-          .some((value) => String(value).toLowerCase().includes(needle));
+        return saysAny(needle, [row.who, row.what, row.target, row.detail, row.body, row.note, row.role]);
       };
 
       const all = [...state.audit].sort((a, b) => new Date(b.at) - new Date(a.at));
@@ -5807,9 +5896,10 @@ export const source = {
     async list({
       status = null, kind = null, assignedToMe = false, cursor = null,
       lane = null, sort = 'reach', mood = null, unansweredOnly = false,
-      assigned = null, windowState = null, signal = null,
+      assigned = null, windowState = null, signal = null, term = null,
     } = {}) {
       await wait();
+      const needle = needleOf(term);
       /*
        * THE INBOX IS THE PAGE'S REAL DM INBOX AND NOTHING ELSE.
        *
@@ -5886,6 +5976,28 @@ export const source = {
       if (assigned === 'none') rows = rows.filter((c) => !c.assignedTo);
       else if (assigned === 'any') rows = rows.filter((c) => Boolean(c.assignedTo));
 
+      /*
+       * THE WORDS, AND NOT ONLY OUR WORDS ABOUT THEM.
+       *
+       * Somebody comes back to this screen holding half a sentence a
+       * customer wrote — "nine days", "the spring series", the handle with
+       * the kettle in it. The row carries the model's subject line, which
+       * is ours; the message bodies are theirs. A search that read only the
+       * first would miss every thread whose subject we summarised in
+       * different words from the ones they used, which is most of them.
+       *
+       * The customer's name is in here for the same reason it is on the
+       * row: handle and display name are both how a person is remembered,
+       * and which one somebody types is not predictable.
+       */
+      if (needle) {
+        rows = rows.filter((c) => saysAny(needle, [
+          c.customer?.handle, c.customer?.displayName,
+          c.subject, c.topic?.subject, c.mentionContext,
+          ...(state.messages[c.refId] || []).map((m) => m.body),
+        ]));
+      }
+
       /* The window is recomputed per row on every call, never stored: the
        * only thing that changes it is the clock. */
       rows = rows.map((c) => ({ ...c, window: F.windowFor(c) }));
@@ -5910,9 +6022,14 @@ export const source = {
           ? { key: topic.key, label: topic.label, counted: topic.count, holding: rows.length }
           : null,
         sort,
+        term: needle || null,
         /* The lane's real size for the window, not the sample's length. */
         /* DM-ONLY TOTALS, because this list is DM-only. See VOLUME.dmLanes. */
-        total: topic ? rows.length
+        /* A SEARCH MAKES THE WEEK'S FIGURE A LIE. The lane total is the real
+         * seven-day volume, of which this list holds a sample; printing it
+         * over four search hits claims we searched 282 conversations and
+         * found four. We searched the sample. Say the sample's size. */
+        total: topic || needle ? rows.length
           : lane && lane !== 'all' ? (F.VOLUME.dmLanes[lane] ?? rows.length) : F.VOLUME.dmLanes.all,
         sampled: rows.length,
         /* Summed over the whole lane's sample: what is at stake if nobody

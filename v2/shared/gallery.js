@@ -27,7 +27,7 @@
  */
 import {
   el, mount, time, label, badge, compact, count, note, button, toast, confirmDialog, avatar,
-  caretTracker, explain, hours, windowChip, money, field, input, select,
+  caretTracker, explain, hours, windowChip, money, field, input, select, searchBox,
 } from './ui.js';
 import { icon } from './icons.js';
 import { EMOJI, EMOJI_FLAT } from './emoji.js';
@@ -2616,6 +2616,23 @@ export function filterBar(options, groups, active, counts, onChange, {
   /* A slot in the head row, for a control that belongs on the same line but
      is not a filter — the comment sort, for one. */
   extra = null,
+  /*
+   * SEARCH, BESIDE THE CHIPS AND NOT INSTEAD OF THEM.
+   *
+   * The note above says the recurring questions are chips because typing
+   * them out every day is the tax. That is still true, and it answers a
+   * different question from this one. Chips answer "what is still mine";
+   * search answers "where is the one from the kettle people". A grid that
+   * can only be narrowed by category is a grid you cannot return to a
+   * particular row in — and going back to one row somebody half remembers
+   * is the second most common thing anybody does with a list.
+   *
+   * `{ value, placeholder, label, onChange }`. Not submitted, for the same
+   * reason the activity log's is not: a box with a button beside it gets
+   * pressed once and abandoned, and the useful behaviour is the grid
+   * narrowing as somebody types half a handle.
+   */
+  search = null,
 } = {}) {
   const on = new Set(active);
   const shown = options.filter((o) => !o.only || o.only === only);
@@ -2701,6 +2718,16 @@ export function filterBar(options, groups, active, counts, onChange, {
    * belongs beside the thing it reveals a continuation of, at the right of
    * the row the eye is already on.
    */
+  /* Typing survives the redraw — see searchBox in ui.js for why that needs
+     saying. */
+  const finder = search ? searchBox({
+    value: search.value,
+    placeholder: search.placeholder || 'Search\u2026',
+    label: search.label,
+    onChange: search.onChange,
+    className: 'facets-search',
+  }) : null;
+
   const head = el('div.facets-head', [
     /* The one number that is not a chip. The page used to carry a second
      * strip of four big numerals above this bar, three of which were these
@@ -2712,6 +2739,7 @@ export function filterBar(options, groups, active, counts, onChange, {
     el('span.facets-fill', [
       on.size ? el('span.facets-says', `Showing ${phrase()}`) : null,
       on.size ? clear : null,
+      finder,
       extra,
       toggle,
     ].filter(Boolean)),
@@ -3953,6 +3981,29 @@ export function composer({
   });
 
   /*
+   * ⌘ ↩ — AND NOT ↩ ON ITS OWN.
+   *
+   * The direct-message composer sends on Enter, because a DM is one line
+   * typed in a conversation and that is the convention everywhere people
+   * type them. This box is not that box. It is three rows, it publishes
+   * under the business's name to everybody reading a post, and a reply
+   * written here has paragraphs in it — so Enter must keep meaning
+   * newline. Taking it would silently publish a half-written sentence the
+   * first time somebody reached for a second paragraph.
+   *
+   * What was missing is any keyboard send at all: an agent working through
+   * forty comments typed with both hands and then reached for the mouse,
+   * forty times. The modifier is the usual one and does nothing Enter did,
+   * so nothing can be sent by surprise — and the press still opens the
+   * same last-look dialog as the button, where it can still be stopped.
+   */
+  input.onkeydown = (event) => {
+    if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
+    event.preventDefault();
+    if (!send.disabled) send.click();
+  };
+
+  /*
    * NO SECOND TEXTAREA IN THE COMPOSER.
    *
    * One of these boxes publishes under the business's name to everybody
@@ -3992,7 +4043,14 @@ export function composer({
     chipRow,
     writing,
     el('div.composer-foot', [
-      el('span.hint', 'Send asks for a note before it goes.'),
+      /* THE SHORTCUT IS WRITTEN DOWN, because a keyboard send nobody is
+         told about is a keyboard send nobody uses. Beside the sentence it
+         belongs to rather than in a help page. */
+      el('span.hint', [
+        'Send asks for a note before it goes. ',
+        el('kbd', navigator.platform?.startsWith('Mac') ? '⌘↩' : 'Ctrl+↩'),
+        ' sends.',
+      ]),
       counter,
       send,
     ].filter(Boolean)),
@@ -4036,6 +4094,11 @@ export function composer({
  * had to guess so somebody can fix it in the box before it goes.
  * ──────────────────────────────────────────────────────────────────────────
  */
+/* How many saved replies it takes before the picker is worth filtering:
+   the number that fills the sheet's 320px, above which rows are hidden
+   below the fold. */
+const SRB_FILTER_FROM = 4;
+
 export function savedReplyButton({ context, into, me = null }) {
   /* A screen whose signed-in user cannot see the library gets no button —
    * not a disabled one. There is nothing behind it for them and nothing
@@ -4055,6 +4118,56 @@ export function savedReplyButton({ context, into, me = null }) {
   const away = (event) => { if (!node.contains(event.target)) close(); };
   const esc = (event) => { if (event.key === 'Escape') close(); };
 
+  /*
+   * FILTERED IN THE SHEET, NOT BY THE SERVER, and that is the one place in
+   * this product where that is the right answer.
+   *
+   * Everywhere else a typed term goes to the data layer, because the screen
+   * holds a page and the rest of the rows are somewhere else. Here the
+   * sheet already holds every template this person may use — it asked for
+   * them all a moment ago, resolved against this very thread — and
+   * re-resolving forty of them against the same thread on every keystroke
+   * would buy nothing and spend a round trip inside a popover.
+   *
+   * THE BOX TAKES FOCUS ON OPEN. The sheet is opened with a hand already on
+   * the keyboard, mid-sentence, by somebody who knows which reply they
+   * want. Making them reach for the mouse to point at the filter is the
+   * whole cost of the feature back again.
+   */
+  let loaded = [];
+  let picked = '';
+
+  const filter = el('input.srb-find.sm', {
+    type: 'search', placeholder: 'Filter\u2026', 'aria-label': 'Filter the saved replies',
+  });
+  let timer = null;
+  filter.oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { picked = filter.value.trim().toLowerCase(); drawList(); }, 120);
+  };
+  /* Escape clears the filter before it closes the sheet: one press to undo
+     a mistyped word, a second to leave. */
+  filter.onkeydown = (event) => {
+    if (event.key === 'Escape' && filter.value) {
+      event.stopPropagation();
+      filter.value = ''; picked = ''; drawList();
+    }
+  };
+
+  const listHost = el('div.srb-rows');
+
+  function drawList() {
+    const shown = picked
+      ? loaded.filter((row) => [row.title, row.filled, row.body]
+          .filter(Boolean).some((v) => String(v).toLowerCase().includes(picked)))
+      : loaded;
+    mount(listHost, shown.length
+      ? el('ul.srb-list', shown.map((row) => rowFor(row)))
+      : el('p.srb-wait', loaded.length
+          ? `None of your ${loaded.length} saved replies says that.`
+          : 'Nothing saved yet.'));
+  }
+
   open.onclick = async (event) => {
     event.stopPropagation();
     if (!sheet.hidden) return close();
@@ -4062,12 +4175,20 @@ export function savedReplyButton({ context, into, me = null }) {
     sheet.hidden = false;
     document.addEventListener('click', away, true);
     document.addEventListener('keydown', esc, true);
+    filter.value = ''; picked = ''; loaded = [];
     mount(sheet, el('p.srb-wait', 'Looking\u2026'));
     try {
       const { items } = await data.replies.forContext(context);
-      mount(sheet, items.length
-        ? el('ul.srb-list', items.map((row) => rowFor(row)))
-        : el('p.srb-wait', 'Nothing saved yet.'));
+      loaded = items;
+      /* THE LINE IS WHERE THE SHEET STARTS SCROLLING. Four of these fill
+         the 320px the sheet is allowed, so from four up the list has rows
+         somebody has to scroll to see, which is the moment a filter is
+         worth the line it costs. Below that the whole library is already
+         in front of them. */
+      const worthIt = items.length >= SRB_FILTER_FROM;
+      mount(sheet, [worthIt ? filter : null, listHost].filter(Boolean));
+      drawList();
+      if (worthIt) filter.focus();
     } catch (error) {
       mount(sheet, el('p.srb-wait', error.message || 'Could not load them.'));
     }
