@@ -36,7 +36,7 @@ import {
    See the block at the foot of gallery.js for why they are shared. */
 import {
   chatThread, conversationWord, atBottom, noteBox, showThreadHistory,
-  replyBox, resolveAction, handAction, starButton, waited,
+  replyBox, resolveAction, handAction, starButton, waited, waitClock,
 } from '/shared/gallery.js';
 
 const SORTS = [
@@ -339,6 +339,16 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
               ? el('span.hint', `→ ${c.assignedTo.name}`)
               : el('span.hint.unassigned', 'nobody'),
           ].filter(Boolean)),
+          /*
+           * THE WAIT, DRAWN UNDER THE ROW IT BELONGS TO.
+           *
+           * A queue is scanned, not read. Twenty rows of "38m" and "2h" and
+           * "31h" each have to be decoded one at a time; twenty bars answer
+           * "which of these is nearly gone" in one look. The words are still
+           * on the right of the row — this is the second signal, never the
+           * only one.
+           */
+          waitClock(c.waitingSince),
         ]),
         el('div.thread-right', [
           starButton(c.refId, { starred: starred.has(c.refId) }),

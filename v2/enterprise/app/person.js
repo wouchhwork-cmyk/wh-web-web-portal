@@ -634,7 +634,7 @@ function touchTile(item, acts = null) {
     mediaTile(item, { label: kind, onclick: () => { location.href = where; } }),
     item.withheld
       ? el('p.gtile-cap', el('span.hint', `Held back — ${item.withheld}.`))
-      : ((item.caption || item.body) ? el('p.gtile-cap', `“${item.caption || item.body}”`) : null),
+      : ((item.caption || item.body) ? el('p.gtile-cap.said.quoted', `“${item.caption || item.body}”`) : null),
     readingBlock(item, { compactLine: true }),
     /* What a colleague said about it, without having to open anything — the
      * same strip the grids carry, for the same reason. */

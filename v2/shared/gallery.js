@@ -507,7 +507,7 @@ export function mentionTile(item, {
      */
     item.withheld
       ? el('p.gtile-cap', el('span.hint', `Held back — ${item.withheld}.`))
-      : (item.caption ? el('p.gtile-cap', `“${item.caption}”`) : null),
+      : (item.caption ? el('p.gtile-cap.said.quoted', `“${item.caption}”`) : null),
     /* Under their words, never above them: the caption is what was said,
      * this is what we made of it, and that order is the claim. */
     readingBlock(item, { compactLine: true }),
@@ -544,7 +544,7 @@ export function storyTile(item, {
       label: item.expired ? 'gone from Instagram' : storyLeft(item.expiresAt),
       onclick: open,
     }),
-    item.caption ? el('p.gtile-cap', `“${item.caption}”`) : null,
+    item.caption ? el('p.gtile-cap.said.quoted', `“${item.caption}”`) : null,
     readingBlock(item, { compactLine: true }),
     noteStrip(item),
     el('div.gtile-state', handledChips(item, me)),
@@ -603,9 +603,9 @@ export function commentTile(item, {
      * reason the card is here, so they are not clamped to one line the way
      * a caption under a photo is.
      */
-    el('p.gtile-cap.gtile-said', item.deleted
-      ? el('span.hint', 'Deleted from Instagram. What was said is kept here.')
-      : `“${item.body}”`),
+    item.deleted
+      ? el('p.gtile-cap.said.gone', 'Deleted from Instagram. What was said is kept here.')
+      : el('p.gtile-cap.said.quoted', `“${item.body}”`),
     readingBlock(item, { compactLine: true }),
     noteStrip(item),
     el('div.gtile-state', [
@@ -645,7 +645,7 @@ export function conversationTile(c, {
      * summary of several messages, and dressing it in quotation marks would
      * attribute our sentence to them.
      */
-    el('p.gtile-cap.gtile-said', c.topic?.subject || c.subject || '—'),
+    el('p.gtile-cap.gsubject', c.topic?.subject || c.subject || '—'),
     el('div.gtile-state', [
       customer.isVerified ? badge('verified', 'info') : null,
       customer.standing === 'champion' ? badge('champion', 'good') : null,
@@ -667,6 +667,11 @@ export function conversationTile(c, {
       el('span.hint', `${count(c.messageCount || 0)} ${c.messageCount === 1 ? 'message' : 'messages'}`),
       c.waitingSince ? el('span.hint', waited(c.waitingSince)) : null,
     ].filter(Boolean)),
+    /* The same clock the inbox row draws, because this is the same
+       conversation and the Starred screen is where somebody parks the ones
+       they mean to come back to — which is exactly where a wait goes
+       unnoticed. See `waitClock` for whose clock it is. */
+    c.waitingSince ? el('div.tilewait', waitClock(c.waitingSince)) : null,
     cardActions([
       openControl({ onOpen, openHref, label: c.canReply ? 'Open and reply' : 'Open' }),
       ...acts,
@@ -707,6 +712,49 @@ export function waited(from) {
   const hrs = Math.round(minutes / 60);
   if (hrs < 48) return `${hrs}h waiting`;
   return `${Math.round(hrs / 24)}d waiting`;
+}
+
+/**
+ * THE WAIT, DRAWN.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * WHOSE CLOCK THIS IS, BECAUSE THE PRODUCT HAS TWO AND ONLY ONE OF THEM
+ * BELONGS ON A CUSTOMER'S ROW.
+ *
+ * Meta's 24-hour window is a limit on what WE may send through the API. It
+ * is ours, it is plumbing, and `windowChip` is where it lives — a note about
+ * where a reply can be sent from. Putting it on the row as a countdown would
+ * be dressing our own constraint as somebody else's emergency, which this
+ * product has already caught itself doing once.
+ *
+ * THIS is the other clock: how long a person has actually been waiting. It
+ * owes nothing to an API — somebody who messaged two days ago has been
+ * waiting two days whatever any platform permits — and it is the clock the
+ * whole product is an argument about. A third of people expect an answer
+ * inside the hour; a day of silence is where most of the rest give up.
+ *
+ * SO THE DAY IS THE TRACK. Full means they have stopped expecting anything.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * WHY DRAW IT AT ALL, WHEN THE ROW ALREADY SAYS "2h waiting".
+ *
+ * Because twenty rows of time strings have to be read one at a time, and a
+ * queue is scanned, not read. The bar answers "which of these is nearly
+ * gone" in one look. The words stay exactly where they were: the colour is
+ * the second, redundant signal and never the only one.
+ */
+export function waitClock(from, { giveUpHours = 24 } = {}) {
+  if (!from) return null;
+  const hrs = Math.max(0, (Date.now() - new Date(from)) / 3600000);
+  const share = Math.min(hrs / giveUpHours, 1);
+  /* Past the day, past the point of expecting anything. Half a day is the
+     warning, because it is the last moment a reply still looks prompt. */
+  const tone = hrs >= giveUpHours ? '.bad' : hrs >= giveUpHours / 2 ? '.warn' : '';
+  return el(`span.waitclock${tone}`, { 'aria-hidden': 'true' }, [
+    /* A sliver at zero rather than nothing: an empty track and a missing
+       track look identical, and one of them means "just arrived". */
+    el('i', { style: `width:${Math.max(share * 100, 2)}%` }),
+  ]);
 }
 
 /** How long a story has left, in the words the grid uses. */
@@ -1882,7 +1930,11 @@ function trailRow(entry) {
            */
           el('span.hint', ['\u00b7 ', time(entry.at)]),
         ].filter(Boolean)),
-        entry.reason ? el('p.trail-said', entry.reason) : null,
+        /* OURS, NOT THEIRS. A reason is the product explaining itself and
+           was wearing the same class as a reply published on Instagram under
+           the business's name — the one thing the comment below this swears
+           never to do. */
+        entry.reason ? el('p.trail-why', entry.reason) : null,
         /*
          * TWO KINDS OF TEXT, NEVER DRAWN THE SAME.
          *

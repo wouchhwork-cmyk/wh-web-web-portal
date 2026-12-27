@@ -37,6 +37,7 @@
 @import url('./css/controls.css');
 @import url('./css/display.css');
 @import url('./css/editorial.css');
+@import url('./css/voices.css');
 @import url('./css/overlay.css');
 
 /* --- surfaces, grids, stats, tables, notes, empties -----------------------
@@ -202,7 +203,28 @@
  * Under a real image the mark is covered, which is the right behaviour: it
  * is a placeholder, and the moment there is something to place it is gone.
  */
+/* A SQUARE WHEN THERE IS A PICTURE IN IT. Instagram's grid is square and a
+   card that crops somebody's photo to a different shape is a card showing
+   something they did not post.
+
+   NOT A SQUARE WHEN THERE IS NOT. Without an image the square is 250px of
+   empty grey with a camera glyph in the middle of it, sitting directly above
+   the one line on the card that a person actually wrote — so the loudest
+   thing on a screen about what customers said is a picture of nothing. The
+   placeholder keeps enough height to say "there is media here" and gives the
+   rest back to the words. */
 .gtile-media { position: relative; aspect-ratio: 1; display: block; }
+.gtile-media:not(:has(img)):not(.has-media) { aspect-ratio: 5 / 2; }
+/* EXCEPT IN THE POST PANE, where the picture is the subject rather than a
+   thumbnail and the crosslink under it is aligned to its width — a probe
+   measures that alignment, and reshaping the placeholder moved the picture
+   out from under its own row. The pane keeps the square. */
+.postleft .gtile-media:not(:has(img)):not(.has-media) { aspect-ratio: 1; }
+/* The two `:not()`s are not decoration. `:not()` takes the specificity of
+   its argument, so the rule above scores (0,2,1) and a plain
+   `.postleft .gtile-media` scores (0,2,0) — the override lost, silently, and
+   the only thing that said so was a probe measuring a button against a
+   picture. Matching the selector shape is what makes the cascade agree. */
 /* The mark is MASKED, not drawn: a stroke colour baked into a data URI is
    the one ink in the product that cannot follow the theme, and a black
    camera on the dark wash was invisible. The shape comes from the mask and
@@ -230,7 +252,29 @@
   border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
 }
 .gtile-badge { position: absolute; right: 8px; top: 8px; background: var(--surface); color: var(--ink-soft); border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 600; }
-.gtile-cap { margin: 0; padding: 10px 12px 0; font-size: 13px; color: var(--ink-soft); }
+/* POSITION, NOT VOICE. `.gtile-cap` says where the line sits on the tile;
+   what it is SET like depends on who said it, and that is `.said` (see
+   css/voices.css). The `:not()` keeps the old treatment for the one caption
+   on these cards that is neither a customer's words nor a reading — our own
+   post's caption, which is the company talking to the public. */
+.gtile-cap { margin: 0; padding: 10px 12px 0; }
+.gtile-cap:not(.said):not(.gsubject) { font-size: var(--text-md); color: var(--ink-soft); }
+.gtile-cap.said { padding-bottom: 2px; }
+
+/* A CONVERSATION'S SUBJECT IS OURS, SO IT IS NOT IN THE CUSTOMER'S VOICE.
+   It is our one-line summary of several messages — see the comment at its
+   call site, which has said so for a while. It is still the headline of the
+   card, so it is sized like one, but in the interface face rather than the
+   display cut, and without quotation marks. */
+.gsubject {
+  padding: 2px 12px 10px;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--track-snug);
+  line-height: var(--leading-snug);
+  color: var(--ink);
+  text-wrap: pretty;
+}
 /*
  * A CARD WITH NO PICTURE IN IT.
  *
@@ -241,7 +285,7 @@
  * line takes the body ink and a little more room, which is the same weight
  * the words have on the screens these things come from.
  */
-.gtile-words .gtile-said { padding: 2px 12px 10px; font-size: 14px; color: var(--ink); }
+.gtile-words .said, .gtile-words .gsubject { padding: 2px 12px 12px; }
 .gtile-words .gtile-head { padding-bottom: 6px; }
 /* WHICHEVER BLOCK IS LAST TAKES THE SLACK, and only one of them does. The
    `margin-top: auto` lived on the footer, so once the mention card dropped
@@ -252,22 +296,9 @@
 .gtile-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; font-size: 12px; color: var(--ink-faint); }
 .gtile-foot:last-child { margin-top: auto; }
 
-/* What the model made of a card. Set apart from the customer's own words by
-   a rule and a quieter ink, so the two are never read as one voice — the
-   caption above it is theirs, everything below the rule is ours. */
-.reading { margin: 10px 12px 0; padding: 8px 10px; border-left: 2px solid var(--line);
-  background: var(--bg); border-radius: 0 6px 6px 0; }
-/* Nothing was read, so the rule is dashed: the mark that normally sets our
-   reading apart from the customer's words is still there, drawn as an
-   absence rather than removed, which keeps the block the same height
-   wherever it appears. */
-.reading.reading-none { border-left-style: dashed; }
-.reading-top { display: flex; align-items: center; gap: 8px; }
-.reading-mark { font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--ink-faint); white-space: nowrap; }
-.reading-what { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); }
-.reading-what.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
-  overflow: hidden; }
+/* The model's voice now lives in css/voices.css with the other two, because
+   the only way to tell three speakers apart is to set all three at once.
+   What is left here is the one position-specific override. */
 .postmeta .reading { margin-left: 0; margin-right: 0; }
 
 /* The faceted filter bar, tiered. Each facet is a labelled group whose chips
@@ -3072,8 +3103,7 @@ label.inline input[type='checkbox'] { margin: 0; }
 .notewrap { display: block; margin: 8px 0 0; padding: 8px 10px;
   background: var(--warn-soft); border: 1px solid #f0dfbe; border-radius: 6px; }
 .notewrap-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 5px; }
-.notelabel { font-size: 11px; font-weight: 600; letter-spacing: .03em;
-  text-transform: uppercase; color: var(--warn-ink); }
+
 .notewrap-head .hint { font-size: 11px; }
 .notewrap-head .hint:last-child { margin-left: auto; }
 .notebox { display: block; width: 100%; box-sizing: border-box; padding: 7px 9px;
@@ -3201,13 +3231,9 @@ label.inline input[type='checkbox'] { margin: 0; }
   color: var(--warn-ink); }
 
 /* The most recent internal note, on the card — a note only in the history is
-   a note nobody reads. */
-.lastnote { margin: 8px 0 0; padding: 7px 9px; background: var(--warn-soft);
-  border-left: 2px solid var(--warn); border-radius: 0 5px 5px 0; }
-.lastnote-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px;
-  margin-bottom: 3px; }
-.lastnote-head .hint { font-size: 11px; }
-.lastnote-said { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink); }
+   a note nobody reads. It is the THIRD VOICE, and it is set in
+   css/voices.css beside the other two. Only its one local override is here. */
+.lastnote-head .hint { font-size: var(--text-xs); }
 
 /* ─────────────────────────────────────────────────────────────────────────
    A READING A PERSON HAS OVERRULED.
@@ -3224,9 +3250,7 @@ label.inline input[type='checkbox'] { margin: 0; }
   background: none; border: 1px solid var(--line); border-radius: 999px;
   cursor: pointer; }
 .reading-edit:hover { color: var(--accent-ink); border-color: var(--accent-ink); }
-.reading.corrected { border-left: 2px solid var(--accent); }
-.reading-was { margin: 5px 0 0; font-size: 11px; line-height: 1.45; }
-.reading-was strong { font-weight: 600; }
+
 
 /* The mood scale in the correction dialog: an ordered row, not loose pills. */
 .moodrow { display: inline-flex; border: 1px solid var(--line);

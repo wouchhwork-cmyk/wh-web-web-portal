@@ -1,0 +1,255 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   THREE VOICES
+   ═══════════════════════════════════════════════════════════════════════════
+
+   Every interaction surface in this product carries three kinds of text:
+
+     1. WHAT A CUSTOMER SAID    their literal words. The only text on the
+                                screen written by somebody outside this
+                                company, and the only text here that is
+                                evidence rather than output.
+
+     2. WHAT WE MADE OF IT      the reading, the mood, the reason. Ours, and
+                                a guess — which is why it always says why.
+
+     3. WHAT A COLLEAGUE SAID   a note, an assignment, a verdict. A person
+                                inside the company, writing for colleagues.
+
+   THE DISTINCTION WAS ALREADY IN THE MARKUP. `.gtile-said`, `.reading`,
+   `.lastnote` — three separate components, and the comments beside them argue
+   about the difference at length. One of them literally says "NOT QUOTED",
+   because quoting our own summary would attribute our sentence to a customer.
+   Somebody cared about this.
+
+   IT WAS NOT IN THE TYPE. All three came out as grey sans between 11px and
+   13px. You could not tell who was speaking without reading the label, and
+   the one line on the card that a human being outside this company actually
+   typed was set SMALLER and GREYER than the chrome around it. A product whose
+   entire claim is "know what your customers actually said" was rendering what
+   they actually said as the least important thing on the card.
+
+   SO THE THREE VOICES ARE SET AS THREE VOICES.
+
+     The customer is large, dark, in the display face, with the opening quote
+     hung into the margin. It reads as testimony, because that is what it is.
+
+     The machine is small, cool, ruled off down the side, and indented under
+     a mark that names it. It is subordinate on purpose: a reading is a claim
+     about somebody else's words and it should never outweigh them.
+
+     The colleague is amber, which is already how this product marks a human
+     hand — the same amber as an internal note, a correction, a handover.
+
+   THE SIZE IS THE WHOLE ARGUMENT. No new colours, no new components, no
+   decoration. One of the three got bigger and two of them got quieter, and
+   that is what makes every card in the product say who is talking.
+
+   TAKEN FROM: Monzo and Superhuman, where the human's own words are the
+   largest thing on the screen and the machinery around them is small and
+   cool. The rest of this design system is Linear and Vercel — tight, cool,
+   engineered — and that register is exactly right for the machinery and
+   exactly wrong for a sentence a person wrote while they were upset.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ──────────────────────────────────────────────────────────────────────────
+   WHERE THE LOUD VOICE APPLIES, AND WHERE IT DOES NOT.
+
+   A rule, so this does not spread into decoration:
+
+     WHERE A PERSON'S WORDS ARE THE SUBJECT, they are the loudest thing on
+     the card. A mention, a story tag, a comment under somebody's post — the
+     card exists because of that sentence, so the sentence leads.
+
+     WHERE THEY ARE ONE DATUM AMONG MANY, they are quoted and left alone. The
+     "latest:" line on a post tile sits among six counts; a 17px pull quote
+     there would not emphasise it, it would wreck the tile. The quotation
+     marks already say whose words they are.
+
+     WHERE A TRANSCRIPT IS BEING REPRODUCED, nothing changes. A chat is
+     already two voices told apart by side and colour, and an Instagram
+     comment thread is a dense list that reads the way Instagram's own does.
+     Setting one side of a conversation two sizes larger than the other
+     would make a back-and-forth look broken.
+
+     OUR OWN SENTENCES NEVER GET IT. A conversation's subject is our summary
+     of several messages and wears `.gsubject`; our published reply wears
+     `.trail-said`; our reason for something wears `.trail-why`. Putting any
+     of them in the customer's voice would attribute our words to them, which
+     is the one thing a product built on "what they actually said" cannot do.
+   ────────────────────────────────────────────────────────────────────────── */
+
+/* ── 1. the customer ───────────────────────────────────────────────────── */
+
+.said {
+  margin: 0;
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-normal);
+  line-height: 1.4;
+  letter-spacing: var(--track-snug);
+  color: var(--ink);
+  text-wrap: pretty;
+}
+
+/*
+ * THE OPENING QUOTE HANGS. Without this the first letter of what somebody
+ * said sits one quote-mark to the right of every other line in the block,
+ * and the whole paragraph looks like it has been nudged. Hanging it is the
+ * oldest trick in typesetting and the reason a pull quote reads as a quote
+ * before anybody has read a word of it.
+ *
+ * Only on `.quoted`, because not every `.said` is quoted: a conversation's
+ * subject is OUR one-line summary of several messages, and dressing that in
+ * quotation marks would put our sentence in a customer's mouth.
+ */
+.said.quoted { text-indent: -0.4em; }
+
+/* Bigger where the words ARE the screen rather than one part of a card:
+   a mention opened on its own, a story somebody put you on. */
+.said.lead {
+  font-size: var(--text-2xl);
+  line-height: 1.32;
+  letter-spacing: var(--track-tight);
+}
+
+/* Deleted, hidden, or never there. Not the voice — the absence of it. */
+.said.gone {
+  font-family: var(--font);
+  font-size: var(--text-md);
+  letter-spacing: var(--track-normal);
+  color: var(--ink-faint);
+  font-style: italic;
+}
+
+/* ── 2. the machine ───────────────────────────────────────────────────── */
+
+/*
+ * The reading is RULED OFF and INDENTED. Both say the same thing: what
+ * follows is a comment on the text above it, not more of the text above it.
+ *
+ * `--line-control` for the rule rather than `--line`, because a 2px hairline
+ * in the faintest line token is invisible against `--fill` in dark — the
+ * same bug the untoned note had.
+ */
+.reading {
+  margin: 14px 12px 0;
+  padding: 0 0 0 13px;
+  border-left: 2px solid var(--line-control);
+}
+.reading.reading-none { border-left-style: dashed; }
+.reading.corrected { border-left-color: var(--accent); }
+
+.reading-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/*
+ * THE MARK NAMES THE SPEAKER. "read as" in caps at 10px is the smallest
+ * thing on the card and it is doing the largest job: it is the word that
+ * stops a guess from being read as a fact.
+ */
+.reading-mark {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  flex: none;
+}
+
+.reading-what {
+  margin: 6px 0 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+.reading-what.clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.reading-was { margin: 6px 0 0; font-size: var(--text-xs); line-height: var(--leading-normal); }
+.reading-was strong { font-weight: var(--weight-semi); }
+
+/* ── 3. the colleague ─────────────────────────────────────────────────── */
+
+/*
+ * AMBER, AND IT ALREADY WAS. This product marks a human hand in amber
+ * everywhere else — a correction, a handover, an internal note — so the
+ * third voice did not need a new colour, only the same rule and indent as
+ * the second so the two read as a pair of annotations on the first.
+ */
+.lastnote {
+  margin: 12px 12px 0;
+  padding: 9px 11px;
+  border-left: 2px solid var(--warn);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--warn-bg);
+}
+.lastnote-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.notelabel {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--warn-ink-strong);
+  flex: none;
+}
+.lastnote-said {
+  margin: 5px 0 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--warn-ink-strong);
+  text-wrap: pretty;
+}
+
+/* ── the three together ───────────────────────────────────────────────── */
+
+/*
+ * A card is: who, what they said, what we made of it, what a colleague did.
+ * When the reading follows the words directly it gets more air above it than
+ * a paragraph would, because the gap is what marks the change of speaker.
+ */
+.said + .reading { margin-top: 16px; }
+
+/* ── the clock that belongs to the customer ───────────────────────────── */
+
+/*
+ * See `waitClock` in gallery.js for whose clock this is and why it is not
+ * the API window. The track is one day, because a day is where most people
+ * stop expecting an answer at all.
+ *
+ * It is `aria-hidden` at the call site and it is never the only signal: the
+ * row says "2h waiting" in words either side of this bar being drawn.
+ */
+.waitclock {
+  display: block;
+  height: 3px;
+  margin-top: 9px;
+  max-width: 190px;
+  border-radius: var(--radius-full);
+  background: var(--track);
+  overflow: hidden;
+}
+.waitclock > i { display: block; height: 100%; background: var(--line-control); border-radius: inherit; }
+.waitclock.warn > i { background: var(--warn); }
+.waitclock.bad > i { background: var(--bad); }
+
+/* ── a reason is the machine's voice, wherever it appears ─────────────── */
+
+.trail-why {
+  margin: 5px 0 0;
+  padding: 0 0 0 10px;
+  border-left: 2px solid var(--line-control);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+/* The clock on a card rather than a row: it sits in the card's own gutter so
+   it lines up with the words above it instead of with the frame. */
+.tilewait { padding: 0 12px 12px; }
+.tilewait > .waitclock { max-width: none; margin-top: 0; }
