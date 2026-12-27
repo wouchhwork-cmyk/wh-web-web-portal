@@ -1,0 +1,70 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=70,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+const hit=(n)=>{for(const t of ['mousedown','mouseup','click']) n.dispatchEvent(new (W().MouseEvent)(t,{bubbles:true,cancelable:true,view:W()}));};
+
+/* ════════════════════════════════════════════════════════════════════════
+   WHAT A SCREEN DOES WHEN IT CANNOT DO THE THING.
+
+   Thirty-two screens fetch through one function, and when the fetch threw
+   that function drew a red paragraph and stopped. The only move left was
+   to reload the whole page — which somebody has to think of, and which
+   costs them the lane, the search and the scroll position they were in.
+
+   Worse, a throw OUTSIDE that function was not caught at all: the two
+   grey skeleton cards stayed up with aria-busy set, which reads as a slow
+   connection, so the person waits for a page that is never coming.
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* --- THE FETCH THAT FAILED -------------------------------------------- */
+await go('/app/person.html?h=%40definitely.not.a.real.handle','.failed, .card');
+say(await until(()=>D().querySelector('.note.failed')),'a person we have never heard of fails the screen');
+const failure=D().querySelector('.note.failed');
+say(failure.getAttribute('role')==='alert','and says so out loud, not only in red',failure.getAttribute('role')||'(none)');
+say(!!failure.closest('.retry'),'with a way out of it beside the bad news');
+const again=[...D().querySelectorAll('.retry button')].find(b=>/Try again/.test(txt(b)));
+say(!!again,'which is to ask again',again?txt(again):'(no button)');
+
+/*
+ * IT ASKS AGAIN RATHER THAN RELOADING. The difference is the whole point:
+ * a reload would cost the lane, the filters and the scroll this person is
+ * standing in, for a failure that is usually one request that did not
+ * arrive.
+ */
+const href=W().location.href;
+hit(again);
+say(await until(()=>/^Loading/.test(txt(D().querySelector('.empty')))||D().querySelector('.note.failed'),20,80),
+    'and pressing it goes straight back to the fetch');
+await sleep(900);
+say(W().location.href===href,'without leaving the screen, the filters or the scroll',W().location.href===href?'same URL':'NAVIGATED');
+say(!!D().querySelector('.note.failed'),'and it fails again, honestly, rather than clearing itself');
+
+/* --- THE SCREEN THAT THREW ON THE WAY UP ------------------------------- */
+await go('/boom.probe.html','.skel, .failed');
+say(await until(()=>D().querySelector('.note.failed'),80,150),'a screen that throws before it draws says so');
+say(!D().querySelector('[aria-busy="true"]'),'and the skeleton is gone, not left pretending to load',
+    D().querySelector('[aria-busy="true"]')?'STILL BUSY':'no aria-busy left');
+const boom=D().querySelector('.note.failed');
+say(boom.getAttribute('role')==='alert','out loud here too');
+say(!/on purpose/.test(txt(boom)),'without putting the thrown message on the screen',txt(boom));
+const reload=[...D().querySelectorAll('.retry button')].find(b=>/Reload/.test(txt(b)));
+say(!!reload,'and the way out is a reload, because half the screen already ran',reload?txt(reload):'(no button)');
+
+}catch(e){ say(false,'threw: '+(e&&e.message||e), (e&&e.stack||'').split('\n')[1]||''); }
+out.textContent+= (window.__f?('\n'+window.__f+' FAILED\n'):'\nall passed\n');
+</script></body></html>

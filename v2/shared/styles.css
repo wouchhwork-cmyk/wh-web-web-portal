@@ -3787,3 +3787,15 @@ label.inline input[type='checkbox'] { margin: 0; }
  * heading so far from the first that they read as unrelated panels. */
 .spread-half { flex: 0 1 auto; min-width: 180px; }
 .spread-half .dialog-sub { margin-top: 0; }
+
+/*
+ * WHAT TO DO ABOUT IT, under the thing that went wrong.
+ *
+ * The note states the failure; the button is the move. They are stacked
+ * rather than put on one line because the note is a paragraph that wraps
+ * and a control pinned beside wrapping text lands in a different place
+ * every time — and this is the one control somebody has to find while
+ * annoyed. Left-aligned under it, always in the same spot.
+ */
+.retry { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
+.retry > .note { align-self: stretch; }

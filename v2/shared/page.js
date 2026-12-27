@@ -11,7 +11,7 @@
 
 import { makeSession } from './session.js';
 import { renderShell, requireSignIn } from './shell.js';
-import { el, mount } from './ui.js';
+import { el, mount, note, button } from './ui.js';
 
 /*
  * SOMETHING IN THE SHAPE OF THE ANSWER, WHILE THE ANSWER IS FETCHED.
@@ -53,7 +53,34 @@ export function page({ portal, title, subtitle, eyebrow, actions, notices = fals
 
   const host = renderShell({ portal, me, title, subtitle, eyebrow, actions, notices });
   mount(host, skeleton());
-  void draw({ host, me, session });
+  /*
+   * A SCREEN THAT THROWS ON THE WAY UP MUST NOT KEEP PRETENDING TO LOAD.
+   *
+   * This was `void draw(...)`. Anything that threw outside a `loading()`
+   * call — a helper used above its own declaration, a parameter the screen
+   * read before checking, a data method renamed under it — became an
+   * unhandled rejection, and the two grey skeleton cards stayed on screen
+   * with `aria-busy` set. Forever. Which reads as a slow connection, so
+   * the person waits, and keeps waiting, for a page that is never coming.
+   *
+   * A RELOAD, NOT A RE-RUN. `loading()` offers to ask again because what
+   * failed there is one request. What failed here is the screen's own body,
+   * half of it already run — calling it a second time over the wreckage of
+   * the first is guesswork. At boot there is nothing on screen to lose, so
+   * starting over is both the honest answer and the cheap one.
+   */
+  Promise.resolve()
+    .then(() => draw({ host, me, session }))
+    .catch((error) => {
+      const failure = note('bad', 'This screen did not finish loading.');
+      failure.classList.add('failed');
+      failure.setAttribute('role', 'alert');
+      mount(host, el('div.retry', [
+        failure,
+        button('Reload the page', () => location.reload(), 'quiet.sm'),
+      ]));
+      console.error(error);
+    });
 }
 
 /** The ?key= a detail screen was opened with. */

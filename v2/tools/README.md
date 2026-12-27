@@ -223,6 +223,35 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   and is gone by the next frame, so polling for it would pass or fail by
   luck.
 
+- `crash.probe.html` — **what a screen does when it cannot do the thing.**
+  Thirty-two screens fetch through one function, and when the fetch threw
+  that function drew a red paragraph and stopped. The only move left was to
+  reload the whole page — which somebody has to think of, and which costs
+  them the lane, the search and the scroll position they were standing in,
+  for a failure that is usually one request that did not arrive.
+
+  Worse was the throw that happened OUTSIDE that function. `page()` started
+  its screens with `void draw(...)`, so anything that threw on the way up —
+  a helper used above its own declaration, a parameter read before it was
+  checked, a data method renamed underneath — became an unhandled rejection
+  and left the two grey skeleton cards on screen with `aria-busy` set.
+  Forever. Which reads as a slow connection, so the person waits, and keeps
+  waiting, for a page that is never coming.
+
+  Covers both, and the fact that the answers differ. A failed fetch offers
+  to ask again, in place, and the probe checks it really is in place: same
+  URL, same screen, and it fails again honestly rather than quietly
+  clearing itself. A screen that threw on the way up offers a reload
+  instead, because half of its body has already run and calling it a second
+  time over the wreckage of the first is guesswork — and it does not put
+  the thrown message on screen, which is the one place a stack trace tends
+  to escape to.
+
+  `boom.probe.html` IS THE SECOND HALF OF THIS FILE. No real screen can be
+  made to throw on the way up on demand, so that is the smallest screen
+  that does: it calls `page()` with a draw that throws, and this probe
+  loads it and reads the result.
+
 - `modal.probe.html` — **a panel that only looked modal.** `openDetail`
   draws a positioned `div`, not a `<dialog>`, so it got none of what the
   browser gives a real one: three hundred controls behind it still took the

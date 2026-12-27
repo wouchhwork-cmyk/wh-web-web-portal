@@ -1817,8 +1817,23 @@ export function openDetail({ load, render, bar = null, label = 'Details' }) {
       ].filter(Boolean)),
       el('div.postcols', render(result, close, draw)),
     ]))
-    .catch((error) => mount(shell, el('div', { style: 'padding:24px' },
-      note('bad', error?.message || 'That could not be opened.'))));
+    .catch((error) => {
+      /* Same dead end as every other screen had, in the one place where
+       * reloading the page is NOT a way out: it would shut the panel and
+       * put somebody back on a grid, which is not what they asked for. The
+       * panel asks again, in place, and stays open while it does. */
+      const failure = note('bad', error?.message || 'That could not be opened.');
+      failure.classList.add('failed');
+      failure.setAttribute('role', 'alert');
+      mount(shell, el('div.retry', { style: 'padding:24px' }, [
+        failure,
+        el('div.row', [
+          button('Try again', () => void draw(), 'quiet.sm'),
+          button('Close', close, 'ghost.sm'),
+        ]),
+      ]));
+      console.error(error);
+    });
 
   void draw();
 

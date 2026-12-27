@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>boom</title></head><body>
+<script type="module">
+/*
+ * A SCREEN THAT THROWS ON THE WAY UP. Not part of the product; loaded by
+ * `crash.probe.html` and deleted with every other probe before anything is
+ * committed.
+ *
+ * `page()` used to call `draw` with `void`, so a throw anywhere outside a
+ * `loading()` call became an unhandled rejection and the skeleton stayed on
+ * screen with `aria-busy` set, forever. There is no way to make a real
+ * screen do that on demand, so this is the smallest screen that does.
+ */
+import { makeSession } from '/shared/session.js';
+import { data } from '/shared/data/index.js';
+import { page } from '/shared/page.js';
+
+const session = makeSession('enterprise');
+if (!session.get()) {
+  const result = await data.auth.login({ email: 'a@a.com', password: '1234' });
+  session.set({
+    me: result.me,
+    enterpriseRefId: result.enterprise?.enterpriseRefId ?? null,
+    accessToken: result.accessToken,
+  });
+}
+
+page({ portal: 'enterprise', title: 'Boom', subtitle: 'A screen that throws on the way up.' },
+  async () => { throw new Error('on purpose'); });
+</script></body></html>

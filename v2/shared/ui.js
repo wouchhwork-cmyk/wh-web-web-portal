@@ -1122,7 +1122,21 @@ export async function loading(host, work, render) {
     const failure = note('bad', err?.message || 'Something went wrong.');
     failure.classList.add('failed');
     failure.setAttribute('role', 'alert');
-    mount(host, failure);
+    /*
+     * AND A WAY OUT OF IT.
+     *
+     * The failure was a dead end: a red paragraph, and the only move left
+     * was to reload the whole page — which somebody has to think of, and
+     * which costs them the lane, the search and the scroll position they
+     * were in. Most of what goes wrong here is one request that did not
+     * arrive, and the answer to that is to ask again. Thirty-two screens
+     * fetch through this function, so the button belongs here and not in
+     * any of them.
+     */
+    mount(host, el('div.retry', [
+      failure,
+      button('Try again', () => void loading(host, work, render), 'quiet.sm'),
+    ]));
     console.error(err);
   }
 }
