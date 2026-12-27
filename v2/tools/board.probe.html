@@ -108,7 +108,15 @@ say(await until(()=>!!D().querySelector('.parfacts')),'the panel holds the recor
 const facts=txt(D().querySelector('.parfacts'));
 say(/Stage/.test(facts)&&/Owner/.test(facts)&&/Reach/.test(facts)&&/First asked/.test(facts),
   'stage, owner, reach and when they first asked — the four things a decision needs', facts.slice(0,90));
-say(/£/.test(txt(D().querySelector('.parv-n'))),'the figure is in it, at the size somebody quotes it at');
+/* TWO HALVES NOW, and the second one is ours. A single `.parv-n` would
+   pick whichever came first, which is the other side's offer. */
+const halves=()=>[...D().querySelectorAll('.pardeal-half')];
+say(halves().length===2,'the panel shows the deal as two claims',halves().length+'');
+say(/They offer/i.test(txt(halves()[0]))&&/Worth to us/i.test(txt(halves()[1])),
+  'theirs first, ours second, each said in words',txt(halves()[0]).slice(0,40));
+say(/£/.test(txt(halves()[1].querySelector('.parv-n'))),
+  'our figure is in it, at the size somebody quotes it at',
+  txt(halves()[1].querySelector('.parv-n')));
 say(!!D().querySelector('.postleft select'),
   'and it can be moved from in here, because reading it and deciding it are one act');
 say(!!D().querySelector('.postbar .upgo-static'),'the bar says whose offer this is and where it stands');
@@ -295,10 +303,27 @@ say([...stageSel().options].map(o=>o.textContent).join(' ').includes('Talking'),
   'in the board\u2019s own words');
 say(stageSel().value==='reviewing','and set to where this one actually stands',stageSel().value);
 
+/* ── BOTH SIDES OF THE DEAL, NOT JUST OURS ──────────────────────────────
+   A pipeline that shows only what we think something is worth is a
+   pipeline that has thrown away what was actually proposed. */
+const labs=()=>[...strip().querySelectorAll('.parbar-lab')].map(n=>txt(n));
+say(labs().includes('They offer'),'the strip says what THEY are offering',labs().join(' / '));
+say(labs().includes('Worth to us'),'and what it is worth to US, labelled as ours',labs().join(' / '));
+const edits=()=>[...strip().querySelectorAll('.parbar-edit')];
+const byAim=(re)=>edits().find(b=>re.test(b.getAttribute('aria-label')||''));
+say(edits().length===2,'each half is a control, not a read-out',edits().length+'');
+say(/Product|stock/i.test(txt(byAim(/offering/))),
+  'their side names the kind of thing, because it is not always money',txt(byAim(/offering/)));
+say(/40/.test(txt(byAim(/offering/))),'with how many of it');
+say(!/£/.test(txt(byAim(/offering/))),
+  'and no currency on a count, which is the mistake the pair exists to stop',txt(byAim(/offering/)));
+say(!!strip().querySelector('.parbar-terms'),'their own words are there too',
+  txt(strip().querySelector('.parbar-terms')));
+
 /* THE FIGURE, EDITABLE WHERE IT IS SHOWN. */
-say(/48/.test(txt(strip())),'the figure is on the strip, not behind a press',txt(strip()));
-const change=()=>[...strip().querySelectorAll('button')].find(b=>/figure/i.test(b.textContent));
-say(!!change(),'with an edit beside it',txt(change()));
+say(/48/.test(txt(byAim(/worth/))),'our figure is on the strip, not behind a press',txt(byAim(/worth/)));
+const change=()=>byAim(/worth/);
+say(!!change(),'and pressing the figure itself is what edits it',txt(change()));
 change().click();
 const box2=()=>strip().querySelector('.parbar-in');
 say(await until(()=>!!box2()),'pressing it opens the box in place rather than a dialog');
@@ -313,6 +338,52 @@ say(await until(()=>!!strip()&&/4,200/.test(txt(strip())),50,100),
 say(/~/.test(txt(strip())),'still ours, because editing a figure is not a claim about who named it');
 say(/our estimate/i.test(txt(strip())),'said in words beside the tilde, because a glyph is not a sentence');
 
+/* ── AND THEIR SIDE, EDITED THE SAME WAY ────────────────────────────── */
+byAim(/offering/).click();
+const kindSel=()=>strip().querySelector('select[name=kind]');
+say(await until(()=>!!kindSel()),'their side opens its own box in place');
+say(kindSel().options.length===9,'offering every shape a partnership comes in, plus "not said"',
+  kindSel().options.length+'');
+const kindWords=[...kindSel().options].map(o=>o.textContent).join(' | ');
+say(/together/i.test(kindWords)&&/post about us/i.test(kindWords)&&/swap/i.test(kindWords),
+  'including the ones that are not money at all',kindWords);
+say(kindSel().value==='product','set to what this one actually offered',kindSel().value);
+const unit=()=>txt(strip().querySelector('.parbar-c'));
+say(unit()==='items','and the box counts in the unit of the kind, not in pounds',unit());
+kindSel().value='cash';
+kindSel().dispatchEvent(new (W().Event)('change',{bubbles:true}));
+say(unit()==='£','switching to money switches the symbol with it',unit());
+kindSel().value='together';
+kindSel().dispatchEvent(new (W().Event)('change',{bubbles:true}));
+say(unit()==='posts','and back again',unit());
+strip().querySelector('input[name=offerAmount]').value='3';
+strip().querySelector('input[name=offerTerms]').value='Three reels filmed at theirs.';
+[...strip().querySelectorAll('button')].find(b=>b.textContent.trim()==='Save').click();
+/* Waiting on the EDITOR TO CLOSE, not on a word: every kind is in the
+   open picker's options, so "together" is on screen before anything is
+   saved and a text match passes while the box is still open. */
+say(await until(()=>!!strip()&&!kindSel(),60,100),'saving closes the box',txt(strip()));
+say(/3 posts/.test(txt(byAim(/offering/))),
+  'as a count with its unit, never as a price',txt(byAim(/offering/)));
+say(/Three reels/.test(txt(strip())),'and keeps the sentence they said it in',
+  txt(strip().querySelector('.parbar-terms')));
+say(/4,200/.test(txt(byAim(/worth/))),
+  'without touching what it is worth to us, because those are two different claims',
+  txt(byAim(/worth/)));
+
+/* A KIND THAT CHANGES MUST NOT LEAVE THE OLD NUMBER BEHIND. */
+byAim(/offering/).click();
+say(await until(()=>!!kindSel()),'their side opens again');
+kindSel().value='swap';
+kindSel().dispatchEvent(new (W().Event)('change',{bubbles:true}));
+[...strip().querySelectorAll('button')].find(b=>b.textContent.trim()==='Save').click();
+say(await until(()=>!!strip()&&!kindSel()&&!!byAim(/offering/)
+  &&/swap/i.test(txt(byAim(/offering/))),60,100),
+  'changing the kind alone changes the kind',txt(byAim(/offering/)));
+say(!/\d/.test(txt(byAim(/offering/))),
+  'and drops the count with it, rather than reinterpreting 3 reels as 3 swaps',
+  txt(byAim(/offering/)));
+
 /* ── MOVING IT, FROM THE CONVERSATION ────────────────────────────────── */
 stageSel().value='agreed';
 stageSel().dispatchEvent(new (W().Event)('change',{bubbles:true}));
@@ -320,7 +391,9 @@ say(await until(()=>/Agreed/.test(txt(newest())),50,100),
   'the stage moves from here and the page says so',txt(newest()));
 
 /* ── AND THE WAY OUT, ON THE SAME STRIP ──────────────────────────────── */
-const rm2=()=>[...strip().querySelectorAll('button')].find(b=>/remove|unlink/i.test(b.textContent));
+/* The strip is briefly gone while the page behind it redraws, so every
+   look at it has to tolerate not finding it yet. */
+const rm2=()=>strip()&&[...strip().querySelectorAll('button')].find(b=>/remove|unlink/i.test(b.textContent));
 say(await until(()=>!!rm2(),40,100),'taking it out of Partnerships is here too, where it was asked for',
   txt(rm2()));
 const rmWord=txt(rm2());
@@ -365,6 +438,23 @@ say(picks.length===6,'every stage on the board is offered from in here',picks.le
 say(picks.every(n=>txt(n).length>20),'each with the sentence that says what it means');
 picks.find(n=>/Talking/.test(txt(n))).click();
 
+/* THEIR SIDE IS ASKED HERE TOO, AND ASKED FIRST. */
+const dKind=dlg().querySelector('select[name=offerKind]');
+say(!!dKind,'the dialog asks what they are offering');
+say(dKind.value==='','and starts at "not said", rather than guessing money',dKind.value);
+const dAmount=()=>dlg().querySelector('input[name=offerAmount]');
+const shown=(n)=>n&&!n.closest('[hidden]')&&W().getComputedStyle(n).display!=='none';
+say(!shown(dAmount()),
+  'with no "how much" box until there is a kind for it to be how much OF');
+dKind.value='together';
+dKind.dispatchEvent(new (W().Event)('change',{bubbles:true}));
+say(await until(()=>shown(dAmount()),20,60),'picking a kind brings the rest of it out');
+say(/made with them|story, a reel/i.test(txt(dlg().querySelector('.partnermodal-kindline'))),
+  'and says what that kind means, as the stages do',
+  txt(dlg().querySelector('.partnermodal-kindline')));
+dAmount().value='2';
+dlg().querySelector('input[name=offerTerms]').value='A joint story and a reel.';
+
 /* THE FIGURE, AND WHOSE FIGURE IT IS. */
 const box=dlg().querySelector('input[name=value]');
 say(!!box,'the figure can be set as it goes in');
@@ -379,6 +469,9 @@ say(await until(()=>/our estimate/i.test(txt(newest())),30,80),
   'and says the figure went in as an estimate',txt(newest()));
 say(await until(()=>!!strip()&&/5,100/.test(txt(strip())),60,100),
   'with the strip underneath already showing it',txt(strip()));
+say(/2 posts/.test(txt(strip())),
+  'and their side went in with it, in the same act',txt(strip()));
+say(/joint story/i.test(txt(strip())),'their words along with it');
 say(/£5,100/.test(txt(strip())),
   'at full precision, because the figure is the subject here and not a statistic',txt(strip()));
 const coldHandle=(txt(newest()).match(/@[\w.]+/)||[''])[0];
@@ -409,6 +502,11 @@ say(/£4,200/.test(log()),'with the figure itself, at full precision because a l
 say(/Changed what a partnership is worth/.test(log()),'changing a figure from inside a conversation is logged');
 say(/£5,100/.test(log()),'with the new figure',(log().match(/£5,100/)||[''])[0]);
 say(/Moved a partnership/.test(log()),'and so is moving the stage from in there');
+say(/Recorded what the other side is offering/.test(log()),
+  'recording what they offered is logged as its own act');
+say(/Something made together|A swap|Product or stock/.test(log()),
+  'naming the kind, in the words the picker used',
+  (log().match(/(Something made together|A swap|Product or stock)[^|]{0,40}/)||[''])[0]);
 say(/Reviewing|New|Talking|Agreed|Declined|Completed/.test(log()),'and the stage in words rather than a key');
 
 }catch(e){ say(false,'threw: '+(e&&e.message||e), (e&&e.stack||'').split('\n')[1]||''); }

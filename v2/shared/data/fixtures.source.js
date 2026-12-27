@@ -131,6 +131,12 @@ function seedPartnership(row) {
   const { conversationRefId, ...rest } = row;
   return {
     ...rest,
+    /* Both sides of the deal, always present so no screen has to tell a
+     * partnership recorded before this existed from one nobody has asked
+     * about yet. See OFFER_KINDS for why the worth is not the offer. */
+    offerKind: rest.offerKind ?? null,
+    offerAmount: rest.offerAmount ?? null,
+    offerTerms: rest.offerTerms ?? null,
     createdFrom: 'inbound',
     completedAt: rest.completedAt ?? null,
     completedBy: rest.completedBy ?? null,
@@ -559,6 +565,16 @@ function withLinks(row) {
     links,
     conversationRefId: row.sources.find((link) => link.kind === 'conversation')?.refId ?? null,
     sourceCount: row.sources.length,
+    /* Their side, already readable. Four screens show it and none of them
+     * should be deciding on its own whether 2 means £2 or two reels. */
+    offerSaid: offerLine(row),
+    /* The same two facts apart, for the panel: a heading that wraps at the
+     * middot reads as two broken halves of one phrase. On a card there is
+     * no room for two lines and `offerSaid` is the right shape; in a panel
+     * there is, and the kind is the headline. */
+    offerKindLabel: offerKind(row.offerKind)?.label ?? null,
+    offerCount: offerCountLine(row),
+    offerIsMoney: Boolean(offerKind(row.offerKind)?.money),
     readableCount: here.length,
     /* THE ONE A PRESS ON THE CARD OPENS. The conversation when there is one,
      * because a thread holds both sides and a comment holds half. */
@@ -717,6 +733,69 @@ function readValue(value) {
     throw new FixtureError('VALIDATION_FAILED', 'That is larger than this pipeline allows.', 422);
   }
   return Math.round(n);
+}
+
+/**
+ * THEIR SIDE OF IT, SAID IN ONE LINE.
+ *
+ * The kind carries the meaning and the number only qualifies it, so the
+ * order is kind first and figure second: "Product or stock · 40 items", not
+ * "40" with a word somewhere else. A kind marked `money: true` prints its
+ * figure as currency; every other kind counts things, and a count with no
+ * unit is a number nobody can read, which is why OFFER_KINDS carries one.
+ */
+const offerKind = (key) => F.OFFER_KINDS.find((k) => k.key === key) ?? null;
+
+function offerCountLine(row) {
+  const kind = offerKind(row.offerKind);
+  if (!kind || row.offerAmount === null || row.offerAmount === undefined) return null;
+  if (kind.money) return logMoney(row.offerAmount);
+  const n = Number(row.offerAmount);
+  const unit = kind.unit ?? 'of them';
+  return `${n.toLocaleString('en-GB')} ${n === 1 ? unit.replace(/s$/, '') : unit}`;
+}
+
+function offerLine(row) {
+  const kind = offerKind(row.offerKind);
+  if (!kind) return null;
+  const count = offerCountLine(row);
+  return count ? `${kind.label} \u00b7 ${count}` : kind.label;
+}
+
+/**
+ * A COUNT IS NOT A PRICE, so this is not readValue.
+ *
+ * Their side can be "2 reels" or "40 cases" as easily as a fee, and a
+ * whole-number count has a much smaller honest range than a currency
+ * figure. Fractions are refused outright rather than rounded: half a reel
+ * is a typo every time.
+ */
+function readOfferAmount(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(String(value).replace(/[\s,]/g, ''));
+  if (!Number.isFinite(n)) {
+    throw new FixtureError('VALIDATION_FAILED', 'That has to be a number, or nothing at all.', 422);
+  }
+  if (n < 0) {
+    throw new FixtureError('VALIDATION_FAILED', 'An offer cannot be less than nothing.', 422);
+  }
+  if (n > 1_000_000_000) {
+    throw new FixtureError('VALIDATION_FAILED', 'That is larger than this pipeline allows.', 422);
+  }
+  return Math.round(n);
+}
+
+function readOfferTerms(terms) {
+  if (terms === undefined) return undefined;
+  if (terms === null) return null;
+  const text = String(terms).trim();
+  if (!text) return null;
+  if (text.length > 240) {
+    throw new FixtureError('VALIDATION_FAILED',
+      'Keep what they offered to a line \u2014 the conversation holds the rest.', 422);
+  }
+  return text;
 }
 
 /**
@@ -3645,6 +3724,7 @@ export const source = {
       return clone({
         partnership: full,
         stages: F.PIPELINE,
+        offerKinds: F.OFFER_KINDS,
         currency: CONFIG.currency,
         conversation,
         messages: conversation ? state.messages[conversationRefId] || [] : [],
@@ -3663,6 +3743,63 @@ export const source = {
           })
           .filter(Boolean),
       });
+    },
+
+    /**
+     * WHAT THEY OFFERED \u2014 THE OTHER HALF OF THE DEAL.
+     *
+     * Addressed to the PARTNERSHIP, for the reason `value()` gives: an edit
+     * made from a mention must not quietly file that mention against the
+     * deal.
+     *
+     * KIND AND FIGURE ARE NOT INDEPENDENT. Moving from "Money \u00b7 2,000" to
+     * "A swap" and leaving 2,000 behind leaves a row claiming a swap worth
+     * two thousand pounds, which is three readings of one number. So a
+     * change of kind that nobody gave a new figure for clears the figure
+     * rather than reinterpreting it.
+     *
+     * AND IT NEVER TOUCHES `value`. What they put in and what it is worth to
+     * us are two claims by two parties; the board totals the second one, and
+     * a partnership where those two disagree is the normal case, not an
+     * inconsistency to be reconciled here.
+     */
+    async offer(refId, { kind, amount, terms } = {}) {
+      await wait();
+      const row = state.partnerships.find((p) => p.refId === refId);
+      if (!row) throw notFound('PARTNERSHIP');
+
+      let nextKind = row.offerKind;
+      if (kind !== undefined) {
+        if (kind === null || kind === '') {
+          nextKind = null;
+        } else if (!offerKind(kind)) {
+          throw new FixtureError('VALIDATION_FAILED', 'That is not a kind of offer this pipeline knows.', 422);
+        } else {
+          nextKind = kind;
+        }
+      }
+      const nextAmount = readOfferAmount(amount);
+      const nextTerms = readOfferTerms(terms);
+      const kindChanged = nextKind !== row.offerKind;
+
+      const was = offerLine(row);
+      const wasTerms = row.offerTerms;
+      row.offerKind = nextKind;
+      row.offerAmount = nextKind === null
+        ? null
+        : nextAmount !== undefined ? nextAmount : (kindChanged ? null : row.offerAmount);
+      row.offerTerms = nextKind === null
+        ? null
+        : nextTerms !== undefined ? nextTerms : row.offerTerms;
+
+      const now = offerLine(row);
+      if (now === was && row.offerTerms === wasTerms) return clone(withLinks(row));
+      savePartnerships();
+      recordAudit('Recorded what the other side is offering', row.handle, {
+        detail: `${was ?? 'nothing recorded'} to ${now ?? 'nothing recorded'}`,
+        link: '/app/partnerships.html',
+      });
+      return clone(withLinks(row));
     },
 
     /**
@@ -3856,6 +3993,7 @@ export const source = {
         href: found.href,
         currency: CONFIG.currency,
         stages: F.PIPELINE,
+        offerKinds: F.OFFER_KINDS,
         linked,
         partnership: row ? withLinks(row) : null,
         removal: linked ? removalFor(row, refId, found.of) : null,
@@ -3877,12 +4015,23 @@ export const source = {
      * off", which is a thing somebody genuinely wants when the figure turned
      * out to be wrong. Nought is nought.
      */
-    async tag(refId, { stage = 'new', value, estimated = false } = {}) {
+    async tag(refId, { stage = 'new', value, estimated = false, offer } = {}) {
       await wait();
       if (!F.PIPELINE.some((p) => p.key === stage)) {
         throw new FixtureError('VALIDATION_FAILED', 'That is not a stage.', 422);
       }
       const amount = readValue(value);
+      /*
+       * BOTH SIDES READ BEFORE ANYTHING IS WRITTEN, so a bad figure on
+       * their side cannot leave a half-made partnership behind.
+       */
+      const offerAsked = offer !== undefined && offer !== null;
+      if (offerAsked && offer.kind !== undefined && offer.kind !== null && offer.kind !== ''
+        && !offerKind(offer.kind)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a kind of offer this pipeline knows.', 422);
+      }
+      const offerAmount = offerAsked ? readOfferAmount(offer.amount) : undefined;
+      const offerTerms = offerAsked ? readOfferTerms(offer.terms) : undefined;
       const found = findStarrable(refId);
       if (!found) throw notFound('INTERACTION');
       const who = personOf(found);
@@ -3960,6 +4109,17 @@ export const source = {
               + ` from a ${KIND_WORD[found.of] ?? 'interaction'}.`;
       }
 
+      if (offerAsked) {
+        const kindChanged = offer.kind !== undefined && offer.kind !== row.offerKind;
+        row.offerKind = offer.kind === undefined ? row.offerKind : (offer.kind || null);
+        row.offerAmount = row.offerKind === null
+          ? null
+          : offerAmount !== undefined ? offerAmount : (kindChanged ? null : row.offerAmount);
+        row.offerTerms = row.offerKind === null
+          ? null
+          : offerTerms !== undefined ? offerTerms : row.offerTerms;
+      }
+
       savePartnerships();
       /*
        * WHAT CHANGED, NOT THAT SOMETHING DID.
@@ -3976,6 +4136,7 @@ export const source = {
           amount === undefined ? null
             : amount === null ? 'figure taken off'
               : `${estimated ? 'our estimate ~' : ''}${logMoney(amount)}`,
+          offerAsked && offerLine(row) ? `they offer ${offerLine(row)}` : null,
         ].filter(Boolean).join(' · '),
         link: '/app/partnerships.html',
       });

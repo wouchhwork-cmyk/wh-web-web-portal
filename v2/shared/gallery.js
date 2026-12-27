@@ -686,6 +686,58 @@ export async function partnerDialog(refId) {
     amount.addEventListener('input', syncEstimate);
     syncEstimate();
 
+    /*
+     * THEIR SIDE, ASKED BEFORE OURS.
+     *
+     * "What it is worth" is a judgement about an offer, and asking for the
+     * judgement before the offer is how the offer stops being recorded at
+     * all — which is exactly what happened: eleven partnerships, every one
+     * of them carrying a number and not one of them saying what the other
+     * side had actually proposed. Most of these are not sales. A joint
+     * reel, a review, a crate of stock and a market stall are the normal
+     * shapes, and a field that only takes currency quietly tells an agent
+     * to invent one.
+     */
+    const offerKinds = context.offerKinds ?? [];
+    const kindPick = select('offerKind',
+      [{ value: '', text: 'Not said yet' },
+        ...offerKinds.map((k) => ({ value: k.key, text: k.label }))],
+      existing?.offerKind ?? '');
+    const offerAmount = input('offerAmount', {
+      type: 'text', inputmode: 'numeric', autocomplete: 'off',
+      value: existing?.offerAmount === null || existing?.offerAmount === undefined
+        ? '' : String(existing.offerAmount),
+    });
+    const offerTerms = input('offerTerms', {
+      type: 'text', autocomplete: 'off', maxlength: '240',
+      placeholder: 'a joint story and two reels, filmed at theirs',
+      value: existing?.offerTerms ?? '',
+    });
+    const kindLine = el('p.hint.partnermodal-kindline', '');
+    const offerAmountField = field('How much, or how many', offerAmount);
+    offerAmountField.classList.add('narrow');
+    const offerTermsField = field('In their words',
+      offerTerms, 'The sentence somebody will read back when this is argued over.');
+    let lastAsked = existing?.offerKind ?? '';
+    const syncKind = () => {
+      /* Same reason as the strip's editor: a count belongs to its kind. */
+      if (kindPick.value !== lastAsked) {
+        offerAmount.value = '';
+        lastAsked = kindPick.value;
+      }
+      const kind = offerKinds.find((k) => k.key === kindPick.value) ?? null;
+      kindLine.textContent = kind ? kind.line : '';
+      kindLine.hidden = !kind;
+      offerAmountField.hidden = !kind;
+      offerTermsField.hidden = !kind;
+      if (!kind) return;
+      offerAmount.placeholder = kind.money ? `${context.currency.symbol} \u2014 leave empty if unsaid` : 'leave empty if unsaid';
+      offerAmountField.querySelector('label, .field-l')?.replaceChildren(
+        kind.money ? `How much (${context.currency.symbol})` : `How many ${kind.unit ?? ''}`.trim());
+    };
+    kindPick.addEventListener('change', syncKind);
+    syncKind();
+
     const saveButton = el('button', {
       type: 'button',
       text: !existing ? 'Add to Partnerships' : (context.linked ? 'Save' : 'Link this one too'),
@@ -722,6 +774,14 @@ export async function partnerDialog(refId) {
       el('fieldset.stagepicks', [
         el('legend', 'Where it is'),
         ...radios,
+      ]),
+
+      el('fieldset.offerask', [
+        el('legend', 'What they are offering'),
+        field('Kind of thing', kindPick),
+        kindLine,
+        offerAmountField,
+        offerTermsField,
       ]),
 
       valueField,
@@ -771,6 +831,11 @@ export async function partnerDialog(refId) {
       try {
         const result = await data.partnerships.tag(refId, {
           stage, value: amount.value.trim(), estimated: estimateBox.checked,
+          offer: {
+            kind: kindPick.value || null,
+            amount: kindPick.value ? offerAmount.value.trim() : null,
+            terms: kindPick.value ? offerTerms.value.trim() : null,
+          },
         });
         const row = result.partnership;
         const worth = row.value === null || row.value === undefined
@@ -778,9 +843,10 @@ export async function partnerDialog(refId) {
           /* Exact: this is reading back a number somebody just typed, and
            * "£5.1k" in answer to 5100 asks them to check it was taken. */
           : ` · ${row.valueEstimated ? '~' : ''}${money(row.value, undefined, { exact: true })}${row.valueEstimated ? ' (our estimate)' : ''}`;
+        const theirs = row.offerSaid ? ` · they offer ${row.offerSaid}` : '';
         toast(result.started
-          ? `${row.handle} is in Partnerships at ${stageOf(stages, stage)}${worth}.`
-          : `${row.handle} — ${stageOf(stages, stage)}${worth}.`);
+          ? `${row.handle} is in Partnerships at ${stageOf(stages, stage)}${theirs}${worth}.`
+          : `${row.handle} — ${stageOf(stages, stage)}${theirs}${worth}.`);
         finish({
           tag: {
             refId,
@@ -963,13 +1029,26 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
    */
   const node = el('div.parbar.wait');
   let context = null;
-  let editing = false;
+  let editing = null;   /* null | 'value' | 'offer' — only ever one at a time */
 
   const settle = async () => {
     /* Everything else on the page that shows this account's state moves with
      * it — the cards behind the panel, the row in the list underneath. */
     await repaintPartners();
-    if (after) await after();
+    if (!after) return;
+    try {
+      await after();
+    } catch (error) {
+      /*
+       * THE WRITE ALREADY SUCCEEDED. Somebody else's redraw failing after
+       * it is a stale screen, not a failed save, and reporting it inside
+       * the save's own catch told the agent their change had not gone
+       * through when it had — with a raw TypeError as the message. Kept
+       * out of the toast, kept in the console, where a stale screen is
+       * diagnosable.
+       */
+      console.warn('partnership strip: the page did not redraw after a write', error);
+    }
   };
 
   const load = async () => {
@@ -988,16 +1067,50 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
     paint();
   };
 
-  function money2(row) {
-    if (row.value === null || row.value === undefined) {
-      return el('span.parbar-v.unknown', 'Not valued');
-    }
-    return el('span.parbar-v',
-      `${row.valueEstimated ? '~' : ''}${money(row.value, context.currency, { exact: true })}`);
+  /*
+   * TWO SIDES, AND THE LABELS ARE NOT DECORATION.
+   *
+   * "~£4,200" on its own is unreadable the moment a partnership can also
+   * carry "2 reels": the reader cannot tell whose number they are looking
+   * at. The labels are what make the pair mean anything, so they are not
+   * dropped at narrow widths — the strip wraps instead.
+   */
+  const side = (label, control, extra) => el('span.parbar-side', [
+    el('span.parbar-lab', label), control, extra,
+  ].filter(Boolean));
+
+  /* The value IS the control. A figure beside a "Change the figure" button
+   * is two things to aim at for one act, and the row has no room for two of
+   * those. Dotted underline and a hover state say it can be pressed. */
+  const openEditor = (which, text, label) => el('button.parbar-edit', {
+    type: 'button', 'aria-label': label, onclick: () => { editing = which; paint(); },
+  }, text);
+
+  function worthSide(row) {
+    const said = row.value === null || row.value === undefined
+      ? 'Put a figure on it'
+      : `${row.valueEstimated ? '~' : ''}${money(row.value, context.currency, { exact: true })}`;
+    const button = openEditor('value', said,
+      `Change what ${row.handle} is worth to us`);
+    if (row.value === null || row.value === undefined) button.classList.add('unknown');
+    return side('Worth to us', button,
+      row.valueEstimated ? badge('our estimate', 'warn') : null);
+  }
+
+  function offerSide(row) {
+    const button = openEditor('offer', row.offerSaid ?? 'Add what they offered',
+      `Change what ${row.handle} is offering`);
+    if (!row.offerSaid) button.classList.add('unknown');
+    /* Their words sit beside the kind, clipped to the row and whole in the
+     * title — a partnership is agreed on the terms, not on the category. */
+    const terms = row.offerTerms
+      ? el('span.parbar-terms', { title: row.offerTerms }, row.offerTerms)
+      : null;
+    return side('They offer', button, terms);
   }
 
   /* ── EDITING THE FIGURE, IN PLACE ────────────────────────────────────── */
-  function editor(row) {
+  function valueEditor(row) {
     const box = input('value', {
       type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'no figure',
       value: row.value === null || row.value === undefined ? '' : String(row.value),
@@ -1015,7 +1128,7 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
            * and the reason this sends '' rather than skipping the call. */
           value: box.value.trim(), estimated: est.checked,
         });
-        editing = false;
+        editing = null;
         toast('Noted.');
         await load();
         await settle();
@@ -1024,15 +1137,100 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
         save.disabled = false; cancel.disabled = false;
       }
     };
-    cancel.onclick = () => { editing = false; paint(); };
+    cancel.onclick = () => { editing = null; paint(); };
 
     return [
+      el('span.parbar-lab', 'Worth to us'),
       el('span.parbar-c', context.currency.symbol),
       box,
       el('label.check.parbar-est', [est, el('span', 'our estimate')]),
       save,
       cancel,
     ];
+  }
+
+  /* ── EDITING WHAT THEY OFFERED, IN PLACE ─────────────────────────────── */
+  function offerEditor(row) {
+    const kinds = context.offerKinds ?? [];
+    const pick = select('kind',
+      [{ value: '', text: 'Nothing recorded yet' },
+        ...kinds.map((k) => ({ value: k.key, text: k.label }))],
+      row.offerKind ?? '');
+    pick.classList.add('sm');
+    pick.setAttribute('aria-label', 'What kind of thing they are offering');
+
+    const amount = input('offerAmount', {
+      type: 'text', inputmode: 'numeric', autocomplete: 'off',
+      value: row.offerAmount === null || row.offerAmount === undefined ? '' : String(row.offerAmount),
+    });
+    amount.classList.add('parbar-in');
+
+    const terms = input('offerTerms', {
+      type: 'text', autocomplete: 'off', maxlength: '240',
+      placeholder: 'in their words \u2014 "a joint story and two reels"',
+      value: row.offerTerms ?? '',
+    });
+    terms.classList.add('parbar-said');
+
+    /*
+     * THE UNIT FOLLOWS THE KIND, AND THE KIND CAN CHANGE WHILE THE BOX IS
+     * OPEN. A "£" left standing in front of a box that now counts reels is
+     * the mistake this whole pair of fields exists to stop.
+     */
+    /*
+     * A COUNT BELONGS TO ITS KIND. Switching "Something together · 3 posts"
+     * to "A swap" and leaving the 3 behind produces "A swap · 3 posts",
+     * which is a sentence nobody wrote. The source clears the figure on a
+     * kind change for the same reason; the box has to agree with it, or it
+     * keeps handing the old number straight back.
+     */
+    let lastKind = row.offerKind ?? '';
+    const unit = el('span.parbar-c', '');
+    /* One box for the pair, so the symbol can swap sides with the kind:
+     * "£ 2000" reads as money and "2 reels" reads as a count, and `order`
+     * moves it without rebuilding the field and losing what was typed. */
+    const num = el('span.parbar-num', [unit, amount]);
+    const syncUnit = () => {
+      if (pick.value !== lastKind) {
+        amount.value = '';
+        lastKind = pick.value;
+      }
+      const kind = kinds.find((k) => k.key === pick.value) ?? null;
+      const none = !kind;
+      num.hidden = none;
+      terms.hidden = none;
+      if (none) return;
+      unit.textContent = kind.money ? context.currency.symbol : (kind.unit ?? '');
+      unit.style.order = kind.money ? '0' : '2';
+      amount.placeholder = kind.money ? 'no figure' : 'how many';
+      amount.setAttribute('aria-label',
+        kind.money ? 'How much, in pounds' : `How many ${kind.unit ?? 'of them'}`);
+    };
+    pick.addEventListener('change', syncUnit);
+    syncUnit();
+
+    const save = el('button.sm', { type: 'button', text: 'Save' });
+    const cancel = el('button.sm.quiet', { type: 'button', text: 'Cancel' });
+    save.onclick = async () => {
+      save.disabled = true; cancel.disabled = true;
+      try {
+        await data.partnerships.offer(row.refId, {
+          kind: pick.value || null,
+          amount: pick.value ? amount.value.trim() : null,
+          terms: pick.value ? terms.value.trim() : null,
+        });
+        editing = null;
+        toast('Noted.');
+        await load();
+        await settle();
+      } catch (error) {
+        toast(error.message || 'That did not go through.', 'bad');
+        save.disabled = false; cancel.disabled = false;
+      }
+    };
+    cancel.onclick = () => { editing = null; paint(); };
+
+    return [el('span.parbar-lab', 'They offer'), pick, num, terms, save, cancel];
   }
 
   /* ── THE STAGE, AS THE BOARD'S OWN LIST ──────────────────────────────── */
@@ -1106,20 +1304,15 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
       stagePick(row),
     ];
 
-    if (editing) {
-      bits.push(...editor(row));
+    if (editing === 'value') {
+      bits.push(...valueEditor(row));
+    } else if (editing === 'offer') {
+      bits.push(...offerEditor(row));
     } else {
-      bits.push(money2(row));
-      if (row.valueEstimated) bits.push(badge('our estimate', 'warn'));
-      const change = el('button.sm.quiet', {
-        type: 'button',
-        /* The word follows what is there. "Change the figure" on something
-         * that has never had one asks you to change nothing into something,
-         * which is not what the word means. */
-        text: row.value === null || row.value === undefined ? 'Put a figure on it' : 'Change the figure',
-        onclick: () => { editing = true; paint(); },
-      });
-      bits.push(change);
+      /* Their side first. It is the thing that arrived; our figure is the
+       * answer to it, and a pipeline that shows only the answer is how
+       * somebody forgets a partnership was never about money. */
+      bits.push(offerSide(row), worthSide(row));
     }
 
     bits.push(el('span.parbar-gap'));

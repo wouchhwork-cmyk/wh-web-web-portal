@@ -40,6 +40,24 @@
 @import url('./css/voices.css');
 @import url('./css/overlay.css');
 
+/*
+ * `hidden` MEANS HIDDEN, AND IT HAD LOST THIS ARGUMENT THREE TIMES.
+ *
+ * Every `display:` a component sets — `.field`'s flex, `.check`'s
+ * inline-flex, `.notices`' block — outranks the user-agent sheet's
+ * `[hidden] { display: none }`, so an element the code had switched off
+ * stayed on screen. It was patched three times, once per component, and the
+ * fourth was the partnership dialog showing "How much, or how many" for an
+ * offer whose kind is "Not said yet", and "This is our estimate" above an
+ * empty figure box.
+ *
+ * `!important` is right here. `hidden` is not a style, it is a statement
+ * that the element is not relevant, and no layout rule should be able to
+ * outvote it.
+ */
+[hidden] { display: none !important; }
+
+
 /* --- surfaces, grids, stats, tables, notes, empties -----------------------
    Moved to css/display.css. */
 
@@ -851,7 +869,6 @@
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
   padding: 8px;
 }
-.dial-panel[hidden] { display: none; }
 .dial-search { margin-bottom: 6px; }
 
 /* Bounded on purpose: 245 options render fine, but a list taller than the
@@ -947,7 +964,6 @@
   margin: 0 0 18px;
   overflow: hidden;
 }
-.notices[hidden] { display: none; }
 
 .notices-head {
   display: flex;
@@ -1088,7 +1104,6 @@
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
   overflow: hidden;
 }
-.acct-panel[hidden] { display: none; }
 
 .acct-head { display: grid; gap: 2px; padding: 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .acct-head strong { font-size: 13px; }
@@ -2093,6 +2108,46 @@
    `.modal-actions` gives about where a pointer arrives. */
 .parbar-gap { flex: 1 1 auto; }
 .parbar-no, .parbar-un { color: var(--ink-faint); font-size: var(--text-sm); }
+/* ── BOTH SIDES OF THE DEAL, ON ONE ROW ──────────────────────────────────
+   Each half is label + value and a half never splits across a wrap, so
+   "They offer" can never end up sitting above our figure. */
+.parbar-side { display: inline-flex; align-items: baseline; gap: var(--space-3); min-width: 0; }
+.parbar-lab {
+  flex: none;
+  font-size: var(--text-2xs);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--ink-faint);
+  font-weight: var(--weight-semi);
+}
+/* The value IS the control. Dotted underline, because a solid one reads as
+   a link and this goes nowhere — it opens the box in place. */
+.parbar-edit {
+  font: inherit;
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+  border-bottom: 1px dashed var(--line-strong);
+}
+.parbar-edit.unknown { font-weight: var(--weight-normal); color: var(--ink-faint); }
+.parbar-edit:hover, .parbar-edit:focus-visible {
+  color: var(--accent-ink);
+  border-bottom-color: var(--accent-ink);
+}
+.parbar-terms {
+  min-width: 0;
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+.parbar-num { display: inline-flex; align-items: center; gap: var(--space-2); }
+.parbar-said { width: 16rem; min-width: 0; flex: 1 1 12rem; }
 .parbar-v { font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
 .parbar-v.unknown { font-weight: var(--weight-normal); color: var(--ink-faint); }
 .parbar-c { color: var(--ink-faint); }
@@ -2564,6 +2619,28 @@
  * comes out from under the hover and sits beneath it in full. A tooltip is
  * the right home for a caveat on a card and the wrong one in a room with
  * space for the sentence. */
+/* The deal as two claims, which is what it is. Side by side at any width
+   that allows it, because the point of showing both is the comparison. */
+.pardeal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6) var(--space-9);
+  margin-block: var(--space-6);
+}
+.pardeal-half { flex: 1 1 11rem; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.pardeal-half .hint { margin: 0; }
+.pardeal-n {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semi);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+.pipecard-offer {
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  font-weight: var(--weight-medium);
+}
+
 .parv { display: flex; align-items: center; gap: var(--space-5); margin-bottom: var(--space-3); }
 .parv-n { font-size: var(--text-4xl); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums;
   line-height: var(--leading-none); }

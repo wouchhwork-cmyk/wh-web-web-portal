@@ -231,6 +231,12 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
 /* THE QUESTION THAT ONLY EXISTS WHILE THERE IS A FIGURE. Sits under the box
    it is about, indented to it, and the hint says what the board will do with
    the answer — a tilde and a chip are not self-explanatory on a checkbox. */
+/* Their side is a group, not three loose fields: the kind decides what the
+   other two even mean, so they are fenced together the way the stages are. */
+.offerask { margin-block: var(--space-6); }
+.offerask > .field { margin-block-end: var(--space-4); }
+.partnermodal-kindline { margin-block: calc(var(--space-3) * -1) var(--space-5); }
+
 .partnermodal-est { align-items: flex-start; margin: var(--space-6) 0 var(--space-8); }
 .partnermodal-est input { margin-top: 3px; }
 .partnermodal-est .hint { display: block; font-size: var(--text-sm); }

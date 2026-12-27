@@ -244,11 +244,18 @@ page(
           }),
         ]),
 
-        /* The honest caveat, said once and not repeated on every card: a
-         * value we inferred is not a value somebody quoted. */
-        note('info', 'A value is whatever the sender named, or — marked “our estimate” and prefixed '
-          + 'with a tilde — what we worked out from what they described. Press and gifting carry no '
-          + 'number at all and are not worth less for it.'),
+        /*
+         * THE TWO CLAIMS, SAID ONCE RATHER THAN ON EVERY CARD.
+         *
+         * The totals in the lane headings add up the second one, and only
+         * the second one. Saying so here is the difference between a board
+         * somebody can take into a meeting and a board they have to
+         * explain.
+         */
+        note('info', 'Each card carries two claims. The grey line is what THEY offered, in whatever '
+          + 'shape they offered it — money, stock, a joint post, an appearance. The figure under it '
+          + 'is what it is worth to US, and that is the one the lane totals add up. A figure marked '
+          + '“our estimate” and prefixed with a tilde is one we worked out, not one anybody quoted.'),
 
         card(null, null, el('div.pipeline', columns.map((stage) => {
           const rows = result.items.filter((p) => p.stage === stage.key);
@@ -475,6 +482,18 @@ page(
          * claim. The tilde carries it at a glance, the chip says it in a
          * word, and the full reasoning stays on hover for whoever wants it.
          */
+        /*
+         * THEIR SIDE FIRST, AND IT IS NOT ALWAYS A NUMBER.
+         *
+         * A column of cards each showing one figure says every partnership
+         * is a sale. Most are not: a joint reel, a review, a crate of
+         * stock, a market stall. The card that shows only our valuation is
+         * the card that loses what was actually proposed.
+         */
+        row.offerSaid
+          ? explain(el('span.pipecard-offer', row.offerSaid),
+              row.offerTerms || 'What the other side proposed.')
+          : null,
         explain(el('span', { class: `pipecard-v${row.value === null ? ' unknown' : ''}` }, [
           row.valueEstimated ? '~' : '',
           money(row.value, currency),
@@ -819,13 +838,23 @@ page(
               /* The figure, full size, with the reasoning under it rather
                * than hidden on hover — in a panel there is room for the
                * sentence, and this is the number people quote. */
-              el('div.parv', [
-                el('span', { class: `parv-n${p.value === null ? ' unknown' : ''}` },
-                  [p.valueEstimated ? '~' : '',
-                    money(p.value, result.currency, { exact: true })]),
-                p.valueEstimated ? badge('our estimate', 'warn') : null,
-              ].filter(Boolean)),
-              p.valueNote ? el('p.hint', p.valueNote) : null,
+              el('div.pardeal', [
+                el('div.pardeal-half', [
+                  el('span.parbar-lab', 'They offer'),
+                  el('span', { class: `parv-n${p.offerKindLabel ? '' : ' unknown'}` },
+                    p.offerKindLabel ?? 'Not said yet'),
+                  p.offerCount ? el('span.pardeal-n', p.offerCount) : null,
+                  p.offerTerms ? el('p.hint', `\u201c${p.offerTerms}\u201d`) : null,
+                ].filter(Boolean)),
+                el('div.pardeal-half', [
+                  el('span.parbar-lab', 'Worth to us'),
+                  el('span', { class: `parv-n${p.value === null ? ' unknown' : ''}` },
+                    [p.valueEstimated ? '~' : '',
+                      money(p.value, result.currency, { exact: true })]),
+                  p.valueEstimated ? badge('our estimate', 'warn') : null,
+                  p.valueNote ? el('p.hint', p.valueNote) : null,
+                ].filter(Boolean)),
+              ]),
 
               el('p', p.summary),
 

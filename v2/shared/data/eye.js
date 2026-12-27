@@ -1782,9 +1782,43 @@ export const PIPELINE = [
   { key: 'completed', label: 'Completed', line: 'Done and delivered. Off the board, kept, and openable again.', board: false },
 ];
 
+/**
+ * WHAT THE OTHER SIDE IS ACTUALLY PUTTING IN.
+ *
+ * The pipeline had one field for a partnership's worth and it was a number,
+ * which quietly said that a partnership is a sale. Most of these are not.
+ * A café with 90k followers offering a joint reel, a roaster who will send
+ * stock, somebody who wants to post a review in exchange for a visit — none
+ * of those has a price on it, and typing one in is how an agent starts
+ * inventing figures to get past a box.
+ *
+ * So the deal now has TWO SIDES, and they answer different questions:
+ *
+ *   `offer*`  — WHAT THEY SAID THEY WOULD GIVE. Their words, their terms.
+ *   `value`   — WHAT IT IS WORTH TO US. Ours, often an estimate, and the
+ *               only one the board totals, because a joint story has a
+ *               worth and is not money.
+ *
+ * `money: true` marks the kinds where a figure on THEIR side means
+ * currency. Everything else can still carry a number — "4 reels", "20
+ * cases" — which is why the amount box is never the whole answer and the
+ * terms line is never optional for those.
+ */
+export const OFFER_KINDS = [
+  { key: 'cash', label: 'Money', line: 'A fee, paid to us.', money: true, unit: null },
+  { key: 'affiliate', label: 'A cut of sales', line: 'A share of what their audience buys.', money: true, unit: null },
+  { key: 'product', label: 'Product or stock', line: 'They send goods, or cover a cost.', money: false, unit: 'items' },
+  { key: 'together', label: 'Something made together', line: 'A story, a reel or a live, made with them.', money: false, unit: 'posts' },
+  { key: 'about_us', label: 'A post about us', line: 'A review, an appraisal, a shout-out on their own account.', money: false, unit: 'posts' },
+  { key: 'event', label: 'An appearance', line: 'A market, a launch, a takeover, a visit.', money: false, unit: 'dates' },
+  { key: 'swap', label: 'A swap', line: 'They post us, we post them. No money either way.', money: false, unit: 'posts' },
+  { key: 'other', label: 'Something else', line: 'Said below, in the words they used.', money: false, unit: null },
+];
+
 export const PARTNERSHIPS = [
   {
     refId: 'par-0001', conversationRefId: 'cnv-0101',
+    offerKind: 'cash', offerAmount: 12_000, offerTerms: 'Three posts and a reel, fee named in the first message.',
     handle: '@thecoffeearchive', displayName: 'The Coffee Archive',
     followerCount: 2_100_000, isVerified: true,
     stage: 'new', value: 12_000, valueEstimated: false, valueNote: 'Budget named in the first message: three posts and a reel.',
@@ -1795,6 +1829,7 @@ export const PARTNERSHIPS = [
   },
   {
     refId: 'par-0002', conversationRefId: 'cnv-0105',
+    offerKind: 'product', offerAmount: 40, offerTerms: 'Trade supply for 40 sites, at their cost.',
     handle: '@kettle.and.co', displayName: 'Kettle & Co',
     followerCount: 96_000, isVerified: false,
     stage: 'reviewing', value: 48_000, valueEstimated: true, valueNote: 'Trade supply for 40 sites. Estimated from the volume they described — they named no figure.',
@@ -1804,6 +1839,7 @@ export const PARTNERSHIPS = [
   },
   {
     refId: 'par-0003', conversationRefId: 'cnv-0112',
+    offerKind: 'about_us', offerAmount: 1, offerTerms: 'A write-up in the weekend column, and a tag.',
     handle: '@lena.varga', displayName: 'Lena Varga · The Grocer',
     followerCount: 4_800, isVerified: true,
     stage: 'talking', value: null, valueEstimated: false, valueNote: 'Press, not paid. Value is the coverage.',
@@ -1813,6 +1849,7 @@ export const PARTNERSHIPS = [
   },
   {
     refId: 'par-0004', conversationRefId: null,
+    offerKind: 'together', offerAmount: 2, offerTerms: 'Two reels filmed at theirs, posted on both grids.',
     handle: '@morningritual', displayName: 'Morning Ritual',
     followerCount: 418_000, isVerified: true,
     stage: 'agreed', value: 6_500, valueEstimated: false, valueNote: 'Two reels, agreed last week.',
@@ -1822,6 +1859,7 @@ export const PARTNERSHIPS = [
   },
   {
     refId: 'par-0005', conversationRefId: null,
+    offerKind: 'cash', offerAmount: 3_000, offerTerms: 'Flat fee for a product swap. Declined.',
     handle: '@fastfit.supps', displayName: 'FastFit Supplements',
     followerCount: 61_000, isVerified: false,
     stage: 'declined', value: 3_000, valueEstimated: false, valueNote: 'Offered a flat fee for a product swap.',
@@ -1840,6 +1878,7 @@ export const PARTNERSHIPS = [
    */
   {
     refId: 'par-0006', conversationRefId: 'cnv-0122',
+    offerKind: 'swap', offerAmount: 1, offerTerms: 'They post us at launch, we post them in the same week.',
     handle: '@cliftonlarder', displayName: 'Clifton Larder',
     followerCount: 4_200, isVerified: false,
     stage: 'new', value: 2_400, valueEstimated: true,
@@ -1850,6 +1889,7 @@ export const PARTNERSHIPS = [
   },
   {
     refId: 'par-0007', conversationRefId: null,
+    offerKind: 'other', offerAmount: null, offerTerms: 'Has not said yet \u2014 asked what we usually do.',
     handle: '@the.bean.list', displayName: 'The Bean List',
     followerCount: 212_000, isVerified: true,
     stage: 'new', value: null, valueEstimated: false,
@@ -1860,6 +1900,7 @@ export const PARTNERSHIPS = [
   },
   {
     refId: 'par-0008', conversationRefId: null,
+    offerKind: 'affiliate', offerAmount: 9_000, offerTerms: '12% of what their list buys, estimated over a quarter.',
     handle: '@northroasters', displayName: 'North Roasters Collective',
     followerCount: 38_000, isVerified: false,
     stage: 'reviewing', value: 9_000, valueEstimated: false,
@@ -1870,6 +1911,7 @@ export const PARTNERSHIPS = [
   },
   {
     refId: 'par-0009', conversationRefId: null,
+    offerKind: 'event', offerAmount: 1, offerTerms: 'A stall at the October festival, pitch covered.',
     handle: '@bristol.foodfest', displayName: 'Bristol Food Festival',
     followerCount: 74_000, isVerified: true,
     stage: 'talking', value: 1_800, valueEstimated: false,
@@ -1891,6 +1933,7 @@ export const PARTNERSHIPS = [
    */
   {
     refId: 'par-0010', conversationRefId: null,
+    offerKind: 'together', offerAmount: 3, offerTerms: 'Three lives through December. Delivered.',
     handle: '@citygrind', displayName: 'City Grind',
     followerCount: 128_000, isVerified: true,
     stage: 'completed', value: 7_400, valueEstimated: false,
@@ -1902,6 +1945,7 @@ export const PARTNERSHIPS = [
   },
   {
     refId: 'par-0011', conversationRefId: null,
+    offerKind: 'swap', offerAmount: 2, offerTerms: 'Two cross-posts in market week. Done.',
     handle: '@harbourmarket', displayName: 'Harbour Market',
     followerCount: 21_000, isVerified: false,
     stage: 'completed', value: null, valueEstimated: false,

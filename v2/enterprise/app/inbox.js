@@ -781,7 +781,11 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                * business, and what is it worth" has to be answerable
                * without opening anything.
                */
-              partnerBar(c.refId, { me, after: refresh }),
+              /* `refresh` TAKES THE CONVERSATION. Passed bare it was called
+                 with nothing, threw on `c.refId`, and the catch around the
+                 write turned a save that had already succeeded into a red
+                 toast carrying a raw TypeError. Bound here, where `c` is. */
+              partnerBar(c.refId, { me, after: () => refresh(c) }),
             ]),
 
             /* Warnings sit ABOVE the conversation, never inside it. A note
