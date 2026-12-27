@@ -108,6 +108,40 @@ function estimateTerm(words, anchor) {
 }
 
 /**
+ * ONE LIST OF LINKS, NOT A FIELD AND A LIST.
+ *
+ * A partnership used to carry `conversationRefId`: the single thread it came
+ * out of. Now that an agent can tag a mention, a story mention, a comment or
+ * a DM into the pipeline from wherever they are standing, there is a second
+ * way for a partnership to be attached to something — and two places
+ * recording the same relationship is two places that can disagree about it.
+ *
+ * So the seed keeps writing `conversationRefId`, because it is the readable
+ * way to say it in a fixture, and this folds it into `sources` the moment
+ * state is built. `list()` hands the field back DERIVED from the first
+ * conversation in that list, so the screen's "Read the conversation" link
+ * cannot outlive the link it is drawn from.
+ *
+ * `createdFrom` is what makes removal honest later: a partnership that
+ * exists ONLY because somebody tagged a mention can be taken away again by
+ * untagging it, and one that arrived as an offer cannot — there is a value
+ * and an owner on it that the untag was never asking to throw away.
+ */
+function seedPartnership(row) {
+  const { conversationRefId, ...rest } = row;
+  return {
+    ...rest,
+    createdFrom: 'inbound',
+    completedAt: rest.completedAt ?? null,
+    completedBy: rest.completedBy ?? null,
+    completedFrom: rest.completedFrom ?? null,
+    sources: conversationRefId
+      ? [{ kind: 'conversation', refId: conversationRefId, at: rest.receivedAt, by: null }]
+      : [],
+  };
+}
+
+/**
  * ANYTHING A PIN CAN POINT AT, found by its id alone.
  *
  * The id carries the kind, which is why one argument is enough: a pin does
@@ -406,7 +440,13 @@ function whereToSee(row) {
  * meeting; a definition spelled out in four files eventually disagrees with
  * itself in one of them, and the pipeline total goes quietly wrong.
  */
-const isOpen = (p) => p.stage !== 'agreed' && p.stage !== 'declined';
+/*
+ * COMPLETED IS NOT OPEN EITHER. It was added as a sixth stage and this line
+ * was the one place that would have gone quietly wrong without it: a
+ * delivered deal would have kept its money in "still open" forever, which is
+ * the number somebody carries into a meeting.
+ */
+const isOpen = (p) => p.stage !== 'agreed' && p.stage !== 'declined' && p.stage !== 'completed';
 
 function pipelineTotals() {
   const open = state.partnerships.filter(isOpen);
@@ -424,11 +464,204 @@ function pipelineTotals() {
      * lived in a view as well as here. */
     openEstimatedCount: open.filter((p) => p.valueEstimated).length,
     agreedValue: value(state.partnerships.filter((p) => p.stage === 'agreed')),
+    /*
+     * WHAT IS FINISHED, COUNTED EVEN THOUGH IT IS NOT ON THE BOARD. The
+     * disclosure that reveals it needs a number on its own face — a button
+     * reading "Completed" with nothing to say how many is a button nobody
+     * presses, and a board whose finished work is invisible AND uncounted
+     * quietly tells a business it has never finished anything.
+     */
+    completedCount: state.partnerships.filter((p) => p.stage === 'completed').length,
+    completedValue: value(state.partnerships.filter((p) => p.stage === 'completed')),
     /* An offer nobody took is the offer that goes cold — but only while it
      * is still live. A closed one needs no owner. */
     unowned: state.partnerships.filter((p) => !p.owner && isOpen(p)).length,
     currency: CONFIG.currency,
   };
+}
+
+/* ─── THE PIPELINE, REACHED FROM AN INTERACTION ──────────────────────────────
+ *
+ * Everything below supports one idea: a collaboration offer is recognised
+ * while somebody is READING something, not while they are looking at a board.
+ * The helpers live here, beside `pipelineTotals`, because they are the
+ * pipeline's own rules and not the screen's — which handle counts as which
+ * account, what a removal actually removes, and what a typed figure means.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+const KIND_WORD = {
+  conversation: 'direct message',
+  mention: 'mention',
+  'story mention': 'story mention',
+  comment: 'comment',
+};
+
+const stageLabel = (key) => F.PIPELINE.find((p) => p.key === key)?.label ?? key;
+
+/**
+ * `conversationRefId`, DERIVED AND NEVER STORED. See `seedPartnership`: the
+ * links live in one list, and this is the convenience the screen reads so
+ * that its "Read the conversation" link cannot outlive the link behind it.
+ */
+function withLinks(row) {
+  return {
+    ...row,
+    conversationRefId: row.sources.find((link) => link.kind === 'conversation')?.refId ?? null,
+    sourceCount: row.sources.length,
+  };
+}
+
+/**
+ * WHEN IT WAS FINISHED, AND WHERE IT CAME FROM, kept together.
+ *
+ * Called on every move rather than only on the move INTO completed, because
+ * the fields have to be cleared on the way out as well. A partnership
+ * dragged back onto the board still carrying `completedAt` would show as
+ * finished in the one place anybody checks — the disclosure's count — while
+ * sitting in a live column, and a number that disagrees with the board is
+ * worse than no number.
+ */
+function markCompletion(row, from) {
+  if (row.stage === 'completed') {
+    if (from !== 'completed') row.completedFrom = from;
+    row.completedAt = new Date().toISOString();
+    row.completedBy = F.ME.enterprise.person.name;
+    return;
+  }
+  row.completedAt = null;
+  row.completedBy = null;
+  row.completedFrom = null;
+}
+
+/** The account behind an interaction, wherever that interaction keeps it. */
+function personOf(found) {
+  const item = found.item || {};
+  /* A conversation keeps the person one level down; everything else IS the
+   * person's own row. */
+  const who = found.of === 'conversation' ? (item.customer || {}) : item;
+  return {
+    handle: who.handle ?? null,
+    displayName: who.displayName ?? null,
+    followerCount: who.followerCount ?? null,
+    isVerified: Boolean(who.isVerified),
+    standing: who.standing ?? 'neutral',
+  };
+}
+
+/**
+ * THE PARTNERSHIP THIS INTERACTION BELONGS TO — by its own link first, then
+ * by the account.
+ *
+ * The second half is the rule that makes the feature work. Somebody tags a
+ * DM from @thecoffeearchive on Monday and a story mention from the same
+ * account on Thursday; if the handle were not checked, Thursday would open a
+ * second partnership beside the first, each with half the history and a
+ * value that double-counts in the total at the top of the screen.
+ */
+function partnershipFor(refId, handle) {
+  return state.partnerships.find((p) => p.sources.some((link) => link.refId === refId))
+    ?? state.partnerships.find((p) => p.handle === handle)
+    ?? null;
+}
+
+/**
+ * EVERY INTERACTION THIS ACCOUNT HAS HAD WITH US, by id.
+ *
+ * THE HANDSHAKE IS ABOUT THE ACCOUNT, NOT ABOUT THE ONE CARD SOMEBODY
+ * HAPPENED TO PRESS IT ON. A partnership with @thecoffeearchive is a
+ * relationship with @thecoffeearchive, and a grid that lights one of their
+ * four mentions and leaves the other three hollow is telling somebody
+ * scanning it that three of those accounts are not in the pipeline. They
+ * are. The link records WHERE it was recognised; the tint answers "is this
+ * business".
+ *
+ * The alternative was threading the handle through five screens and a dozen
+ * card renderers so the view could work it out. That is the same rule
+ * written in thirteen places, and the first one to be missed goes wrong
+ * quietly.
+ */
+function interactionsOf(handle) {
+  const ids = [];
+  for (const row of state.mentions) if (row.handle === handle) ids.push(row.refId);
+  for (const row of state.storyMentions) if (row.handle === handle) ids.push(row.refId);
+  for (const comments of Object.values(state.postComments)) {
+    for (const row of comments) if (row.handle === handle) ids.push(row.refId);
+  }
+  for (const row of [...state.conversations, ...state.eyeConversations]) {
+    if (row.customer?.handle === handle) ids.push(row.refId);
+  }
+  return ids;
+}
+
+/**
+ * WHAT TAKING THE LINK OFF WILL ACTUALLY DO, decided here and said on the
+ * button.
+ *
+ * Two different acts wear the same words in a person's head. Untagging the
+ * only mention behind a partnership that exists because of that mention
+ * removes the partnership, and nothing is lost that was not that one act.
+ * Untagging one of four things attached to an offer that arrived in the
+ * inbox three weeks ago, with a figure and an owner on it, must not — and a
+ * control that sometimes deletes a deal and sometimes does not, under one
+ * label, is a control nobody can press confidently twice.
+ */
+function removalFor(row, refId, kind) {
+  const others = row.sources.filter((link) => link.refId !== refId).length;
+  if (row.createdFrom === 'tag' && others === 0) {
+    return {
+      verb: 'remove',
+      label: `Remove ${row.handle} from Partnerships`,
+      line: 'This is the only thing linked to it, and the partnership exists because '
+        + 'somebody linked it. Taking the link off takes the partnership with it.',
+    };
+  }
+  return {
+    verb: 'unlink',
+    label: 'Unlink this one',
+    /*
+     * THREE SENTENCES, NOT ONE WITH A NUMBER IN IT. The first draft always
+     * read "with N other things against it", which rendered "with 0 other
+     * things against it" for the commonest case of all — an offer that
+     * arrived in the inbox and is linked to the one thread it arrived in.
+     * A clause that goes to nought is a clause that should not have been
+     * written, and on a destructive control it reads as a bug the moment
+     * somebody notices.
+     */
+    line: others > 0
+      ? `${row.handle} stays in Partnerships at ${stageLabel(row.stage)}, with `
+        + `${others === 1 ? 'one other thing' : `${others} other things`} against it. `
+        + `Only the link from this ${KIND_WORD[kind] ?? 'interaction'} goes.`
+      : `${row.handle} stays in Partnerships at ${stageLabel(row.stage)} — the offer `
+        + `stands on its own. Only the link from this ${KIND_WORD[kind] ?? 'interaction'} goes.`,
+  };
+}
+
+/**
+ * A FIGURE SOMEBODY TYPED, CHECKED BEFORE IT BECOMES A TOTAL.
+ *
+ * `undefined` is "I am not saying" and leaves whatever was there. `null` and
+ * an empty box are "take the number off", which is a real thing to want when
+ * the figure turns out to be wrong. Everything else has to be a finite,
+ * non-negative number, because this one lands in the headline figure at the
+ * top of the screen and in a meeting after that.
+ */
+function readValue(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(String(value).replace(/[\s,]/g, ''));
+  if (!Number.isFinite(n)) {
+    throw new FixtureError('VALIDATION_FAILED', 'A value has to be a number, or nothing at all.', 422);
+  }
+  if (n < 0) {
+    throw new FixtureError('VALIDATION_FAILED', 'A value cannot be less than nothing.', 422);
+  }
+  /* An upper bound, because a mistyped figure is the one that goes into a
+   * board report unchallenged. Nothing this business does is worth a
+   * billion, and if it ever is, somebody can raise this line. */
+  if (n > 1_000_000_000) {
+    throw new FixtureError('VALIDATION_FAILED', 'That is larger than this pipeline allows.', 422);
+  }
+  return Math.round(n);
 }
 
 /**
@@ -610,6 +843,14 @@ function employmentsOf(account) {
  * /auth/me. Returned together here only to save the prototype a round trip —
  * the HTTP source will make the second call for real.
  */
+/**
+ * THE ENTITLEMENTS THIS BUSINESS HOLDS, derived once and read in two places.
+ *
+ * Switching a feature off in the catalogue has to switch it off everywhere,
+ * so this is never stored a second time.
+ */
+const entitlements = () => state.features.filter((f) => f.enabled).map((f) => f.key);
+
 function authenticated(account, enterpriseRefId) {
   signedInAsStaff = Boolean(account.staff);
   const enterprise = F.ENTERPRISES.find((e) => e.refId === enterpriseRefId) ?? null;
@@ -617,6 +858,21 @@ function authenticated(account, enterpriseRefId) {
     account.staff ? (enterprise ? F.ME.staffInEnterprise : F.ME.staff) : F.ME.enterprise,
   );
   me.enterprise = clone(enterprise);
+  /*
+   * AND THE ENTITLEMENTS GO IN THE SESSION, not only in `/auth/me`.
+   *
+   * `me()` below fixed the entitlements for the one screen that calls it.
+   * Almost none do: every page takes `me` from the session, which is this
+   * object, and this object had no `features` on it at all. So the fix was
+   * half a fix — the nav's `me?.features &&` still fell through to "show
+   * it", and the first control to gate itself honestly on the field found
+   * it missing and hid itself from everybody.
+   *
+   * Nothing disappears from turning this on: every feature in the catalogue
+   * is enabled. What changes is that switching one OFF now does something,
+   * which is what the flag was always for.
+   */
+  if (!account.staff) me.features = entitlements();
   return {
     outcome: 'authenticated',
     accessToken: 'fixture-access-token',
@@ -674,7 +930,7 @@ const state = {
   audience: clone(F.AUDIENCE),
   billing: clone(F.BILLING),
   responses: clone(F.RESPONSES),
-  partnerships: clone(F.PARTNERSHIPS),
+  partnerships: clone(F.PARTNERSHIPS).map(seedPartnership),
   savedReplies: clone(F.SAVED_REPLIES),
   audit: clone(F.AUDIT),
   moderationLog: clone(F.MODERATION_LOG),
@@ -740,6 +996,52 @@ try {
   if (held) state.stars = JSON.parse(held);
 } catch {
   /* Same reason, and the seeded stars are a correct fallback. */
+}
+
+/*
+ * ───────────────────────────────────────────────────────────
+ * AND SO DOES THE PIPELINE, FOR THE SAME REASON THE STARS DO.
+ *
+ * Everything else in this file reseeds on every page load, deliberately, so
+ * that a prototype can be clicked through without drifting into a state
+ * nobody designed. Two things cannot live under that rule, and both are the
+ * same shape: PUT IT HERE, FIND IT THERE. A star is pressed on Mentions and
+ * looked for on Starred. A partnership is recognised in a DM and looked for
+ * on the board. In both cases the navigation between the two screens IS the
+ * feature, and a write that does not survive it makes the control look
+ * broken rather than unfinished.
+ *
+ * THE KEY CARRIES A SHAPE NUMBER, which the stars' key does not and should.
+ * A seed that gains a field while a tab is holding the old array gives you a
+ * screen built from rows that predate the change, and the bug reads as data
+ * loss rather than as a stale cache. Bump it whenever PARTNERSHIPS or
+ * `seedPartnership` changes shape.
+ * ───────────────────────────────────────────────────────────
+ */
+const PIPELINE_KEY = 'v2.partnerships.2';
+
+function savePartnerships() {
+  try {
+    globalThis.sessionStorage?.setItem(PIPELINE_KEY, JSON.stringify(state.partnerships));
+  } catch {
+    /* Swallowed for the reason `saveStars` documents: storage throws in
+     * private browsing and on a full quota, and a pipeline that lasts one
+     * page instead of one session is a worse screen, not a broken one. */
+  }
+}
+
+try {
+  const held = globalThis.sessionStorage?.getItem(PIPELINE_KEY);
+  const rows = held ? JSON.parse(held) : null;
+  /* Checked, not trusted. Anything can be in session storage — an older
+   * shape, a truncated write, a tab somebody edited — and a board built out
+   * of rows with no stage on them renders as five empty columns, which is
+   * indistinguishable from a business with no offers. */
+  if (Array.isArray(rows) && rows.length && rows.every((r) => r && r.refId && r.stage && Array.isArray(r.sources))) {
+    state.partnerships = rows;
+  }
+} catch {
+  /* The seed is a correct fallback. */
 }
 
 /**
@@ -2315,7 +2617,7 @@ export const source = {
          * handful of places somebody remembered to check.
          */
         permissions: narrow(F.ME.enterprise.permissions),
-        features: state.features.filter((f) => f.enabled).map((f) => f.key),
+        features: entitlements(),
       });
     },
 
@@ -3209,7 +3511,9 @@ export const source = {
       let rows = [...state.partnerships];
       if (stage) rows = rows.filter((p) => p.stage === stage);
       rows.sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || (b.followerCount - a.followerCount));
-      return clone({ items: rows, stages: F.PIPELINE, totals: pipelineTotals(), stage: stage ?? null });
+      return clone({
+        items: rows.map(withLinks), stages: F.PIPELINE, totals: pipelineTotals(), stage: stage ?? null,
+      });
     },
 
     async move(refId, stage) {
@@ -3221,9 +3525,44 @@ export const source = {
       }
       const from = row.stage;
       row.stage = stage;
+      markCompletion(row, from);
+      savePartnerships();
       recordAudit('Moved a partnership', row.handle,
         { detail: `${from} to ${stage}`, link: '/app/partnerships.html' });
-      return clone(row);
+      return clone(withLinks(row));
+    },
+
+    /**
+     * BACK ONTO THE BOARD, AT THE STAGE IT LEFT FROM.
+     *
+     * Not at the top of it. A deal that ran in December and is being picked
+     * up again for spring is not a cold lead nobody has looked at; dropping
+     * it into New would throw away the fact that somebody already agreed
+     * terms with these people once, which is the single most useful thing
+     * anybody knows about them.
+     *
+     * `completedFrom` is cleared on the way out, so a second completion
+     * records where it came from the second time rather than replaying the
+     * first.
+     */
+    async reopen(refId) {
+      await wait();
+      const row = state.partnerships.find((p) => p.refId === refId);
+      if (!row) throw notFound('PARTNERSHIP');
+      if (row.stage !== 'completed') {
+        throw new FixtureError('VALIDATION_FAILED', 'That one is not completed.', 422);
+      }
+      const back = F.PIPELINE.some((p) => p.key === row.completedFrom && p.board)
+        ? row.completedFrom
+        : 'talking';
+      row.stage = back;
+      row.completedAt = null;
+      row.completedBy = null;
+      row.completedFrom = null;
+      savePartnerships();
+      recordAudit('Reopened a partnership', row.handle,
+        { detail: `back to ${back}`, link: '/app/partnerships.html' });
+      return clone(withLinks(row));
     },
 
     /** Taking it is the point: an unowned offer is the one that goes cold. */
@@ -3233,8 +3572,221 @@ export const source = {
       if (!row) throw notFound('PARTNERSHIP');
       row.owner = { refId: F.ME.enterprise.person.refId ?? 'emp-0001-aaaa', name: F.ME.enterprise.person.name };
       if (row.stage === 'new') row.stage = 'reviewing';
+      savePartnerships();
       recordAudit('Took a partnership', row.handle, { link: '/app/partnerships.html' });
-      return clone(row);
+      return clone(withLinks(row));
+    },
+
+    /*
+     * ─── THE OTHER DIRECTION ────────────────────────────────────────────
+     *
+     * Everything above is the board acting on itself. What follows is the
+     * pipeline reached FROM an interaction — a mention, a story mention, a
+     * comment under our own post, a direct message — because that is where
+     * an offer is actually recognised. Nobody reads a kanban and realises a
+     * deal exists; they read a message and realise it.
+     *
+     * ONE CALL FOR A WHOLE SCREEN. `tags()` is the sibling of
+     * `starred.keys()` and exists for the same reason: a grid is about to
+     * draw ninety cards and each one needs to know whether it is already in
+     * the pipeline. Ninety questions is a screen that stutters; one is a
+     * map the screen reads from.
+     * ──────────────────────────────────────────────────────────────────── */
+
+    async tags() {
+      await wait();
+      const rows = [];
+      for (const p of state.partnerships) {
+        const linked = new Set(p.sources.map((link) => link.refId));
+        /* The union: everything this account has sent us, plus anything
+         * linked that somehow is not in that list — a link to a row since
+         * deleted still has to keep its card lit, or the card silently
+         * claims the account left the pipeline. */
+        for (const refId of new Set([...interactionsOf(p.handle), ...linked])) {
+          rows.push({
+            refId,
+            partnershipRefId: p.refId,
+            handle: p.handle,
+            stage: p.stage,
+            stageLabel: stageLabel(p.stage),
+            value: p.value ?? null,
+            valueEstimated: Boolean(p.valueEstimated),
+            linked: linked.has(refId),
+          });
+        }
+      }
+      return clone(rows);
+    },
+
+    /**
+     * EVERYTHING THE DIALOG NEEDS, RESOLVED ONCE, HERE.
+     *
+     * The alternative was handing the card's own copy of the person to the
+     * button and letting the dialog assemble a partnership out of it. That
+     * puts the rule for "what counts as the same account" in a view, and
+     * the rule is the whole feature: tagging a second mention from a handle
+     * that is already in the pipeline must join the partnership that exists,
+     * not open a second one beside it.
+     */
+    async forInteraction(refId) {
+      await wait();
+      const found = findStarrable(refId);
+      if (!found) throw notFound('INTERACTION');
+      const who = personOf(found);
+      if (!who.handle) {
+        /*
+         * INSTAGRAM WILL NOT NAME EVERYBODY. A comment from an account with
+         * a restricted profile arrives with no handle at all, and a
+         * partnership is a relationship with an account — there is nothing
+         * here to have one with. Said plainly rather than silently refused.
+         */
+        throw new FixtureError(
+          'VALIDATION_FAILED',
+          'Instagram does not name who wrote this, so there is no account to put in the pipeline.',
+          422,
+        );
+      }
+      const row = partnershipFor(refId, who.handle);
+      /*
+       * IN THE PIPELINE AND LINKED TO IT ARE TWO DIFFERENT FACTS, and the
+       * dialog has to be able to tell them apart. An account can be in the
+       * pipeline because of a DM last week while the mention somebody is
+       * looking at now is attached to nothing — there is a partnership to
+       * change, and there is no link to take off.
+       */
+      const linked = Boolean(row?.sources.some((link) => link.refId === refId));
+      return clone({
+        refId,
+        of: found.of,
+        kindWord: KIND_WORD[found.of] ?? 'interaction',
+        what: found.what,
+        handle: who.handle,
+        displayName: who.displayName,
+        href: found.href,
+        currency: CONFIG.currency,
+        stages: F.PIPELINE,
+        linked,
+        partnership: row ? withLinks(row) : null,
+        removal: linked ? removalFor(row, refId, found.of) : null,
+      });
+    },
+
+    /**
+     * UPSERT, AND THE WORD IS EXACT.
+     *
+     * One call does all four of: start a partnership that does not exist,
+     * join one that does, move it to another stage, and put a figure on it.
+     * They are one act from where somebody is standing — they have just read
+     * something and decided what it is worth — and splitting them into four
+     * endpoints would mean the screen deciding which to call, which is the
+     * screen holding the rule again.
+     *
+     * A VALUE LEFT BLANK IS NOT A VALUE OF ZERO. `undefined` means "I am not
+     * saying", and whatever was there stays. `null` means "take the number
+     * off", which is a thing somebody genuinely wants when the figure turned
+     * out to be wrong. Nought is nought.
+     */
+    async tag(refId, { stage = 'new', value } = {}) {
+      await wait();
+      if (!F.PIPELINE.some((p) => p.key === stage)) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a stage.', 422);
+      }
+      const amount = readValue(value);
+      const found = findStarrable(refId);
+      if (!found) throw notFound('INTERACTION');
+      const who = personOf(found);
+      if (!who.handle) {
+        throw new FixtureError(
+          'VALIDATION_FAILED',
+          'Instagram does not name who wrote this, so there is no account to put in the pipeline.',
+          422,
+        );
+      }
+
+      let row = partnershipFor(refId, who.handle);
+      let started = false;
+      if (!row) {
+        row = {
+          refId: `par-${Math.random().toString(36).slice(2, 8)}`,
+          handle: who.handle,
+          displayName: who.displayName ?? who.handle.replace('@', ''),
+          followerCount: who.followerCount ?? 0,
+          isVerified: Boolean(who.isVerified),
+          stage,
+          value: null,
+          valueEstimated: false,
+          valueNote: 'Nobody has put a figure on this yet.',
+          receivedAt: found.at ?? new Date().toISOString(),
+          /* Whoever recognised it owns it. An offer nobody took is the
+           * offer that goes cold, and the person tagging it has just read
+           * it — making them claim it in a second step is a step that
+           * quietly does not happen. */
+          owner: { refId: meRefId() ?? 'emp-0001-aaaa', name: F.ME.enterprise.person.name },
+          standing: who.standing ?? 'neutral',
+          summary: found.what || 'Recognised from an interaction.',
+          firstAskedAt: found.at ?? new Date().toISOString(),
+          createdFrom: 'tag',
+          completedAt: null,
+          completedBy: null,
+          completedFrom: null,
+          sources: [],
+        };
+        state.partnerships.push(row);
+        started = true;
+      }
+
+      const from = row.stage;
+      row.stage = stage;
+      markCompletion(row, from);
+      if (!row.sources.some((link) => link.refId === refId)) {
+        row.sources.push({
+          kind: found.of, refId, at: new Date().toISOString(), by: F.ME.enterprise.person.name,
+        });
+      }
+      if (amount !== undefined) {
+        row.value = amount;
+        /* A figure somebody typed is a figure somebody NAMED. The tilde and
+         * the "our estimate" chip exist to separate what we were told from
+         * what we worked out, and a number entered by hand is neither a
+         * guess the product made nor one it may keep calling one. */
+        row.valueEstimated = false;
+        row.valueNote = amount === null
+          ? 'The figure was taken off.'
+          : `Entered by ${F.ME.enterprise.person.name} from a ${KIND_WORD[found.of] ?? 'interaction'}.`;
+      }
+
+      savePartnerships();
+      recordAudit(started ? 'Started a partnership' : 'Linked something to a partnership', row.handle, {
+        detail: started ? stageLabel(stage) : `${from === stage ? stageLabel(stage) : `${from} to ${stage}`}`,
+        link: '/app/partnerships.html',
+      });
+      return clone({ partnership: withLinks(row), started });
+    },
+
+    /**
+     * REMOVING A LINK IS NOT ALWAYS REMOVING A PARTNERSHIP, and the
+     * difference is not the caller's to guess. See `removalFor`: a
+     * partnership that exists only because somebody tagged this one thing
+     * goes with it; one that arrived as an offer, or that has other things
+     * against it, keeps its stage, its owner and its figure and loses only
+     * the link.
+     */
+    async untag(refId) {
+      await wait();
+      const row = state.partnerships.find((p) => p.sources.some((link) => link.refId === refId));
+      if (!row) throw notFound('PARTNERSHIP_LINK');
+      const plan = removalFor(row, refId, row.sources.find((l) => l.refId === refId)?.kind);
+      row.sources = row.sources.filter((link) => link.refId !== refId);
+      if (plan.verb === 'remove') {
+        state.partnerships = state.partnerships.filter((p) => p.refId !== row.refId);
+        savePartnerships();
+        recordAudit('Removed a partnership', row.handle, { link: '/app/partnerships.html' });
+        return clone({ removed: true, handle: row.handle, partnership: null });
+      }
+      savePartnerships();
+      recordAudit('Unlinked something from a partnership', row.handle,
+        { detail: stageLabel(row.stage), link: '/app/partnerships.html' });
+      return clone({ removed: false, handle: row.handle, partnership: withLinks(row) });
     },
   },
 

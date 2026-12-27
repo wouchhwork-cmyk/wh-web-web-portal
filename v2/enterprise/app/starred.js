@@ -62,6 +62,7 @@ import {
 } from '/shared/ui.js';
 import {
   mentionTile, storyTile, commentTile, conversationTile, starButton,
+  partnerControl, partnerTags,
 } from '/shared/gallery.js';
 
 /*
@@ -118,10 +119,23 @@ page(
     subtitle: 'What you put a star on, wherever you were standing. Only you can see this.',
   },
   async ({ host, me }) => {
+    /*
+     * THE HANDSHAKE IS ON THESE CARDS TOO, and this is the screen where it
+     * earns its place twice over. Somebody stars a story mention on Tuesday
+     * because it looked like it might be something; this is where they come
+     * back on Thursday having decided that it is. Leaving the control off
+     * the collection would mean the decision has to be taken back to the
+     * screen the thing came from.
+     */
+    let tags = new Map();
     await draw();
 
     async function draw() {
-      await loading(host, () => data.starred.list(), (rows) => {
+      await loading(host, async () => {
+        const [rows, partners] = await Promise.all([data.starred.list(), partnerTags(me)]);
+        tags = partners;
+        return rows;
+      }, (rows) => {
         if (!rows.length) {
           mount(host, panel('Nothing starred yet', null, empty()));
           return;
@@ -177,7 +191,15 @@ page(
         /* A LINK, NOT A BUTTON. See the note at the top: from a collection,
          * opening is a navigation, and a navigation has to behave like one. */
         openHref: row.href,
-        acts: [starButton(row.refId, { starred: true, after: draw }), when(row)],
+        acts: [
+          starButton(row.refId, { starred: true, after: draw }),
+          /* No `after`: the handshake repaints itself and every sibling for
+           * the same account. A redraw here would also be wrong — unstarring
+           * removes the card from this screen and tagging does not, so the
+           * two controls genuinely want different things. */
+          partnerControl(row.refId, { tags, me, can: !row.item?.anonymous && !row.item?.us }),
+          when(row),
+        ],
       });
     }
 

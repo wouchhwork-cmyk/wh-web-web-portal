@@ -1,0 +1,238 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const W=()=>f.contentWindow;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const vis=(n)=>{const r=n.getBoundingClientRect(); return r.width>1&&r.height>1;};
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const all=()=>txt(D().body);
+const hands=()=>[...D().querySelectorAll('.partner')];
+const lit=(n)=>n.classList.contains('on');
+const until=async(fn,n=60,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+const dlg=()=>D().querySelector('dialog.partnermodal');
+
+/* ════════════════════════════════════════════════════════════════════════
+   ON EVERY SURFACE THAT SHOWS AN INTERACTION, FOR THE STAR'S OWN REASON.
+
+   An offer is recognised while somebody is reading, and the reading happens
+   on four different screens. A handshake on three of them is worse than one
+   on none: somebody learns the gesture, reaches for it on the fourth, and
+   stops believing the pipeline is complete.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/mentions.html','.gtile-acts');
+say(hands().length>=8,'every mention card carries a handshake', hands().length+' on '+D().querySelectorAll('.gtile').length+' cards');
+say(hands().every(vis),'and every one of them is actually drawn');
+say(hands().every(h=>(h.getAttribute('aria-label')||'').length>8),
+  'each says in words what it does, because a tint is not a word');
+/* Beside the star, never instead of it: they are different acts. */
+say(hands().length===D().querySelectorAll('.star').length,
+  'there is one beside every star, and neither replaced the other',
+  hands().length+' handshakes / '+D().querySelectorAll('.star').length+' stars');
+
+await go('/app/story-mentions.html','.gtile-acts');
+say(hands().length>=4,'every story mention card carries one', hands().length+'');
+
+await go('/app/posts.html?p=pst-0001','.igc-row');
+const rowHands=[...D().querySelectorAll('.igc-row .partner')];
+say(rowHands.length>=3,'comments under our own post carry one', rowHands.length+'');
+/* OUR OWN COMMENT HAS NOBODY ON THE OTHER END, and neither has one whose
+   author Instagram refuses to name. A button certain to be refused is a
+   button that must not be drawn. */
+const ourRows=[...D().querySelectorAll('.igc-row.us')];
+say(ourRows.length===0||ourRows.every(r=>!r.querySelector('.partner')),
+  'and our own comments do not, because there is no account to have one with',
+  ourRows.length+' of ours');
+const anonRows=[...D().querySelectorAll('.igc-row.anon')];
+say(anonRows.length===0||anonRows.every(r=>!r.querySelector('.partner')),
+  'nor do the ones Instagram will not name an author for', anonRows.length+' anonymous');
+
+await go('/app/inbox.html?lane=all','.thread');
+say([...D().querySelectorAll('.thread .partner')].length>=10,'every inbox row carries one',
+  D().querySelectorAll('.thread .partner').length+'');
+await sleep(600);
+say(!!D().querySelector('.chathead-acts .partner'),'and so does the opened conversation');
+
+/* ════════════════════════════════════════════════════════════════════════
+   WHAT IS ALREADY IN THE PIPELINE SAYS SO, AND SAYS WHERE.
+   ════════════════════════════════════════════════════════════════════════ */
+const seeded=[...D().querySelectorAll('.thread .partner')].filter(lit);
+say(seeded.length>=1,'a thread already in the pipeline draws its handshake lit', seeded.length+'');
+say(/at [A-Z]/.test(seeded[0].getAttribute('aria-label')||''),
+  'and the label carries the stage, not only the fact',
+  seeded[0].getAttribute('aria-label'));
+
+/* THE HANDSHAKE IS NOT THE ROW. The whole row opens the conversation; this
+   must not, or keeping something and reading it become one gesture. */
+const openedBefore=txt(D().querySelector('.chatpane, .emptypane'));
+const rowHand=[...D().querySelectorAll('.thread .partner')][2];
+rowHand.click();
+await until(()=>dlg());
+say(!!dlg(),'pressing one opens the question rather than guessing an answer');
+say(txt(D().querySelector('.chatpane, .emptypane'))===openedBefore,
+  'and it did not also open the conversation underneath it');
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE QUESTION IT ASKS: A STAGE, WITH A SENTENCE AGAINST EACH, AND A FIGURE.
+   ════════════════════════════════════════════════════════════════════════ */
+const picks=()=>[...dlg().querySelectorAll('.stagepick')];
+say(picks().length===6,'all six stages are offered, each one readable at once', picks().length+'');
+say(picks().every(p=>txt(p.querySelector('.stagepick-d')).length>12),
+  'and every one of them explains itself');
+say(!!dlg().querySelector('input[name=value]'),'there is a box for what it is worth');
+say(/Leave it empty/i.test(txt(dlg())),'and it says that leaving it empty is a real answer');
+say(!!dlg().querySelector('.off-board'),'Completed is offered from here too, set apart from the lanes');
+/* Escape and the backdrop both mean no. Cancel is checked by use below. */
+dlg().querySelector('.quiet').click();
+say(await until(()=>!dlg()),'cancel closes it');
+
+/* ════════════════════════════════════════════════════════════════════════
+   PUTTING SOMETHING IN, WITH A FIGURE, FROM A MENTION.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/mentions.html','.gtile-acts');
+const cold=hands().find(h=>!lit(h));
+say(!!cold,'there is a mention not yet in the pipeline');
+const card=cold.closest('.gtile');
+/* Read off the element that holds it, never scraped out of the card's text:
+   `txt()` collapses whitespace, so "@dani.l 2h ago" becomes "@dani.l2h" and
+   the probe then hunts the board for a handle that does not exist. */
+const handleOf=(n)=>txt(n.querySelector('.gtile-line strong, .pipecard-handle'));
+const who=handleOf(card);
+cold.click();
+say(await until(()=>dlg()),'the dialog opens on it');
+say(txt(dlg()).includes(who),'and it names the account it is about', who);
+say(/this mention/i.test(txt(dlg())),'and says which kind of thing it came from');
+dlg().querySelector('input[value=talking]').click();
+dlg().querySelector('input[name=value]').value='4500';
+[...dlg().querySelectorAll('button')].find(b=>/Add to Partnerships/.test(b.textContent)).click();
+say(await until(()=>!dlg()),'saving closes it');
+say(await until(()=>lit(cold)),'and the card lights up');
+say(/Talking/.test(cold.getAttribute('aria-label')||''),'at the stage that was chosen',
+  cold.getAttribute('aria-label'));
+
+/* EVERY HANDSHAKE FOR THE SAME ACCOUNT MOVES TOGETHER.
+   A partnership belongs to a handle, not to the one card somebody happened
+   to be looking at. Any other card from the same account must not still be
+   claiming the account is not in the pipeline. */
+const sameAccount=[...D().querySelectorAll('.gtile')]
+  .filter(t=>handleOf(t)===who).map(t=>t.querySelector('.partner')).filter(Boolean);
+/* Awaited, not read straight after the press: the pressed button repaints
+   from the answer it got, and its siblings repaint a beat later from a second
+   read of the whole account. Checking in the same tick tests the race, not
+   the behaviour. */
+say(await until(()=>sameAccount.every(lit)),
+  'and so does every other card from that same account',
+  sameAccount.filter(lit).length+' of '+sameAccount.length);
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND IT IS REALLY IN THE PIPELINE, WITH THE FIGURE THAT WAS TYPED.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/partnerships.html','.pipecard');
+say([...D().querySelectorAll('.pipecard')].some(c=>handleOf(c)===who),'it is on the board', who);
+const mine=[...D().querySelectorAll('.pipecard')].find(c=>handleOf(c)===who);
+say(!!mine&&/4,?500|4\.5k/.test(txt(mine)),'carrying the figure that was typed', txt(mine).slice(0,80));
+say(!/our estimate/.test(txt(mine)),'and not marked as our estimate, because a person named it');
+const col=mine.closest('.pipecol');
+say(/Talking/.test(txt(col.querySelector('.pipehead'))),'in the column that was chosen',
+  txt(col.querySelector('.pipehead')));
+
+/* ════════════════════════════════════════════════════════════════════════
+   COMPLETED IS A STAGE AND NOT A COLUMN.
+   ════════════════════════════════════════════════════════════════════════ */
+const heads=()=>[...D().querySelectorAll('.pipehead strong')].map(h=>txt(h));
+say(heads().length===5,'the board has five lanes', heads().join(' | '));
+say(!heads().includes('Completed'),'and Completed is not one of them');
+const bar=D().querySelector('.donebar button');
+say(!!bar,'there is a way to see what is finished');
+say(/\d/.test(txt(bar)),'and it says how many before it is pressed', txt(bar));
+say(bar.getAttribute('aria-expanded')==='false','and reports itself as shut');
+bar.click();
+say(await until(()=>!!D().querySelector('.donecards')),'pressing it reveals them');
+const doneCards=()=>[...D().querySelectorAll('.donecards .pipecard')];
+say(doneCards().length>=2,'with the finished partnerships in it', doneCards().length+'');
+say(doneCards().every(c=>/finished/.test(txt(c))),'each saying when it was finished rather than how long it has waited');
+say(heads().length===5,'and the board still has five lanes', heads().join(' | '));
+
+/* REOPENING PUTS IT BACK WHERE IT LEFT FROM, not at the top of the board. */
+const doneOne=doneCards()[0];
+const doneWho=txt(doneOne.querySelector('.pipecard-handle'));
+[...doneOne.querySelectorAll('button')].find(b=>/Reopen/.test(b.textContent)).click();
+const byHandle=(h)=>[...D().querySelectorAll('.pipecol .pipecard')]
+  .find(x=>txt(x.querySelector('.pipecard-handle'))===h);
+say(await until(()=>!!byHandle(doneWho)),'reopening puts it back on the board', doneWho);
+const back=byHandle(doneWho);
+say(!/New/.test(txt(back.closest('.pipecol').querySelector('.pipehead'))),
+  'and not at the top of it, as though nobody had ever spoken to them',
+  txt(back.closest('.pipecol').querySelector('.pipehead')));
+
+/* ════════════════════════════════════════════════════════════════════════
+   DRAGGING A CARD FROM ONE LANE TO ANOTHER.
+
+   Synthesised rather than mimed with a pointer: the browser's own drag is
+   not reachable from script, and what is being checked is the contract the
+   handlers implement — dragstart carries the id, dragover accepts, drop
+   moves it.
+   ════════════════════════════════════════════════════════════════════════ */
+const lanes=()=>[...D().querySelectorAll('.pipecol')];
+const laneOf=(name)=>lanes().find(c=>txt(c.querySelector('.pipehead strong'))===name);
+const movable=[...D().querySelectorAll('.pipecol .pipecard')][0];
+const movedWho=txt(movable.querySelector('.pipecard-handle'));
+const fromLane=txt(movable.closest('.pipecol').querySelector('.pipehead strong'));
+const target=lanes().find(c=>txt(c.querySelector('.pipehead strong'))!==fromLane
+  && txt(c.querySelector('.pipehead strong'))!=='Declined');
+const toLane=txt(target.querySelector('.pipehead strong'));
+say(movable.getAttribute('draggable')==='true','a card can be picked up', movedWho+' in '+fromLane);
+const dt=new (W().DataTransfer)();
+const fire=(node,type)=>node.dispatchEvent(new (W().DragEvent)(type,{bubbles:true,cancelable:true,dataTransfer:dt}));
+fire(movable,'dragstart');
+await sleep(60);
+say(dt.getData('text/plain').length>0,'and picking it up carries which card it is', dt.getData('text/plain'));
+const accepted=!fire(target,'dragover');
+say(accepted,'the lane under it accepts the drop');
+say(target.classList.contains('dropping'),'and lights up while it is held there');
+fire(target,'drop');
+say(await until(()=>{const c=byHandle(movedWho);
+  return c && txt(c.closest('.pipecol').querySelector('.pipehead strong'))===toLane;}),
+  'dropping it moves it into that lane', fromLane+' -> '+toLane);
+say(![...D().querySelectorAll('.dropping')].length,'and nothing is left glowing afterwards');
+
+/* THE DROPDOWN IS STILL THERE, because drag is a pointer gesture and
+   nothing else. A board only a mouse can move cards on is a board half the
+   people here cannot use. */
+const anyCard=[...D().querySelectorAll('.pipecol .pipecard')][0];
+say(!!anyCard.querySelector('select'),'every card can also be moved without a pointer');
+say([...anyCard.querySelectorAll('select option')].some(o=>/Completed/.test(o.textContent)),
+  'and Completed is reachable that way even while the list is shut');
+
+/* ════════════════════════════════════════════════════════════════════════
+   TAKING IT BACK OUT, FROM WHERE IT WENT IN.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/mentions.html','.gtile-acts');
+const onCard=hands().find(lit);
+say(!!onCard,'the mention is still showing as in the pipeline');
+onCard.click();
+say(await until(()=>dlg()),'and the same button is the way back out');
+const rm=[...dlg().querySelectorAll('button')].find(b=>/Remove|Unlink/.test(b.textContent));
+say(!!rm,'the dialog offers a removal');
+say(/Remove|Unlink/.test(txt(rm))&&txt(rm).length>6,
+  'labelled with what it will actually do, not with one word for two acts', txt(rm));
+say(/stays in Partnerships|takes the partnership with it/i.test(txt(dlg())),
+  'and says in a sentence which of the two this is');
+rm.click();
+say(await until(()=>!dlg()),'pressing it closes the dialog');
+say(await until(()=>!lit(onCard)),'and the card goes cold again');
+
+}catch(e){ say(false,'threw', e && (e.stack||e.message)); }
+document.title = window.__f ? ('FAIL '+window.__f) : 'PASS';
+</script></body></html>

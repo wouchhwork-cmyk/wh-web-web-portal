@@ -36,7 +36,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, chatThread, readingBlock,
   filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, menuButton,
-  starButton, storyTile, storyLeft,
+  starButton, storyTile, storyLeft, partnerControl, partnerTags,
   standingBar, showHistory, placeHere,
   correctReadingDialog,
 } from '/shared/gallery.js';
@@ -48,6 +48,10 @@ page(
     /* Starred by this person, one call per draw. See the same note on
      * Mentions \u2014 the set is held here so no row renderer can be missed. */
     let starred = new Set();
+    /* And which of these accounts is in the partnerships pipeline. A story
+     * mention from a large account is the single commonest way a
+     * collaboration offer announces itself on this product. */
+    let tags = new Map();
     const [people, filterSet] = await Promise.all([
       data.team.employees({}), data.interactions.filters(),
     ]);
@@ -92,16 +96,18 @@ page(
 
     async function draw() {
       await loading(body, async () => {
-        const [result, keys] = await Promise.all([
+        const [result, keys, partners] = await Promise.all([
           data.interactions.storyMentions({
             includeExpired: view.includeExpired, filters: view.filters,
           }),
           data.starred.keys(),
+          partnerTags(me),
         ]);
-        return { ...result, starred: new Set(keys) };
+        return { ...result, starred: new Set(keys), partners };
       },
         (result) => {
           starred = result.starred;
+          tags = result.partners;
           drawFilters(result.counts);
           mount(body, [
             /*
@@ -149,6 +155,7 @@ page(
            * way anybody keeps hold of it, which makes this the surface the
            * control matters most on. */
           starButton(item.refId, { starred: starred.has(item.refId) }),
+          partnerControl(item.refId, { tags, me }),
           menuButton(handleActions(item, {
             people: people.items, canAssign, canHandle, after: draw, vocab: filterSet,
             links: item.conversationRefId
@@ -241,6 +248,7 @@ page(
             detailHead(story.replied ? 'The conversation' : 'The conversation · not answered',
               el('div.headacts', [
                 starButton(story.refId, { starred: starred.has(story.refId) }),
+                partnerControl(story.refId, { tags, me }),
               menuButton(handleActions(story, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
                 /* Both, and in this order: the panel is redrawn in place so

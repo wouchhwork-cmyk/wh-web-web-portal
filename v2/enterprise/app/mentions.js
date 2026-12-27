@@ -44,7 +44,7 @@ import {
 import {
   mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
   filterBar, handledChips, noteStrip, handleActions, composer, commentSection, menuButton,
-  starButton, mentionTile,
+  starButton, mentionTile, partnerControl, partnerTags,
   wayUp, placeHere,
   standingBar, showHistory,
   correctReadingDialog,
@@ -70,6 +70,10 @@ page(
      * second argument on every row renderer is how one of them gets missed.
      */
     let starred = new Set();
+    /* The same shape, for the same reason, one line down: which of these
+     * accounts is already in the partnerships pipeline. Empty when the
+     * business does not hold the feature, so nothing below has to ask. */
+    let tags = new Map();
     const [people, filterSet] = await Promise.all([
       data.team.employees({}), data.interactions.filters(),
     ]);
@@ -119,13 +123,15 @@ page(
       await loading(body, async () => {
         /* One call for the whole grid, not one per card. The stars are a set
          * of ids; every card asks the set rather than the server. */
-        const [result, starred] = await Promise.all([
+        const [result, starred, partners] = await Promise.all([
           data.interactions.mentions({ filters: view.filters }),
           data.starred.keys(),
+          partnerTags(me),
         ]);
-        return { ...result, starred: new Set(starred) };
+        return { ...result, starred: new Set(starred), partners };
       }, (result) => {
         starred = result.starred;
+        tags = result.partners;
         drawFilters(result.counts);
         mount(body, [
           /*
@@ -192,6 +198,11 @@ page(
           /* No redraw after it: the button repaints itself, and rebuilding
            * ninety cards to fill one star would lose the reader's place. */
           starButton(item.refId, { starred: starred.has(item.refId) }),
+          /* Beside the star and never inside the menu. An offer is
+           * recognised in the half-second before somebody scrolls past, and
+           * a control behind a disclosure is a control that loses to the
+           * scroll. */
+          partnerControl(item.refId, { tags, me }),
           menuButton(handleActions(item, {
             people: people.items, canAssign, canHandle, after: draw, vocab: filterSet,
             /* ONLY ON OUR OWN MEDIA. On somebody else's post Instagram gives
@@ -277,6 +288,9 @@ page(
                  * ones Instagram will not name an author for \u2014 the row is
                  * still the thing somebody wants to find again. */
                 star: starButton(c.refId, { starred: starred.has(c.refId) }),
+                /* `commentRow` drops a null act, and this is null for an
+                 * anonymous comment's account the source refuses to name. */
+                partner: partnerControl(c.refId, { tags, me, can: !c.anonymous && !c.us }),
                 ...(c.mentionRefId && !c.here
                   ? { onOpen: () => { close(); open(c.mentionRefId); } }
                   : {}),
@@ -434,6 +448,9 @@ page(
                  * ones Instagram will not name an author for \u2014 the row is
                  * still the thing somebody wants to find again. */
                 star: starButton(c.refId, { starred: starred.has(c.refId) }),
+                /* `commentRow` drops a null act, and this is null for an
+                 * anonymous comment's account the source refuses to name. */
+                partner: partnerControl(c.refId, { tags, me, can: !c.anonymous && !c.us }),
                 ...(c.mentionRefId && !c.here
                   ? { onOpen: () => { close(); open(c.mentionRefId); } }
                   : {}),
@@ -453,6 +470,7 @@ page(
                 /* The same control as the card, because deciding to keep
                  * something is what reading it leads to. */
                 starButton(mention.refId, { starred: starred.has(mention.refId) }),
+                partnerControl(mention.refId, { tags, me }),
               menuButton(handleActions(mention, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
                 moderate: mention.ours === true,

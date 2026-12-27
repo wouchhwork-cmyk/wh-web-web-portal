@@ -1990,6 +1990,42 @@
    survives greyscale; the colour is the third, redundant one. */
 .star.on { color: var(--warn-ink); }
 .star-i { display: block; }
+/* --- the handshake ------------------------------------------------------- */
+/* THE SAME GEOMETRY AS THE STAR, A DIFFERENT COLOUR, A DIFFERENT GLYPH.
+
+   They sit next to each other on every card in the product, so anything the
+   two do not share has to be deliberate. Size, padding, radius and focus ring
+   are shared so the pair reads as a pair; the tint is the accent rather than
+   the star's amber, because one of these is private and the other changes a
+   number on a screen somebody takes into a meeting. */
+.partner {
+  background: none; border: 0; padding: 3px 4px; margin: 0; cursor: pointer;
+  line-height: 1; border-radius: 6px; color: var(--ink-faint);
+  display: inline-flex; align-items: center; align-self: center;
+}
+.partner:hover { color: var(--accent-ink); background: var(--accent-soft); }
+.partner:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.partner[disabled] { opacity: .5; cursor: default; }
+/* The icon is a line drawing, so colour alone is a thin signal at 15px. The
+   plate and the ring below are what survive a glance down a column of forty,
+   and the aria-label carries the stage for everybody they do nothing for. */
+.partner.on {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  /* AND A RING, WHICH IS NOT BELT-AND-BRACES. The plate was meant to be the
+     second signal under the colour, and on its own it is not enough: the
+     selected inbox row is painted in the same accent wash, so on exactly the
+     row somebody is reading, a lit handshake and a cold one would differ by
+     nothing but the stroke colour. The ring is drawn in the icon's own
+     colour and survives whatever the product puts behind it.
+
+     `box-shadow`, not `border`: a border moves the icon a pixel on lighting
+     up, and a column of handshakes stepping sideways as the states differ is
+     a column that looks mis-set. */
+  box-shadow: inset 0 0 0 1px var(--accent-ink);
+}
+.partner.on:hover { background: var(--accent-bg-hover); }
+
 /* The star and "starred 2h ago", kept together wherever they are dropped in
    as one node — the comment row joins its meta with middots, and a middot
    between a mark and its own date would read as two separate facts. */
@@ -2305,6 +2341,56 @@
 .pipecard button { white-space: nowrap; }
 .pipecard select { max-width: 100%; min-width: 0; }
 .pipecard .row { flex-wrap: wrap; }
+
+/* --- picking a card up ----------------------------------------------------
+ *
+ * THE CARD BEING DRAGGED STAYS VISIBLE AND GOES QUIET. The instinct is to
+ * hide it, and it is wrong: the browser is already carrying a snapshot under
+ * the pointer, so hiding the original collapses the column under the
+ * gesture and every other card jumps — which is motion the eye reads as "it
+ * moved there", in the one moment nothing has moved anywhere yet.
+ *
+ * `cursor: grab` ONLY WHEN IT CAN ACTUALLY BE DRAGGED. The rule hangs off
+ * `[draggable]`, which the view sets only when the person may move things;
+ * a grab cursor on a card that refuses to be picked up is a promise the
+ * screen cannot keep. */
+.pipecard[draggable='true'] { cursor: grab; }
+.pipecard[draggable='true']:active { cursor: grabbing; }
+.pipecard.dragging { opacity: .4; border-style: dashed; }
+/* The lane under the pointer, said with a tint AND a ring. The tint alone is
+   a 4% wash somebody with any degree of colour loss will not see at all, and
+   this is a gesture with no other feedback in it. */
+.pipecol.dropping .pipehead { border-bottom-color: var(--accent); }
+.pipecol.dropping .pipecards,
+.pipecol.dropping .pipe-empty,
+.donebox.dropping {
+  outline: 2px dashed var(--accent);
+  outline-offset: 3px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+/* A column with nothing in it is the hardest to drop into and the one people
+   most need to: without a height it is a 40px strip of dashed border. */
+.pipecol.dropping .pipe-empty { min-height: 90px; }
+.donebox { min-height: 60px; border-radius: var(--radius); }
+
+/* --- what is finished ------------------------------------------------------
+ *
+ * The closed state is a single quiet button with its own count on it and a
+ * line saying what is behind it, sitting under the board where the eye
+ * arrives after reading the last column — not above it, competing with the
+ * four lanes somebody opened this screen for. */
+.donebar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.donebar .hint { font-size: var(--text-sm); }
+/* OPEN, IT IS A WIDE GRID AND NOT A COLUMN. A finished deal is not in a lane
+   any more — nothing is to its left or its right — so laying it out in a
+   205px column would be drawing a board that is not there. */
+.donecards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+/* Quieter than a live card, and legibly so rather than merely faded: the
+   border goes to the hairline and the money loses its weight, because the
+   figure on a finished deal is a record and not a forecast. */
+.pipecard.done { background: var(--fill); }
+.pipecard.done .pipecard-v { font-weight: var(--weight-semi); color: var(--ink-soft); }
 
 /* --- the outcome loop ----------------------------------------------------- */
 .outcome { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; background: var(--surface); }

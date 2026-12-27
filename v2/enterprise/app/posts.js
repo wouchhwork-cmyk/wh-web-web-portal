@@ -35,7 +35,7 @@ import {
 import {
   mediaTile, cardFoot, cardActions, when, openDetail, detailHead,
   filterBar, handleActions, kindStrip, workStrip,
-  composer, menuButton, placeHere, commentSection, starButton,
+  composer, menuButton, placeHere, commentSection, starButton, partnerControl, partnerTags,
 } from '/shared/gallery.js';
 
 /**
@@ -96,6 +96,16 @@ page(
      * reason once already, on a different variable.
      */
     let starred = new Set();
+    /*
+     * And which of these accounts is in the pipeline. Under our OWN posts is
+     * where a wholesale enquiry most often turns up in public — "do you do
+     * this for wholesale orders too?" is a comment, not a DM — so the
+     * handshake has to reach a list row and not only a card.
+     *
+     * Same dead-zone rule as the line above it. Both are read by the first
+     * render, so both are declared before it.
+     */
+    let tags = new Map();
 
     await draw();
 
@@ -121,10 +131,13 @@ page(
 
     async function draw() {
       await loading(body, async () => {
-        const [result, keys] = await Promise.all([data.interactions.ourPosts(), data.starred.keys()]);
-        return { ...result, starred: new Set(keys) };
+        const [result, keys, partners] = await Promise.all([
+          data.interactions.ourPosts(), data.starred.keys(), partnerTags(me),
+        ]);
+        return { ...result, starred: new Set(keys), partners };
       }, (result) => {
         starred = result.starred;
+        tags = result.partners;
         const unanswered = result.items.reduce((sum, p) => sum + p.unansweredComments, 0);
         mount(body, [
           figures([
@@ -472,6 +485,12 @@ page(
         /* On every comment, answered or not, ours or theirs, hidden or not:
          * what somebody wants to find again is not a function of its state. */
         star: starButton(comment.refId, { starred: starred.has(comment.refId) }),
+        /* Not on our own comment, and not on one Instagram will not name an
+         * author for: there is no account on the other end to have a
+         * partnership with. */
+        partner: partnerControl(comment.refId, {
+          tags, me, can: !comment.anonymous && !comment.us,
+        }),
         onReply: !comment.withheld && canReply
           ? () => openReply(comment, reload)
           : null,

@@ -1757,12 +1757,29 @@ export const RESPONSES = [
  * Sorted by value, never by date, for the reason everything else here is
  * sorted by reach.
  */
+/*
+ * `board: false` MEANS "REAL STAGE, NOT A COLUMN".
+ *
+ * Completed is the end of the work, not the end of the deal — the reel went
+ * out, the pallet shipped, the piece was published — and a board that keeps
+ * every finished deal in a sixth column stops being a board by the end of
+ * the first good quarter. It is still a stage, with a count, a total and a
+ * way back; it simply does not hold a lane. One flag, read by the screen,
+ * rather than a list of exceptions scattered through the view.
+ *
+ * AND IT IS NOT "AGREED" WITH A TICK. Agreed is a decision, made in a
+ * minute, and the money is still owed and the work is still ahead.
+ * Completed is the other end of that, weeks later, and collapsing the two
+ * would put a reel nobody has filmed in the same pile as one that already
+ * ran.
+ */
 export const PIPELINE = [
-  { key: 'new', label: 'New', line: 'Arrived, nobody has looked.' },
-  { key: 'reviewing', label: 'Reviewing', line: 'Somebody is deciding whether it is worth a reply.' },
-  { key: 'talking', label: 'Talking', line: 'In conversation about terms.' },
-  { key: 'agreed', label: 'Agreed', line: 'Said yes. Handed to whoever delivers it.' },
-  { key: 'declined', label: 'Declined', line: 'Said no, or let it go. Kept so the same offer is recognised next time.' },
+  { key: 'new', label: 'New', line: 'Arrived, nobody has looked.', board: true },
+  { key: 'reviewing', label: 'Reviewing', line: 'Somebody is deciding whether it is worth a reply.', board: true },
+  { key: 'talking', label: 'Talking', line: 'In conversation about terms.', board: true },
+  { key: 'agreed', label: 'Agreed', line: 'Said yes. Handed to whoever delivers it.', board: true },
+  { key: 'declined', label: 'Declined', line: 'Said no, or let it go. Kept so the same offer is recognised next time.', board: true },
+  { key: 'completed', label: 'Completed', line: 'Done and delivered. Off the board, kept, and openable again.', board: false },
 ];
 
 export const PARTNERSHIPS = [
@@ -1860,6 +1877,39 @@ export const PARTNERSHIPS = [
     receivedAt: days(6), owner: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, standing: 'champion',
     summary: 'Offered a stand at the May festival. Dates clash with the Bristol opening.',
     firstAskedAt: days(6),
+  },
+
+  /*
+   * TWO THAT ARE FINISHED, so the Completed disclosure is a real list on the
+   * first look rather than a button that opens onto nothing.
+   *
+   * They carry `completedFrom`, which is where Reopen puts them back —
+   * `agreed` for the one that was delivered, and it matters that it is not
+   * simply "talking" for everybody: a deal that ran and needs a second
+   * season goes back to the stage it was really in, not to the top of the
+   * board as though nobody had ever spoken to them.
+   */
+  {
+    refId: 'par-0010', conversationRefId: null,
+    handle: '@citygrind', displayName: 'City Grind',
+    followerCount: 128_000, isVerified: true,
+    stage: 'completed', value: 7_400, valueEstimated: false,
+    valueNote: 'Three reels and a story set over December, invoiced and paid.',
+    receivedAt: days(90), owner: { refId: 'emp-0003-cccc', name: 'Jo Mara' }, standing: 'champion',
+    summary: 'December gifting series. Ran as agreed and over-delivered on the story set.',
+    firstAskedAt: days(90),
+    completedAt: days(11), completedBy: 'Jo Mara', completedFrom: 'agreed',
+  },
+  {
+    refId: 'par-0011', conversationRefId: null,
+    handle: '@harbourmarket', displayName: 'Harbour Market',
+    followerCount: 21_000, isVerified: false,
+    stage: 'completed', value: null, valueEstimated: false,
+    valueNote: 'A stall swap for a weekend. No money moved either way.',
+    receivedAt: days(140), owner: { refId: 'emp-0001-aaaa', name: 'Alex Mehta' }, standing: 'neutral',
+    summary: 'Weekend stall swap at the harbour market. Done, and worth doing again in spring.',
+    firstAskedAt: days(140),
+    completedAt: days(60), completedBy: 'Alex Mehta', completedFrom: 'agreed',
   },
 ];
 

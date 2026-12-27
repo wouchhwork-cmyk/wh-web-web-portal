@@ -380,6 +380,17 @@ input.auto, select.auto { width: auto; }
 .field.wide > .infield,
 .field.wide > input { max-width: none; }
 
+/* AND THE OTHER DIRECTION, for a box that takes a figure rather than prose.
+ * 30rem of input for six digits reads as a field somebody forgot to size,
+ * and it invites a sentence into a box that will only accept a number.
+ *
+ * Written at the same specificity as the rule it overrides — the `:not()`s
+ * carry their arguments' weight, so a tidier `.field.narrow > input` scores
+ * lower and silently loses. Same trap as `.gtile-media`. */
+.field.narrow > select,
+.field.narrow > .infield,
+.field.narrow > input:not([type='checkbox']):not([type='radio']) { max-width: 190px; }
+
 .field > label {
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
@@ -667,6 +678,7 @@ kbd, .kbd {
   button.next,
   button.notice-x,
   button.notices-toggle,
+  button.partner,
   button.pmrow,
   button.prev,
   button.reading-edit,
@@ -708,6 +720,7 @@ kbd, .kbd {
   button.next,
   button.notice-x,
   button.notices-toggle,
+  button.partner,
   button.pmrow,
   button.prev,
   button.reading-edit,

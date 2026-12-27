@@ -27,8 +27,9 @@
  */
 import {
   el, mount, time, label, badge, compact, count, note, button, toast, confirmDialog, avatar,
-  caretTracker, explain, hours, windowChip,
+  caretTracker, explain, hours, windowChip, money, field, input,
 } from './ui.js';
+import { icon } from './icons.js';
 import { EMOJI, EMOJI_FLAT } from './emoji.js';
 import { data } from './data/index.js';
 
@@ -446,6 +447,399 @@ export function starButton(refId, { starred = false, after = null } = {}) {
   };
 
   return node;
+}
+
+/**
+ * ─── THE HANDSHAKE ─────────────────────────────────────────────
+ *
+ * The second control on every interaction, and the one that answers a
+ * question the star cannot: not "I want this back" but "this is business".
+ *
+ * WHY IT IS HERE AND NOT ONLY ON THE BOARD. Nobody reads a kanban and
+ * realises a deal exists. They read a story mention from an account with
+ * two million followers, or a comment asking about wholesale, and recognise
+ * it in the half-second before they scroll past — and if the only way to
+ * act on that is to remember a handle, open another screen and type it in
+ * again, it does not get acted on. The pipeline has to be reachable from
+ * where the recognition happens or the pipeline is a screen somebody fills
+ * in on Fridays.
+ *
+ * IT IS NOT A STAR AND IT IS NOT A FIFTH WAY TO MARK WORK. A star is
+ * private and means nothing to anybody else. This is the opposite in every
+ * respect: it is shared, it has a stage, it carries money, it changes the
+ * figure at the top of the Partnerships screen, and it shows up in the
+ * activity log with a name against it. The two sit side by side precisely
+ * because they are not the same kind of act, and the icons say so — a
+ * hollow star against two hands.
+ *
+ * ONE PRESS OPENS A QUESTION, NEVER A STATE CHANGE. The star toggles,
+ * because there is exactly one thing it could mean. This cannot: "in
+ * partnerships" is six stages and a figure, and a control that silently
+ * picked one of them would be guessing at the only part that matters. So
+ * the press opens the dialog, every time, tagged or not — which is also
+ * what makes the same button the way back out.
+ */
+export function partnerButton(refId, { tag = null, after = null } = {}) {
+  let held = tag;
+  const node = el('button.partner', { type: 'button' });
+  /*
+   * EVERY BUTTON FOR THE SAME ACCOUNT MOVES TOGETHER.
+   *
+   * A partnership belongs to a HANDLE, not to the one mention somebody
+   * happened to be looking at — tag a story mention from @slowbrewdaily and
+   * the four other things they posted this week are in the pipeline too,
+   * because it is one relationship. Without this, those four stay hollow
+   * until the next full load, and a card that says "not in Partnerships"
+   * about an account that is in Partnerships is a card actively lying.
+   *
+   * Redrawing the grid would also fix it and would be worse: ninety cards
+   * rebuilt, the reader's place lost, and a scroll position thrown away
+   * because they pressed a button on one card. This repaints the buttons
+   * and nothing else.
+   */
+  watchers.add({ node, apply: (map) => { held = map.get(refId) || null; paint(); } });
+
+  const paint = () => {
+    node.classList.toggle('on', Boolean(held));
+    /*
+     * THE STAGE IS IN THE LABEL, NOT ONLY IN THE COLOUR. A tinted handshake
+     * says "something", and the something is the whole content: an offer at
+     * Talking and one that was Declined last month are opposite facts
+     * wearing one tint. Anybody on a screen reader gets the stage; anybody
+     * else gets it on hover and in the dialog a press away.
+     */
+    node.setAttribute('aria-label', held
+      ? `In Partnerships at ${held.stageLabel}. Press to change or remove.`
+      : 'Put this in Partnerships');
+    node.replaceChildren(icon('handshake', { size: 15 }));
+    explain(node, held
+      ? `${held.handle} is in Partnerships at ${held.stageLabel}`
+        + `${held.value === null ? '' : `, worth ${held.valueEstimated ? 'about ' : ''}${money(held.value)}`}.`
+      : 'Put this in the partnerships pipeline — a stage, an owner and a figure.');
+  };
+  paint();
+
+  node.onclick = async (event) => {
+    /* Half of these sit inside something clickable. Tagging a conversation
+     * must never also open it — the same rule as the star. */
+    event.preventDefault();
+    event.stopPropagation();
+    node.disabled = true;
+    try {
+      const result = await partnerDialog(refId);
+      if (result) {
+        held = result.tag;
+        paint();
+        await repaintPartners();
+        if (after) await after();
+      }
+    } finally {
+      node.disabled = false;
+    }
+  };
+
+  return node;
+}
+
+/**
+ * THE QUESTION THE HANDSHAKE ASKS.
+ *
+ * Resolves `{ tag }` when something changed and `null` when nothing did, so
+ * the button repaints only on a real change and a screen that passed an
+ * `after` does not redraw ninety cards because somebody pressed Escape.
+ *
+ * IT ASKS THE SOURCE WHAT THIS IS, rather than being handed the card's own
+ * copy of it. The rule that two interactions from one handle join ONE
+ * partnership lives in the data layer, with the totals it affects; a dialog
+ * assembling a partnership out of whatever the card happened to carry would
+ * be a second copy of that rule, in a view, free to disagree.
+ */
+export async function partnerDialog(refId) {
+  let context;
+  try {
+    context = await data.partnerships.forInteraction(refId);
+  } catch (error) {
+    toast(error.message || 'That could not be opened.', 'bad');
+    return null;
+  }
+
+  const existing = context.partnership;
+  const stages = context.stages;
+
+  return new Promise((resolve) => {
+    /*
+     * RADIOS, NOT A DROPDOWN. Six stages each with a sentence explaining
+     * what they mean is the entire decision being made here, and a <select>
+     * shows one of the six at a time with none of the sentences. The
+     * dropdown on the board can stay what it is — there, the column the
+     * card is sitting in has already said where it is.
+     */
+    const chosen = existing?.stage ?? 'new';
+    const name = `st${Math.random().toString(36).slice(2, 7)}`;
+    const radios = stages.map((stage) => {
+      const box = el('input', {
+        type: 'radio', name, value: stage.key, checked: stage.key === chosen,
+      });
+      return el(`label.stagepick${stage.board ? '' : '.off-board'}`, [
+        box,
+        el('span.stagepick-b', [
+          el('span.stagepick-t', stage.label),
+          el('span.stagepick-d', stage.line),
+        ]),
+      ]);
+    });
+
+    /*
+     * A PLAIN NUMBER BOX, AND THE SYMBOL IS NOT IN IT. Typing "£12,000" into
+     * a field that then has to guess what was meant is how a pipeline total
+     * ends up off by a factor of a thousand; the symbol sits beside the box
+     * as a label, the box takes digits, and the source strips stray spaces
+     * and commas rather than rejecting a paste.
+     */
+    const amount = input('value', {
+      type: 'text', inputmode: 'numeric', autocomplete: 'off',
+      placeholder: 'no figure',
+      value: existing?.value === null || existing?.value === undefined ? '' : String(existing.value),
+    });
+
+    /* No variant class: a bare button IS the solid one here, and `.primary`
+     * is a name this design system does not have. */
+    /*
+     * THREE DIFFERENT ACTS WEAR THREE DIFFERENT WORDS.
+     *
+     * Starting a partnership, linking a second thing to one that exists, and
+     * changing the stage of something already linked are not the same, and a
+     * button reading "Save" for all three leaves somebody guessing which one
+     * they are about to do — particularly in the middle case, where the
+     * account is already in the pipeline and this mention is not yet part of
+     * why.
+     */
+    /* `.narrow`, because the default field is set to the prose measure and a
+     * 30rem box for six digits invites a sentence the source will refuse. */
+    const valueField = field(`What it is worth (${context.currency.symbol})`, amount,
+      'Leave it empty if there is no figure, or nobody has named one yet. '
+      + 'Press coverage and gifting carry no number and are not worth less for it.');
+    valueField.classList.add('narrow');
+
+    const saveButton = el('button', {
+      type: 'button',
+      text: !existing ? 'Add to Partnerships' : (context.linked ? 'Save' : 'Link this one too'),
+    });
+    const cancelButton = el('button.quiet', { type: 'button', text: 'Cancel' });
+    const removeButton = context.removal
+      ? el('button.danger.quiet', { type: 'button', text: context.removal.label })
+      : null;
+
+    const dialog = el('dialog.modal.partnermodal', [
+      el('h2', existing
+        ? `${context.handle} in Partnerships`
+        : `Put ${context.handle} in Partnerships`),
+      el('p.partnermodal-what', [
+        `From this ${context.kindWord}`,
+        context.what ? el('span.partnermodal-q', `: “${context.what}”`) : null,
+      ].filter(Boolean)),
+      /*
+       * WHY THE HANDSHAKE WAS ALREADY LIT ON SOMETHING NOBODY HAS TAGGED.
+       *
+       * The tint is about the ACCOUNT — see `interactionsOf` — so a mention
+       * from a handle whose DM is in the pipeline draws lit, and somebody
+       * opening it would otherwise be looking for a link that is not there
+       * and wondering what they did.
+       */
+      existing && !context.linked
+        ? note('info', `${existing.handle} is already in Partnerships at ${stageOf(stages, existing.stage)}. `
+            + `This ${context.kindWord} is not part of what put them there — linking it says it is.`)
+        : null,
+      existing && context.linked && existing.sourceCount > 1
+        ? el('p.hint', `${count(existing.sourceCount)} things are linked to this partnership.`)
+        : null,
+
+      el('fieldset.stagepicks', [
+        el('legend', 'Where it is'),
+        ...radios,
+      ]),
+
+      valueField,
+
+      context.removal ? el('p.partnermodal-rm', context.removal.line) : null,
+
+      /*
+       * THE DESTRUCTIVE ONE IS AT THE OTHER END OF THE ROW.
+       *
+       * Save and Cancel keep the order and the right-hand end every other
+       * dialog in this product puts them at — see `.modal-actions` — so the
+       * pointer lands where it always lands. Removal is pushed to the far
+       * left, as far from that path as the row allows, for the reason the
+       * comment on `.modal-actions` gives: the pointer arrives from above
+       * and to the right, and an irreversible act on that path is one people
+       * press by accident.
+       */
+      el('div.row.modal-actions', [
+        removeButton,
+        removeButton ? el('span.modal-spacer') : null,
+        saveButton, cancelButton,
+      ].filter(Boolean)),
+    ].filter(Boolean));
+
+    let settled = false;
+    /* Every route out goes through one function and none of them waits on
+     * `close` — the same trap `confirmDialog` documents, where hanging the
+     * promise off the event alone never settled under headless Chrome. */
+    const finish = (answer) => {
+      if (settled) return;
+      settled = true;
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      resolve(answer);
+    };
+
+    const busy = (on) => {
+      saveButton.disabled = on;
+      cancelButton.disabled = on;
+      if (removeButton) removeButton.disabled = on;
+    };
+
+    saveButton.onclick = async () => {
+      const stage = dialog.querySelector(`input[name="${name}"]:checked`)?.value || 'new';
+      busy(true);
+      try {
+        const result = await data.partnerships.tag(refId, { stage, value: amount.value.trim() });
+        const row = result.partnership;
+        toast(result.started
+          ? `${row.handle} is in Partnerships at ${stageOf(stages, stage)}.`
+          : `${row.handle} — ${stageOf(stages, stage)}.`);
+        finish({
+          tag: {
+            refId,
+            partnershipRefId: row.refId,
+            handle: row.handle,
+            stage: row.stage,
+            stageLabel: stageOf(stages, row.stage),
+            value: row.value ?? null,
+            valueEstimated: Boolean(row.valueEstimated),
+          },
+        });
+      } catch (error) {
+        toast(error.message || 'That did not go through.', 'bad');
+        busy(false);
+      }
+    };
+
+    if (removeButton) {
+      removeButton.onclick = async () => {
+        busy(true);
+        try {
+          const result = await data.partnerships.untag(refId);
+          toast(result.removed
+            ? `${result.handle} is out of Partnerships.`
+            : `Unlinked. ${result.handle} is still in Partnerships.`);
+          finish({ tag: null });
+        } catch (error) {
+          toast(error.message || 'That did not go through.', 'bad');
+          busy(false);
+        }
+      };
+    }
+
+    cancelButton.onclick = () => finish(null);
+    dialog.onclick = (event) => { if (event.target === dialog) finish(null); };
+    dialog.addEventListener('cancel', (event) => { event.preventDefault(); finish(null); });
+    dialog.addEventListener('close', () => finish(null));
+
+    document.body.append(dialog);
+    dialog.showModal();
+    /*
+     * THE STAGE IT IS ALREADY AT, not the first one in the list.
+     *
+     * A radio group is one tab stop and the arrow keys move within it, so
+     * focusing an unchecked radio puts the ring on one answer while the dot
+     * sits on another — two different things claiming to be the selection,
+     * and arrowing from there starts one place further along than anybody
+     * expects. Never the destructive button at the other end.
+     */
+    const here = dialog.querySelector(`input[name="${name}"]:checked`);
+    (here || radios[0].querySelector('input') || saveButton).focus();
+  });
+}
+
+const stageOf = (stages, key) => stages.find((s) => s.key === key)?.label ?? key;
+
+/*
+ * The handshakes currently on screen. Pruned by `isConnected` rather than
+ * unregistered on teardown: a card is discarded by `mount()` replacing its
+ * parent's children, and there is no hook in that for a button to notice it
+ * has gone. Asking the document is the one answer that cannot drift.
+ */
+const watchers = new Set();
+
+async function repaintPartners() {
+  for (const watcher of watchers) {
+    if (!watcher.node.isConnected) watchers.delete(watcher);
+  }
+  if (!watchers.size) return;
+  try {
+    const map = partnerMap(await data.partnerships.tags());
+    for (const watcher of watchers) watcher.apply(map);
+  } catch {
+    /* Swallowed on purpose: this is a consistency pass over buttons that are
+     * already correct about themselves. The one that was pressed repainted
+     * from the answer it got; failing to refresh its siblings leaves them
+     * stale until the next load, which is a worse screen and not a broken
+     * one. Putting a red toast on it would report a failure for an act that
+     * succeeded. */
+  }
+}
+
+/** Keyed by the interaction, which is how every card asks the question. */
+export const partnerMap = (rows) => new Map((rows || []).map((row) => [row.refId, row]));
+
+/**
+ * WHETHER THIS PERSON GETS A HANDSHAKE AT ALL.
+ *
+ * Partnerships is an entitlement, not a screen every business carries, and
+ * a control that puts things on a screen somebody's plan does not include
+ * is a control that files work into a drawer they cannot open. Both halves
+ * are checked — the business must hold the feature AND the person must be
+ * allowed near conversations — because they are different refusals and
+ * neither implies the other.
+ */
+export const canPartner = (me) => Boolean(
+  me?.features?.includes('partnerships') && me?.permissions?.includes('conversations.view'),
+);
+
+/**
+ * The whole account's links, as a map, or an empty one when the feature is
+ * off — so a screen can ask unconditionally and the gate lives in one place
+ * rather than in an `if` on five screens that will not stay in step.
+ */
+export async function partnerTags(me) {
+  if (!canPartner(me)) return new Map();
+  try {
+    return partnerMap(await data.partnerships.tags());
+  } catch {
+    /* A screen whose cards cannot say whether they are in the pipeline is
+     * still a screen worth showing. The buttons simply draw hollow. */
+    return new Map();
+  }
+}
+
+/**
+ * The handshake as a card act: null when it does not apply, so it drops out
+ * of the `.filter(Boolean)` every acts row already has.
+ */
+export function partnerControl(refId, { tags = null, me = null, after = null, can = true } = {}) {
+  /*
+   * `can` IS NOT A PERMISSION, it is "is there an account here at all".
+   *
+   * Two rows in a comment section have nothing to put in a pipeline: one
+   * Instagram will not name the author of, and one we wrote ourselves. The
+   * source refuses both — see `forInteraction` — and refusing is the right
+   * behaviour for an id arriving from anywhere. But a button that is certain
+   * to fail is a button that should not be drawn, and the fact that decides
+   * it lives on the row, so the row says so.
+   */
+  if (!can || !canPartner(me)) return null;
+  return partnerButton(refId, { tag: tags?.get(refId) || null, after });
 }
 
 export function cardActions(parts) {
@@ -1397,6 +1791,10 @@ export function commentRow(comment, {
   /* Beside Reply and Open rather than inside the menu: it is a one-press
      act somebody does while reading, not a decision behind a disclosure. */
   star = null,
+  /* The handshake, on the same terms. A comment under our own post asking
+     about wholesale is the commonest way an offer arrives on this account,
+     and it is a row in a list — so the row has to be able to take it. */
+  partner = null,
 } = {}) {
   const named = !comment.anonymous;
   const mine = Boolean(meRefId) && comment.assignedTo?.refId === meRefId;
@@ -1444,6 +1842,7 @@ export function commentRow(comment, {
     acts.push(node);
   }
   if (star) acts.push(star);
+  if (partner) acts.push(partner);
 
   return el(
     `li.igc-row${named ? '.named' : '.anon'}${mine ? '.mine' : ''}${here ? '.here' : ''}`

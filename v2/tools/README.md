@@ -92,6 +92,22 @@ Read the `<pre>`; `<title>` ends up `probe:PASS` or `probe:FAIL:n`.
   into the threads behind that topic, and checks the inbox can hand a thread
   on from where it is read. Written after six internal links were found
   carrying a parameter the screen at the far end did not read.
+- `partner.probe.html` — **the handshake, and the board behind it.** Checks
+  the control is on all five interaction surfaces and on neither of the two
+  rows with no account behind them (our own comment, and one Instagram will
+  not name an author for); that pressing it opens the question rather than
+  guessing a stage; that saving puts the account on the board with the figure
+  that was typed; that every other card from that same account lights up with
+  it; that Completed is a stage and not a sixth column, with a disclosure
+  that counts it and a Reopen that returns a deal to the stage it left from;
+  and that a card can be dragged between lanes *and* moved with the dropdown,
+  because drag is a pointer gesture and nothing else.
+
+  The drag is synthesised — `new DragEvent(…, { dataTransfer })` — since the
+  browser's own drag is not reachable from script. What that tests is the
+  contract the handlers implement, not the gesture: dragstart carries the id,
+  dragover accepts, drop moves it.
+
 - `public.probe.html` / `staff.probe.html` — the other two surfaces.
 
 `shot.html?to=/app/dashboard.html` signs in and navigates, so

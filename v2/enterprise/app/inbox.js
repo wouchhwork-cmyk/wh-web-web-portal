@@ -37,6 +37,7 @@ import {
 import {
   chatThread, conversationWord, atBottom, noteBox, showThreadHistory,
   replyBox, resolveAction, handAction, starButton, waited, waitClock,
+  partnerControl, partnerTags,
 } from '/shared/gallery.js';
 
 const SORTS = [
@@ -88,6 +89,11 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
     /* Starred by this person, refreshed with the list. See the same note on
      * Mentions: one call for the page, asked by every row. */
     let starred = new Set();
+    /* And which of these threads is in the partnerships pipeline. This is
+     * the surface the pipeline was built for — "who handles partnerships"
+     * is the lowest-count, highest-reach question on the unanswered list —
+     * and until now the only way in was to go and find the board. */
+    let tags = new Map();
 
     const view = {
       lane: param('lane') || 'needs_you',
@@ -181,13 +187,15 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
     async function drawList({ keepPage = false } = {}) {
       if (!keepPage) { paging.cursor = null; paging.back = []; }
       await loading(listHost, async () => {
-        const [result, keys] = await Promise.all([
+        const [result, keys, partners] = await Promise.all([
           data.inbox.list({ ...view, cursor: paging.cursor }),
           data.starred.keys(),
+          partnerTags(me),
         ]);
-        return { ...result, starred: new Set(keys) };
+        return { ...result, starred: new Set(keys), partners };
       }, (result) => {
         starred = result.starred;
+        tags = result.partners;
         const lane = LANE_COPY[view.lane] || LANE_COPY.all;
         const showing = result.items.length;
 
@@ -352,6 +360,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
         ]),
         el('div.thread-right', [
           starButton(c.refId, { starred: starred.has(c.refId) }),
+          partnerControl(c.refId, { tags, me }),
           el('span.thread-reach', compact(customer.followerCount)),
           el('span.hint', 'followers'),
           c.waitingSince ? el('span.thread-wait', waited(c.waitingSince)) : el('span.hint', time(c.lastMessageAt)),
@@ -362,7 +371,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
         if (event.target.closest('input[type=checkbox]')) return;
         /* The star is inside a row whose whole surface opens the thread.
          * It stops its own event, and this is the belt to that braces. */
-        if (event.target.closest('.star')) return;
+        if (event.target.closest('.star, .partner')) return;
         selected = c.refId;
         push();
         void drawList();
@@ -743,6 +752,7 @@ page({ portal: 'enterprise', title: 'Inbox', subtitle: 'Everything said to you, 
                    * set it, when, or what they said while doing it.
                    */
                   starButton(c.refId, { starred: starred.has(c.refId) }),
+                  partnerControl(c.refId, { tags, me }),
                   button('History', () => { void showThreadHistory(c.refId); }, 'quiet'),
                   resolveAction(c, { onChanged: refresh }),
                   handAction(c, { canAssign, onChanged: refresh }),
