@@ -81,12 +81,59 @@
  * is the easiest write in the product to do by accident, and the toast that
  * says what happened is the only place somebody is already looking.
  * ──────────────────────────────────────────────────────────────────────────
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * AND THEN THERE WERE FOUR BOARDS ON ONE SCREEN.
+ *
+ * Everything above arrived separately and each arrival was right on its own:
+ * a Completed stage, a deal with two sides instead of one number, a way back
+ * to the words a summary was written from. Added one at a time, each took the
+ * nearest free piece of the card and brought its own voice with it, and what
+ * came out was a board that looked assembled rather than designed —
+ *
+ *   ELEVEN CARDS AT ELEVEN HEIGHTS, because half of what a card showed was
+ *   conditional: an offer line that wrapped on some, an amber "our estimate"
+ *   chip that cost a whole row on others, "Take it" only on the unowned, and
+ *   a four-fact foot that wrapped to two lines here and three there. The
+ *   second row of every column lined up with nothing.
+ *
+ *   TWO FIGURES AND NO ACCOUNT OF WHY THERE WERE TWO. "Money · £12,000" in
+ *   grey, "£12k" in black beneath it, and a five-line blue callout above the
+ *   board explaining the relationship — which is what you write when the
+ *   card does not say it itself.
+ *
+ *   THE ACCENT ON EVERYTHING. A teal rule under every lane that held a card,
+ *   which on a working board is all five, and a teal "Verified" chip on five
+ *   of eleven cards. The screen's budget is one accented thing per region.
+ *
+ *   AMBER MEANING TWO UNRELATED THINGS four lines apart: "our estimate", a
+ *   caveat on a number, and "nobody on it", the one actual alarm this board
+ *   raises.
+ *
+ *   AND THE LOUDEST OBJECT ON EVERY CARD WAS "MOVE TO…", a full-width field
+ *   in a 205px column, pushed onto a line of its own.
+ *
+ * The fix is one idea applied five times: say it once, in the place it is
+ * read. The card borrows the panel's own words and classes for the two
+ * claims, so the callout had nothing left to explain; every slot is drawn
+ * whether or not it has content, so the heights hold; the accent is spent on
+ * nothing that is not a state; the caveat moves into the label and gives the
+ * amber back to the alarm; and the stage picker becomes a short control
+ * beside "Take it" instead of a form field under it.
+ *
+ * WHAT DID NOT CHANGE, DELIBERATELY: "Move to…" is still on every card, at
+ * rest, one click from where it sits. WCAG 2.2 SC 2.5.7 requires that every
+ * drag function be reachable by a single pointer without dragging, says in
+ * terms that keyboard support does not discharge it, and uses a kanban board
+ * as its own worked example. Quieter is a design choice; hidden would be a
+ * defect.
+ * ──────────────────────────────────────────────────────────────────────────
  */
 import { page, param } from '/shared/page.js';
 import { liveSection } from '/shared/live.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, panel, count, compact, loading, badge, button, note, time, stamp,
+  el, mount, panel, count, compact, loading, badge, button, note, time, stamp,
   money, avatar, toast, confirmDialog, select, hours, explain, stampFull, fig, figures,
   searchBox,
 } from '/shared/ui.js';
@@ -199,6 +246,18 @@ page(
           ? `Showing ${count(result.matched)} of ${count(result.total)}. `
             + 'The three figures above still describe the whole pipeline.'
           : `All ${count(result.total)} ${result.total === 1 ? 'offer' : 'offers'}.`),
+        /*
+         * THE ONE SENTENCE THE CARD CANNOT SAY ABOUT ITSELF.
+         *
+         * This was a five-line blue callout above the board explaining that
+         * a card carries two claims, which is what you write when the card
+         * does not say so itself. The card says so itself now — "They offer"
+         * is on it, in the same words the panel uses — so what is left here
+         * is the only part no label can carry: WHICH of the two figures the
+         * lane headings and the three totals are adding up.
+         */
+        el('p.hint', 'Lane totals add up what an offer is worth to us, not what was offered. '
+          + 'A tilde marks a figure we worked out.'),
       ]);
     }
 
@@ -358,22 +417,18 @@ page(
           }),
         ]),
 
-        /*
-         * THE TWO CLAIMS, SAID ONCE RATHER THAN ON EVERY CARD.
-         *
-         * The totals in the lane headings add up the second one, and only
-         * the second one. Saying so here is the difference between a board
-         * somebody can take into a meeting and a board they have to
-         * explain.
-         */
-        note('info', 'Each card carries two claims. The grey line is what THEY offered, in whatever '
-          + 'shape they offered it — money, stock, a joint post, an appearance. The figure under it '
-          + 'is what it is worth to US, and that is the one the lane totals add up. A figure marked '
-          + '“our estimate” and prefixed with a tilde is one we worked out, not one anybody quoted.'),
-
         boardBar(result),
 
-        card(null, null, el('div.pipeline', columns.map((stage) => {
+        /*
+         * THE BOARD IS NOT IN A CARD ANY MORE.
+         *
+         * Five white lanes inside one white panel inside a page: three
+         * surfaces, told apart by borders, which is the stacking that makes
+         * a dense screen read as a spreadsheet. The lanes are sunken trays
+         * on the page now and the cards are the only thing raised — tone
+         * doing the separating, and one fewer box around everything.
+         */
+        el('div.pipeline', columns.map((stage) => {
           const rows = result.items.filter((p) => p.stage === stage.key);
           const value = rows.reduce((sum, p) => sum + (p.value ?? 0), 0);
           /*
@@ -398,7 +453,34 @@ page(
            */
           const whole = t.stages.find((st) => st.key === stage.key)?.count ?? rows.length;
           const some = whole > rows.length;
-          return dropTarget(el(`div.pipecol${rows.length ? '.on' : ''}`, [
+          /*
+           * THE LANE SAYS WHICH LANE IT IS, TO SOMEBODY WHO CANNOT SEE IT.
+           *
+           * A card carries no stage of its own — the column it sits in is
+           * the stage, which is the whole idea of a board and is a purely
+           * visual fact. Without a label on the group, a screen reader
+           * arrives at eleven cards in a row and the one thing the board
+           * exists to say is the one thing it never says. `role="group"`
+           * and a name, which is the cheapest correct version of that.
+           *
+           * The count, not the money: a total read aloud before every card
+           * in the lane is a number nobody asked for four times.
+           */
+          const says = rows.length === 1 ? '1 offer' : `${count(rows.length)} offers`;
+          /*
+           * NO ACCENT UNDER A LANE THAT HAS CARDS IN IT.
+           *
+           * `.on` drew a teal rule under the header of every lane holding
+           * anything, which on a working board is all five of them — five
+           * accented surfaces on a screen whose budget is one. And it was
+           * saying the wrong thing twice over: a lane with cards is not a
+           * state worth colouring, and stages are ORDINAL. Their order is
+           * the information, and their order is carried by where they are.
+           */
+          return dropTarget(el('div.pipecol', {
+            role: 'group',
+            'aria-label': `${stage.label} — ${says}`,
+          }, [
             explain(el('div.pipehead', [
               el('strong', stage.label),
               el('span', !rows.length
@@ -419,15 +501,28 @@ page(
              * grid costs nothing and is the thing a card lands in.
              */
             el('div.pipecards', rows.map((row) => pipeCard(row, t.currency))),
-            /* An empty lane says WHY it is empty. The stage's own line
-             * ("Arrived, nobody has looked") describes the stage, which is
-             * the wrong sentence when the lane is empty because of a search
-             * rather than because the business has nothing there. */
-            rows.length ? null : el('div.pipe-empty', some
-              ? 'None of these match what you are looking for.'
-              : stage.line),
+            /*
+             * AN EMPTY LANE SAYS WHY IT IS EMPTY. The stage's own line
+             * ("Arrived, nobody has looked") describes the STAGE, which is
+             * the right sentence for a lane the business has nothing in and
+             * the wrong one for a lane a search emptied — hence two cases.
+             *
+             * The searched case got shorter. It used to be "None of these
+             * match what you are looking for.", which wrapped to two lines
+             * in a 177px lane and then said the same thing in four lanes at
+             * once, under four headings that had each just said "none of 3".
+             * Two words carry it.
+             *
+             * It cannot be dropped altogether, tempting as that is. In dark
+             * the tray has no tone to show (see C7: --surface-sunk resolves
+             * to the page colour), so this sentence IS the lane's body — cut
+             * it and an empty lane becomes a heading floating over nothing,
+             * with no visible place to drop a card. One line of quiet text
+             * is doing structural work until the canvas is fixed.
+             */
+            rows.length ? null : el('div.pipe-empty', some ? 'No match here.' : stage.line),
           ].filter(Boolean)), stage.key);
-        }))),
+        })),
 
         doneSection(done, t),
       ]);
@@ -480,14 +575,24 @@ page(
        * nothing finished matches that either". */
       if (!rows.length && !showDone && !t.completedCount) return null;
       const some = t.completedCount > rows.length;
+      /*
+       * THE SAME HEADING SHUT AND OPEN, AND IT IS A LANE HEADING.
+       *
+       * The closed bar said "Completed · 2 · £7.4k" and the open panel said
+       * "Completed (2)" — two formats for one stage, neither of them the
+       * `3 · £14.4k` the five lanes three inches above use. Built once here
+       * so the shelf reads as the end of the board rather than as a panel
+       * that happens to be under it, and so pressing the toggle does not
+       * reword the thing it is toggling.
+       */
+      const value = rows.reduce((sum, p) => sum + (p.value ?? 0), 0);
+      const says = `Completed · ${some
+        ? `${count(rows.length)} of ${count(t.completedCount)}`
+        : `${count(rows.length)}${rows.some((p) => p.value) ? ` · ${money(value, t.currency)}` : ''}`}`;
       const toggle = button(
-        showDone ? 'Hide completed'
-          : some
-            ? `Completed · ${count(rows.length)} of ${count(t.completedCount)}`
-            : `Completed · ${count(rows.length)}`
-              + (rows.some((p) => p.value) ? ` · ${money(rows.reduce((sum, p) => sum + (p.value ?? 0), 0), t.currency)}` : ''),
+        showDone ? 'Hide completed' : says,
         () => { showDone = !showDone; void draw({ quiet: true }); },
-        'quiet',
+        'quiet.sm',
       );
       toggle.setAttribute('aria-expanded', showDone ? 'true' : 'false');
 
@@ -500,11 +605,10 @@ page(
       }
 
       return panel(
-        some ? `Completed (${count(rows.length)} of ${count(t.completedCount)})` : `Completed (${count(rows.length)})`,
+        says,
         {
-          hint: 'Done and delivered. Off the board so the live columns stay readable — '
-            + 'and droppable while it is open, so finishing something is the same gesture '
-            + 'as moving it.',
+          hint: 'Droppable while it is open, so finishing something is the same gesture as '
+            + 'moving it anywhere else.',
           action: toggle,
         },
         dropTarget(
@@ -617,46 +721,104 @@ page(
         onclick: () => openPartnership(row.refId),
       }, row.handle);
 
+      /* THE HANDLE IS THE IDENTIFIER AND THE IDENTIFIER WAS LOSING. At 32px
+       * the initials took a sixth of a 205px card to repeat, in two letters,
+       * the word immediately to their right — and "@thecoffeearchive" was
+       * cut to "@thecoffe…" to pay for it. 20px is the size the same anchor
+       * is on an inbox row; the twelve pixels go back to the name. */
+      const face = avatar(row.handle, row.displayName);
+      face.classList.add('xs');
+
+      /*
+       * EVERY CARD HAS EVERY SLOT, WHICH IS WHY THEY ARE ALL ONE HEIGHT.
+       *
+       * The old card grew and shrank with its content: an offer line that
+       * happened to wrap, an "our estimate" chip on its own row, a "Take it"
+       * only on unowned ones, a foot that wrapped to two lines on some cards
+       * and three on others. Eleven cards came out at eleven heights and the
+       * second row of a column lined up with nothing.
+       *
+       * So the shape is fixed and the CONTENT varies inside it: identity,
+       * their side, our side, two lines of summary, four facts in a 2x2, and
+       * a row of controls. A slot with nothing in it keeps its room rather
+       * than collapsing. Nothing here varies with the data except the words.
+       */
       const node = el(`div.pipecard${row.stage === 'completed' ? '.done' : ''}`, [
-        el('div.pipecard-who', [
-          avatar(row.handle, row.displayName),
-          open,
-          row.isVerified ? badge('verified', 'info') : null,
-        ].filter(Boolean)),
+        /*
+         * THE IDENTIFIER GETS THE WHOLE LINE, AND THAT IS WHAT THE LINE IS
+         * FOR.
+         *
+         * Measured: a lane is 217px, a card 201px, its usable width 177px.
+         * A 20px avatar and a 6px gap leave 151px, and every handle on this
+         * pipeline fits in that — @thecoffeearchive is the longest at 123px.
+         * The "Verified" chip was 49px of it, which is why three of nine
+         * identifiers were being cut, @thecoffeearchive to "@thecoffeea…".
+         *
+         * SO VERIFIED CAME OFF THE CARD AND STAYED IN THE PANEL. It was a
+         * teal chip on five of eleven cards — the screen's whole accent
+         * budget spent on a fact nobody acts on at board scale — and the
+         * question it answers, "is this really them", is asked while reading
+         * the offer, not while scanning a column. The panel answers it there,
+         * beside the display name, one press away. The identifier is the
+         * only identifier a card has; it does not give way to a chip.
+         */
+        el('div.pipecard-who', [face, open]),
 
         /*
-         * WHETHER THIS IS THEIR NUMBER OR OUR GUESS, IN THE OPEN.
+         * THE TWO CLAIMS, IN THE PANEL'S OWN WORDS AND THE PANEL'S OWN
+         * CLASSES.
          *
-         * It used to live in a `title` and nothing else, so the single most
-         * important qualifier on the screen was invisible to anybody
-         * scanning, invisible on a touch device, and invisible to a screen
-         * reader that does not announce titles. A pipeline total is taken
-         * into a meeting; "about" is the difference between a forecast and a
-         * claim. The tilde carries it at a glance, the chip says it in a
-         * word, and the full reasoning stays on hover for whoever wants it.
-         */
-        /*
-         * THEIR SIDE FIRST, AND IT IS NOT ALWAYS A NUMBER.
+         * A card showing a grey line and then a bold figure was showing two
+         * numbers with no account of why there were two — worst of all on
+         * @thecoffeearchive, where "Money · £12,000" sits directly above
+         * "£12k" and reads as the screen disagreeing with itself. `.pardeal`
+         * is what the panel calls this pair, and borrowing it means the card
+         * is the small version of the panel rather than a second design of
+         * the same fact. It is also what retired the blue callout above the
+         * board: the labels say what the callout was explaining.
          *
-         * A column of cards each showing one figure says every partnership
-         * is a sale. Most are not: a joint reel, a review, a crate of
-         * stock, a market stall. The card that shows only our valuation is
-         * the card that loses what was actually proposed.
+         * THEIR SIDE IS NOT ALWAYS A NUMBER, which is the reason the pair
+         * exists at all — a joint reel, a review, a crate of stock, a market
+         * stall. A card showing only our valuation loses what was proposed.
+         *
+         * AND OUR SIDE SAYS WHOSE FIGURE IT IS IN THE LABEL. "Our estimate"
+         * was an amber chip on its own line, which cost a line, broke the
+         * card height, and spent the alarm colour on a caveat — the same
+         * amber that means "nobody has taken this" four lines below it. A
+         * caveat is not an alarm. The label carries it, the tilde repeats
+         * it, and the reasoning is still on the figure.
          */
-        row.offerSaid
-          ? explain(el('span.pipecard-offer', row.offerSaid),
-              row.offerTerms || 'What the other side proposed.')
-          : null,
-        explain(el('span', { class: `pipecard-v${row.value === null ? ' unknown' : ''}` }, [
-          row.valueEstimated ? '~' : '',
-          money(row.value, currency),
-        ]), row.valueNote),
-        row.valueEstimated ? badge('our estimate', 'warn') : null,
+        el('div.pardeal', [
+          el('div.pardeal-half', [
+            el('span.parbar-lab', 'They offer'),
+            explain(el('span.pipecard-offer', row.offerSaid || 'Not said yet'),
+              row.offerTerms || 'What the other side proposed.'),
+          ]),
+          el('div.pardeal-half', [
+            el('span.parbar-lab', row.valueEstimated ? 'Our estimate' : 'Worth to us'),
+            explain(el('span', { class: `pipecard-v${row.value === null ? ' unknown' : ''}` }, [
+              row.valueEstimated ? '~' : '',
+              money(row.value, currency),
+            ]), row.valueNote),
+          ]),
+        ]),
 
+        /* TWO LINES, ALWAYS TWO LINES. The clamp is visual only — the whole
+         * sentence stays in the DOM, so a screen reader still reads it — and
+         * the card opens onto the panel, which is where a summary longer
+         * than two lines was always going to be read properly. */
         el('p', row.summary),
 
+        /*
+         * FOUR FACTS IN A FIXED 2x2, not four chips flowing round a wrap.
+         *
+         * Reading order is the ranking: how long they have waited and whose
+         * it is on the first line, because those are the two that decide
+         * whether anybody touches this card today; reach and evidence under
+         * them. The grid holds its two rows whether a cell has anything in
+         * it or not, which is half of why the heights hold.
+         */
         el('div.pipecard-foot', [
-          el('span', `${compact(row.followerCount)} followers`),
           /* Age in the pipeline, not age of the message — the thing that
            * kills a deal is how long since they asked and heard nothing. */
           /* `stamp`, not `time`: the panel takes a string and `time`
@@ -672,22 +834,50 @@ page(
                 + `Reopening puts it back at ${stageWord(row.completedFrom)}.`)
             : explain(el('span', `waiting ${hours(waiting)}`),
                 `First asked ${stampFull(row.firstAskedAt)}`),
-          row.owner ? el('span', `→ ${row.owner.name}`) : badge('nobody on it', 'warn'),
-          /* How many interactions were tagged into it, said only when there
-           * is more than the one it came from — otherwise it is noise on
-           * every card to carry information on a handful. */
-          row.sourceCount > 1
-            ? explain(el('span', `${count(row.sourceCount)} linked`),
-                'Mentions, comments and messages somebody put against this partnership.')
-            : null,
+          row.owner
+            ? explain(el('span', `→ ${row.owner.name}`), `${row.owner.name} has this one.`)
+            : badge('nobody on it', 'warn'),
+          el('span', `${compact(row.followerCount)} followers`),
+          /*
+           * WHETHER THERE IS ANYTHING TO READ, ON THE BOARD RATHER THAN
+           * ONLY INSIDE THE CARD.
+           *
+           * This used to appear only when there was more than one link, so
+           * the case that actually matters — a partnership with NOTHING
+           * behind it but a sentence somebody typed — was the one the board
+           * never mentioned. That is the card you cannot check before you
+           * decline it, and on this fixture it is seven of eleven. Said
+           * every time now, in the slot that was going to be empty anyway.
+           */
+          explain(el('span', row.readableCount === 0
+            ? 'nothing linked'
+            : `${count(row.readableCount)} linked`),
+            row.readableCount === 0
+              ? 'No mention, comment or message is filed against this one. Open it to see what '
+                + `${row.handle} has sent us anyway.`
+              : 'Mentions, comments and messages somebody put against this partnership. '
+                + 'Open it to read them.'),
         ].filter(Boolean)),
 
+        /*
+         * TWO CONTROLS, ON ONE LINE, AND NEITHER OF THEM HIDDEN.
+         *
+         * "Move to…" is the reason this board meets WCAG 2.2 SC 2.5.7: every
+         * drag on it has a single-pointer route that needs no drag, and the
+         * keyboard does NOT count for that SC — W3C's own worked example for
+         * it is a kanban board. So it stays visible, at rest, on every card,
+         * one click from where it sits. What it does not need to be is the
+         * loudest object on the card, which is what a full-width 32px field
+         * in a 205px column was. It is a short control now, sharing its line
+         * with "Take it" instead of being pushed onto one of its own, and
+         * that is also where forty of the card's wasted pixels went.
+         */
         canMove
-          ? el('div.row', { style: 'margin-top:10px;gap:8px' }, [
+          ? el('div.row', [
               row.stage === 'completed'
-                ? button('Reopen', () => reopen(row), 'quiet')
-                : (row.owner ? null : button('Take it', () => claim(row), 'quiet')),
-              stagePicker(row),
+                ? button('Reopen', () => reopen(row), 'quiet.sm')
+                : (row.owner ? null : button('Take it', () => claim(row), 'quiet.sm')),
+              movePicker(row),
             ].filter(Boolean))
           : null,
       ].filter(Boolean));
@@ -833,14 +1023,30 @@ page(
     }
 
     /**
-     * THE KEYBOARD'S WAY TO DO WHAT THE DRAG DOES.
+     * THE WAY TO MOVE A CARD THAT IS NOT A DRAG — AND THE REASON THE BOARD
+     * IS LEGAL.
      *
-     * Not a fallback and not a duplicate: it is the only route for anybody
-     * not using a pointer, and it is also the only route to Completed from
-     * the board while the completed list is shut. Both go through `moveTo`,
-     * so the confirm on Declined cannot exist on one path and not the other.
+     * WCAG 2.2 SC 2.5.7 says every function a drag performs must also be
+     * performable with a single pointer and NO dragging, and it says in
+     * terms that a keyboard route does not discharge it — W3C's own worked
+     * example for the criterion is a kanban board. This control is that
+     * route. It is therefore never hidden behind a hover, never collapsed
+     * into an overflow menu, and never traded for a nicer gesture.
+     *
+     * It is also the only way to reach Completed while the completed list is
+     * shut, and the only route of any kind for somebody not using a pointer.
+     * Both routes go through `moveTo`, so the confirm on Declined cannot
+     * exist on one path and not the other.
+     *
+     * ONE FUNCTION FOR BOTH PLACES IT APPEARS. The card's and the panel's
+     * pickers were two near-identical copies differing only in what they did
+     * afterwards, which is one copy too many of the sentence an operator
+     * reads aloud to a screen reader.
+     *
+     * @param {object} row               the partnership, as the board or the panel holds it
+     * @param {() => void} [after]       run only when the move actually happened
      */
-    function stagePicker(row) {
+    function movePicker(row, after = null) {
       const picker = select('stage',
         [{ value: '', text: 'Move to…' }].concat(
           stages
@@ -852,7 +1058,10 @@ page(
         const stage = picker.value;
         if (!stage) return;
         const moved = await moveTo(row.refId, stage, { handle: row.handle, from: row.stage });
+        /* A select left reading "Declined" on a card still sitting in
+         * Talking is a control lying about the thing it sits on. */
         if (!moved) picker.value = '';
+        else after?.();
       };
       return picker;
     }
@@ -992,6 +1201,12 @@ page(
               /* The figure, full size, with the reasoning under it rather
                * than hidden on hover — in a panel there is room for the
                * sentence, and this is the number people quote. */
+              /* THE SAME TWO LABELS THE CARD CARRIES, AND FOR THE SAME
+               * REASON ON BOTH: a figure with no account of whose claim it
+               * is is a figure somebody will quote wrongly. "Our estimate"
+               * is in the label here too, so the amber chip that used to
+               * sit under it can go — it was the alarm colour spent on a
+               * caveat, two inches from the alarm itself. */
               el('div.pardeal', [
                 el('div.pardeal-half', [
                   el('span.parbar-lab', 'They offer'),
@@ -1001,11 +1216,10 @@ page(
                   p.offerTerms ? el('p.hint', `\u201c${p.offerTerms}\u201d`) : null,
                 ].filter(Boolean)),
                 el('div.pardeal-half', [
-                  el('span.parbar-lab', 'Worth to us'),
+                  el('span.parbar-lab', p.valueEstimated ? 'Our estimate' : 'Worth to us'),
                   el('span', { class: `parv-n${p.value === null ? ' unknown' : ''}` },
                     [p.valueEstimated ? '~' : '',
                       money(p.value, result.currency, { exact: true })]),
-                  p.valueEstimated ? badge('our estimate', 'warn') : null,
                   p.valueNote ? el('p.hint', p.valueNote) : null,
                 ].filter(Boolean)),
               ]),
@@ -1027,7 +1241,7 @@ page(
                     p.stage === 'completed'
                       ? button('Reopen', async () => { await reopen(p); void again(); }, 'quiet')
                       : (p.owner ? null : button('Take it', async () => { await claim(p); void again(); }, 'quiet')),
-                    panelPicker(p, after),
+                    movePicker(p, after),
                   ].filter(Boolean))
                 : null,
 
@@ -1199,21 +1413,5 @@ page(
       }
     }
 
-    /** The same move, from inside the panel. One path, one confirm. */
-    function panelPicker(p, after) {
-      const picker = select('stage',
-        [{ value: '', text: 'Move to…' }].concat(
-          stages.filter((st) => st.key !== p.stage).map((st) => ({ value: st.key, text: st.label }))),
-        '');
-      picker.setAttribute('aria-label', `Move ${p.handle} to another stage`);
-      picker.onchange = async () => {
-        const stage = picker.value;
-        if (!stage) return;
-        const moved = await moveTo(p.refId, stage, { handle: p.handle, from: p.stage });
-        if (moved) after();
-        else picker.value = '';
-      };
-      return picker;
-    }
   },
 );
