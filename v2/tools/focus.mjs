@@ -31,10 +31,13 @@ const URL = 'http://localhost:5174/focus.probe.html';
    ring is painted on something other than the focused element. */
 const WANT = [
   ['t-navlink', 't-navlink'], ['t-btn', 't-btn'], ['t-star', 't-star'],
-  ['t-thread', 't-thread'], ['t-chartwrap', 't-chartwrap'],
+  ['t-open', 't-open'], ['t-chartwrap', 't-chartwrap'],
   ['t-notebox', 't-notebox'], ['t-pickersearch', 't-pickersearch'],
-  ['t-tr', 't-tr'],
-  ['t-switchinput', 't-track'], ['t-stageinput', 't-stagepick'],
+  ['t-tr', 't-tr'], ['t-check', 't-check'], ['t-radio', 't-radio'],
+  /* The switch paints its own ring: it IS the input. The pair used to read
+     `t-track`, a span from an implementation controls.css deleted, and so
+     reported NONE for a control that has had a ring all along. */
+  ['t-switchinput', 't-switchinput'], ['t-stageinput', 't-stagepick'],
 ];
 
 const { spawn } = await import('node:child_process');

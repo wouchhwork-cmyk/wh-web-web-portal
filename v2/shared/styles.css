@@ -497,7 +497,22 @@
 .picker { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .pickersearch { width: 100%; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--line);
   font: inherit; font-size: var(--text-md); }
-.pickersearch:focus {
+/*
+ * ITS OWN RING, AND IT HAS TO OUTRANK THE FIELD EXCEPTION TO KEEP IT.
+ *
+ * controls.css turns the outline off for text fields and lights the border
+ * instead; this search has `border: 0` and a single hairline underneath, so
+ * there is no border to light and the halo alone is too quiet inside a
+ * bordered picker. The ring goes back on, inset so it sits on the picker's
+ * own edge rather than colliding with it.
+ *
+ * `.picker` is in the selector to carry the weight: the field exception is
+ * (0,2,1) and `.pickersearch:focus-visible` alone is (0,2,0), which loses.
+ * It was `:focus`, not `:focus-visible`, which painted the ring for mouse
+ * users too — against the rule in base.css, and only ever invisible because
+ * the field rule used to rank below it and turn the outline off again.
+ */
+.picker .pickersearch:focus-visible {
   outline: var(--focus-ring) solid var(--accent);
   outline-offset: -2px;
 }

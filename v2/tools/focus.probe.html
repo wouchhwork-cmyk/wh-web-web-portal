@@ -12,12 +12,32 @@ const add = (html) => { const d = document.createElement('div'); d.innerHTML = h
 add('<a href="#" class="navlink" id="t-navlink">nav</a>');
 add('<button class="btn" id="t-btn">button</button>');
 add('<button class="star" id="t-star">s</button>');
-add('<ul class="threads"><li class="thread" tabindex="0" id="t-thread">row</li></ul>');
+/* The inbox row is a role=grid cell with a button in it, and the rules for
+   it are scoped to .inboxgrid — synthesise the whole chain or none of it
+   applies. The old `<li class="thread">` here outlived the markup it copied
+   and then outlived the rules too; it was still being measured, and still
+   reporting, months after nothing rendered it. */
+add('<div class="inboxgrid"><div role="grid"><div role="row"><div role="gridcell">'
+  + '<button data-open id="t-open">row</button></div></div></div></div>');
 add('<div class="chartwrap" tabindex="0" id="t-chartwrap">chart</div>');
 add('<div class="notebox" contenteditable="true" id="t-notebox">note</div>');
-add('<label class="switch"><input type="checkbox" id="t-switchinput"><span class="track" id="t-track"></span></label>');
+/* THE SWITCH IS THE INPUT. controls.css says so in as many words, and says
+   that `<label class="switch">` wrapping a hidden input is the implementation
+   that was DELETED. This probe went on building the deleted one, measured a
+   ring on a box nobody can see, and reported NONE — four separate readers
+   relayed that as a bug in the component. */
+add('<input type="checkbox" class="switch" role="switch" id="t-switchinput">');
+/* The plain tick and the plain radio. Not here before, and they are two of
+   the most-pressed controls in the product — every inbox row has one. They
+   were caught by the text-field exception in controls.css along with the
+   switch, and nothing was measuring them. */
+add('<label class="check"><input type="checkbox" id="t-check"> tick</label>');
+add('<input type="radio" name="t-r" id="t-radio">');
 add('<label class="stagepick" id="t-stagepick"><input type="radio" id="t-stageinput"><span>stage</span></label>');
-add('<input class="pickersearch" id="t-pickersearch">');
+/* Inside `.picker`, because peoplePicker always builds it there and its
+   ring is scoped to that — a bare input here measures a control the
+   product never renders. */
+add('<div class="picker"><input type="search" class="pickersearch" id="t-pickersearch"><div class="pickerlist"></div></div>');
 add('<table><tbody><tr class="clickable" tabindex="0" id="t-tr"><td>cell</td></tr></tbody></table>');
 document.getElementById('r').textContent = 'ready';
 </script>

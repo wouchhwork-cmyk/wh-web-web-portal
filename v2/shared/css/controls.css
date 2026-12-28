@@ -246,8 +246,25 @@ textarea:hover:not([disabled]) { border-color: var(--line-strong); }
  * costs no layout, and — because the border itself goes accent at the same
  * moment — reads as the field lighting up rather than as a box drawn around
  * it. This is the one deliberate exception to the focus rule in base.css.
+ *
+ * AND IT IS AN EXCEPTION FOR FIELDS, NOT FOR EVERY <input>.
+ *
+ * Written as a bare `input:focus-visible` it also caught the checkbox, the
+ * radio and the switch — controls that draw themselves and are not stacked
+ * in a form, so none of the reasoning above applies to them. The switch has
+ * `border: 0`, so `border-color: var(--accent)` recoloured nothing and all
+ * that was left of its focus indicator was a 3px halo at 20% opacity.
+ * `outline: none` had already turned off the real ring, and because the
+ * halo is a box-shadow rather than an outline, every instrument we have
+ * reported the control as having NO focus indicator at all.
+ *
+ * Excluding the self-drawing types drops them back to base.css's ring,
+ * which is the house standard and what they should have had all along.
+ * `.field` above already spells `:not([type='checkbox'])` for the same
+ * reason — an input is not one kind of thing.
  */
-input:focus-visible,
+input:not([type='checkbox'], [type='radio'], [type='range'],
+           [type='file'], [type='color']):focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   outline: none;
