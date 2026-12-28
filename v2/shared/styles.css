@@ -182,7 +182,7 @@
   border-radius: 999px;
   padding: 5px 12px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--weight-semi);
   z-index: 50;
 }
 .fixture-flag[role='button'] { cursor: pointer; }
@@ -200,7 +200,7 @@
 .gtile { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; display: flex; flex-direction: column; }
 .gtile.gone { border-style: dashed; }
 .gtile-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
-.gtile-av { width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #33415580; flex: none; }
+.gtile-av { width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; font-size: 11px; font-weight: var(--weight-bold); color: #33415580; flex: none; }
 .gtile-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; line-height: 1.25; }
 .gtile-who strong { font-size: 13px; }
 .gtile-who .hint { font-size: 11px; }
@@ -269,9 +269,9 @@
 }
 .gtile-kind {
   position: absolute; left: 8px; top: 8px; background: rgba(15, 23, 42, 0.55); color: #fff;
-  border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  border-radius: 999px; padding: 2px 8px; font-size: 10px; font-weight: var(--weight-semi); letter-spacing: 0.04em; text-transform: uppercase;
 }
-.gtile-badge { position: absolute; right: 8px; top: 8px; background: var(--surface); color: var(--ink-soft); border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 600; }
+.gtile-badge { position: absolute; right: 8px; top: 8px; background: var(--surface); color: var(--ink-soft); border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: var(--weight-semi); }
 /* POSITION, NOT VOICE. `.gtile-cap` says where the line sits on the tile;
    what it is SET like depends on who said it, and that is `.said` (see
    css/voices.css). The `:not()` keeps the old treatment for the one caption
@@ -509,7 +509,7 @@
 .pickerrow.on { background: var(--accent-soft); }
 .pickerrow.off { cursor: not-allowed; opacity: .55; }
 .pickerav { display: grid; place-items: center; width: 28px; height: 28px; flex: none;
-  border-radius: 50%; background: var(--bg); font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+  border-radius: 50%; background: var(--bg); font-size: 11px; font-weight: var(--weight-semi); color: var(--ink-soft); }
 .pickerwho { display: flex; flex-direction: column; min-width: 0; }
 .pickerwho .hint { font-size: 11px; }
 .pickerrow .badge { margin-left: auto; }
@@ -610,7 +610,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   align-items: flex-start; flex: 1 1 210px; padding: 10px 12px 10px 32px;
   text-align: left; border: 1px solid var(--line); border-radius: 8px;
   background: var(--surface); color: var(--ink-soft); cursor: pointer;
-  font-family: inherit; font-weight: 400; }
+  font-family: inherit; font-weight: var(--weight-normal); }
 .targetpick:hover { border-color: var(--ink-faint); }
 .targetpick strong { font-size: 13px; color: var(--ink); }
 /* 11px at --ink-faint is 3.2:1, under the 4.5 small text is held to, and
@@ -711,7 +711,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    empty beneath the Send button and the whole column looking unfinished. */
 .postright { display: flex; flex-direction: column; min-height: 0; }
 .postright-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.postright-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+.postright-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: var(--weight-semi); }
 /* No close in here any more — it is in `.postbar`, where it belongs to the
    panel rather than to this column. The menu takes the free space. */
 /* THE ROW TAKES THE FREE SPACE, NOT THE MENU INSIDE IT. Once the star joined
@@ -721,7 +721,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .postright-head .menu,
 .postright-head .headacts { margin-left: auto; }
 .postright-head .headacts .menu { margin-left: 0; }
-.postright-head .menu-open { font-weight: 400; }
+.postright-head .menu-open { font-weight: var(--weight-normal); }
 /*
  * THE COMMENT ROW IS `.igc-row` EVERYWHERE NOW, and the work-item row it
  * used to be on this screen is gone. `.comments`, `.comment-head`,
@@ -755,7 +755,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .lanebar > .lanerest { background: var(--track); }
 .lanecell { display: flex; flex-direction: column; gap: 5px; min-width: 132px; }
 .lanecell-say { font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
-.lanecell-say strong { color: var(--ink); font-weight: 600; }
+.lanecell-say strong { color: var(--ink); font-weight: var(--weight-semi); }
 
 /* Picking threads out of a colleague's queue, on Workload.
 
@@ -769,7 +769,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   border: 1px solid var(--line); border-radius: 10px; padding: 5px;
   background: var(--surface); margin: 0 0 14px; }
 .picklist > label { display: flex; gap: 10px; align-items: flex-start;
-  padding: 7px 9px; margin: 0; border-radius: 7px; font-weight: 400;
+  padding: 7px 9px; margin: 0; border-radius: 7px; font-weight: var(--weight-normal);
   cursor: pointer; }
 /* `--page` was never a token in this product — the hover had done nothing
    since the day it was written. The page plane is `--bg`. */
@@ -795,7 +795,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    worse than a subject clipped, because the subject can be read in full by
    opening the thread and the mood is the reason you would. */
 .picklist .pick-line > .badge { flex: none; }
-.picklist .pick-main strong { font-weight: 500; font-size: 14px;
+.picklist .pick-main strong { font-weight: var(--weight-medium); font-size: 14px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Named rather than "the span", which also caught the subject line once it
    gained one and quietly made it 12px grey. */
@@ -825,7 +825,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .viewas-presets { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
 .viewas-presets button {
   background: var(--bg); color: var(--ink); border: 1px solid var(--line);
-  border-radius: 999px; padding: 4px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+  border-radius: 999px; padding: 4px 11px; font-size: 12px; font-weight: var(--weight-semi); cursor: pointer;
 }
 .viewas-presets button:hover { border-color: var(--accent-ink); color: var(--accent-ink); }
 .viewas-group { padding: 10px 0; border-top: 1px solid var(--line); }
@@ -859,12 +859,12 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   border: 1px solid var(--line);
   border-radius: 6px;
   font: inherit;
-  font-weight: 450;
+  font-weight: var(--weight-medium);
   text-align: left;
 }
 .dial-toggle:hover { border-color: var(--ink-faint); }
 .dial-toggle:focus-visible { outline-offset: -2px; }
-.dial-code { font-weight: 600; }
+.dial-code { font-weight: var(--weight-semi); }
 /* The name is the part that varies in length, so it is the part that gives. */
 .dial-name {
   color: var(--ink-soft);
@@ -918,7 +918,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   cursor: pointer;
 }
 .dial-option.on { background: var(--fill-selected); color: var(--ink); font-weight: var(--weight-medium); }
-.dial-option[aria-selected='true']:not(.on) { font-weight: 600; }
+.dial-option[aria-selected='true']:not(.on) { font-weight: var(--weight-semi); }
 .dial-empty { padding: 8px; font-size: 13px; color: var(--ink-faint); }
 
 /* --- proportion meter --------------------------------------------------- */
@@ -978,7 +978,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 }
 /* The count carries the value; text keeps text colours, never the series hue. */
 .meter-label { color: var(--ink-soft); }
-.meter-count { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+.meter-count { font-weight: var(--weight-bold); color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* --- the notice bar ----------------------------------------------------- */
 
@@ -1017,7 +1017,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   color: var(--accent-ink);
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--weight-semi);
   padding: 2px 4px;
   cursor: pointer;
 }
@@ -1041,7 +1041,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .notice-tag {
   flex: 0 0 auto;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   padding: 3px 7px;
@@ -1060,7 +1060,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .notice-go {
   flex: 0 0 auto;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--weight-semi);
   color: var(--accent-ink);
   text-decoration: none;
   padding: 4px 8px;
@@ -1112,12 +1112,12 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   display: grid;
   place-items: center;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   letter-spacing: 0.02em;
   flex: 0 0 auto;
 }
 .acct-who { display: grid; text-align: left; line-height: 1.25; }
-.acct-name { font-size: 13px; font-weight: 600; }
+.acct-name { font-size: 13px; font-weight: var(--weight-semi); }
 .acct-role { font-size: 11px; color: var(--ink-faint); }
 .acct-caret { color: var(--ink-faint); font-size: 11px; }
 
@@ -1249,7 +1249,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .permgroups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px 32px; }
 .permgroup h3 {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--weight-semi);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--ink-faint);
@@ -1421,11 +1421,11 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 
 /* --- deltas -------------------------------------------------------------- */
 
-.delta { font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
+.delta { font-size: 12px; font-weight: var(--weight-semi); display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
 .delta.good { color: var(--good-ink); }
 .delta.bad { color: var(--bad-ink); }
-.delta.flat, .delta.new { color: var(--ink-faint); font-weight: 500; }
-.delta.up { color: var(--ink-soft); font-weight: 500; }
+.delta.flat, .delta.new { color: var(--ink-faint); font-weight: var(--weight-medium); }
+.delta.up { color: var(--ink-soft); font-weight: var(--weight-medium); }
 /* A movement the caller makes no claim about. Readable, and not a verdict. */
 .delta.plain { color: var(--ink-soft); }
 
@@ -1449,7 +1449,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 
 .loadlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .loadrow { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 12px; }
-.loadrow-name { font-size: 14px; font-weight: 550; }
+.loadrow-name { font-size: 14px; font-weight: var(--weight-semi); }
 .loadrow-bar { height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; }
 .loadrow-bar span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
 .loadrow-n { font-size: 12px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
@@ -1493,7 +1493,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .chart-col.flat { background: var(--mood-neutral); }
 .chart-peak {
   position: absolute; top: -16px; left: 0; right: 0;
-  text-align: center; font-size: 11px; font-weight: 600;
+  text-align: center; font-size: 11px; font-weight: var(--weight-semi);
   color: var(--ink-soft); font-variant-numeric: tabular-nums;
 }
 /* A 2px surface gap between stacked fills, so adjacent segments never read
@@ -1576,7 +1576,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .signal-mood { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .signal-go { display: flex; flex-direction: column; gap: 6px; text-align: right; justify-self: end; }
 .moodchip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
-.btn-link { font-size: 13px; font-weight: 550; text-decoration: none; white-space: nowrap; }
+.btn-link { font-size: 13px; font-weight: var(--weight-semi); text-decoration: none; white-space: nowrap; }
 .btn-link:hover { text-decoration: underline; }
 
 /* --- moments ------------------------------------------------------------- */
@@ -1845,9 +1845,9 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .threadlist.plain .thread-right { padding-top: 3px; }
 .threadlist.plain .thread-what { margin-top: 0; }
 .thread-right { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.thread-reach { display: block; font-size: 15px; font-weight: 600; }
+.thread-reach { display: block; font-size: 15px; font-weight: var(--weight-semi); }
 .thread-right .hint { font-size: 11px; display: block; }
-.thread-wait { display: block; font-size: 12px; color: var(--warn-ink); font-weight: 550; margin-top: 3px; }
+.thread-wait { display: block; font-size: 12px; color: var(--warn-ink); font-weight: var(--weight-semi); margin-top: 3px; }
 
 .bulkbar {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -1880,7 +1880,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   display: inline-flex; align-items: center; justify-content: center;
   width: 34px; height: 34px; flex: 0 0 34px;
   border-radius: 50%; background: var(--bg); border: 1px solid var(--line);
-  font-size: 12px; font-weight: 600; color: var(--ink-soft); letter-spacing: .02em;
+  font-size: 12px; font-weight: var(--weight-semi); color: var(--ink-soft); letter-spacing: .02em;
 }
 
 /* --- people -------------------------------------------------------------- */
@@ -1917,9 +1917,9 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .person-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .person-meta .hint { font-size: 12px; }
 .person-right { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.person-reach { display: block; font-size: 17px; font-weight: 600; }
+.person-reach { display: block; font-size: 17px; font-weight: var(--weight-semi); }
 .person-right .hint { font-size: 11px; display: block; }
-.person-waiting { display: block; font-size: 12px; color: var(--warn-ink); font-weight: 550; margin-top: 3px; }
+.person-waiting { display: block; font-size: 12px; color: var(--warn-ink); font-weight: var(--weight-semi); margin-top: 3px; }
 
 .personhead {
   display: flex; align-items: center; gap: 14px;
@@ -1951,11 +1951,11 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .stat.bad .n { color: var(--bad-ink); }
 
 /* ─── The one sentence the three tiles were making you derive ──────── */
-.owed { margin: 0 0 14px; font-size: 15px; font-weight: 550; color: var(--ink); }
+.owed { margin: 0 0 14px; font-size: 15px; font-weight: var(--weight-semi); color: var(--ink); }
 .owed.bad { color: var(--bad-ink); }
 .owed.warn { color: var(--warn-ink); }
 .owed.good { color: var(--good-ink); }
-.owed.flat { color: var(--ink-soft); font-weight: 400; }
+.owed.flat { color: var(--ink-soft); font-weight: var(--weight-normal); }
 /* Inside a card, so they drop the second border the page already drew. */
 .owed-stats .stat { background: var(--bg); }
 
@@ -2028,7 +2028,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   background: var(--ink-faint); }
 .dmchip.open .dmchip-dot { background: var(--warn); }
 .dmchip-state { flex: none; font-size: 10.5px; color: var(--ink-faint); }
-.dmchip.open .dmchip-state { color: var(--warn-ink); font-weight: 600; }
+.dmchip.open .dmchip-state { color: var(--warn-ink); font-weight: var(--weight-semi); }
 
 .dmmark { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   margin: 14px 0 8px; padding: 7px 9px;
@@ -2036,7 +2036,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .dmmark:first-child { margin-top: 2px; }
 .dmmark-line { display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
   min-width: 0; flex: 1 1 auto; }
-.dmmark-what { font-size: 12.5px; font-weight: 600; color: var(--ink);
+.dmmark-what { font-size: 12.5px; font-weight: var(--weight-semi); color: var(--ink);
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dmmark-line .hint { font-size: 11.5px; }
 .dmmark-acts { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
@@ -2049,7 +2049,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 /* Which stretch the box is about to add to. Said, because "which of these
    am I answering" is a question with a wrong answer. */
 .dmsending { flex: 0 0 auto; margin: 10px 0 6px; font-size: 11.5px; color: var(--ink-faint); }
-.dmsending strong { color: var(--ink-soft); font-weight: 600; }
+.dmsending strong { color: var(--ink-soft); font-weight: var(--weight-semi); }
 .personsplit-side .chatwrap { flex: 0 0 auto; margin: 0; }
 .personsplit-side .chatbox { flex: 0 0 auto; margin: 0; }
 .personsplit-side .card > .note { flex: 0 0 auto; }
@@ -2073,10 +2073,10 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    is already there. */
 .addnote-slot { margin: 2px 0 4px; }
 .addnote { display: inline-flex; align-items: center; gap: 7px;
-  padding: 7px 13px 7px 10px; font-size: 13px; font-weight: 500;
+  padding: 7px 13px 7px 10px; font-size: 13px; font-weight: var(--weight-medium);
   color: var(--ink-soft); background: transparent;
   border: 1px dashed #c9cad0; border-radius: 9px; cursor: pointer; }
-.addnote::before { content: '\002b'; font-size: 14px; font-weight: 600; line-height: 1;
+.addnote::before { content: '\002b'; font-size: 14px; font-weight: var(--weight-semi); line-height: 1;
   color: var(--ink-faint); }
 .addnote:hover { color: var(--accent-ink); background: var(--accent-soft);
   border-color: var(--accent-ink); border-style: solid; }
@@ -2301,7 +2301,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   margin-top: 10px; padding: 12px 14px;
   background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
 }
-.watchask { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.watchask { margin: 0 0 8px; font-size: 13px; font-weight: var(--weight-semi); }
 .watchest { margin: 0; font-size: 13.5px; }
 .watchproblem { margin: 0; color: var(--bad-ink); }
 .watchmatch { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -2316,7 +2316,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .watchmatch li.taken { opacity: .55; }
 .watchmatch input { margin: 3px 0 0; }
 .watchmatch label { display: grid; gap: 1px; cursor: pointer; }
-.watchmatch-h { font-size: 13.5px; font-weight: 600; }
+.watchmatch-h { font-size: 13.5px; font-weight: var(--weight-semi); }
 .watchmatch-l { font-size: 12.5px; color: var(--ink-soft); }
 .watchmatch-n {
   font-size: 12.5px; color: var(--ink-soft); white-space: nowrap;
@@ -2327,7 +2327,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 
 .paused { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 10px; }
 .paused > summary {
-  cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink-soft);
+  cursor: pointer; font-size: 13px; font-weight: var(--weight-semi); color: var(--ink-soft);
   padding: 4px 2px; border-radius: 6px; list-style-position: inside;
 }
 .paused > summary:hover { color: var(--ink); }
@@ -2444,7 +2444,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: var(--weight-semi);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   border: 1px solid var(--line);
@@ -2542,7 +2542,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .lc-gap { opacity: .13; }
 .lc-gap.flat   { fill: var(--ink-faint); }
 .lc-gap.accent { fill: var(--accent); }
-.lc-gaplab { fill: var(--ink-soft); font-size: 12px; font-weight: 600; font-family: var(--font); }
+.lc-gaplab { fill: var(--ink-soft); font-size: 12px; font-weight: var(--weight-semi); font-family: var(--font); }
 .lc-dot { stroke: var(--surface); stroke-width: 2; }
 .lc-dot.accent { fill: var(--accent); }
 .lc-dot.flat   { fill: var(--ink-faint); }
@@ -2666,7 +2666,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 /* One line: the handle gives way before the badge does. A wrapped "Verified"
  * on its own row pushed the value down and made every card in the column a
  * different height. */
-.pipecard-who { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; font-size: 14px; }
+.pipecard-who { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: var(--weight-semi); font-size: 14px; }
 /* THE NAME IS THE WAY IN. It is a button now, and it must not announce
    itself as one: a boxed control on the title line of every card would make
    eleven cards into eleven forms. Underlined on hover, like every other
@@ -2681,8 +2681,8 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .pipecard:hover .pipecard-handle { text-decoration: underline; text-underline-offset: 2px; }
 .pipecard-handle:focus-visible { text-decoration: underline; text-underline-offset: 2px; }
 .pipecard-who .badge { flex: none; }
-.pipecard-v { display: block; margin-top: 6px; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.pipecard-v.unknown { font-size: 14px; font-weight: 600; color: var(--ink-faint); }
+.pipecard-v { display: block; margin-top: 6px; font-size: 18px; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+.pipecard-v.unknown { font-size: 14px; font-weight: var(--weight-semi); color: var(--ink-faint); }
 .pipecard p { margin: 6px 0 0; font-size: 13px; color: var(--ink-soft); }
 .pipecard-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--ink-faint); }
 .pipe-empty { padding: 14px 12px; border: 1px dashed var(--line); border-radius: var(--radius); font-size: 13px; color: var(--ink-faint); }
@@ -2943,12 +2943,12 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    reads as a typo rather than as a marked-up template. */
 .varchip { display: inline-block; padding: 0 4px; border-radius: 3px;
   background: var(--accent-soft); border: 1px solid var(--accent-edge); color: var(--accent-ink);
-  font-size: 12px; font-weight: 600; white-space: nowrap; }
+  font-size: 12px; font-weight: var(--weight-semi); white-space: nowrap; }
 
 /* The vocabulary, with what each one fills from under it. Five bare tokens
    would send somebody to documentation that does not exist. */
 .varbar { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.varbar-ask { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.varbar-ask { margin: 0 0 8px; font-size: 12px; font-weight: var(--weight-semi); color: var(--ink-soft); }
 .varbar-row { display: flex; flex-wrap: wrap; gap: 8px; }
 /* A BUTTON AT REST, not only under the pointer. These carried a --line
    border on the same white the card is, so four things you are meant to
@@ -2964,7 +2964,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    it \u2014 and it is the same mark at rest as it is under the pointer. */
 .varpick-add { flex: none; width: 17px; height: 17px; margin-top: 1px; border-radius: 5px;
   background: var(--accent); color: #fff;
-  font-size: 12px; font-weight: 700; line-height: 17px; text-align: center; }
+  font-size: 12px; font-weight: var(--weight-bold); line-height: 17px; text-align: center; }
 .varpick-text { min-width: 0; }
 .varpick:hover { border-color: var(--accent-ink); background: var(--accent-soft); }
 /* ALREADY IN THE MESSAGE, said in words with the fill as the second signal.
@@ -2983,7 +2983,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .varpick .hint { display: block; margin-top: 2px; font-size: 11px; line-height: 1.4;
   color: var(--ink-soft); }
 .varpick-state:not(:empty) { display: block; margin-top: 3px;
-  font-size: 11px; font-weight: 600; color: var(--accent-ink); }
+  font-size: 11px; font-weight: var(--weight-semi); color: var(--accent-ink); }
 
 /* ─── What it comes out as ──────────────────────────────────────────────────
    BOTH ENDS OF THE RANGE, side by side. One line for a thread where we know
@@ -2992,7 +2992,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    one that goes out at 2am, so it is not behind a toggle. */
 .replyprev { margin-top: 14px; padding: 12px 14px; border-radius: var(--radius);
   background: var(--bg); border: 1px solid var(--track); }
-.replyprev-ask { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.replyprev-ask { margin: 0 0 8px; font-size: 12px; font-weight: var(--weight-semi); color: var(--ink-soft); }
 .replyprev-one + .replyprev-one { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .replyprev-who { display: block; font-size: 10px; letter-spacing: .04em;
   text-transform: uppercase; color: var(--ink-faint); margin-bottom: 3px; }
@@ -3079,7 +3079,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   outline: var(--focus-ring) solid var(--accent);
   outline-offset: -2px;
 }
-.emj-ask { margin: 10px 0 5px; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.emj-ask { margin: 10px 0 5px; font-size: 11px; font-weight: var(--weight-semi); color: var(--ink-soft); }
 .emj-results > .emj-ask:first-child { margin-top: 0; }
 .emj-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
 .emj-one { padding: 4px 0; border: 0; border-radius: 6px; background: none;
@@ -3093,7 +3093,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .wltags li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px;
   padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--surface); }
-.wltags li > a { font-weight: 600; }
+.wltags li > a { font-weight: var(--weight-semi); }
 .wltags .badge-wrap { display: flex; gap: 6px; flex-wrap: wrap; }
 .wltags .hint { font-size: 12px; }
 .wltags li > .hint:last-child { margin-left: auto; }
@@ -3110,7 +3110,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .listshowing { margin: 10px 0 0; font-size: 12.5px; }
 
 /* --- the activity log ----------------------------------------------------- */
-.logrow-brand { font-weight: 600; }
+.logrow-brand { font-weight: var(--weight-semi); }
 
 /* ─── Narrowing the log ─────────────────────────────────────────────────────
    One row: the words somebody half remembers, then the person, then the kind
@@ -3219,7 +3219,7 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
   background: var(--fill);
   color: var(--ink-soft);
 }
-.provider-n { font-size: 15px; font-weight: 600; }
+.provider-n { font-size: 15px; font-weight: var(--weight-semi); }
 .provider-p { margin-top: 2px; font-size: 12px; color: var(--ink-faint); }
 
 /* --- the account page ----------------------------------------------------- */
@@ -3229,7 +3229,7 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 .blocked li span { font-size: 12px; color: var(--ink-faint); text-align: right; }
 .posts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .postrow { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.postrow-cap { margin: 0; font-size: 15px; font-weight: 600; }
+.postrow-cap { margin: 0; font-size: 15px; font-weight: var(--weight-semi); }
 .postrow-meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: var(--ink-faint); }
 /* The mood bar is the thing being compared from post to post, so it gets
  * room. At 420px its own counts wrapped onto a second line under every post
@@ -3334,7 +3334,7 @@ label.inline {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-weight: 400;
+  font-weight: var(--weight-normal);
   margin: 0;
   cursor: pointer;
 }
@@ -3369,7 +3369,7 @@ label.inline input[type='checkbox'] { margin: 0; }
 /* The date, centred, on a hairline. "Two days ago" is the most important
    thing in an unanswered thread and relative timestamps bury it. */
 .chat-day { display: flex; align-items: center; gap: 10px; margin: 14px 0 8px;
-  color: var(--ink-faint); font-size: 11px; font-weight: 600;
+  color: var(--ink-faint); font-size: 11px; font-weight: var(--weight-semi);
   letter-spacing: .04em; text-transform: uppercase; }
 .chat-day::before, .chat-day::after { content: ''; flex: 1 1 auto;
   height: 1px; background: var(--line); }
@@ -3436,7 +3436,7 @@ label.inline input[type='checkbox'] { margin: 0; }
 .chatnote { display: contents; }
 .chatnote-mark { display: inline-flex; align-items: center; gap: 4px; flex: none;
   margin-bottom: 3px; padding: 2px 8px 2px 6px; font: inherit; font-size: 11px;
-  font-weight: 600; line-height: 1.5; color: var(--warn-ink);
+  font-weight: var(--weight-semi); line-height: 1.5; color: var(--warn-ink);
   background: var(--warn-soft); border: 1px solid #f0dfbe; border-radius: 999px;
   cursor: pointer; }
 .chatnote-mark:hover { border-color: var(--warn-ink); }
@@ -3450,7 +3450,7 @@ label.inline input[type='checkbox'] { margin: 0; }
   width: min(300px, 72vw); padding: 10px 12px; color: var(--ink);
   background: var(--warn-soft); border: 1px solid #f0dfbe; border-radius: 8px;
   box-shadow: 0 10px 28px rgba(11, 18, 32, .20); }
-.chatnote-cap { display: block; font-size: 10px; font-weight: 600;
+.chatnote-cap { display: block; font-size: 10px; font-weight: var(--weight-semi);
   letter-spacing: .04em; text-transform: uppercase; color: var(--warn-ink); }
 .chatnote-said { margin: 4px 0 6px; font-size: 13px; line-height: 1.5;
   white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -3601,7 +3601,7 @@ label.inline input[type='checkbox'] { margin: 0; }
 
 .igc-ava { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  font-size: 10px; font-weight: 600; color: #30323a; }
+  font-size: 10px; font-weight: var(--weight-semi); color: #30323a; }
 /* No name means no identity to colour: a neutral disc rather than a wash that
    would imply we know who this is. */
 .igc-ava.anon { background: var(--bg); border: 1px dashed var(--line); }
@@ -3610,7 +3610,7 @@ label.inline input[type='checkbox'] { margin: 0; }
 .igc-flag { display: inline-block; margin-bottom: 3px; font-size: 10px;
   letter-spacing: .04em; text-transform: uppercase; color: var(--accent-ink); }
 .igc-text { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-.igc-who { font-weight: 600; margin-right: 2px; }
+.igc-who { font-weight: var(--weight-semi); margin-right: 2px; }
 .igc-anon { color: var(--ink-faint); font-style: italic; margin-right: 2px; }
 .igc-meta { margin-top: 3px; font-size: 11px; color: var(--ink-faint);
   display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; }
@@ -3634,7 +3634,7 @@ label.inline input[type='checkbox'] { margin: 0; }
    different kinds of thing.
    ───────────────────────────────────────────────────────────────────────── */
 .igc-state { flex: 0 0 auto; margin-right: 5px; padding: 1px 7px; border-radius: 999px;
-  font-size: 10.5px; font-weight: 600; letter-spacing: .01em;
+  font-size: 10.5px; font-weight: var(--weight-semi); letter-spacing: .01em;
   background: var(--bg); color: var(--ink-soft); }
 .igc-state.is-todo, .igc-state.is-warn { background: var(--warn-soft); color: var(--warn-ink); }
 .igc-state.is-good { background: var(--good-soft); color: var(--good-ink); }
@@ -3661,11 +3661,11 @@ label.inline input[type='checkbox'] { margin: 0; }
 /* What we made of it, on one line: the category, then the sentence. The
    grey READ AS card this replaces was 64px of chrome inside every comment,
    which on a four-comment post was more of the column than the comments. */
-.igc-cat { font-weight: 600; color: var(--ink-soft); margin-right: 5px; }
+.igc-cat { font-weight: var(--weight-semi); color: var(--ink-soft); margin-right: 5px; }
 /* The dash only where something follows it. A category with no reading behind
    it printed "Enquiry \2014" and stopped, which reads as a sentence that failed
    to load rather than as a row we have nothing to say about. */
-.igc-cat.leads::after { content: ' \2014'; font-weight: 400; color: var(--ink-faint); }
+.igc-cat.leads::after { content: ' \2014'; font-weight: var(--weight-normal); color: var(--ink-faint); }
 .igc-cat.is-good { color: var(--good-ink); }
 .igc-cat.is-bad { color: var(--bad-ink); }
 .igc-cat.is-warn { color: var(--warn-ink); }
@@ -3769,7 +3769,7 @@ label.inline input[type='checkbox'] { margin: 0; }
 .sendpreview { margin: 0 0 4px; padding: 10px 12px; background: var(--surface);
   border: 1px solid var(--line); border-radius: 7px; }
 .sendpreview-cap { display: block; margin-bottom: 4px; font-size: 10px;
-  font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+  font-weight: var(--weight-semi); letter-spacing: .04em; text-transform: uppercase;
   color: var(--ink-faint); }
 .sendpreview p { margin: 0; font-size: 13px; line-height: 1.55;
   white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -3796,7 +3796,7 @@ label.inline input[type='checkbox'] { margin: 0; }
 .standing-now.good strong { color: var(--good-ink); }
 .standing-who { color: var(--ink-soft); font-size: 13px; }
 .standing-who.none { color: var(--warn-ink); }
-.standing-tag { margin-left: auto; padding: 2px 8px; font-size: 11px; font-weight: 600;
+.standing-tag { margin-left: auto; padding: 2px 8px; font-size: 11px; font-weight: var(--weight-semi);
   color: var(--ink-faint); background: var(--surface); border: 1px solid var(--line);
   border-radius: 999px; }
 .standing-tag.good { color: var(--good-ink); background: var(--good-soft); border-color: transparent; }
@@ -3805,7 +3805,7 @@ label.inline input[type='checkbox'] { margin: 0; }
   background: var(--bg); border-radius: 999px; }
 /* A real button, not a text link: opening the record is the one thing you
    can do on this line, and at 12px underlined it read as a footnote. */
-.standing-more { padding: 3px 9px; font: inherit; font-size: 12px; font-weight: 600;
+.standing-more { padding: 3px 9px; font: inherit; font-size: 12px; font-weight: var(--weight-semi);
   color: var(--accent-ink); background: var(--surface);
   border: 1px solid var(--accent-line); border-radius: 999px; cursor: pointer; }
 .standing-more:hover { background: var(--accent-soft); }
@@ -3835,13 +3835,13 @@ label.inline input[type='checkbox'] { margin: 0; }
   border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .wayup:hover { background: var(--accent-soft); border-color: var(--accent-ink); }
 .wayup-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px;
-  font-size: 14px; font-weight: 700; line-height: 1; color: #fff;
+  font-size: 14px; font-weight: var(--weight-bold); line-height: 1; color: #fff;
   background: var(--accent); border-radius: 9px; }
 .wayup-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
-.wayup-what { font-size: 13px; font-weight: 600; overflow: hidden;
+.wayup-what { font-size: 13px; font-weight: var(--weight-semi); overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; }
 .wayup-why { font-size: 11.5px; color: var(--ink-faint); }
-.wayup-why.warn { color: var(--warn-ink); font-weight: 600; }
+.wayup-why.warn { color: var(--warn-ink); font-weight: var(--weight-semi); }
 /* The shape that says "this row goes somewhere". */
 .wayup-go { flex: none; font-size: 17px; line-height: 1; color: var(--ink-faint); }
 .wayup:hover .wayup-go { color: var(--accent-ink); }
@@ -3867,7 +3867,7 @@ label.inline input[type='checkbox'] { margin: 0; }
 .trail-note { margin: 4px 0 0; padding: 6px 9px; font-size: 12px; line-height: 1.5;
   color: var(--ink); background: var(--warn-soft); border-radius: 5px; }
 .trail-only { display: inline-block; margin-right: 6px; font-size: 10px;
-  font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+  font-weight: var(--weight-semi); letter-spacing: .04em; text-transform: uppercase;
   color: var(--warn-ink); }
 
 /* The most recent internal note, on the card — a note only in the history is
@@ -3886,7 +3886,7 @@ label.inline input[type='checkbox'] { margin: 0; }
    which way.
    ───────────────────────────────────────────────────────────────────────── */
 .reading-edit { padding: 2px 7px; margin-left: auto; font-size: 11px;
-  font-family: inherit; font-weight: 400; color: var(--ink-faint);
+  font-family: inherit; font-weight: var(--weight-normal); color: var(--ink-faint);
   background: none; border: 1px solid var(--line); border-radius: 999px;
   cursor: pointer; }
 .reading-edit:hover { color: var(--accent-ink); border-color: var(--accent-ink); }
@@ -3896,7 +3896,7 @@ label.inline input[type='checkbox'] { margin: 0; }
 .moodrow { display: inline-flex; border: 1px solid var(--line);
   border-radius: 999px; overflow: hidden; }
 .moodpick { padding: 6px 13px; font-size: 12px; font-family: inherit;
-  font-weight: 400; color: var(--ink-soft); background: var(--surface);
+  font-weight: var(--weight-normal); color: var(--ink-soft); background: var(--surface);
   border: 0; border-right: 1px solid var(--line); cursor: pointer; }
 .moodpick:last-child { border-right: 0; }
 .moodpick:hover { background: var(--bg); color: var(--ink); }
@@ -3911,7 +3911,7 @@ label.inline input[type='checkbox'] { margin: 0; }
    at all, so on that tile the door looked like text. */
 .wholink:hover, .wholink:hover strong { color: var(--accent-ink); text-decoration: underline; }
 .wholink:focus-visible {  border-radius: 4px; }
-.igc-who { font-weight: 600; margin-right: 2px; color: var(--ink);
+.igc-who { font-weight: var(--weight-semi); margin-right: 2px; color: var(--ink);
   text-decoration: none; }
 .igc-who:hover { color: var(--accent-ink); text-decoration: underline; }
 
@@ -3931,7 +3931,7 @@ label.inline input[type='checkbox'] { margin: 0; }
  */
 .peopleline { margin: -2px 0 16px; font-size: 13.5px;
   line-height: 1.6; color: var(--ink-soft); max-width: var(--measure); }
-.peopleline strong { color: var(--ink); font-weight: 600; }
+.peopleline strong { color: var(--ink); font-weight: var(--weight-semi); }
 .peopleline-wait strong { color: var(--warn-ink); }
 /* The caveat is not the headline: its own line, smaller, so the sentence
  * above can be read without stepping over it. */
@@ -3939,7 +3939,7 @@ label.inline input[type='checkbox'] { margin: 0; }
 
 /* Whose post this was, on a tile about somebody else's doing. */
 .gtile-by { margin: 0 0 6px; font-size: 12px; color: var(--ink-faint); }
-.gtile-by .wholink { font-weight: 600; }
+.gtile-by .wholink { font-weight: var(--weight-semi); }
 
 /* NO LONGER A CARD OF ITS OWN. It is the first stat's breakdown and it now
    sits under it, inside the same card, as a footnote rather than as a fifth
