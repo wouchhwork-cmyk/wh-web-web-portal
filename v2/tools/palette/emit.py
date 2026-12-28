@@ -548,10 +548,26 @@ out.append('''
    * next line on the way back.
    *
    * The ratio is almost exactly constant across the scale, which is what
-   * makes it safe to fix with one number: 56ch holds about 75 characters,
-   * the top of the 45-75 band. The top rather than the middle, deliberately
-   * — this is a working tool full of one-line notes, and a 66-character
-   * column makes a short note look like a pull quote.
+   * makes it safe to fix with one number.
+   *
+   * THIS COMMENT USED TO SAY "56ch holds about 75 characters, the top of
+   * the 45-75 band". MEASURED AGAINST THE ACTUAL FONT BINARY, it does not:
+   * `ch` is the advance of the ZERO, and in SF Pro that is 0.6064em while
+   * the average character in English running text is 0.4116em. So one `ch`
+   * is 1.473 running characters and 56ch holds about EIGHTY-TWO, which is
+   * above the band rather than at the top of it. Every implementation of
+   * the measure rule that reaches for `Nch` overshoots by about 45%, and
+   * this one did too.
+   *
+   * THE VALUE STAYS ANYWAY, AND THE REASON IS THE BAND, NOT THE ARITHMETIC.
+   * 45-75 is a print heuristic. The screen evidence splits: Dyson (2004)
+   * found 55 characters per line beat 100 on COMPREHENSION while longer
+   * lines were read FASTER, and concluded that further study was needed —
+   * not that a range was optimal. Narrowing this token to 51ch to satisfy
+   * a rule that weak would make every one-line note in a working tool
+   * read like a pull quote, which is the thing the original decision was
+   * protecting against and is still right about. What was wrong was the
+   * arithmetic in the sentence, so the sentence is what changes.
    *
    * ONE MEASURE IS SEVERAL PIXEL WIDTHS, AND THAT IS THE TOKEN WORKING.
    * `ch` is the element's OWN zero, so this resolves to 423px at 12px,

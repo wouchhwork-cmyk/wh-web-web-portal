@@ -187,15 +187,31 @@
 
    NO BORDERS AND NO FILL. The figures sit directly on the canvas. Boxing a
    number adds nothing except a rectangle, and eight rectangles per screen is
-   how the product got here. */
+   how the product got here.
+
+   THAT PARAGRAPH WAS TRUE, THEN STOPPED BEING TRUE, AND IS TRUE AGAIN.
+   The row went from five separate boxes, to one divided card with a surface,
+   a border, a radius and a shadow, and now to this. The middle step was the
+   right move at the time — one rectangle beats five — but it left the
+   paragraph above describing a design the rule underneath it no longer
+   implemented, which is how a stylesheet starts lying to the next reader.
+
+   The card is gone now for a reason the middle step did not have available:
+   `.panel` arrived, and with it the rule that the default container is no
+   container. A metric strip is the clearest case there is of "the page
+   continuing" rather than "a discrete object you could pick up" — nobody
+   drags a number somewhere — so by the product's own test it was never a
+   card. Every dense reference measured for this does the same: the figures
+   sit on the canvas with at most a hairline between them.
+
+   WHAT THE HAIRLINES STILL DO. The dividers stay, because they are doing
+   real work: they say these four numbers are one row to be read across,
+   not four unrelated readings. That is the cheap grouping cue earning its
+   ink. The container border was the expensive one that said nothing the
+   space around it was not already saying. */
 .figures {
   display: flex;
   flex-wrap: wrap;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-xs);
-  overflow: hidden;
 }
 
 /*
