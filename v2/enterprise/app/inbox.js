@@ -72,7 +72,7 @@ import { liveSection } from '/shared/live.js';
 import {
   chatThread, conversationWord, atBottom, noteBox, showThreadHistory,
   replyBox, resolveAction, handAction, starButton, waited, waitClock,
-  partnerDialog, partnerTags, partnerBar, canPartner,
+  partnerDialog, partnerControl, partnerTags, partnerBar, canPartner,
   menuButton, menuAction, correctReadingDialog,
 } from '/shared/gallery.js';
 
@@ -195,6 +195,34 @@ page({
 },
   async ({ host, me }) => {
     const canAssign = me.permissions.includes('conversations.assign');
+    const canPartnerHere = canPartner(me);
+
+    /*
+     * ═════════════════════════════════════════════════════════════════════
+     *  THE GRID'S COLUMNS, DECLARED ONCE, IN THE ORDER `threadRow` BUILDS.
+     * ═════════════════════════════════════════════════════════════════════
+     *
+     * Two of these columns are conditional, and the old code carried that
+     * as arithmetic — `[canAssign ? column : column + 1]` against a literal
+     * array — which was already one permission away from pointing at the
+     * wrong control and could not survive a second. The roving tab stop,
+     * `aria-colcount` and the selector used to restore focus after a row is
+     * removed all have to agree with what was actually appended, so they
+     * read it from here rather than each re-deriving it.
+     *
+     * A null `sel` is a real column that holds nothing focusable — the
+     * accessories. That is NOT the same as a column that is absent, which
+     * is why this is a list of slots rather than a list of selectors with
+     * the falsy ones dropped.
+     */
+    const COLUMNS = [
+      { on: canAssign, sel: 'input[type="checkbox"]' },
+      { on: true, sel: '[data-open]' },
+      { on: true, sel: null },
+      { on: canPartnerHere, sel: 'button.partner' },
+      { on: true, sel: '.star' },
+      { on: true, sel: 'button.menu-open' },
+    ].filter((slot) => slot.on).map((slot) => slot.sel);
     /*
      * OVERRULING THE ASSISTANT IS A WRITE, and gated the way it is on every
      * other surface: the reading routes the lanes and moves every count on
@@ -999,7 +1027,7 @@ page({
         'aria-label': view.signal
           ? `Conversations behind ${result.signal.label}`
           : `Conversations in ${laneName}`,
-        'aria-colcount': String(canAssign ? 5 : 4),
+        'aria-colcount': String(COLUMNS.length),
       });
 
       const groups = new Map();
@@ -1154,6 +1182,31 @@ page({
       row.append(cell(accessories(c), { focusable: false }));
 
       /*
+       * 4 — THE PARTNERSHIP, ON THE ROW, WHERE IT IS ON EVERY OTHER LIST.
+       *
+       * Mentions, story mentions, Starred and the comments under a post
+       * have all carried this handshake since partnerships shipped. The
+       * inbox — which is where the direct messages are, and a DM is where
+       * most offers actually arrive — had it only inside the row's overflow
+       * menu, two presses deep and invisible until opened. So the one list
+       * most likely to contain a partnership was the one list that did not
+       * admit to having the feature, and it was reported, more than once,
+       * as the feature not being built.
+       *
+       * It is the SAME control, not a copy: `partnerControl` keeps every
+       * button for one handle in step, so tagging here lights the handshake
+       * on that account's mention and story tag too, because it is one
+       * relationship rather than one row.
+       */
+      if (canPartnerHere) {
+        row.append(cell(partnerControl(refId, {
+          tags,
+          me,
+          after: () => refreshRow(refId),
+        })));
+      }
+
+      /*
        * 4 and 5 — THE TWO CONTROLS, AND THE NAMES THEY CARRY.
        *
        * The authoring practices' own grid DOM composes the name of a row's
@@ -1189,11 +1242,11 @@ page({
       /* The two controls are only drawn when the row is live under a
          pointer or a focus ring; this is what keeps them out of the way. */
       for (const node of row.querySelectorAll('[role="gridcell"]')) {
-        if (node.querySelector('.star, .menu')) node.setAttribute('data-ctl', '');
+        if (node.querySelector('.star, .menu, .partner')) node.setAttribute('data-ctl', '');
       }
 
       row.onclick = (event) => {
-        if (event.target.closest('input, .star, .menu, [data-acc]')) return;
+        if (event.target.closest('input, .star, .menu, .partner, [data-acc]')) return;
         choose(refId);
         const where = event.target.closest('[data-open]');
         if (where) { column = Number(where.dataset.focus || 1); setTabStop(where); }
@@ -1634,8 +1687,7 @@ page({
       const going = refIds.map((id) => rowFor(id)).filter(Boolean);
       if (!going.length) return null;
       const index = Math.min(...going.map((row) => rows.indexOf(row)));
-      const colSel = ['input[type="checkbox"]', '[data-open]', null, '.star', 'button.menu-open']
-        [canAssign ? column : column + 1] || '[data-open]';
+      const colSel = COLUMNS[column] || '[data-open]';
 
       say(said);
 

@@ -1,0 +1,91 @@
+<!doctype html><html><head><meta charset="utf-8"><title>cols</title>
+<style>body{font:12px ui-monospace,monospace;margin:12px}</style></head><body><pre id="r">…</pre>
+<iframe id="f" style="width:1440px;height:1000px;border:0;position:absolute;left:-4000px"></iframe>
+<script type="module">
+/*
+ * THE GRID'S COLUMN CONTRACT.
+ *
+ * The inbox row grew a sixth column — the partnership handshake — and three
+ * separate things have to agree about that: what `threadRow` appends, what
+ * `aria-colcount` claims, and the selector list the focus restorer uses
+ * after a row is removed. They used to agree by arithmetic
+ * (`canAssign ? column : column + 1`) against a literal array, which is the
+ * kind of agreement that holds until the second conditional column.
+ *
+ * Every other probe in this folder passed on the day this changed, which is
+ * not evidence: none of them walks the row's columns. This one does.
+ */
+const out=[]; let ok=0,bad=0;
+const say=s=>{out.push(s);document.getElementById('r').textContent=out.join('\n');};
+const t=(c,m,x)=>{ if(c){ok++;say('ok   '+m);} else {bad++;say('FAIL '+m+(x?'  '+x:''));} };
+const f=document.getElementById('f'); const D=()=>f.contentDocument;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const { makeSession } = await import('/shared/session.js');
+const s = makeSession('enterprise'); s.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email:'a@a.com', password:'1234' });
+s.set({ me:r.me, enterpriseRefId:r.enterprise?.enterpriseRefId ?? null, accessToken:r.accessToken });
+await new Promise(d=>{f.onload=d;f.src='/app/inbox.html?lane=all'});
+await sleep(1800);
+
+const grid=D().querySelector('[role=grid]');
+const row=D().querySelector('[role="row"][data-ref]');
+t(!!grid&&!!row,'the grid and a row are there');
+
+const cells=[...row.querySelectorAll('[role=gridcell]')];
+t(cells.length===6,'a row has six cells now, not five',cells.length+'');
+t(grid.getAttribute('aria-colcount')==='6',
+  'aria-colcount says six, so a screen reader counts what is there',
+  grid.getAttribute('aria-colcount'));
+
+/* Every cell declares its own index, 1-based and in order. */
+const idx=cells.map(c=>c.getAttribute('aria-colindex'));
+t(idx.join(',')==='1,2,3,4,5,6','the cells are numbered 1..6 in order',idx.join(','));
+
+/* The handshake is the fourth column: after the accessories, before the
+   star — so the two "mark this row" controls sit together. */
+t(!!cells[3].querySelector('button.partner'),'the handshake is the fourth cell');
+t(!!cells[4].querySelector('.star'),'the star is still the fifth');
+t(!!cells[5].querySelector('button.menu-open'),'the menu is still last');
+
+/* Each focusable widget carries its column number, and they ascend. */
+const focusables=[...row.querySelectorAll('[data-focus]')];
+const cols=focusables.map(n=>Number(n.dataset.focus));
+t(cols.length===5,'five of the six columns hold something focusable',cols.length+'');
+t(cols.every((v,i)=>i===0||v>cols[i-1]),'their column numbers ascend',cols.join(','));
+t(cols.includes(3),'the handshake column is reachable by the roving tab stop',cols.join(','));
+
+/* The handshake must not open the conversation: the row's click handler
+   has to let it through untouched, the same as the star and the menu. */
+const open0=D().querySelector('.chathead');
+row.querySelector('button.partner').dispatchEvent(
+  new f.contentWindow.MouseEvent('click',{bubbles:true}));
+await sleep(500);
+const dlg=D().querySelector('dialog.partnermodal');
+t(!!dlg,'pressing it asks the partnership question');
+t(!open0 && !D().querySelector('.chathead') || !!open0,
+  'and did not also open the conversation behind the dialog');
+if(dlg){ dlg.close(); await sleep(200); }
+
+/* A conversation already in the pipeline keeps its handshake visible when
+   nothing is hovering the row — the rule the star has always had. */
+const lit=[...D().querySelectorAll('[role="row"][data-ref] button.partner.on')][0];
+t(!!lit,'at least one row is in the pipeline, so the painted case is testable');
+if(lit){
+  const cell=lit.closest('[role=gridcell]');
+  t(cell.hasAttribute('data-ctl'),'its cell is one of the hover-revealed ones');
+  t(getComputedStyle(cell).opacity==='1',
+    'and it is painted anyway, because a mark only visible under the pointer '
+    +'cannot be scanned down a column',getComputedStyle(cell).opacity);
+}
+const dark=[...D().querySelectorAll('[role="row"][data-ref] button.partner:not(.on)')][0];
+if(dark){
+  const cell=dark.closest('[role=gridcell]');
+  t(getComputedStyle(cell).opacity==='0',
+    'a row with no partnership keeps its handshake out of the way until hovered',
+    getComputedStyle(cell).opacity);
+}
+
+say(''); say(ok+' ok, '+bad+' bad');
+document.title='done';
+</script></body></html>

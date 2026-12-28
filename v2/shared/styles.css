@@ -2338,6 +2338,10 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .inboxgrid [role='grid'] [role='row']:focus-within [data-ctl],
 .inboxgrid [role='grid'] [role='row'][aria-current='true'] [data-ctl],
 .inboxgrid [role='grid'] [role='row'][aria-selected='true'] [data-ctl],
+/* A conversation that IS in the pipeline shows its handshake at all times —
+   the same rule the star has always had, and for the same reason: a mark
+   that only exists under the pointer cannot be scanned down a column. */
+.inboxgrid [role='grid'] [data-ctl]:has(.partner.on),
 .inboxgrid [role='grid'] [data-ctl]:has(.star.on),
 .inboxgrid [role='grid'] [data-ctl]:has(.menu.open) { opacity: 1; }
 
