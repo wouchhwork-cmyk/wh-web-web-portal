@@ -37,8 +37,32 @@ const KEY = (portal, name) => `wouchh.${portal}.${name}`;
  * So: a new permission code, a new feature key, or any new value the chrome
  * reads to decide what to SHOW counts. The shape of `me` did not change here.
  * What changed is what a correct `me` is allowed to contain.
+ *
+ * ─── AND THEN IT HAPPENED AGAIN, WHICH IS WHY THERE IS NOW A CHECKER ──────
+ *
+ * 4 → 5 for Partnerships. The feature key `partnerships` and the pipeline
+ * it gates shipped without touching this number, so every tab holding a
+ * `me` from before it landed had `canPartner(me) === false` and the whole
+ * pipeline — the handshake on a row, the stage picker, the offer, the
+ * figure — was absent from the portal while being present in the code. The
+ * person looking at it could only report that the feature was not there,
+ * and nothing in the product could tell them why.
+ *
+ * Writing the rule down twice did not work, so the rule is enforced now:
+ * `tools/shape.mjs` fingerprints every feature key and permission code the
+ * chrome reads and fails if that set changed while this number did not.
+ * It is in the same suite as the other checkers. Bump this, and the
+ * recorded fingerprint beside it, in the SAME commit as a new key.
  */
-const SHAPE = 4;
+const SHAPE = 5;
+
+/*
+ * How many values the chrome gates on, at the SHAPE above: feature keys plus
+ * permission codes. `tools/shape.mjs` recomputes this from the fixtures and
+ * fails if the two have drifted, which is what being stranded looks like
+ * before anybody notices. Change both numbers together or neither.
+ */
+const SHAPE_KEYS = 26;
 
 export function makeSession(portal) {
   const read = (name) => {
