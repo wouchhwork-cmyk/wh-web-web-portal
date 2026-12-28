@@ -3,7 +3,7 @@ import io
 import os
 import sys
 from tokens import (LIGHT, DARK, FAINT, CTRL, SURFACE, RAISED, APP, SUNK,
-                    PRIMARY, PRIMARY_HOVER, PRIMARY_INK, audit)
+                    PRIMARY, PRIMARY_HOVER, PRIMARY_INK, SERIES_BAND, audit)
 
 lines, fails = audit()
 if fails:
@@ -657,6 +657,29 @@ out.append("""  --accent: var(--staff-9);
      something needs to draw it, against the palette as it stands then. */
   --series-1: light-dark(#164e81, #6da3da);
 
+  /* THE BAND BETWEEN THE TWO LINES — the quantity the chart is about.
+
+     It was `--ink-faint` at 13% opacity, which composites to OKLCh chroma
+     0.0121 in light: BELOW the neutral ramp's own 0.016. So the largest
+     region on the dashboard, the one the page exists to show, was painted
+     a colour this palette would not itself call a colour.
+
+     A TOKEN RATHER THAN AN OPACITY, because the strength at which this hue
+     starts reading as a colour is not the same in the two themes — light
+     needs 26%, dark clears it at 18% — and `opacity` is one number for
+     both while `light-dark()` takes only colours. A single rule could have
+     been right in one theme.
+
+     Solved, not picked: the faintest band at the series hue that still
+     reads as a colour, with the neutral line crossing it held above
+     1.4.11's 3:1. Measured on the result — arrived line 3.43:1 light and
+     3.75:1 dark, answered line 5.64 and 4.67.
+
+     The figure printed ON it is `--ink`, not `--ink-soft`. The audit
+     settled that: soft ink failed 4.5:1 here and the generator refused to
+     emit until it moved. */
+  --series-band: light-dark(#c5d3e0, #2c3540);
+
   /* The unfilled part of a bar: a workload lane's remainder, a gauge's
      track, the lighter stripe of the "could not tell" texture. Dark enough
      to read as a track, light enough never to compete with the fill.
@@ -715,6 +738,17 @@ out.append("""}
 """)
 
 css = ''.join(out)
+
+# THE TEMPLATE HOLDS A LITERAL AND tokens.py HOLDS THE SOLVED VALUE.
+# `--series-1` has always been written that way and nothing has ever stopped
+# the two from drifting apart — a hand-edited hex in the template would be
+# emitted happily while the audit went on proving a different colour. For
+# the band they cannot drift: solve it, audit it, then refuse to write a
+# file that does not say what was solved.
+_band = f"--series-band: light-dark({SERIES_BAND['light']}, {SERIES_BAND['dark']});"
+if _band not in css:
+    raise SystemExit('refusing to emit: the band in the template is not the one '
+                     f'that was solved and audited.\n  solved: {_band}')
 # The sheet this writes, found from this file rather than from a path
 # somebody's machine happened to have. `tools/palette/emit.py` ->
 # `shared/css/tokens.css`, wherever the checkout lives.

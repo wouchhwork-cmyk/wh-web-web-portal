@@ -204,7 +204,14 @@ page(
                 unit: 'messages',
                 /* The band, not the lines, is what the subtitle promises — so
                  * it is shaded and it says what it is. */
-                gap: { tone: 'flat', label: (arrived, answered) => `${count(arrived - answered)} unanswered that day` },
+                /* THE BAND IS THE SUBJECT, so it carries the subject's
+                 * colour. It was 'flat' — the chart's whole point drawn in
+                 * the same grey as its gridlines, while the smaller of the
+                 * two lines had the only hue on the page. The series hue is
+                 * categorical and means nothing in this product, which is
+                 * exactly why it can hold a region this big without
+                 * claiming to be an affordance. */
+                gap: { tone: 's1', label: (arrived, answered) => `${count(arrived - answered)} unanswered that day` },
               }),
               el('p.hint', { style: 'margin:14px 0 0' }, [
                 'You answered ', el('strong', pct(replyRate)), ' of what arrived, against ',
@@ -252,13 +259,26 @@ page(
                  * series washed down to zero, which painted over the very
                  * reference line it was being measured against.
                  *
-                 * AND THE BAND IS NEUTRAL, NOT ACCENT. It was an accent wash
+                 * AND THE BAND IS NOT THE ACCENT. It was an accent wash
                  * roughly 800×90px — an accented surface many times the size
                  * of a button, which is the one thing the accent budget
-                 * forbids outright. The band's meaning is carried by the
-                 * words printed inside it. */
+                 * forbids outright.
+                 *
+                 * THAT OBJECTION WAS TO THE ACCENT, AND IT STILL STANDS. It
+                 * was then read as "so the band is neutral", which is a
+                 * different claim and a worse one: the band went to the same
+                 * grey as the gridlines, so the region the chart is about
+                 * stopped being distinguishable from the chart's furniture.
+                 * Measured, `flat` at 13% composites to chroma 0.0121 —
+                 * under the neutral ramp's own 0.016.
+                 *
+                 * The series hue costs nothing from that budget. It is
+                 * categorical: it means nothing in this product, so it
+                 * cannot claim an affordance however much of it there is.
+                 * The words printed inside the band still carry the
+                 * meaning; the colour now carries the extent. */
                 gap: {
-                  tone: 'flat',
+                  tone: 's1',
                   label: (you, industry) => {
                     const points = Math.round(you - industry);
                     if (points === 0) return 'level with industry';

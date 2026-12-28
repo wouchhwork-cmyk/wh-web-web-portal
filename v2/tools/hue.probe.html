@@ -49,7 +49,11 @@ const GREY=0.022;
  * being counted under `info`. A census with the wrong key does not fail,
  * it answers a different question.
  */
-const FAM=[['bad',25],['warn',72],['good',152],['accent',218],['staff',318]];
+/* `series` is at 250 and is NOT a near-miss of the accent at 218: the
+   32 degrees between them is the whole point of it being categorical. It
+   is named here so the census says "series" rather than "other", which is
+   what it said when the chart band first landed. */
+const FAM=[['bad',25],['warn',72],['good',152],['accent',218],['series',250],['staff',318]];
 const family=h=>{let best='—',d=999;for(const[n,fh]of FAM){
   const dd=Math.min(Math.abs(h-fh),360-Math.abs(h-fh)); if(dd<d){d=dd;best=n}} return d<30?best:'other'};
 
@@ -80,9 +84,32 @@ for(const url of SCREENS){
     const h=Math.max(0,Math.min(b.bottom,H)-Math.max(b.top,0));
     if(w<1||h<1) continue;
     const cs=getComputedStyle(el);
-    const p=parse(cs.backgroundColor); if(!p) continue;
+    /*
+     * BACKGROUND *OR* SVG FILL.
+     *
+     * The first version of this read `backgroundColor` and nothing else,
+     * so every pixel painted by an SVG was invisible to it — which is
+     * every chart band, every sparkline, every icon. It reported the
+     * dashboard at 0.26% and did not move when the largest region on that
+     * screen changed colour, because that region is a `<path>`.
+     *
+     * An instrument that silently ignores a whole class of paint is worse
+     * than no instrument: it gives a number, and the number gets quoted.
+     */
+    const svgFill = el.ownerSVGElement && !/^(svg|g|defs|title|desc)$/i.test(el.tagName)
+      ? cs.fill : null;
+    const p=parse(svgFill && svgFill!=='none' ? svgFill : cs.backgroundColor);
+    if(!p) continue;
+    /* A fill at 13% opacity paints 13% of its colour. Counting it at face
+       value is how a grey wash passes for a coloured one. */
+    const op=parseFloat(cs.opacity);
+    const alpha=(p.length>3?p[3]:1)*(Number.isFinite(op)?op:1);
+    if(alpha<=0.02) continue;
     const a=w*h; area+=a;
-    const c=oklch(p[0],p[1],p[2]);
+    /* Composite against the surface, because that is what the eye gets. */
+    const base=svgFill?[255,255,255]:[255,255,255];
+    const mixed=alpha>=1?p:[0,1,2].map(i=>p[i]*alpha+base[i]*(1-alpha));
+    const c=oklch(mixed[0],mixed[1],mixed[2]);
     if(c.C>=GREY){ colour+=a; const k=family(c.h); here[k]=(here[k]||0)+a; total[k]=(total[k]||0)+a; }
   }
   grandArea+=area; grandColour+=colour;

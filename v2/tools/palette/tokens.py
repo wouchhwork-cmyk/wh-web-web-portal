@@ -1,6 +1,6 @@
 """Emit shared/css/tokens.css, and refuse to emit it if a pair fails."""
 import io
-from color import oklch, contrast, row, de, simulate
+from color import oklch, contrast, row, de, simulate, hex2oklch
 
 # ── lightness curves ──────────────────────────────────────────────────────
 L_LIGHT = [0.9760, 0.9650, 0.9530, 0.9400, 0.9270, 0.9100, 0.8880, 0.8300,
@@ -203,6 +203,60 @@ SUNK = {'light': LIGHT['neutral'][2], 'dark': oklch(L_DARK_SUNK, NC * C_SHAPE[0]
 SERIES_1 = {'light': '#164e81', 'dark': '#6da3da'}
 
 
+# ── THE BAND BETWEEN THE TWO LINES ────────────────────────────────────────
+#
+# THE SUBJECT OF THE CHART WAS PAINTED GREY, AND NOT BY ACCIDENT OF TASTE.
+#
+# The trend chart's whole point is the GAP: what arrived against what got an
+# answer, with the distance between them filled and labelled. That band was
+# `--ink-faint` at 13% opacity. Measured as a composite, it comes out at
+# OKLCh chroma 0.0121 in light — BELOW the neutral ramp's own 0.016. The
+# largest region on the screen, the one the page exists to show, was a
+# colour this palette would not call a colour.
+#
+# Two things had to change together, which is why this is a token and not an
+# opacity. First, the fill: it takes the series hue, which is already the
+# subject's colour and is categorical — it means nothing, so it cannot claim
+# an affordance the way --accent would. Second, the strength: 13% of the
+# series hue is still grey (0.0121 light, 0.0175 dark), and the strength at
+# which it starts reading as a colour is NOT THE SAME IN BOTH THEMES. Light
+# needs 26% to clear 0.022; dark clears it at 18%. `opacity` is one number
+# for both themes and `light-dark()` only takes colours, so a single rule
+# could only be right in one of them.
+#
+# SOLVED, NOT PICKED, like everything else here: the lightest band at this
+# hue that still reads as a colour, with the neutral line that crosses it
+# held above WCAG 1.4.11's 3:1 for a graphical object. Both lines and the
+# gridlines were checked against the result; see the audit below.
+SERIES_BAND_FLOOR = 0.023   # a shade over 0.022 so rounding cannot drop it under
+GRAPHIC_ON_BAND = 3.05      # 1.4.11 is 3:1; the margin is for the same reason
+
+
+def _mix(fg, bg, a):
+    """What a translucent fill composites to — the colour actually painted."""
+    def rgb(c):
+        return (int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16))
+    f, b = rgb(fg), rgb(bg)
+    return '#%02x%02x%02x' % tuple(round(f[i] * a + b[i] * (1 - a)) for i in range(3))
+
+
+def solve_band(mode, surface):
+    """The faintest band of the series hue that is still visibly a colour."""
+    a = 0.10
+    while a < 0.60:
+        band = _mix(SERIES_1[mode], surface, a)
+        if hex2oklch(band)[1] >= SERIES_BAND_FLOOR:
+            return band
+        a += 0.005
+    raise SystemExit('no band at this hue reads as a colour before 60%')
+
+
+SERIES_BAND = {
+    'light': solve_band('light', '#ffffff'),
+    'dark': solve_band('dark', DARK['neutral'][1]),
+}
+
+
 def ld(light, dark):
     return f'light-dark({light}, {dark})'
 
@@ -281,6 +335,18 @@ def audit():
             ('primary ink on primary hover', PRIMARY_INK[mode], PRIMARY_HOVER[mode], 4.5),
             ('primary vs surface', PRIMARY[mode], s, 3.0),
             ('series-1 vs surface', SERIES_1[mode], s, 3.0),
+            # The band is a field that two lines and the gridlines cross.
+            # A band nobody can read a line over is a prettier way of
+            # losing the chart.
+            ('arrived line on the band', FAINT[mode], SERIES_BAND[mode], GRAPHIC_ON_BAND),
+            ('answered line on the band', SERIES_1[mode], SERIES_BAND[mode], GRAPHIC_ON_BAND),
+            ('the band itself vs surface', SERIES_BAND[mode], s, 1.0),
+            # THE FIGURE ON THE BAND GOES TO FULL INK, and the audit is
+            # what said so: at --ink-soft it failed 4.5:1 on the light
+            # band and the generator refused to emit. It is the chart's
+            # headline number sitting on the chart's own subject, so soft
+            # ink was the wrong step for it even on the old grey.
+            ('the gap figure on the band', n[11], SERIES_BAND[mode], 4.5),
         ]
         for fam in ('accent', 'staff', 'good', 'warn', 'bad'):
             F = R[fam]

@@ -3168,12 +3168,30 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .lc-area { opacity: .10; }
 .lc-area.accent { fill: var(--accent); }
 .lc-area.flat   { fill: var(--ink-faint); }
-/* The band between the two lines — the quantity the chart is about. Pale
- * enough that both lines and the gridlines stay readable through it. */
+.lc-area.s1     { fill: var(--series-band); opacity: 1; }
+/*
+ * THE BAND BETWEEN THE TWO LINES — the quantity the chart is about.
+ *
+ * `.flat` is `--ink-faint` at 13%, which composites to OKLCh chroma 0.0121
+ * in light: below the neutral ramp's own 0.016. The biggest region on the
+ * dashboard, the one the chart exists to show, was a colour this palette
+ * would not call a colour — and the thinner of the two LINES over it was
+ * the only part carrying any.
+ *
+ * `.s1` is the token, not a tint of one: the strength at which this hue
+ * starts reading as a colour differs by theme (light 26%, dark 18%) and
+ * `opacity` is a single number for both. `--series-band` is solved per
+ * theme and audited with both lines over it. See tokens.css.
+ */
 .lc-gap { opacity: .13; }
 .lc-gap.flat   { fill: var(--ink-faint); }
 .lc-gap.accent { fill: var(--accent); }
-.lc-gaplab { fill: var(--ink-soft); font-size: var(--text-sm); font-weight: var(--weight-semi); font-family: var(--font); }
+.lc-gap.s1     { fill: var(--series-band); opacity: 1; }
+/* FULL INK ON THE BAND. The audit refused to emit the band while this was
+   `--ink-soft`: 4.5:1 failed on the light one. It is the chart's headline
+   number standing on the chart's own subject, so soft was the wrong step
+   for it even on the old grey. */
+.lc-gaplab { fill: var(--ink); font-size: var(--text-sm); font-weight: var(--weight-semi); font-family: var(--font); }
 .lc-dot { stroke: var(--surface); stroke-width: 2; }
 .lc-dot.accent { fill: var(--accent); }
 .lc-dot.s1     { fill: var(--series-1); }
@@ -4548,21 +4566,18 @@ label.inline input[type='checkbox'] { margin: 0; }
    has a library button, an emoji button and a textarea, it is the only thing
    that should be filled at all. */
 .chatsend {
-  flex: 0 0 auto; height: var(--control-sm); padding-inline: var(--space-6);
+  flex: 0 0 auto; height: var(--control-sm);
   font-size: var(--text-sm); font-weight: var(--weight-semi);
   color: var(--primary-ink); background: var(--primary);
-  border: 1px solid var(--primary); border-radius: var(--radius-sm);
+  border: 1px solid var(--primary);
+  /* A SQUARE BUTTON INSIDE A PILL READS AS A MISTAKE. The composer's
+     corner is 12px and this was 4px, sitting 5px inside it — two radii
+     that nearly agree, which is worse than two that plainly do not. */
+  border-radius: var(--radius-full); padding-inline: var(--space-7);
 }
 .chatsend:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
 .chatsend:disabled { background: var(--fill); border-color: var(--line); color: var(--ink-faint); cursor: default; }
 
-/*
- * A SQUARE BUTTON INSIDE A PILL READS AS A MISTAKE. The composer's corner
- * is 12px and Send's was 4px, sitting 5px inside it — two radii that nearly
- * agree, which is worse than two that plainly do not. It takes the pill's
- * own shape.
- */
-.chatsend { border-radius: var(--radius-full); padding-inline: var(--space-7); }
 
 /*
  * ─── THE WINDOW HAS SHUT ───────────────────────────────────────────────────
