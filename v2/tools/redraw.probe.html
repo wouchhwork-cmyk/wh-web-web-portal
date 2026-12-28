@@ -1,0 +1,126 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+/*
+ * WHERE THE KEYBOARD LANDS WHEN A SCREEN REDRAWS UNDER THE PRESS.
+ *
+ * Three shapes of the same defect, each pressed with a real pointer because
+ * a synthetic .click() passes where a real press fails:
+ *   - the shared pager, under every paged list in the portal
+ *   - the "Who can use this?" radiogroup in the reply editor
+ *   - the help form, which replaces itself with its own receipt
+ */
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1100px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+f.contentWindow.localStorage.setItem('wh.theme','light');
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const where=()=>{const a=D().activeElement; return a&&a!==D().body?(txt(a).slice(0,30)||a.tagName):'<body>';};
+const go=async(page,sel)=>{
+  f.contentWindow.location.href=page; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<110;i++){await sleep(150); if(D().querySelector(sel)) return true;}
+  return false;
+};
+const press=async(node)=>{
+  const w=W();
+  node.focus();
+  node.dispatchEvent(new w.PointerEvent('pointerenter',{bubbles:true,view:w}));
+  node.dispatchEvent(new w.MouseEvent('mousedown',{bubbles:true,cancelable:true,view:w,button:0}));
+  const alive=node.isConnected;
+  node.dispatchEvent(new w.MouseEvent('mouseup',{bubbles:true,cancelable:true,view:w,button:0}));
+  if(alive&&node.isConnected) node.click();
+  return alive;
+};
+
+/* 1 — the shared pager, on whichever list the fixtures actually fill */
+{
+  let found=null;
+  for (const page of ['/app/audit.html','/app/inbox.html','/app/posts.html',
+                      '/app/mentions.html','/app/story-mentions.html']) {
+    await go(page,'main');
+    for(let i=0;i<40;i++){ if(D().querySelector('.pager button'))break; await sleep(150); }
+    const older=[...D().querySelectorAll('.pager button')].find(b=>/Older/.test(txt(b)));
+    if(older&&!older.disabled){ found={page,older}; break; }
+  }
+  say(!!found,'a paged list exists to press',found?found.page:'none of five');
+  if(found){
+    const alive=await press(found.older); await sleep(1200);
+    say(alive,'pager: the button survives its own mousedown');
+    say(/Page 2/.test(D().body.textContent),'pager: the page turned',
+        (D().querySelector('.pager-at')?.textContent)||'?');
+    say(where()!=='<body>','pager: the keyboard survives turning the page',where());
+  }
+}
+
+/* 2 — the reply editor's radiogroup */
+say(await go('/app/replies.html','button'),'replies: the page drew');
+{
+  let make=null;
+  for(let i=0;i<60;i++){ make=[...D().querySelectorAll('button')].find(b=>/Write a new one/.test(txt(b))); if(make)break; await sleep(150); }
+  say(!!make,'replies: the editor can be opened');
+  if(make){
+    await press(make);
+    for(let i=0;i<60;i++){ if(D().querySelector('.targetpick'))break; await sleep(150); }
+    const picks=[...D().querySelectorAll('.targetpick')];
+    say(picks.length>1,'replies: the scope radiogroup is up',picks.map(p=>txt(p).split(' ')[0]).join('|'));
+    const pick=picks.find(p=>p.getAttribute('aria-checked')!=='true');
+    const alive=await press(pick); await sleep(500);
+    say(alive,'replies: the radio survives its own mousedown');
+    const now=[...D().querySelectorAll('.targetpick')].filter(p=>p.getAttribute('aria-checked')==='true');
+    say(now.length===1,'replies: exactly one scope is chosen',String(now.length));
+    say(where()!=='<body>','replies: the keyboard is still in the radiogroup',where());
+  }
+}
+
+/* 3 — the help form's receipt */
+say(await go('/app/help.html','form'),'help: the form drew');
+{
+  const box=D().querySelector('form textarea, form input[name=message]');
+  say(!!box,'help: it has a message box');
+  if(box){
+    box.value='Checking where the keyboard goes after this is sent.';
+    box.dispatchEvent(new (W().Event)('input',{bubbles:true}));
+    const send=D().querySelector('form button[type=submit]');
+    await press(send);
+    for(let i=0;i<60;i++){ if(/reference/i.test(D().body.textContent))break; await sleep(150); }
+    say(/reference/i.test(D().body.textContent),'help: the receipt is shown');
+    say(where()!=='<body>','help: the keyboard lands on the receipt, not nowhere',where());
+  }
+}
+/* 4 — the activity log's filter bar, which redraws every control on every
+      change: the chip that was pressed and the select that was changed are
+      both new nodes by the time the rows arrive. */
+{
+  say(await go('/app/audit.html','.standings button'),'audit: the filter bar drew');
+  const chips=()=>[...D().querySelectorAll('.standings button')];
+  const only=chips().find(b=>/public saw/.test(txt(b)));
+  say(!!only,'audit: the public-only chip is there',only?txt(only):'');
+  if(only){
+    const alive=await press(only); await sleep(1400);
+    say(alive,'audit: the chip survives its own mousedown');
+    const on=chips().filter(b=>b.getAttribute('aria-pressed')==='true');
+    say(on.length===1&&/public saw/.test(txt(on[0])),'audit: the chip took',on.map(txt).join('|'));
+    say(where()!=='<body>','audit: the keyboard is still on the chip',where());
+  }
+  const kind=[...D().querySelectorAll('.logfilters select')][1];
+  say(!!kind,'audit: there is a Kind dropdown');
+  if(kind){
+    kind.focus();
+    kind.value='moderated';
+    kind.dispatchEvent(new (W().Event)('change',{bubbles:true}));
+    await sleep(1400);
+    say(where()!=='<body>','audit: the keyboard stays in the dropdown it was changed in',where());
+  }
+}
+
+}catch(e){ say(false,'threw: '+(e&&e.message||e)); }
+out.textContent+=(window.__f?`\n${window.__f} FAIL\n`:'\nall ok\n');
+</script></body></html>

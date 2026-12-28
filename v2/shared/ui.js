@@ -377,15 +377,45 @@ export function pager(pagination, state, go) {
   const pageNow = state.back.length + 1;
   const pages = Math.max(1, Math.ceil(matched / limit));
 
-  const newer = button('\u2190 Newer', () => {
+  /*
+   * THE PAGE TURNS UNDER THE BUTTON THAT TURNED IT.
+   *
+   * `go()` redraws the list, which destroys this very button, so focus falls
+   * to `<body>`: somebody reading a fourteen-page audit with the keyboard had
+   * to Tab from the top of the screen again for every page. Nothing throws
+   * and nothing looks wrong, which is why it survived every screen that uses
+   * this control.
+   *
+   * The verb names itself and the new button of the same name takes focus
+   * once the redraw settles — so `go()` has to RETURN its promise. A bare
+   * `void draw()` resolves before the list is back and the lookup finds the
+   * old pager, or none at all.
+   *
+   * Only when nothing else has claimed the keyboard: the Inbox deliberately
+   * moves focus to the first row of the new page, and a pager that insisted
+   * on its own button would undo that.
+   */
+  const turn = (name, move) => async () => {
+    move();
+    await go();
+    const live = document.activeElement;
+    if (live && live !== document.body) return;
+    const back = document.querySelector(`.pager [data-focus="${name}"]`);
+    const takeable = back && !back.disabled
+      ? back
+      : document.querySelector('.pager button:not([disabled])');
+    takeable?.focus();
+  };
+
+  const newer = button('\u2190 Newer', turn('pager-newer', () => {
     state.cursor = state.back.pop() ?? null;
-    go();
-  }, 'quiet');
-  const older = button('Older \u2192', () => {
+  }), 'quiet');
+  const older = button('Older \u2192', turn('pager-older', () => {
     state.back.push(state.cursor);
     state.cursor = nextCursor;
-    go();
-  }, 'quiet');
+  }), 'quiet');
+  newer.dataset.focus = 'pager-newer';
+  older.dataset.focus = 'pager-older';
   newer.disabled = state.back.length === 0;
   older.disabled = !hasMore;
 

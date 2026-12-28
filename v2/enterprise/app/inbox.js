@@ -772,9 +772,8 @@ page({
         laneName = result.signal ? result.signal.label : (LANE_COPY[view.lane] || LANE_COPY.all).name;
 
         mount(listHost, shell(result.items.length
-          ? [buildGrid(result), showing(result), pager(result.pagination, paging, () => {
-              void drawList({ keepPage: true, focusFirst: true });
-            })]
+          ? [buildGrid(result), showing(result), pager(result.pagination, paging,
+              () => drawList({ keepPage: true, focusFirst: true }))]
           : emptyList()));
 
         reindex();

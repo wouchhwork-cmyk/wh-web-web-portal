@@ -510,22 +510,34 @@ page(
           line: 'Nobody else sees it, in the library or in their composer.',
         },
       ];
-      const drawScope = () => mount(scopeRow, [
-        el('p.targets-ask', 'Who can use this?'),
-        el('div.targets-row', { role: 'radiogroup', 'aria-label': 'Who can use this' },
-          SCOPES.map((option) => {
-            const picked = scope === option.key;
-            const pick = el(`button.targetpick${picked ? '.on' : ''}`, {
-              type: 'button', role: 'radio', 'aria-checked': picked ? 'true' : 'false',
-            }, [
-              el('span.targetdot'),
-              el('strong', option.label),
-              el('span.hint', option.line),
-            ]);
-            pick.onclick = () => { scope = option.key; drawScope(); };
-            return pick;
-          })),
-      ]);
+      /* THE RADIO IS MARKED, NOT REBUILT. Re-mounting the group on every
+       * press destroys the radio that was pressed, so the keyboard falls to
+       * <body> — and a radiogroup is the one control where that hurts most,
+       * since the arrow keys are how it is meant to be used. The click still
+       * fires, which is why this was invisible. */
+      const picks = SCOPES.map((option) => {
+        const pick = el('button.targetpick', { type: 'button', role: 'radio' }, [
+          el('span.targetdot'),
+          el('strong', option.label),
+          el('span.hint', option.line),
+        ]);
+        pick.onclick = () => { scope = option.key; drawScope(); };
+        return { key: option.key, pick };
+      });
+      const drawScope = () => {
+        for (const { key, pick } of picks) {
+          const picked = scope === key;
+          pick.classList.toggle('on', picked);
+          pick.setAttribute('aria-checked', picked ? 'true' : 'false');
+        }
+        if (!scopeRow.firstChild) {
+          mount(scopeRow, [
+            el('p.targets-ask', 'Who can use this?'),
+            el('div.targets-row', { role: 'radiogroup', 'aria-label': 'Who can use this' },
+              picks.map(({ pick }) => pick)),
+          ]);
+        }
+      };
       drawScope();
 
       const chips = vocabulary.map((spec) => {

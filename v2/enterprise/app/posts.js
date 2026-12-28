@@ -235,7 +235,7 @@ page(
                   hiddenBy: 'the search above',
                 }))
               : null,
-            pager(result.pagination, paging, () => { void draw({ keepPage: true }); }),
+            pager(result.pagination, paging, () => draw({ keepPage: true })),
           ].filter(Boolean))),
         ]);
       });

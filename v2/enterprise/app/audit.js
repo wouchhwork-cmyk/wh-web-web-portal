@@ -157,12 +157,13 @@ page(
         value: view.term || '',
         'aria-label': 'Search the activity log',
       });
+      term.dataset.focus = 'term';
       let timer = null;
       term.oninput = () => {
         clearTimeout(timer);
         timer = setTimeout(() => {
           view.term = term.value.trim() || null;
-          void draw({ keepFocus: true });
+          void draw();
         }, 250);
       };
 
@@ -170,12 +171,14 @@ page(
         { value: '', text: `Anyone (${result.total})` },
         ...result.people.map((p) => ({ value: p.name, text: `${p.name} (${p.count})` })),
       ], view.who || '');
+      who.dataset.focus = 'who';
       who.onchange = () => { view.who = who.value || null; void draw(); };
 
       const kind = select('kind', [
         { value: '', text: 'Any kind of activity' },
         ...result.kinds.map((k) => ({ value: k.key, text: `${k.label} (${k.count})` })),
       ], view.kind || '');
+      kind.dataset.focus = 'kind';
       kind.onchange = () => { view.kind = kind.value || null; void draw(); };
 
       /*
@@ -225,6 +228,7 @@ page(
         const box = el('input.logdate', {
           type: 'date', name, value: value || '', 'aria-label': label,
         });
+        box.dataset.focus = name;
         if (min) box.min = min;
         if (max) box.max = max;
         box.onchange = () => {
@@ -254,6 +258,8 @@ page(
         title: 'Replies, comments, hides and deletes \u2014 anything said or done in the brand\u2019s voice.',
         'aria-pressed': view.asBrandOnly ? 'true' : 'false',
       });
+      all.dataset.focus = 'facet-all';
+      brand.dataset.focus = 'facet-brand';
       all.onclick = () => { view.asBrandOnly = false; void draw(); };
       brand.onclick = () => { view.asBrandOnly = true; void draw(); };
 
@@ -282,8 +288,37 @@ page(
       return term;
     }
 
-    async function draw({ keepFocus = false, keepPage = false } = {}) {
+    /* The input types that have a caret to put back. `setSelectionRange` on
+     * a date input throws InvalidStateError, so this is checked rather than
+     * the property felt for. */
+    const CARETED = new Set(['search', 'text', 'email', 'tel', 'url', 'password']);
+
+    async function draw({ keepPage = false } = {}) {
       if (!keepPage) { paging.cursor = null; paging.back = []; }
+      /*
+       * ────────────────────────────────────────────────────────────────
+       * WHICH CONTROL HELD THE KEYBOARD, READ BEFORE ANYTHING IS REPLACED.
+       *
+       * Every filter here ends in a redraw that re-mounts the WHOLE control
+       * row, so the chip that was pressed and the dropdown that was changed
+       * are both new nodes by the time the rows arrive and focus has fallen
+       * to <body>. Narrowing a log by three facets meant Tabbing in from the
+       * top of the page twice.
+       *
+       * The search box already had a fix — a `keepFocus` flag that only it
+       * could pass. It is gone: the box is simply one more named control,
+       * and naming them all is what covers the other six.
+       *
+       * Read up front because `loading()` mounts a skeleton first, and by
+       * then the honest answer is already <body> — the same reason
+       * `keepingFocus` in the staff console reads it before its redraw.
+       */
+      const held = document.activeElement?.closest?.('[data-focus]') ?? null;
+      const heldKey = held?.dataset.focus ?? null;
+      /* Only a text-ish box HAS a caret; `setSelectionRange` on a date input
+       * throws, so the type is checked rather than the property guessed at. */
+      const caret = held && CARETED.has(held.type)
+        ? [held.selectionStart, held.selectionEnd] : null;
       /* A new list, whether it is a new page or a new narrowing, arrives
        * folded. Carrying an expansion across a fetch would open a run of
        * rows somebody never asked about, somewhere else in the log. */
@@ -311,9 +346,20 @@ page(
       };
       await loading(body, ask, (result) => {
         const searchBox = drawControls(result);
-        if (keepFocus) {
-          searchBox.focus();
-          searchBox.setSelectionRange(searchBox.value.length, searchBox.value.length);
+        if (heldKey) {
+          /* The verb that was pressed, or — when it has taken itself away,
+           * which "Clear all of that" does on purpose — the first control in
+           * the row, so the keyboard is somewhere in the bar it was in. */
+          const back = controls.querySelector(`[data-focus="${heldKey}"]`)
+            ?? controls.querySelector('[data-focus]');
+          if (back) {
+            back.focus();
+            if (CARETED.has(back.type)) {
+              const end = back.value.length;
+              const [at, to] = caret ?? [end, end];
+              back.setSelectionRange(Math.min(at, end), Math.min(to, end));
+            }
+          }
         }
 
         if (!result.items.length) {
@@ -553,7 +599,7 @@ page(
         ].filter(Boolean)),
         rows,
         pager(result.pagination, paging,
-          () => { void draw({ keepPage: true }).then(scrollToTop); }),
+          () => draw({ keepPage: true }).then(scrollToTop)),
       ].filter(Boolean));
     }
 

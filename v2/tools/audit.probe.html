@@ -108,9 +108,18 @@ say(mod.length>0 && matched()<everything,'choosing a kind narrows it', matched()
 say(mod.every(r=>/Hid a comment|Deleted a comment|Unhid a comment/.test(txt(r))),
   'to only that kind', mod.map(r=>txt(r).slice(0,28)).join(' | '));
 /* HIDING AND DELETING ARE THINGS THE PUBLIC SAW. They were marked internal,
-   which hid them from the one filter somebody comes here to use. */
-say(mod.every(r=>r.classList.contains('asbrand')),
-  'and taking a comment down counts as something the public saw');
+   which hid them from the one filter somebody comes here to use.
+
+   THIS ASSERTION WENT RED WHEN THE SURFACE WAS REBUILT, NOT WHEN THE FACT
+   CHANGED. It read `tr.asbrand`, the row tint that was deliberately removed
+   for being the third encoding of one fact and invisible in dark mode (see
+   the note in audit.js). The fact itself survived and is still worth
+   guarding — so the assertion now reads the word in the last cell, which is
+   the signal that was kept. */
+const seenBy=(r)=>txt(r.querySelector('td:last-child'));
+say(mod.every(r=>/as the brand/i.test(seenBy(r))),
+  'and taking a comment down counts as something the public saw',
+  mod.map(seenBy).join(' | '));
 
 /* ── BY WORDS ────────────────────────────────────────────────────────── */
 [...D().querySelectorAll('button')].find(b=>/Clear all of that/.test(b.textContent)).click();

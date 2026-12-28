@@ -132,6 +132,26 @@ page(
     const url = new URL(location.href);
     const view = { period: url.searchParams.get('period') || '7d' };
 
+    /* Build the buttons ONCE and mark the chosen one, rather than mounting a
+     * fresh group on every press. A rebuild destroys the very button that was
+     * pressed, so the keyboard lands on <body> and somebody tabbing through
+     * the page loses their place mid-press. The click itself still fires —
+     * which is why this went unseen — so only the keyboard breaks, silently.
+     * Signals' range control had the same defect; this is the same cure. */
+    const periodButtons = ['7d', '28d', '90d'].map((key) => {
+      const text = { '7d': 'Last 7 days', '28d': 'Last 28 days', '90d': 'Last 90 days' }[key];
+      const node = el('button', { type: 'button', text });
+      node.onclick = () => {
+        view.period = key;
+        const next = new URL(location.href);
+        next.searchParams.set('period', key);
+        history.replaceState({}, '', next);
+        drawControls();
+        void draw();
+      };
+      return { key, node };
+    });
+
     const controls = el('div.row.listcontrols');
     /* THE SAME RHYTHM AS THE PAGE ABOVE IT. Seven screens draw their
      * controls, then a container, then everything else into that
@@ -145,21 +165,14 @@ page(
     await draw();
 
     function drawControls() {
-      mount(controls, el('div.periods', ['7d', '28d', '90d'].map((key) => {
-        const label7 = { '7d': 'Last 7 days', '28d': 'Last 28 days', '90d': 'Last 90 days' }[key];
-        const node = el(`button${view.period === key ? '.on' : ''}`, {
-          type: 'button', text: label7, 'aria-pressed': view.period === key ? 'true' : 'false',
-        });
-        node.onclick = () => {
-          view.period = key;
-          const next = new URL(location.href);
-          next.searchParams.set('period', key);
-          history.replaceState({}, '', next);
-          drawControls();
-          void draw();
-        };
-        return node;
-      })));
+      for (const { key, node } of periodButtons) {
+        const on = view.period === key;
+        node.classList.toggle('on', on);
+        node.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      if (!controls.firstChild) {
+        mount(controls, el('div.periods', periodButtons.map(({ node }) => node)));
+      }
     }
 
     async function draw() {

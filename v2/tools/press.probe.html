@@ -1,0 +1,176 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+/*
+ * PRESS EVERY CONTROL THE WAY A POINTER DOES, AND THEN THE WAY A KEYBOARD
+ * DOES, AND CHECK IT ACTUALLY COMPLETED.
+ *
+ * Written after the custom calendar shipped with a second date that could
+ * not be picked. Every other probe used `node.click()`, which fires the
+ * click event directly — so it never needed the node to survive from
+ * mousedown to mouseup, which is what a browser requires and what a handler
+ * that re-mounts its own subtree destroys. The control was dead and 49
+ * assertions were green.
+ *
+ * Two failures this looks for, both invisible to `.click()`:
+ *   1. the node is replaced between mousedown and mouseup — no click fires
+ *   2. the press lands but takes the keyboard with it, leaving focus on
+ *      <body>, which puts a keyboard user back at the top of the document
+ */
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+f.contentWindow.localStorage.setItem('wh.theme','light');
+f.contentWindow.location.href='/app/signals.html'; await new Promise(r=>{f.onload=r});
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.linechart')) break;}
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const find=(sel,label)=>[...D().querySelectorAll(sel)].find(n=>txt(n)===label||(label instanceof RegExp&&label.test(txt(n))));
+
+/* A real press. Returns false if the node went away between down and up,
+   which is the case in which a browser fires NO click at all. */
+let fired=0;
+const press=(n)=>{
+  const w=W();
+  n.addEventListener('click',()=>{fired+=1},{once:true});
+  n.dispatchEvent(new w.PointerEvent('pointerenter',{bubbles:false}));
+  n.dispatchEvent(new w.PointerEvent('pointerdown',{bubbles:true,cancelable:true}));
+  n.dispatchEvent(new w.MouseEvent('mousedown',{bubbles:true,cancelable:true,view:w,button:0}));
+  const alive=n.isConnected;
+  n.dispatchEvent(new w.MouseEvent('mouseup',{bubbles:true,cancelable:true,view:w,button:0}));
+  if(alive&&n.isConnected) n.click();
+  return alive&&n.isConnected;
+};
+const focusName=()=>{const a=D().activeElement; return a&&a!==D().body?(txt(a).slice(0,24)||a.tagName+'.'+a.className):'<body>';};
+
+/* ══════════ THE RANGE GROUP ══════════ */
+for(const label of ['Month','Year','Week']){
+  const b=find('.periods button',label);
+  const ok=press(b);
+  await sleep(250);
+  say(ok,`${label} survives its own press`);
+  say(b.isConnected,`${label} is still the same node afterwards`);
+}
+
+/* ══════════ THE CALENDAR ══════════ */
+press(find('.periods button','Custom'));
+for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('.calday')) break;}
+const cell=(n)=>[...[...D().querySelectorAll('.calmonth')][0].querySelectorAll('.calday')].find(b=>txt(b)===String(n));
+const a1=cell(5);
+say(press(a1),'the first day survives its own press');
+await sleep(150);
+const a2=cell(18);
+a2.dispatchEvent(new (W().PointerEvent)('pointerenter',{bubbles:false}));
+await sleep(120);
+say(a2.isConnected,'hovering a second day does not replace the node under the cursor');
+say(D().querySelectorAll('.calday.in').length>0,'and it previews the range',
+    String(D().querySelectorAll('.calday.in').length));
+const a3=cell(18);
+press(a3);
+for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('.rangepop[hidden]')) break;}
+say(!!D().querySelector('.rangepop[hidden]'),'the second day completes the range and shuts the panel');
+say(focusName()==='Custom','and hands the keyboard back',focusName());
+
+/* ══ PAGING MONTHS, WHICH DOES HAVE TO REBUILD ══ */
+press(find('.periods button','Custom'));
+for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('.calday')) break;}
+const monthsNow=()=>[...D().querySelectorAll('.calhead strong')].map(txt).join(' + ');
+const was=monthsNow();
+const back=D().querySelector('.calnav');
+/* It does NOT survive: paging is the one move that must rebuild every
+   cell, the arrow among them. What matters is that the press completed
+   and that it did not take the keyboard with it. */
+press(back);
+await sleep(200);
+say(monthsNow()!==was,'and pages the pair',`${was}  ->  ${monthsNow()}`);
+say(focusName()!=='<body>','without dropping the keyboard on the floor',focusName());
+const was2=monthsNow();
+const back2=D().querySelector('.calnav');
+press(back2);
+await sleep(200);
+say(monthsNow()!==was2,'and it can be pressed a second time',`${was2}  ->  ${monthsNow()}`);
+/* the arrow keys walk the grid, including off the fold */
+const gridFocus=()=>txt(D().querySelector('.calday[tabindex="0"]'));
+D().querySelector('.calday[tabindex="0"]')?.focus();
+const g0=gridFocus();
+for(let i=0;i<40;i++) D().querySelector('.cal').dispatchEvent(
+  new (W().KeyboardEvent)('keydown',{key:'ArrowLeft',bubbles:true}));
+await sleep(200);
+say(gridFocus()!==g0,'the arrow keys walk the grid and across the month fold',`${g0} -> ${gridFocus()}`);
+say(D().querySelectorAll('.calday[tabindex="0"]').length===1,'with exactly one day tabbable throughout');
+say(focusName()!=='<body>','and the keyboard still inside it',focusName());
+D().querySelector('.cal').dispatchEvent(new (W().KeyboardEvent)('keydown',{key:'Escape',bubbles:true}));
+press(find('.periods button','Week'));
+await sleep(250);
+
+/* ══════════ THE LEGEND AND THE LINES ══════════ */
+const leg=D().querySelector('.legend-pick');
+const legName=txt(leg);
+say(press(leg),'a legend name survives its own press');
+for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('.postback')) break;}
+say(!!D().querySelector('.postback'),'and opens the word it names',legName);
+/* The panel appears with "Opening…" in it before its own draw resolves, so
+   waiting for `.postback` is waiting for the wrong thing. */
+for(let i=0;i<80;i++){await sleep(120); if(D().querySelector('.postbar .x')) break;}
+const closeX=D().querySelector('.postbar .x');
+say(!!closeX,'the opened panel has a close on it');
+/* It cannot survive — closing takes the whole panel with it. What has to
+   be true is that the press completed and the keyboard went somewhere. */
+press(closeX);
+for(let i=0;i<60;i++){await sleep(120); if(!D().querySelector('.postback')) break;}
+say(!D().querySelector('.postback'),'and shuts it');
+say(focusName()!=='<body>','handing the keyboard back to what opened it',focusName());
+
+/* ══════════ THE DRAWER ══════════ */
+press(find('button',/Configure manual signals/));
+for(let i=0;i<80;i++){await sleep(120); if(D().querySelector('.wltabs button')) break;}
+for(const label of [/^Paused/,/^Off the list/,/^Watching/]){
+  const b=find('.wltabs button',label);
+  const ok=press(b);
+  await sleep(200);
+  say(ok,`the ${txt(b).replace(/\d+$/,'').trim()} tab survives its own press`);
+  say(b.isConnected,`and is the same node afterwards`);
+}
+/* ADD A WORD — a toggle that rewrites its own label */
+const add=find('.wlacts button',/Add a word/);
+say(press(add),'Add a word survives its own press');
+await sleep(200);
+say(!!D().querySelector('.wladd input'),'and opens the form');
+say(txt(add)==='Cancel','turning into its own way out',txt(add));
+say(press(add),'which survives a press too');
+await sleep(200);
+say(!D().querySelector('.wladd input'),'and closes it again');
+/* PAUSING A WORD — the one that reloads the whole drawer under itself */
+const pauseBtn=find('.wltabbody button',/^Pause$/);
+const word=txt(pauseBtn.closest('.watchrow').querySelector('.watchterm'));
+say(press(pauseBtn),'Pause survives its own press');
+for(let i=0;i<80;i++){await sleep(150); if(D().querySelectorAll('.wltabbody .watchrow').length===3) break;}
+say(D().querySelectorAll('.wltabbody .watchrow').length===3,'and the word leaves the list',
+    String(D().querySelectorAll('.wltabbody .watchrow').length));
+const stillOn=[...D().querySelectorAll('.wltabs button')].find(b=>b.getAttribute('aria-pressed')==='true');
+say(/^Watching/.test(txt(stillOn)),'the drawer stays on the tab you were on',txt(stillOn));
+say(/Paused\s*3/.test(txt(find('.wltabs button',/^Paused/))),'and the counts move with it',
+    [...D().querySelectorAll('.wltabs button')].map(txt).join(' | '));
+say(focusName()!=='<body>','without dropping the keyboard on the floor',focusName());
+
+/* ══ AND THE SAME WORD PUT BACK, FROM THE OTHER TAB ══ */
+press(find('.wltabs button',/^Paused/));
+await sleep(250);
+const backBtn=find('.wltabbody button',/^Resume$/);
+press(backBtn);
+for(let i=0;i<80;i++){await sleep(150); if(D().querySelectorAll('.wltabbody .watchrow').length===2) break;}
+say(D().querySelectorAll('.wltabbody .watchrow').length===2,'Resume puts it back',
+    String(D().querySelectorAll('.wltabbody .watchrow').length));
+say(focusName()!=='<body>','and keeps the keyboard in the drawer',focusName());
+
+say(fired>0,`${fired} presses actually fired a click event`);
+}catch(e){ say(false,'threw: '+(e&&e.message||e)); }
+out.textContent+=(window.__f?`\n${window.__f} FAIL\n`:'\nall ok\n');
+</script></body></html>

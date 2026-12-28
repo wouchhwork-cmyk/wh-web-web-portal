@@ -111,7 +111,7 @@ page({
               hiddenBy: 'the filter above',
             }))
             : null,
-          pager(result.pagination, paging, () => void list()),
+          pager(result.pagination, paging, () => list()),
         ].filter(Boolean)),
       ]);
     });

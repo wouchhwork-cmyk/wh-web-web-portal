@@ -1,0 +1,51 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+/*
+ * THE HOUSE PERIOD CONTROL, PRESSED THE WAY A POINTER DOES.
+ *
+ * Signals' range group had this defect and was fixed by marking the buttons
+ * rather than rebuilding them; dashboard and workload use the same control
+ * and were written the other way. The press itself completes — `click` has
+ * already fired by the time the rebuild runs — so the only thing that
+ * breaks is the keyboard, silently.
+ */
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+f.contentWindow.localStorage.setItem('wh.theme','light');
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const focusName=()=>{const a=D().activeElement; return a&&a!==D().body?(txt(a).slice(0,24)||a.tagName):'<body>';};
+
+for (const page of ['/app/dashboard.html','/app/workload.html']) {
+  f.contentWindow.location.href=page; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.periods button')) break;}
+  const btns=()=>[...D().querySelectorAll('.periods button')];
+  say(btns().length>1,`${page}: has a period group`,btns().map(txt).join('|'));
+  const target=btns()[1];   /* the second step of the group, so the press is a real change */
+  /* The keyboard is on the button, the way it would be for somebody who
+     tabbed to it — then a real press. */
+  target.focus();
+  say(focusName()===txt(target),`${page}: the keyboard can reach it`,focusName());
+  const w=W();
+  target.dispatchEvent(new w.MouseEvent('mousedown',{bubbles:true,cancelable:true,view:w,button:0}));
+  const alive=target.isConnected;
+  target.dispatchEvent(new w.MouseEvent('mouseup',{bubbles:true,cancelable:true,view:w,button:0}));
+  if(alive&&target.isConnected) target.click();
+  await sleep(500);
+  say(alive,`${page}: the button survives its own mousedown`);
+  const lit=btns().filter(b=>b.classList.contains('on')||b.getAttribute('aria-pressed')==='true');
+  say(lit.length===1&&txt(lit[0])===txt(target),`${page}: the press took`,lit.map(txt).join('|'));
+  say(focusName()!=='<body>',`${page}: and the keyboard is still on the control`,focusName());
+}
+}catch(e){ say(false,'threw: '+(e&&e.message||e)); }
+out.textContent+=(window.__f?`\n${window.__f} FAIL\n`:'\nall ok\n');
+</script></body></html>

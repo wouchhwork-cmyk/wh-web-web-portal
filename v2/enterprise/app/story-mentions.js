@@ -247,7 +247,7 @@ page(
                 }))
               : null,
             strip,
-            pager(result.pagination, paging, () => { void draw({ keepPage: true }); }),
+            pager(result.pagination, paging, () => draw({ keepPage: true })),
           ].filter(Boolean));
         });
     }
