@@ -1,6 +1,6 @@
 """Emit shared/css/tokens.css, and refuse to emit it if a pair fails."""
 import io
-from color import oklch, contrast, row
+from color import oklch, contrast, row, de, simulate
 
 # ── lightness curves ──────────────────────────────────────────────────────
 L_LIGHT = [0.9760, 0.9650, 0.9530, 0.9400, 0.9270, 0.9100, 0.8880, 0.8300,
@@ -64,11 +64,62 @@ def solid_for(hue, chroma):
     return solve(lambda L: contrast(oklch(L, chroma, hue), '#ffffff') >= 4.6, 0.20, 0.85)
 
 
+# ── the status solids are spread by LIGHTNESS, on purpose ─────────────────
+#
+# THREE STATUS COLOURS AT THE SAME LIGHTNESS ARE ONE STATUS COLOUR. Solving
+# every family for "carries white text at 4.6:1" put good, warn and bad
+# within 0.034 okL of each other (0.548 / 0.568 / 0.582), and lightness is
+# all a dichromat has left once hue is gone. Measured on the shipped values,
+# warn and bad were 2.1 apart in OKLab dE under deuteranopia. That is not a
+# near miss. They were the same colour.
+#
+# The fix is a lightness split, and it is affordable because of something
+# the CSS says and the generator did not know: ONLY ONE RULE IN THE PRODUCT
+# PUTS TEXT ON A STATUS SOLID (`button.danger.solid`, on --bad). Everywhere
+# else these are bars, dots, pips, meter segments and 2px rules — shapes
+# with nothing written on them, which need 3:1 against their own surface and
+# nothing else. So --bad stays where the white-text solver put it, and good
+# and warn are free to move.
+#
+# WHY THESE NUMBERS AND NOT THE OPTIMUM. An unconstrained search maximising
+# dichromat separation returns a dark brown for "warning" — a better number
+# bought by throwing away what the colour means. The windows below keep an
+# amber amber and a green green, and the search runs inside them.
+#
+# WHY PER MODE. --warn used to emit the same hex into both themes even though
+# light-dark() never required it. A light surface caps how light a status
+# shape can be; a dark surface does the opposite. Splitting them is worth
+# about 3 dE in dark mode and costs nothing.
+#
+# WHAT IT BOUGHT, measured, worst case over good/warn, warn/bad, good/bad
+# under both deuteranopia and protanopia:
+#
+#     light  2.1 -> 8.4      dark  2.1 -> 8.6
+#     warn vs bad, deuteranopia:  2.1 -> 11.7 light, 14.9 dark
+#
+# WHAT IS STILL TIGHT, and the audit guards it: light-mode warn sits at
+# 3.07:1 against white. That is above 1.4.11's 3:1 and not by much. It is
+# the price of the separation — every 0.01 okL lighter buys dichromat
+# distance and spends surface contrast — and above L 0.67 the worst pair
+# stops improving anyway, because it becomes good/bad, which --bad pins.
+# The families something is actually written on top of. Everything else is
+# a shape, and a shape needs 3:1 against its surface, not 4.5 against white.
+WHITE_LABEL = ('accent', 'staff', 'bad')
+
+STATUS_SOLID = {
+    'light': {'good': 0.535, 'warn': 0.670},
+    'dark':  {'good': 0.662, 'warn': 0.805},
+}
+
+
 def ramp(name, mode):
     hue, chroma = FAMILIES[name]
     Ls = list(L_LIGHT if mode == 'light' else L_DARK)
     if name == 'neutral':
         Ls[8], Ls[9] = L_NEUTRAL_SOLID[mode]
+    elif name in STATUS_SOLID[mode]:
+        s = STATUS_SOLID[mode][name]
+        Ls[8], Ls[9] = s, s - 0.045
     else:
         s = solid_for(hue, chroma)
         Ls[8], Ls[9] = s, s - 0.045
@@ -199,7 +250,6 @@ def audit():
         for fam in ('accent', 'staff', 'good', 'warn', 'bad'):
             F = R[fam]
             checks += [
-                (f'{fam}: white on solid', '#ffffff', F[8], 4.5),
                 (f'{fam}: solid vs surface', F[8], s, 3.0),
                 (f'{fam}: ink on surface', F[10], s, 4.5),
                 (f'{fam}: ink on app', F[10], bg, 4.5),
@@ -207,11 +257,40 @@ def audit():
                 (f'{fam}: tint vs surface', F[2], s, 1.0),
                 (f'{fam}: ink-strong on tint', F[11], F[2], 4.5),
             ]
+            # White-on-solid is only a promise for the families something
+            # actually writes on. good and warn are bars, dots and rules;
+            # asking them to carry white text is what flattened all three
+            # status colours onto the same lightness in the first place.
+            if fam in WHITE_LABEL:
+                checks.append((f'{fam}: white on solid', '#ffffff', F[8], 4.5))
         for label, fg, b, need in checks:
             line = row(label, fg, b, need)
             if line.startswith('FAIL'):
                 fails.append(f'{mode}: {label}')
             out.append('  ' + line)
+
+        # ── the check that caught this ────────────────────────────────────
+        # Every contrast check above passed on the palette that shipped warn
+        # and bad as the same colour to a dichromat, because contrast is a
+        # lightness ratio against a BACKGROUND and says nothing about two
+        # foregrounds. This compares the status solids to each other, with
+        # the hue taken away.
+        #
+        # The floor is 6, not 8. 8 is the number to want when colour is
+        # carrying meaning on its own; 6 is the floor when something else
+        # carries it too, and in this product the word always does. A bar
+        # chart is the case with no word in it, which is why there is a
+        # floor here at all rather than a note saying it does not matter.
+        out.append('')
+        for a, b in (('good', 'warn'), ('warn', 'bad'), ('good', 'bad')):
+            x, y = R[a][8], R[b][8]
+            for kind in ('deutan', 'protan'):
+                d = de(simulate(x, kind), simulate(y, kind))   # already x100
+                label = f'{a} vs {b}, {kind}opia'
+                mark = 'ok  ' if d >= 6.0 else 'FAIL'
+                if d < 6.0:
+                    fails.append(f'{mode}: {label}')
+                out.append(f'  {mark} {label:36s} {x} / {y}  dE {d:5.1f}  (need 6.0)')
     return out, fails
 
 
