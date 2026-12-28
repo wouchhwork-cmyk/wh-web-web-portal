@@ -563,32 +563,22 @@ page({
       refetch: async () => (paused
         ? null
         : (await data.inbox.list({ ...view, cursor: paging.cursor })).items),
+      /*
+       * AND THE ARRIVAL IS ANNOUNCED ONCE, FROM OUR OWN REGION.
+       *
+       * Taking `onChange` makes `arrivedBar` render mute, so there is one
+       * polite region on this document and not two — and it is one that was
+       * already in the DOM when the page loaded, rather than a node that
+       * announces itself at the instant it is inserted, which is the case
+       * screen readers handle worst. The bar's job is to be SEEN; this is
+       * the half that is HEARD, on a throttle, so a list that keeps
+       * growing 3 -> 4 -> 5 says it once.
+       */
+      onChange: () => say(
+        'New conversations have arrived. Press Show them to bring the list up to date.',
+        { throttle: 20_000, key: 'arrived' },
+      ),
     });
-
-    /*
-     * AND THE ARRIVAL IS ANNOUNCED ONCE, FROM OUR OWN REGION.
-     *
-     * `arrivedBar` carries `role="status"` of its own, which makes two
-     * polite regions on one screen and announces a node at the moment it is
-     * inserted — the case screen readers handle worst. The bar's job is to
-     * be SEEN; ours is to be HEARD, once, on a throttle. Watching for the
-     * bar is how the two are kept in step without the list knowing anything
-     * about either.
-     *
-     * TEMPORARY, and the replacement is a two-line change in `live.js`:
-     * drop `role="status"` and `aria-live` from `arrivedBar` and give
-     * `liveSection` an `onChange` the screen can hang this off. Delete this
-     * observer the day that lands.
-     */
-    new MutationObserver(() => {
-      const bar = live.host.querySelector('.arrived');
-      if (!bar || bar.dataset.hushed) return;
-      bar.dataset.hushed = '1';
-      bar.removeAttribute('role');
-      bar.removeAttribute('aria-live');
-      say('New conversations have arrived. Press Show them to bring the list up to date.',
-        { throttle: 20_000, key: 'arrived' });
-    }).observe(live.host, { childList: true, subtree: true });
 
     onPause = () => {
       paused = !paused;

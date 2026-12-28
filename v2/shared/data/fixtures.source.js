@@ -6512,10 +6512,23 @@ export const source = {
        * row: handle and display name are both how a person is remembered,
        * and which one somebody types is not predictable.
        */
+      /*
+       * AND EVERYTHING THE ROW SAYS IT IS FINDABLE BY.
+       *
+       * The row carries `data-keywords` — the category the model filed it
+       * under, its reading, the customer's own subject where ours replaced
+       * it, the reason it was flagged, who holds it — as a promise that
+       * typing any of those finds it. Five of the seven were a promise the
+       * search did not keep: the list reads this filter, not the attribute,
+       * so a search for "escalating" or for the colleague holding it came
+       * back empty on rows that were advertising both.
+       */
       if (needle) {
         rows = rows.filter((c) => saysAny(needle, [
           c.customer?.handle, c.customer?.displayName,
           c.subject, c.topic?.subject, c.mentionContext,
+          c.topic?.category, c.reading?.mood, c.reading?.trajectory,
+          c.customer?.flagged?.reason, c.assignedTo?.name,
           ...(state.messages[c.refId] || []).map((m) => m.body),
         ]));
       }

@@ -91,17 +91,22 @@ export function freshBar({ at, onRefresh, busy = false, noun = 'list' }) {
  * say by how much, and "the list has changed" is honest where "3 new" would
  * be a number we made up.
  */
-export function arrivedBar({ n = null, noun = 'conversations', onShow }) {
+export function arrivedBar({ n = null, noun = 'conversations', onShow, silent = false }) {
   const what = n === null
     ? 'This list has changed since you opened it.'
     : n === 1
       ? `1 new ${noun.replace(/s$/, '')} since you opened this.`
       : `${n} new ${noun} since you opened this.`;
-  return el('div.arrived', {
+  return el('div.arrived', silent ? {} : {
     /* Polite, never assertive: it is news, not a failure, and an agent
-     * mid-sentence in a reply must not be interrupted by it. */
-    role: 'status',
-    'aria-live': 'polite',
+     * mid-sentence in a reply must not be interrupted by it.
+     *
+     * UNLESS THE SCREEN SAYS IT ALREADY HAS A REGION. Two polite regions on
+     * one document is the case screen readers handle worst, and this one
+     * announces a node at the moment it is inserted, which is worse again.
+     * A screen with its own `role="status"` passes `silent` and does the
+     * saying itself, on its own throttle; the bar stays exactly as visible
+     * as it was, because being SEEN was always its job. */
   }, [
     el('span', what),
     /* THE VERB FOLLOWS THE SENTENCE. "Show them" under "this list has
@@ -201,7 +206,7 @@ export function listPrint(items, { id = (r) => r.refId, at = (r) => r.lastMessag
  */
 export function liveSection({
   reload, refetch, noun = 'list', unit = 'items', print = listPrint,
-  after = STALE_AFTER_MS,
+  after = STALE_AFTER_MS, onChange = null,
 }) {
   const host = el('div.livehost');
   let at = Date.now();
@@ -217,7 +222,12 @@ export function liveSection({
         noun,
         onRefresh: () => { change = null; reload(); },
       }),
-      change ? arrivedBar({ n: change.n, noun: unit, onShow: () => { change = null; reload(); } }) : null,
+      change ? arrivedBar({
+        n: change.n,
+        noun: unit,
+        silent: Boolean(onChange),
+        onShow: () => { change = null; reload(); },
+      }) : null,
     ].filter(Boolean));
   }
 
@@ -261,6 +271,10 @@ export function liveSection({
     } finally {
       busy = false;
       render();
+      /* After the render, not before it: the screen that took the saying
+       * over should describe a bar that is already on the page, so what is
+       * heard and what is seen are the same moment. */
+      if (change && onChange) onChange(change);
     }
   }, { after });
 
