@@ -1821,7 +1821,37 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * rather than to the figures three blocks up.
  */
 .page-stack > * + .well,
-.page-stack > * + .note { margin-top: calc(var(--gap) - var(--stack-gap)); }
+.page-stack > * + .note,
+/*
+ * A COUNT, A PAGER AND A BULK BAR ARE NOT SECTIONS — they are the furniture
+ * of the list immediately above them, and they were standing 64px away from
+ * it at exactly the distance that means "something new starts here".
+ *
+ * Measured before this rule: "Showing 1-6 of 6" sat 68px under its own list
+ * on Mentions and Story mentions, the bulk bar 78px under that, and the
+ * Activity log's pager 80px under its table. Each had a small hand-set
+ * margin (4px, 14px, 16px) which ADDED to the stack gap rather than
+ * replacing it, because a single-class rule in this sheet and
+ * `.page-stack > *` in shell.css have the same specificity and this sheet
+ * imports the others at the top — so source order hands every one of them
+ * the win. That is the same trap `.listcontrols` and `.personhead` fell
+ * into, and it is worth saying once that EQUAL SPECIFICITY PLUS IMPORT ORDER
+ * is why these keep escaping a rule that looks like it should catch them.
+ *
+ * They join the note and the well instead: attached to what precedes them,
+ * at `--gap`, so the only 64px gaps left on the page are real boundaries.
+ */
+.page-stack > * + .pager,
+.page-stack > * + .listshowing,
+.page-stack > * + .bulkbar { margin-top: calc(var(--gap) - var(--stack-gap)); }
+
+/*
+ * AND THE ONE THAT POINTS THE OTHER WAY. On the Activity log a `.hint`
+ * introduces the table under it — it is a caption, so it belongs to what
+ * FOLLOWS. `:has()` keeps that narrow: a hint pulls down only when a table
+ * is genuinely the next thing, never when it is closing off a section.
+ */
+.page-stack > .hint:has(+ .table-wrap) { margin-bottom: calc(var(--gap) - var(--stack-gap)); }
 
 /*
  * AND ITS OWN BOTTOM MARGIN GOES, because the stack's gap already owns the
@@ -1846,7 +1876,17 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * between them. One stop down and they fit, which is also the right weight:
  * these refine a list, they are not the subject of the screen.
  */
-.listcontrols { flex-wrap: wrap; row-gap: var(--space-3); margin-bottom: var(--space-6); }
+/*
+ * NO `margin-bottom` HERE. `.page-stack > * { margin-block: 0 }` exists so
+ * that one rule owns the distance between sections, and this element escaped
+ * it on specificity alone — `.page-stack > *` is (0,1,0) and `.row.listcontrols`
+ * is (0,2,0), so a 12px margin was quietly ADDING to the 64px stack gap and
+ * the two screens that use this strip sat at 76px while every other section
+ * boundary in the product sat at 64. The fix is to stop competing, not to
+ * out-specify the stack rule; raising its specificity would just move the
+ * same argument somewhere else.
+ */
+.listcontrols { flex-wrap: wrap; row-gap: var(--space-3); }
 .listcontrols select,
 .listcontrols button {
   width: auto;
@@ -2603,7 +2643,11 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .personhead {
   display: flex; align-items: center; gap: 14px;
   background: var(--surface); border: 1px solid var(--line);
-  border-radius: var(--radius); padding: 18px 20px; margin-bottom: 12px;
+  border-radius: var(--radius); padding: 18px 20px;
+  /* `margin-bottom: 12px` was here, and like `.listcontrols` it beat
+     `.page-stack > * { margin-block: 0 }` on specificity and added itself to
+     the 64px stack gap, so Your account opened at 76px. The stack owns the
+     distance between sections; nothing else gets a vote. */
 }
 .personhead .avatar { width: 48px; height: 48px; flex-basis: 48px; font-size: var(--text-lg); }
 .personhead-main { flex: 1; min-width: 0; }

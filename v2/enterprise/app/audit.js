@@ -577,7 +577,15 @@ page(
        */
 
       mount(body, [
-        el('p.hint', { style: 'margin:0 0 12px' }, [
+        /*
+         * NO INLINE MARGIN. This caption introduces the table under it, and
+         * an inline style beats every stylesheet rule there is — so while
+         * `margin:0 0 12px` sat here, the 12px ADDED itself to the page
+         * stack's 64px gap and the caption floated 76px above the table it
+         * is captioning. `.page-stack > .hint:has(+ .table-wrap)` now pulls
+         * it down to `--gap` with every other piece of attached furniture.
+         */
+        el('p.hint', [
           showingLine({
             shown: result.items.length,
             start: result.pagination.start,

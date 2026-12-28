@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>stackgap</title></head>
+<body><pre id="r">running…</pre>
+<script type="module">
+/*
+ * EVERY SECTION BOUNDARY IN THE PRODUCT, ASSERTED.
+ *
+ * `.page-stack` sets a 64px gap, and `.page-stack > * { margin-block: 0 }`
+ * exists so that ONE rule owns the distance between sections. Things keep
+ * escaping it, and never loudly: `.page-stack > *` is specificity (0,1,0),
+ * so a twice-classed `.row.listcontrols` beats it at (0,2,0), a single-class
+ * rule in styles.css TIES it and wins on source order (this sheet imports
+ * the others at the top), and an inline `style="margin:0 0 12px"` beats
+ * everything there is. Each one ADDS itself to the gap rather than replacing
+ * it, so the screen opens at 76 or 80px while the rest of the product sits
+ * at 64 — and nothing in the rendered page says which number was meant.
+ * Six boundaries were wrong when this was written.
+ *
+ * A gap at `--gap` (16px) is legal and deliberate: `.livehost`, `.note`,
+ * `.well`, `.pager`, `.listshowing` and `.bulkbar` each carry a documented
+ * -48px pull-up so they attach to the neighbour they belong to. A count line
+ * and a pager are furniture of the list above them, not new sections.
+ *
+ * The narrower report on the `.livehost` strip's own three margins is
+ * rhythm.probe.html; this one is the whole stack.
+ */
+import { makeSession } from '/shared/session.js';
+const out = [];
+const say = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { say('sign-in: ' + r.outcome); throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const frame = document.createElement('iframe');
+frame.width = 1440; frame.height = 1200;
+frame.style.cssText = 'position:fixed;left:-9999px;top:0;border:0';
+document.body.appendChild(frame);
+const load = (path) => new Promise((done) => { frame.onload = () => setTimeout(done, 900); frame.src = path; });
+
+const SCREENS = ['today', 'dashboard', 'signals', 'inbox', 'partnerships', 'workload',
+  'account', 'connections', 'replies', 'team', 'audit', 'billing', 'settings',
+  'posts', 'mentions', 'story-mentions', 'starred'];
+
+const sel = (el) => el.tagName.toLowerCase()
+  + (typeof el.className === 'string' && el.className.trim()
+      ? '.' + el.className.trim().split(/\s+/).join('.') : '');
+/* An element that deliberately pulls itself tight to a neighbour. */
+const pulls = (el, w) => {
+  const cs = w.getComputedStyle(el);
+  return parseFloat(cs.marginTop) <= -24 || parseFloat(cs.marginBottom) <= -24;
+};
+
+let fails = 0, checked = 0;
+for (const name of SCREENS) {
+  await load(`/app/${name}.html`);
+  const d = frame.contentDocument, w = frame.contentWindow;
+  for (const stack of d.querySelectorAll('.page-stack')) {
+    const kids = [...stack.children].filter((k) => {
+      const b = k.getBoundingClientRect();
+      /* A 1px screen-reader-only live region is not a section. */
+      return b.height > 2 && !k.classList.contains('sr-only');
+    });
+    for (let i = 1; i < kids.length; i++) {
+      const a = kids[i - 1], b = kids[i];
+      const gap = Math.round(b.getBoundingClientRect().top - a.getBoundingClientRect().bottom);
+      checked++;
+      const pulled = pulls(a, w) || pulls(b, w);
+      if (gap === 64 || (pulled && gap >= 0 && gap <= 24)) continue;
+      fails++;
+      say(`FAIL ${name}: ${gap}px between ${sel(a).slice(0, 38)} and ${sel(b).slice(0, 38)}`
+        + (pulled ? ' (pull-up present)'
+                  : ` (mb:${w.getComputedStyle(a).marginBottom} mt:${w.getComputedStyle(b).marginTop})`));
+    }
+  }
+}
+say(`\nchecked ${checked} section boundaries across ${SCREENS.length} screens — ${fails} problem(s)`);
+say(fails ? 'STACK GAP PROBE FAILED'
+          : 'every section boundary is 64px, or a documented pull-up to --gap');
+document.title = 'done';
+</script>
+</body></html>

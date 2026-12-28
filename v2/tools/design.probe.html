@@ -1,0 +1,167 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>probe:running</title></head>
+<body><pre id="out">starting…</pre>
+<script type="module">
+const out = document.getElementById('out');
+const log = [];
+const say = (t) => { log.push(t); out.textContent = log.join('\n'); };
+
+const PAGES = [
+  'today', 'dashboard', 'signals', 'inbox', 'partnerships', 'workload',
+  'account', 'connections', 'replies', 'team', 'audit', 'billing',
+  'settings', 'posts', 'mentions', 'story-mentions', 'starred',
+];
+const DEEP = ['moment.html?m=mom-0001', 'person.html?p=cus-0101'];
+
+async function signIn() {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'width:1280px;height:900px;border:0';
+  document.body.appendChild(frame);
+  frame.src = '/signin.html';
+  await new Promise((r) => { frame.onload = r; });
+  const d = frame.contentDocument;
+  d.querySelector('input[name=email]').value = 'a@a.com';
+  d.querySelector('form').requestSubmit();
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 120));
+    const pw = frame.contentDocument?.querySelector('input[name=password]');
+    if (pw) { pw.value = '1234'; frame.contentDocument.querySelector('form').requestSubmit(); break; }
+  }
+  for (let i = 0; i < 80; i++) {
+    await new Promise((r) => setTimeout(r, 120));
+    if (!frame.contentWindow.location.pathname.includes('signin')) break;
+  }
+  frame.remove();
+}
+
+/* Portal-wide tallies. */
+const ALL = {
+  size: new Map(), weight: new Map(), radius: new Map(), space: new Map(),
+  shadow: new Map(), hue: new Map(), ink: new Map(), tracking: new Map(),
+};
+const bump = (m, k) => m.set(k, (m.get(k) ?? 0) + 1);
+
+function rgb(str) {
+  const m = /rgba?\(([^)]+)\)/.exec(str || '');
+  if (!m) return null;
+  const p = m[1].split(',').map((n) => parseFloat(n));
+  if (p.length > 3 && p[3] === 0) return null;        // fully transparent
+  return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+}
+function hueOf(c) {
+  const r = c.r / 255, g = c.g / 255, b = c.b / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const d = max - min;
+  const l = (max + min) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  if (s < 0.10 || d === 0) return null;               // grey: no hue
+  let h;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  h = Math.round(h * 60);
+  return ((h % 360) + 360) % 360;
+}
+
+async function visit(path) {
+  const url = path.includes('.html') ? `/app/${path}` : `/app/${path}.html`;
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'width:1280px;height:900px;border:0';
+  document.body.appendChild(frame);
+  frame.src = url;
+  await new Promise((r) => { frame.onload = r; setTimeout(r, 4000); });
+  for (let i = 0; i < 50; i++) await new Promise((r) => setTimeout(r, 120));
+
+  const d = frame.contentDocument;
+  const w = frame.contentWindow;
+  /* Kill transitions so colours are read at rest, per the house rule. */
+  const s = d.createElement('style');
+  s.textContent = '*{transition:none !important;animation:none !important}';
+  d.head.appendChild(s);
+  await new Promise((r) => setTimeout(r, 60));
+
+  const local = { size: new Map(), radius: new Map(), hue: new Map(), shadow: 0, rows: new Map() };
+  const nodes = [...d.querySelectorAll('*')];
+  let shown = 0;
+  for (const el of nodes) {
+    const box = el.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) continue;
+    shown++;
+    const cs = w.getComputedStyle(el);
+    const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (hasText) {
+      bump(ALL.size, Math.round(parseFloat(cs.fontSize) * 10) / 10);
+      bump(local.size, Math.round(parseFloat(cs.fontSize) * 10) / 10);
+      bump(ALL.weight, cs.fontWeight);
+      const ls = cs.letterSpacing;
+      bump(ALL.tracking, ls === 'normal' ? 'normal' : Math.round(parseFloat(ls) * 100) / 100);
+      const ink = rgb(cs.color);
+      if (ink) bump(ALL.ink, `${ink.r},${ink.g},${ink.b}`);
+      if (ink) { const h = hueOf(ink); if (h !== null) { bump(ALL.hue, h); bump(local.hue, h); } }
+    }
+    const r0 = parseFloat(cs.borderTopLeftRadius);
+    if (r0 > 0) { bump(ALL.radius, Math.round(r0)); bump(local.radius, Math.round(r0)); }
+    if (cs.boxShadow && cs.boxShadow !== 'none') { bump(ALL.shadow, cs.boxShadow.slice(0, 60)); local.shadow++; }
+    for (const prop of ['gap', 'rowGap', 'columnGap', 'paddingTop', 'paddingLeft', 'marginTop', 'marginBottom']) {
+      const v = parseFloat(cs[prop]);
+      if (v > 0) bump(ALL.space, Math.round(v));
+    }
+    const bg = rgb(cs.backgroundColor);
+    if (bg) { const h = hueOf(bg); if (h !== null) { bump(ALL.hue, h); bump(local.hue, h); } }
+    const bc = rgb(cs.borderTopColor);
+    if (bc && parseFloat(cs.borderTopWidth) > 0) { const h = hueOf(bc); if (h !== null) bump(ALL.hue, h); }
+    /* Row rhythm: anything that behaves like a list row. */
+    const role = el.getAttribute('role');
+    if (role === 'row' || el.tagName === 'TR' || (el.tagName === 'LI' && box.height > 8)) {
+      bump(local.rows, Math.round(box.height));
+    }
+  }
+  /* Section rhythm: vertical gaps between the main region's direct children. */
+  const main = d.querySelector('main') ?? d.body;
+  const kids = [...main.children].filter((k) => k.getBoundingClientRect().height > 0);
+  const gaps = [];
+  for (let i = 1; i < kids.length; i++) {
+    const a = kids[i - 1].getBoundingClientRect(), b = kids[i].getBoundingClientRect();
+    const g = Math.round(b.top - a.bottom);
+    if (g >= 0 && g < 400) gaps.push(g);
+  }
+  frame.remove();
+
+  const top = (m, n) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n)
+    .map(([k, v]) => `${k}×${v}`).join(' ');
+  const rows = [...local.rows.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([k, v]) => `${k}px×${v}`).join(' ') || '—';
+  say(`${path.padEnd(26)} el:${String(shown).padStart(4)}  sizes:${[...local.size.keys()].sort((a,b)=>a-b).join('/')}`);
+  say(`${''.padEnd(26)} radii:${[...local.radius.keys()].sort((a,b)=>a-b).join('/') || '—'}  shadows:${local.shadow}  hues:${local.hue.size}  rows:${rows}`);
+  say(`${''.padEnd(26)} section gaps:${gaps.join(',') || '—'}`);
+}
+
+(async () => {
+  try {
+    localStorage.setItem('wh.theme', 'light');
+    await signIn();
+    say('— PER SCREEN —');
+    for (const p of [...PAGES, ...DEEP]) {
+      try { await visit(p); } catch (e) { say(`${p}: THREW ${e.message}`); }
+    }
+    const tally = (m, n, sortNum) => {
+      let e = [...m.entries()];
+      e.sort(sortNum ? (a, b) => parseFloat(a[0]) - parseFloat(b[0]) : (a, b) => b[1] - a[1]);
+      return e.slice(0, n).map(([k, v]) => `${k}(${v})`).join(' ');
+    };
+    say('');
+    say('— PORTAL-WIDE —');
+    say(`TYPE SIZES in use : ${tally(ALL.size, 40, true)}`);
+    say(`WEIGHTS           : ${tally(ALL.weight, 20, true)}`);
+    say(`TRACKING          : ${tally(ALL.tracking, 12)}`);
+    say(`RADII             : ${tally(ALL.radius, 20, true)}`);
+    say(`SPACING values    : ${tally(ALL.space, 40, true)}`);
+    say(`DISTINCT INK      : ${ALL.ink.size} text colours`);
+    say(`HUES (15° buckets): ${ALL.hue.size} distinct — ${tally(ALL.hue, 16)}`);
+    say(`SHADOWS           : ${ALL.shadow.size} distinct`);
+    for (const [k, v] of [...ALL.shadow.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)) say(`   ${v}× ${k}`);
+    say('DONE');
+  } catch (e) { say('FATAL ' + e.message + '\n' + e.stack); }
+  document.title = 'probe:done';
+})();
+</script></body></html>
