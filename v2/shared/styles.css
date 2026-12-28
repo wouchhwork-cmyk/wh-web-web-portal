@@ -165,6 +165,21 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-semi);
   z-index: 50;
+  /*
+   * IT IS A LABEL, NOT A CONTROL, AND IT WAS EATING PRESSES.
+   *
+   * A fixed div at z-index 50 over the bottom-right corner, with no
+   * pointer-events rule, sits in front of whatever is under it. On the
+   * workload screen that is the "Manage" button: measured by hit-test, the
+   * button's box is 74.3x32 and the part of it a finger can actually reach
+   * is 74.3x23 — a WCAG 2.5.8 AA failure, at 1440x800 unscrolled, caused
+   * entirely by a piece of prototype furniture telling the customer their
+   * data is fake. That is the two-clocks rule in miniature: our scaffolding
+   * is not allowed to become their problem.
+   *
+   * With this line the same button hit-tests 74.3x32.
+   */
+  pointer-events: none;
 }
 .fixture-flag[role='button'] { cursor: pointer; }
 .fixture-flag[role='button']:hover { background: color-mix(in srgb, var(--warn) 22%, transparent); }

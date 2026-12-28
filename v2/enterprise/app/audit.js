@@ -40,6 +40,23 @@
  * the person gave at the time, what they were allowed to do THEN, and a way
  * to go and look at the thing itself. None of that fits in a table row, and
  * all of it fits in the row you opened.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * AND THREE MEASURED FAULTS AFTER THAT, each written out where it was fixed.
+ *
+ * HALF THE PAGE WAS SIGN-INS. Ten of the first twenty rows said "Signed in"
+ * and nothing else. Runs of them now fold into one line that says how many,
+ * and unfold where they sit. Over `fold()`.
+ *
+ * ONE FACT WAS TOLD THREE TIMES. A row where somebody spoke as the brand was
+ * tinted AND barred AND labelled, and the tint measured 1.08:1 light and
+ * 1.04:1 dark — an absent signal that was dragging the one that worked below
+ * the 3:1 WCAG asks of it. The tint is gone. In `paintList()`.
+ *
+ * `where` WAS COLLECTED AND NEVER SHOWN. The city and the browser have been
+ * on every row since the log was written and appeared only once an entry was
+ * opened, which is to say on the rows nobody opens. It is the second line
+ * under the name now. In the `Who` column.
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
@@ -76,6 +93,24 @@ page(
      * ──────────────────────────────────────────────────────────────────────
      */
     const paging = pageState();
+
+    /*
+     * WHICH ROWS ARE INTERCHANGEABLE, AND WHICH RUNS ARE OPEN.
+     *
+     * Both live up here, above the first `await draw()`, and that placement
+     * is the point rather than tidiness: a `const` or a `let` declared below
+     * the call that reads it is in its temporal dead zone when the call
+     * runs, which paints the whole screen red and points the error at a line
+     * that looks fine. `fold` and the rest below are function declarations
+     * and are hoisted; these two are not. See the same note in today.js.
+     *
+     * The rule they encode is written out over `fold()`.
+     */
+    const routine = (row) => row.kind === 'access' && row.what === 'Signed in' && !row.detail;
+    /* The folded runs somebody has opened, keyed by the refId of the newest
+     * row in the run. Cleared whenever a new list arrives. */
+    let unfolded = new Set();
+
     const controls = el('div.logcontrols');
     /* THE SAME RHYTHM AS THE PAGE ABOVE IT. Seven screens draw their
      * controls, then a container, then everything else into that
@@ -249,6 +284,10 @@ page(
 
     async function draw({ keepFocus = false, keepPage = false } = {}) {
       if (!keepPage) { paging.cursor = null; paging.back = []; }
+      /* A new list, whether it is a new page or a new narrowing, arrives
+       * folded. Carrying an expansion across a fetch would open a run of
+       * rows somebody never asked about, somewhere else in the log. */
+      unfolded = new Set();
       /*
        * A RANGE THE LAYER REFUSES RECOVERS RATHER THAN FAILING THE SCREEN.
        *
@@ -284,76 +323,279 @@ page(
           return;
         }
 
-        /*
-         * RELATIVE, LIKE EVERY OTHER TABLE IN THE PRODUCT.
-         *
-         * This column printed a full `stamp` — "21 Dec 2026, 08:30" — on
-         * every row, so nine rows carried nine copies of "Dec", nine of
-         * "2026" and three of "21", and the two digits that actually told
-         * them apart arrived last, after twelve characters nobody was
-         * reading. That is the fault this product's own permissions screen
-         * describes: a value constant down a column stops being information
-         * and becomes texture, and it costs the part of the cell that varies
-         * as well as itself.
-         *
-         * The exact moment is not lost. It is on the element's title, and in
-         * full in the entry you open.
-         */
-        const rows = table(
-          [
-            { head: 'When', cell: (row) => time(row.at) },
-            {
-              head: 'Who',
-              cell: (row) => el('span', [
-                el('strong', row.who),
-                row.role ? el('span.hint', { style: 'display:block' }, row.role) : null,
-              ].filter(Boolean)),
-            },
-            {
-              head: 'What',
-              cell: (row) => el('span', [
-                row.what,
-                row.detail ? el('span.hint', { style: 'display:block' }, row.detail) : null,
-              ].filter(Boolean)),
-            },
-            { head: 'On', cell: (row) => row.target || '\u2014' },
-            {
-              head: 'Seen by the public',
-              cell: (row) => (row.asBrand ? badge('as the brand', 'warn') : el('span.hint', 'internal')),
-            },
-          ],
-          result.items,
-          /* THE WHOLE ROW OPENS, not a link at the end of it. What somebody
-           * wants after reading a row is the rest of that row, and making
-           * them find a five-pixel target to ask for it is a toll. */
-          { onRow: (row) => void openEntry(row.refId) },
-        );
-
-        /* The highlight, applied after the table is built rather than by
-         * passing a row-class option through `table` for one caller. */
-        for (const [i, tr] of [...rows.querySelectorAll('tbody tr')].entries()) {
-          if (result.items[i].asBrand) tr.classList.add('asbrand');
-        }
-
-        mount(body, [
-          el('p.hint', { style: 'margin:0 0 12px' }, [
-            showingLine({
-              shown: result.items.length,
-              start: result.pagination.start,
-              matched: result.pagination.matched,
-              total: result.total,
-              unit: 'entries',
-              order: 'newest first',
-              whole: 'in the log',
-            }) + ' ',
-            'The log is append-only: nothing here can be edited or deleted, by anybody, '
-            + 'including us. Open any line for the whole of it.',
-          ]),
-          rows,
-          pager(result.pagination, paging,
-            () => { void draw({ keepPage: true }).then(scrollToTop); }),
-        ].filter(Boolean));
+        /* A page is drawn more than once without being fetched again — every
+         * time somebody unfolds a run of sign-ins. The fetch stays in `draw`;
+         * the drawing is here, over the result it already has. */
+        paintList(result);
       });
+    }
+
+    /* ──────────────────────────────────────────────────────────────────────
+       WHICH ROWS ARE INTERCHANGEABLE, AND WHAT TO DO ABOUT IT.
+
+       Measured on the first page at 1440px: TEN of twenty rows said "Signed
+       in" and nothing else. Half a page of an audit log spent on the one
+       event that involves nobody but the person it names, in a table whose
+       whole claim is that the rows which matter can be found.
+
+       THE FILTERING CANNOT BE DONE HERE and must not be faked. `kind=access`
+       is the nearest facet the layer offers and it also holds "Gave a
+       permission" and "Took away access" — the two rows an owner opens this
+       screen to find. A page-side filter would be worse still: it can only
+       ever drop rows from the page it was handed, so a log that silently
+       hid sign-ins would be hiding a different number of them on every page
+       and claiming to have shown twenty.
+
+       SO THEY ARE FOLDED, NOT FILTERED. A run of consecutive routine
+       sign-ins becomes one row that states how many and over what span, and
+       unfolds in place. Nothing leaves the page, the count in the line above
+       the table is still the truth, and the chronological order — the one
+       property an audit log may not trade — is untouched, because only
+       ADJACENT rows are ever folded together.
+
+       A SIGN-IN WITH A DETAIL IS NEVER ROUTINE. "Signed in · New device" is
+       the one of these anybody reads, and it stays a row of its own.
+       ────────────────────────────────────────────────────────────────────── */
+    function fold(items) {
+      const out = [];
+      for (let i = 0; i < items.length;) {
+        if (!routine(items[i])) { out.push(items[i]); i += 1; continue; }
+        let j = i;
+        while (j < items.length && routine(items[j])) j += 1;
+        const run = items.slice(i, j);
+        /* A run of one is already as short as it can be, and folding it
+         * would cost a row and say nothing. */
+        if (run.length < 2 || unfolded.has(run[0].refId)) out.push(...run);
+        else out.push({ run, refId: run[0].refId });
+        i = j;
+      }
+      return out;
+    }
+
+    function paintList(result) {
+      const shown = fold(result.items);
+      const folded = shown.filter((row) => row.run);
+      const foldedRows = folded.reduce((n, row) => n + row.run.length, 0);
+
+      /*
+       * RELATIVE, LIKE EVERY OTHER TABLE IN THE PRODUCT.
+       *
+       * This column printed a full `stamp` — "21 Dec 2026, 08:30" — on
+       * every row, so nine rows carried nine copies of "Dec", nine of
+       * "2026" and three of "21", and the two digits that actually told
+       * them apart arrived last, after twelve characters nobody was
+       * reading. That is the fault this product's own permissions screen
+       * describes: a value constant down a column stops being information
+       * and becomes texture, and it costs the part of the cell that varies
+       * as well as itself.
+       *
+       * The exact moment is not lost. It is on the element's title, and in
+       * full in the entry you open.
+       *
+       * IT IS ALSO PRIMARY INK, DELIBERATELY. Secondary would be defensible
+       * for a timestamp that is also written somewhere else; in a log it is
+       * the only record of when a thing happened, so it is content and not
+       * chrome. Measured on the rendered page: 15.1:1 light, 14.7:1 dark.
+       */
+      const rows = table(
+        [
+          {
+            head: 'When',
+            /* THE SPAN, ONLY WHERE THERE IS ONE TO SAY. A run of four
+             * sign-ins inside the same day renders as "2d ago" at both
+             * ends, and "2d ago / back to 2d ago" is a tautology printed
+             * in the quietest ink on the screen — the exact shape of a
+             * value that is constant down a column and stops being
+             * information. The second line appears when the two ends read
+             * differently and not otherwise. */
+            cell: (row) => {
+              if (!row.run) return time(row.at);
+              const newest = time(row.run[0].at);
+              const oldest = time(row.run[row.run.length - 1].at);
+              if (oldest.textContent === newest.textContent) return newest;
+              return el('span', [
+                newest,
+                el('span.hint', { style: 'display:block' }, ['back to ', oldest]),
+              ]);
+            },
+          },
+          {
+            head: 'Who',
+            /*
+             * WHO, AND FROM WHERE.
+             *
+             * `where` has been on every row since the log was written — a
+             * city and a browser, never an address — and the table has
+             * never shown it: it appeared only after you opened an entry,
+             * which is to say on the rows nobody opens. Two hundred and
+             * fifty rows carry it and all of them read "Signed in" and
+             * stopped there.
+             *
+             * It goes under the name because that is the sentence it makes.
+             * Activity Streams 2.0 calls it the activity's ORIGIN and the
+             * question anybody brings to an access row is "who, and from
+             * where" in that order.
+             */
+            cell: (row) => (row.run
+              ? el('span', [
+                  el('strong', whoOf(row.run)),
+                  el('span.hint', { style: 'display:block' }, rolesOf(row.run)),
+                ])
+              : el('span', [
+                  el('strong', row.who),
+                  under(row) ? el('span.hint', { style: 'display:block' }, under(row)) : null,
+                ].filter(Boolean))),
+          },
+          {
+            head: 'What',
+            /* NOT BOLD. The other rows in this column are set in plain
+             * body text, and a folded run is the least consequential thing
+             * on the page — setting it in `strong` made the only row
+             * nobody needs the loudest one in the table. */
+            cell: (row) => (row.run
+              ? el('span', [
+                  `${row.run.length} sign-ins`,
+                  el('span.hint', { style: 'display:block' }, 'Routine \u2014 open to see each one'),
+                ])
+              : el('span', [
+                  row.what,
+                  row.detail ? el('span.hint', { style: 'display:block' }, row.detail) : null,
+                ].filter(Boolean))),
+          },
+          { head: 'On', cell: (row) => (row.run ? '\u2014' : row.target || '\u2014') },
+          {
+            head: 'Seen by the public',
+            cell: (row) => (!row.run && row.asBrand
+              ? badge('as the brand', 'warn')
+              : el('span.hint', 'internal')),
+          },
+        ],
+        shown,
+        /* THE WHOLE ROW OPENS, not a link at the end of it. What somebody
+         * wants after reading a row is the rest of that row, and making
+         * them find a five-pixel target to ask for it is a toll. */
+        {
+          onRow: (row) => {
+            if (!row.run) { void openEntry(row.refId); return; }
+            unfolded.add(row.refId);
+            paintList(result);
+          },
+        },
+      );
+
+      /*
+       * ──────────────────────────────────────────────────────────────────
+       * ONE FACT, TWO SIGNALS — NOT THREE.
+       *
+       * A row where somebody spoke to the outside world in the brand's
+       * voice used to be told three times: the whole row was tinted, a bar
+       * was drawn down its leading edge, and the last cell printed the
+       * words. The house rule is that the word settles it and the colour is
+       * the third, redundant signal; three signals for one fact is one too
+       * many, and the one that went is the one that was not doing the work.
+       *
+       * MEASURED, on the rendered page, before it went:
+       *   the tint against the plain row      1.08:1 light   1.04:1 dark
+       *   the leading bar against the tint    2.84:1 light
+       *   the leading bar against the surface 3.07:1 light   9.46:1 dark
+       * A 1.04:1 fill is not a quiet signal, it is an absent one — in dark
+       * mode the tint was doing nothing at all. Worse, while it was there
+       * the bar was drawn ON it, which put the one signal that WAS working
+       * below the 3:1 that WCAG 1.4.11 asks of a non-text mark. Removing
+       * the tint is what takes the bar back over the line.
+       *
+       * THE BAR IS SET HERE RATHER THAN BY A CLASS because the class's rule
+       * in the shared sheet still paints the tint, and this screen is not
+       * the owner of that file. Three pixels, not two, to match the only
+       * other leading-edge rule in the product — the notice bar.
+       * ──────────────────────────────────────────────────────────────────
+       */
+      const trs = [...rows.querySelectorAll('tbody tr')];
+      for (const [i, tr] of trs.entries()) {
+        if (shown[i].run || !shown[i].asBrand) continue;
+        tr.firstElementChild.style.boxShadow = 'inset 3px 0 0 var(--warn)';
+      }
+
+      /*
+       * A ROW THE POINTER CAN OPEN AND THE KEYBOARD CANNOT IS HALF A ROW,
+       * and this screen is where that was found: every row here is a door
+       * and there is no other way through it, so somebody driving the log
+       * from the keyboard could read all twenty and open none.
+       *
+       * The fix moved to `table()` in shared/ui.js, because it was never
+       * this screen's bug — fifteen tables in the product open something on
+       * click and not one of them opened on Enter. The copy that used to
+       * sit here called `tr.click()`, which the shared handler then turned
+       * into a second `onRow`, so for one commit Enter opened the entry
+       * twice.
+       */
+
+      mount(body, [
+        el('p.hint', { style: 'margin:0 0 12px' }, [
+          showingLine({
+            shown: result.items.length,
+            start: result.pagination.start,
+            matched: result.pagination.matched,
+            total: result.total,
+            unit: 'entries',
+            order: 'newest first',
+            whole: 'in the log',
+          }) + ' ',
+          'The log is append-only: nothing here can be edited or deleted, by anybody, '
+          + 'including us. Open any line for the whole of it.',
+          /* Said out loud, every time, because a reader who counts the rows
+           * and gets fewer than the sentence above promises has to be told
+           * why by the screen and not by somebody in a meeting. */
+          folded.length
+            ? ` ${foldedRows} routine sign-ins on this page are folded into `
+              + `${folded.length} ${folded.length === 1 ? 'line' : 'lines'}; open one to see each of them.`
+            : null,
+        ].filter(Boolean)),
+        rows,
+        pager(result.pagination, paging,
+          () => { void draw({ keepPage: true }).then(scrollToTop); }),
+      ].filter(Boolean));
+    }
+
+    /* The name on a folded run, or how many names are in it. */
+    function whoOf(run) {
+      const names = [...new Set(run.map((row) => row.who))];
+      return names.length === 1 ? names[0] : `${names.length} people`;
+    }
+
+    /* What they were allowed to do at the time — the same fact the single
+     * rows carry, deduplicated across the run. "Owner and Agent", not a list
+     * of four identical words. */
+    function rolesOf(run) {
+      const roles = [...new Set(run.map((row) => row.role).filter(Boolean))];
+      if (!roles.length) return 'Routine access';
+      if (roles.length === 1) return roles[0];
+      return `${roles.slice(0, -1).join(', ')} and ${roles[roles.length - 1]}`;
+    }
+
+    /* The second line under a name: what they were allowed to do, and where
+     * they were when they did it. Either, both, or neither. */
+    function under(row) {
+      return [row.role, row.where].filter(Boolean).join(' \u00b7 ') || null;
+    }
+
+    /*
+     * ONE ROW, SAID AS A SENTENCE.
+     *
+     * Every `what` the layer writes is already a past-tense verb phrase —
+     * "Changed a saved reply", "Hid a comment" — so a name in front of it
+     * and the object behind it make the sentence somebody would say out
+     * loud. The lower-casing is the whole trick and it is safe for every
+     * phrase the layer writes but one: moderation records `${verb.label}
+     * applied`, which yields "Hide applied" and reads no better here than
+     * it does in the table. That is a wording fault in the record and is
+     * named in the report rather than patched over on this screen.
+     */
+    function said(entry) {
+      const what = String(entry.what || '').trim();
+      const act = what ? what.charAt(0).toLowerCase() + what.slice(1) : 'did something';
+      const line = `${entry.who} ${act}`;
+      return entry.target ? `${line} \u2014 ${entry.target}` : line;
     }
 
     /**
@@ -392,7 +634,25 @@ page(
         return;
       }
       await confirmDialog({
-        title: entry.what,
+        /*
+         * THE ACTOR AND WHAT THEY DID, NOT THE EVENT.
+         *
+         * This said "Changed a saved reply" — a column heading with a
+         * capital letter on it, read by somebody who has just clicked a row
+         * precisely because they want to know WHOSE act it was. The table
+         * can put the name in a column of its own; a title cannot, so it
+         * carries it. "Alex Mehta changed a saved reply — Delivery is
+         * running late" is one sentence, and it is the sentence anybody
+         * repeats when they quote this screen at somebody else.
+         *
+         * WHAT IS STILL MISSING IS THE OTHER HALF, and it is missing in the
+         * record rather than here: the log holds what a thing became and
+         * never what it was before, so this can say the saved reply was
+         * changed and not that two working days used to be five. Activity
+         * Streams 2.0 has a name for the half we are not keeping — `origin`
+         * — and it is a data-layer change, not a screen one.
+         */
+        title: said(entry),
         body: [el('div.logentry', [
           /*
            * THE PUBLIC/INTERNAL ANSWER FIRST, because it is the question.

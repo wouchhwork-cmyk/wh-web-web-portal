@@ -865,16 +865,46 @@ kbd, .kbd {
  * It must NOT look identical to a disabled control, because it behaves
  * differently: this one responds. Same de-emphasis, but the cursor stays a
  * pointer and the hover still happens, so the surface reads as live.
+ *
+ * NOT `:where()`, AND THAT IS THE WHOLE POINT OF THIS COMMENT.
+ *
+ * This block shipped wrapped in `:where()`, which contributes nothing, so
+ * it scored (0,1,0) — and `button.quiet` thirty lines up, "the workhorse;
+ * most buttons in this product are this one", scores (0,1,1) and beat it on
+ * every property. Six of eight blocked controls on the settings screens
+ * painted EXACTLY like live ones: same ink, same border, same shadow. They
+ * behaved correctly — focusable, handler stopped, reason spoken — and
+ * looked pressable, which is the one combination that teaches somebody the
+ * product is broken rather than that the control is unavailable.
+ *
+ * The giveaway was already in the file: line 125 is an explicit
+ * `button.quiet[disabled]` override, written because the plain `[disabled]`
+ * rule had lost the same argument years earlier. The inactive block never
+ * got one.
+ *
+ * `:where()` is right for a BASE that variants are meant to override. This
+ * is not a base; it is a state, and a state has to win. Element plus marker
+ * is (0,1,1), which ties `button.quiet` and takes it on source order, and
+ * `.btn[aria-disabled]` is (0,2,0), which beats it outright. Both markers
+ * are listed separately rather than combined so a control carrying only one
+ * of them still paints — `blockWhen` sets both, and something hand-written
+ * may not.
+ *
+ * An aria-disabled control is still operable, so it gets no exemption from
+ * WCAG 1.4.3 the way a truly `disabled` one does. Measured on the rendered
+ * page: --ink-faint on --fill is 4.56:1 in both themes.
  */
-:where(button, .btn, a.actbtn)[aria-disabled='true'],
-:where(button, .btn, a.actbtn).inactive {
+button[aria-disabled='true'], button.inactive,
+.btn[aria-disabled='true'], .btn.inactive,
+a.actbtn[aria-disabled='true'], a.actbtn.inactive {
   color: var(--ink-faint);
   background: var(--fill);
   border-color: var(--line);
   box-shadow: none;
 }
-:where(button, .btn, a.actbtn)[aria-disabled='true']:hover,
-:where(button, .btn, a.actbtn).inactive:hover {
+button[aria-disabled='true']:hover, button.inactive:hover,
+.btn[aria-disabled='true']:hover, .btn.inactive:hover,
+a.actbtn[aria-disabled='true']:hover, a.actbtn.inactive:hover {
   border-color: var(--line-strong);
   color: var(--ink-soft);
 }
