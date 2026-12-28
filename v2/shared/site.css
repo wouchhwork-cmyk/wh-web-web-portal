@@ -775,7 +775,31 @@ body > .sitefoot { margin-top: auto; }
   animation: strip-slide var(--strip-seconds, 34s) linear infinite;
 }
 .strip-viewport:hover .strip-track,
-.strip-viewport:focus-within .strip-track { animation-play-state: paused; }
+.strip-viewport:focus-within .strip-track,
+.strip-viewport[data-paused] .strip-track { animation-play-state: paused; }
+
+/*
+ * The 2.2.2 control. Quiet, because it is a courtesy on a decoration and
+ * not an action anybody came here to take — but a real button, in the tab
+ * order, with a label that changes with the state.
+ */
+.strip-pause {
+  flex: none;
+  min-height: var(--target-min);
+  padding-inline: var(--space-6);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.strip-pause:hover { color: var(--ink); border-color: var(--line-strong); }
+
+/* It stops by itself under the preference, so a pause control would be a
+   button that claims to do something already done. */
+@media (prefers-reduced-motion: reduce) { .strip-pause { display: none; } }
 
 @keyframes strip-slide {
   from { transform: translateX(0); }
