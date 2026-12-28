@@ -1,0 +1,75 @@
+<!doctype html><meta charset="utf-8"><title>focus after removal</title>
+<link rel="stylesheet" href="/shared/styles.css">
+<body style="padding:40px"><h2 id="h">The list</h2><div id="stage"></div><pre id="r">running…</pre>
+<script type="module">
+const { focusAfterRemoval } = await import('/shared/ui.js');
+const out = [];
+const stage = document.getElementById('stage');
+const heading = document.getElementById('h');
+
+const build = (n) => {
+  stage.innerHTML = '';
+  const ul = document.createElement('div');
+  ul.setAttribute('role', 'grid');
+  for (let i = 0; i < n; i++) {
+    const row = document.createElement('div');
+    row.setAttribute('role', 'row');
+    row.dataset.i = i;
+    row.innerHTML = `<button class="rm" type="button">x</button><span>row ${i}</span>`;
+    ul.append(row);
+  }
+  stage.append(ul);
+  return ul;
+};
+const name = (el) => !el ? 'null'
+  : el === heading ? 'the heading'
+  : el.getAttribute('role') === 'row' ? `row ${el.dataset.i}`
+  : el.closest('[role=row]') ? `button in row ${el.closest('[role=row]').dataset.i}` : el.tagName;
+
+// 1. a middle row goes; the trigger went with it -> the NEXT row
+let list = build(4);
+let rows = [...list.querySelectorAll('[role=row]')];
+let trigger = rows[1].querySelector('.rm');
+rows[1].remove();
+let got = focusAfterRemoval({ list, rowSel: '[role=row]', index: 1, trigger, fallback: heading });
+out.push(`middle row removed, trigger gone -> ${name(got)}  (want row 2, the next one)`);
+
+// 2. the LAST row goes -> the previous one
+list = build(4);
+rows = [...list.querySelectorAll('[role=row]')];
+trigger = rows[3].querySelector('.rm');
+rows[3].remove();
+got = focusAfterRemoval({ list, rowSel: '[role=row]', index: 3, trigger, fallback: heading });
+out.push(`last row removed            -> ${name(got)}  (want row 2, the previous one)`);
+
+// 3. the ONLY row goes -> the heading, and it must not join the tab order
+list = build(1);
+rows = [...list.querySelectorAll('[role=row]')];
+trigger = rows[0].querySelector('.rm');
+rows[0].remove();
+got = focusAfterRemoval({ list, rowSel: '[role=row]', index: 0, trigger, fallback: heading });
+out.push(`only row removed            -> ${name(got)}  (want the heading)`);
+out.push(`heading tabindex = "${heading.getAttribute('tabindex')}"  (want -1, never 0)`);
+
+// 4. the trigger SURVIVED (a toolbar button, not a row button) -> back to it
+list = build(4);
+const toolbar = document.createElement('button');
+toolbar.type = 'button'; toolbar.textContent = 'Resolve selected';
+stage.append(toolbar);
+list.querySelector('[role=row]').remove();
+got = focusAfterRemoval({ list, rowSel: '[role=row]', index: 0, trigger: toolbar, fallback: heading });
+out.push(`trigger survived            -> ${got === toolbar ? 'the trigger' : name(got)}  (want the trigger)`);
+
+// 5. a column is asked for -> the same control in the landing row
+list = build(4);
+rows = [...list.querySelectorAll('[role=row]')];
+trigger = rows[1].querySelector('.rm');
+rows[1].remove();
+got = focusAfterRemoval({ list, rowSel: '[role=row]', index: 1, trigger, colSel: '.rm', fallback: heading });
+out.push(`column asked for            -> ${name(got)}  (want the button in row 2)`);
+
+// 6. and in every case focus actually moved, not just a value returned
+out.push('');
+out.push(`document.activeElement is ${name(document.activeElement)} — never <body>: ${document.activeElement !== document.body ? 'correct' : 'FAIL'}`);
+document.getElementById('r').textContent = out.join('\n');
+</script>

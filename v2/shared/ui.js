@@ -913,6 +913,82 @@ export function button(text, onclick, variant) {
 
 /**
  * ──────────────────────────────────────────────────────────────────────────
+ * WHERE THE FOCUS GOES WHEN THE ROW UNDER IT IS DELETED.
+ *
+ * Nothing throws when you get this wrong. The row leaves, focus falls to
+ * <body>, and every subsequent keystroke goes nowhere — so a colleague
+ * resolving a conversation ejects every keyboard operator in the queue, at
+ * once, silently. It is the failure that makes a list unusable rather than
+ * merely non-compliant, and it is invisible to every test that asks whether
+ * the right row was removed.
+ *
+ * The W3C authoring practices put it plainly: if such events "are not
+ * managed to set focus on the button that triggered the dialog or on the
+ * list item following the deleted item, browsers move focus to the body
+ * element, effectively causing a loss of focus."
+ *
+ * THE ORDER IS NOT NEGOTIABLE: announce, remove, re-index, focus. Announcing
+ * after the removal describes a row that is no longer there; focusing before
+ * re-indexing focuses a row whose position attributes are a lie.
+ *
+ * THE TARGET, in order, from three sources that independently agree:
+ *   1. the control that triggered it, if it survived — Atlassian: "focus
+ *      should move to the original trigger element whenever possible";
+ *   2. otherwise the row that now sits at the removed index, which is the
+ *      NEXT row, in the same column;
+ *   3. otherwise the row before it — Primer: "if there is no other comment,
+ *      use the previous comment";
+ *   4. otherwise the thing that names the list, which must be able to take
+ *      focus programmatically and must not join the tab order.
+ *
+ * @param {object} o
+ * @param {Element} o.list      The container the rows live in.
+ * @param {string}  o.rowSel    Selector matching a row, e.g. '[role=row]'.
+ * @param {number}  o.index     The index the removed row HAD.
+ * @param {Element} [o.trigger] The control that was pressed, if any.
+ * @param {string}  [o.colSel]  Selector for the cell/control to land on
+ *                              within the row. Omit to focus the row itself.
+ * @param {Element} [o.fallback] What names the list — a heading, usually.
+ * @returns {Element|null} What actually took focus, for a test to assert on.
+ */
+export function focusAfterRemoval({ list, rowSel, index, trigger, colSel, fallback }) {
+  const canTake = (node) => {
+    if (!node || !node.isConnected) return false;
+    /* offsetParent is null for display:none and for position:fixed, so the
+     * rect is the honest test of "is this actually on the screen". */
+    const r = node.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+
+  if (canTake(trigger)) { trigger.focus(); return trigger; }
+
+  const rows = list ? [...list.querySelectorAll(rowSel)] : [];
+  const pick = rows[index] ?? rows[index - 1] ?? null;
+  if (pick) {
+    const target = colSel ? pick.querySelector(colSel) ?? pick : pick;
+    /* A row is only focusable if something made it so. Rather than refuse,
+     * make it focusable without putting it in the tab order — a roving
+     * tabindex list is about to set this anyway, and a list that has not
+     * adopted one still gets a landing place instead of <body>. */
+    if (!target.hasAttribute('tabindex') && !FOCUSABLE.test(target.tagName)) {
+      target.setAttribute('tabindex', '-1');
+    }
+    target.focus();
+    return target;
+  }
+
+  if (canTake(fallback)) {
+    if (!fallback.hasAttribute('tabindex')) fallback.setAttribute('tabindex', '-1');
+    fallback.focus();
+    return fallback;
+  }
+  return null;
+}
+
+const FOCUSABLE = /^(A|BUTTON|INPUT|SELECT|TEXTAREA|SUMMARY)$/;
+
+/**
+ * ──────────────────────────────────────────────────────────────────────────
  * A BUTTON THAT CANNOT BE PRESSED YET, AND SAYS WHY WHEN YOU PRESS IT.
  *
  * `disabled` is the obvious way to write this and it is the wrong one. A
