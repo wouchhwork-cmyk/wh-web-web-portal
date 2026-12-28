@@ -255,6 +255,27 @@ table {
   font-size: var(--text-md);
 }
 
+/*
+ * THE HEADER WAS DE-EMPHASISED FOUR TIMES AND WAS STILL THE LOUDEST ROW.
+ *
+ * Eleven pixels, weight 650, uppercase, wide-tracked, and in the faintest
+ * ink the palette has. Four separate moves to say "this is not the data",
+ * and between them they said something else: SMALL CAPS IN BOLD IS A
+ * HEADING THAT IS SHOUTING QUIETLY. It is also the single most recognisable
+ * piece of 2012 enterprise furniture there is — the thing that makes a
+ * table look like a table in a product rather than like a list of facts.
+ *
+ * One move instead of four: the same size as the data, in the same ink, at
+ * one weight above it. Weight is the only axis that separates a label from
+ * its column without making the label a different kind of object, and the
+ * rule under the row was already doing the structural half of the job.
+ *
+ * Uppercase goes for a second reason. Set in caps, a header cannot be read
+ * as a word — it is read letter by letter — and a column called "Waiting"
+ * is a word somebody is scanning for. We keep caps for the tiny labels that
+ * are genuinely furniture (`.notice-tag`, the eyebrow over a figure) and
+ * drop it where there is a word to read.
+ */
 thead th {
   position: sticky;
   top: 0;
@@ -264,11 +285,10 @@ thead th {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   text-align: left;
-  font-size: var(--text-xs);
-  font-weight: var(--weight-bold);
-  text-transform: uppercase;
-  letter-spacing: var(--track-caps);
-  color: var(--ink-faint);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--track-normal);
+  color: var(--ink);
   white-space: nowrap;
 }
 

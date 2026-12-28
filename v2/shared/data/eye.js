@@ -2724,8 +2724,18 @@ export const COVERAGE = {
  * do it in the app" is a usable sentence; a button that lies is not.
  */
 export const MODERATION_ACTIONS = [
-  { key: 'hide', label: 'Hide', line: 'Hidden from everyone but them. They are not told.', tone: 'warn', api: true },
-  { key: 'delete', label: 'Delete', line: 'Gone. Ours to delete only because it is on our post.', tone: 'bad', api: true },
+  /*
+   * TWO FORMS OF THE VERB, because the button and the log are different
+   * tenses and one string cannot be both. `label` is what the button says
+   * and is an instruction: Hide. `did` is what the log says and is a
+   * record: Hid. The audit used to write `${label} applied`, which read
+   * "Hide applied" — fine in isolation, and then the activity log began
+   * setting its entries as sentences with the actor first and it became
+   * "Alex Mehta hide applied". Every other phrase this layer writes is
+   * already a past-tense verb; this was the one that was not.
+   */
+  { key: 'hide', label: 'Hide', did: 'Hid', line: 'Hidden from everyone but them. They are not told.', tone: 'warn', api: true },
+  { key: 'delete', label: 'Delete', did: 'Deleted', line: 'Gone. Ours to delete only because it is on our post.', tone: 'bad', api: true },
 ];
 
 export const MODERATION_LOG = [

@@ -1009,9 +1009,21 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .notices-toggle:hover { text-decoration: underline; }
 
 .notices-list { list-style: none; margin: 0; padding: 0; }
+/*
+ * THE DISMISS COLUMN IS RESERVED WHETHER OR NOT THE ROW HAS ONE.
+ *
+ * Some notices can be dismissed and some cannot, and that rule is right:
+ * a channel whose token has expired is not news you can wave away, it is
+ * a broken integration. But in a flex row the × only takes space when it
+ * exists, so a stack of three notices put two action buttons at x=1349
+ * and the third at x=1384 — a 35px ragged edge that reads as a layout
+ * bug rather than as a difference in kind. The column is a column now,
+ * empty where there is nothing to put in it.
+ */
 .notice {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto var(--target-min);
+  align-items: start;
   gap: 11px;
   padding: 11px 12px;
   border-bottom: 1px solid var(--line);
@@ -1058,7 +1070,8 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 /* Absent, not disabled, on a notice that must not be hidden. A button that
  * refuses is worse than no button. */
 .notice-x {
-  flex: 0 0 auto;
+  grid-column: 4;
+  justify-self: center;
   background: none;
   border: 0;
   color: var(--ink-faint);
@@ -2561,7 +2574,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 }
 .qrow + .qrow { border-top: 1px solid var(--line); }
 .qrow-main strong { display: block; font-size: var(--text-lg); font-weight: var(--weight-semi); }
-.qrow-main p { margin: var(--space-2) 0 0; font-size: var(--text-md); color: var(--ink-soft); max-width: 62ch; }
+.qrow-main p { margin: var(--space-2) 0 0; font-size: var(--text-md); color: var(--ink-soft); max-width: var(--measure); }
 .qrow-n { text-align: right; font-variant-numeric: tabular-nums; }
 .qrow-n strong {
   display: block;
@@ -3153,8 +3166,23 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * rule gives the block an edge so a run of them reads as one group rather
  * than as striping.
  */
-tr.asbrand td { background: color-mix(in srgb, var(--warn-soft) 55%, var(--surface)); }
-tr.asbrand td:first-child { box-shadow: inset 2px 0 0 var(--warn); }
+/*
+ * THE TINT THAT WAS SUPPRESSING THE MARK IT CAME WITH.
+ *
+ * `tr.asbrand` painted the whole row a weak amber AND put a 2px amber bar
+ * on its leading edge AND the row carried the word in a badge — three
+ * encodings of one fact. Measured on the rendered page: the tint was
+ * 1.08:1 against the plain row beside it in light and 1.04:1 in dark, so
+ * in dark mode it was doing nothing at all; and because the bar was then
+ * sitting ON the tint rather than on the surface, the bar measured 2.84:1,
+ * which fails the 3:1 WCAG 1.4.11 asks of a non-text mark. The signal
+ * nobody could see was holding down the one that worked. Without it the
+ * bar is 3.07:1 light and 9.46:1 dark.
+ *
+ * The screen now sets the bar itself and writes no class, so both rules
+ * are gone rather than kept "in case". The word settles it; the bar is the
+ * second signal and the colour is the third, redundant one.
+ */
 
 /* THE ROW A LINK NAMED, in any table. The same mark a comment section puts
    on the comment you opened, so arriving from the activity log reads the

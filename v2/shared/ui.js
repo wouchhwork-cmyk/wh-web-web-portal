@@ -605,6 +605,15 @@ export function badge(value, tone) {
  * returns one. See `.table-wrap`, which only becomes a scroller at the width
  * where it is needed, so the sticky header survives everywhere else.
  */
+/* Does the event's target answer for its own activation? A row must stay
+   out of the way of anything inside it that is already a control. */
+function interactive(node, stopAt) {
+  for (let n = node; n && n !== stopAt; n = n.parentElement) {
+    if (n.matches('a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])')) return true;
+  }
+  return false;
+}
+
 export function table(columns, rows, options = {}) {
   const head = el('thead', [
     el(
@@ -623,9 +632,46 @@ export function table(columns, rows, options = {}) {
   const body = el(
     'tbody',
     rows.map((row) => {
-      const tr = el(`tr${options.onRow ? '.clickable' : ''}`, {
-        onclick: options.onRow ? () => options.onRow(row) : undefined,
-      });
+      const tr = el(`tr${options.onRow ? '.clickable' : ''}`, options.onRow ? {
+        /*
+         * A CLICKABLE ROW THE KEYBOARD COULD NOT REACH.
+         *
+         * `tr.clickable:focus-visible { outline-offset: -2px }` has sat in
+         * css/display.css since the day the row style was written, for a
+         * focus state no row could ever enter: nothing made one focusable.
+         * Fifteen tables in the product open something when you click a
+         * row, and not one of them could be opened without a mouse. The
+         * rule looked like the job was done, which is why it survived a
+         * review — a focus style is the last place anybody looks for a
+         * missing tabindex.
+         *
+         * TARGET, NOT currentTarget, on both handlers. A row holds its own
+         * controls — a star, a menu, a link to the person — and a click on
+         * one of those bubbles to the row, so pressing "unstar" also opened
+         * the conversation. Anything that is itself interactive answers for
+         * its own activation and the row stays out of it.
+         *
+         * SPACE IS PREVENTED. Its default on a focused non-control is to
+         * page the window, so without this the row opens AND the page
+         * jumps a screen underneath it.
+         *
+         * WHAT THIS IS NOT: a published pattern. A <tr tabindex="0"> with a
+         * click handler is reachable and operable, which is SC 2.1.1, but a
+         * screen reader announces it as a row and not as something that can
+         * be activated. The published answer is F13's role="grid" with a
+         * roving tabindex, which the inbox is getting; for the other
+         * fourteen tables this is the honest intermediate step, and the
+         * verification is in the testing backlog rather than claimed here.
+         */
+        tabindex: '0',
+        onclick: (e) => { if (!interactive(e.target, tr)) options.onRow(row); },
+        onkeydown: (e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          if (interactive(e.target, tr)) return;
+          e.preventDefault();
+          options.onRow(row);
+        },
+      } : {});
       for (const c of columns) {
         const value = c.cell(row);
         tr.append(el(`td${c.class ? '.' + c.class : ''}`, value instanceof Node ? [value] : String(value ?? '—')));

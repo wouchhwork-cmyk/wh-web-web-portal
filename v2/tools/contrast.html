@@ -108,23 +108,97 @@ const ratio = (a, b) => {
   return (x + 0.05) / (y + 0.05);
 };
 
+/*
+ * A GRADIENT IS NOT AN IMAGE, AND TREATING IT AS ONE PUT EVERY TABLE IN THE
+ * PRODUCT OUT OF REACH.
+ *
+ * The walk used to give up the moment any ancestor had a `background-image`,
+ * on the sound reasoning that nobody can know what colour is under a word
+ * when the layer behind it is a photograph. A gradient is not a photograph:
+ * its colour stops are right there in the computed value, and the colour
+ * under the word is one of them or something between two of them.
+ *
+ * `.table-wrap` paints four of them — the scroll-edge trick, two surface
+ * fades and two line shadows — so every table in the product sat under a
+ * `background-image` and was never measured. On the activity log that was
+ * 108 of 162 text nodes, and the tool said "0 failing pairs", which is a
+ * worse answer than "I could not look": one reads as a pass.
+ *
+ * So: pull the colour stops out, composite each over whatever is behind,
+ * and hand the caller EVERY candidate. The caller takes the worst ratio of
+ * the set, which is the only safe reading — a word that crosses a fade is
+ * at its worst somewhere, and a checker exists to find the worst case, not
+ * the average one. A stop between two colours is never worse than both of
+ * the stops it lies between, so the endpoints are sufficient.
+ *
+ * A real raster image still comes back `unmeasured`, which is correct.
+ */
+const GRADIENT = /\b(?:repeating-)?(?:linear|radial|conic)-gradient\(/;
+const COLOUR_STOP = /rgba?\([^)]*\)|#[0-9a-fA-F]{3,8}\b/g;
+
 function behind(node, win) {
   /* Composite every painted layer from the element upwards until one is
    * opaque. Stopping at the first non-transparent layer is wrong whenever a
    * tint is semi-transparent, which in this product it usually is. */
   const layers = [];
+  const gradients = [];
+  let cover = null;
   for (let el = node; el; el = el.parentElement) {
     const cs = win.getComputedStyle(el);
-    if (cs.backgroundImage !== 'none') return { unmeasured: 'background-image' };
+    const image = cs.backgroundImage;
+    if (image !== 'none') {
+      if (!GRADIENT.test(image)) return { unmeasured: 'background-image' };
+      const stops = [];
+      let clear = false;
+      for (const token of image.match(COLOUR_STOP) || []) {
+        const c = parse(token);
+        if (!c || c.a === 0) { clear = true; continue; }
+        if (c.a < 1) clear = true;
+        stops.push(c);
+      }
+      /*
+       * AN OPAQUE GRADIENT THAT COVERS ITS BOX HIDES EVERYTHING UNDER IT,
+       * and forgetting that is how a checker invents a failure. The gallery
+       * tile's wash is two opaque stops over no background colour, so the
+       * walk ran past it to the page and offered WHITE as a candidate — and
+       * the scrim-backed caption on top of it came out 4.36:1 against a
+       * white that is painted over on every pixel of that element. Two
+       * conditions, both from the computed style: no stop is see-through,
+       * and the layer is drawn at its natural size and repeated, so there
+       * is no uncovered strip. `.table-wrap`'s scroll fades fail the second
+       * (34px, no-repeat) and correctly keep the page as a candidate.
+       */
+      const whole = cs.backgroundRepeat.split(',')[0].trim().startsWith('repeat')
+        && ['auto', '100% 100%', 'cover'].includes(cs.backgroundSize.split(',')[0].trim());
+      if (stops.length && !clear && whole) { cover = { at: layers.length, stops }; }
+      else for (const c of stops) gradients.push({ at: layers.length, colour: c });
+    }
+    if (cover) break;
     const bg = parse(cs.backgroundColor);
     if (!bg || bg.a === 0) continue;
     layers.push(bg);
     if (bg.a === 1) break;
   }
-  layers.push({ r: 255, g: 255, b: 255, a: 1 });
-  let out = layers.pop();
-  while (layers.length) out = over(layers.pop(), out);
-  return { colour: out };
+  const flatten = (stack) => {
+    const copy = [...stack, { r: 255, g: 255, b: 255, a: 1 }];
+    let out = copy.pop();
+    while (copy.length) out = over(copy.pop(), out);
+    return out;
+  };
+  /* Each stop is inserted at the depth its own element sits at, so a fade
+     on the table wrapper composites over the card and not over the page. */
+  const at = (depth, colour) => {
+    const stack = [...layers];
+    stack.splice(depth, 0, colour);
+    return flatten(stack);
+  };
+  if (cover) {
+    const candidates = cover.stops.map((c) => at(cover.at, c));
+    return { colour: candidates[0], candidates };
+  }
+  const base = flatten(layers);
+  const candidates = [base, ...gradients.map((g) => at(g.at, g.colour))];
+  return { colour: base, candidates };
 }
 
 const HIDDEN = (cs) => cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0;
@@ -147,8 +221,13 @@ function audit(doc, win) {
     if (!fg) continue;
     const bg = behind(el, win);
     if (bg.unmeasured) { unmeasured += 1; continue; }
-    const painted = fg.a < 1 ? over(fg, bg.colour) : fg;
-    const got = ratio(painted, bg.colour);
+    /* The worst candidate, not the plain one: see `behind`. */
+    let got = Infinity;
+    let worst = bg.colour;
+    for (const c of bg.candidates) {
+      const r = ratio(fg.a < 1 ? over(fg, c) : fg, c);
+      if (r < got) { got = r; worst = c; }
+    }
     const size = parseFloat(cs.fontSize);
     const heavy = +cs.fontWeight >= 700;
     const large = size >= 24 || (size >= 18.66 && heavy);
@@ -161,7 +240,7 @@ function audit(doc, win) {
         got: got.toFixed(2),
         need,
         fg: cs.color,
-        bg: `rgb(${[bg.colour.r, bg.colour.g, bg.colour.b].map(Math.round).join(',')})`,
+        bg: `rgb(${[worst.r, worst.g, worst.b].map(Math.round).join(',')})`,
       });
     }
   }

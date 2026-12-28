@@ -362,6 +362,37 @@ function unowned() {
  * class of event from somebody reading a page, and conflating them makes the
  * log useless to the only people who ever need it.
  */
+/*
+ * The browser and the platform, in the words a person would use, from what
+ * `navigator` will tell anybody. No fingerprinting, no version numbers: the
+ * question this answers is "was that me, on my laptop?" and a build number
+ * does not help answer it. Anything unrecognised comes back null rather
+ * than "Unknown browser on Unknown" — an empty origin reads as "we do not
+ * know", which is true, and a row of Unknowns reads as a broken feature.
+ */
+function thisDevice() {
+  const ua = globalThis.navigator?.userAgent ?? '';
+  if (!ua) return null;
+  const browser =
+    /\bEdg\//.test(ua) ? 'Edge'
+    : /\bOPR\//.test(ua) ? 'Opera'
+    : /\bFirefox\//.test(ua) ? 'Firefox'
+    : /\bChrome\//.test(ua) ? 'Chrome'
+    : /\bSafari\//.test(ua) ? 'Safari'
+    : null;
+  const platform =
+    /\b(iPhone|iPad)\b/.test(ua) ? 'an iPhone'
+    : /\bMac OS X\b/.test(ua) ? 'a Mac'
+    : /\bAndroid\b/.test(ua) ? 'an Android phone'
+    : /\bWindows\b/.test(ua) ? 'a PC'
+    : /\b(Linux|X11)\b/.test(ua) ? 'Linux'
+    : null;
+  if (!browser && !platform) return null;
+  if (!platform) return browser;
+  if (!browser) return `On ${platform}`;
+  return `${browser} on ${platform}`;
+}
+
 function recordAudit(what, target, {
   asBrand = false, detail = null, kind = 'other', body = null, note = null, link = null,
   shows = null,
@@ -379,7 +410,22 @@ function recordAudit(what, target, {
      */
     role: F.ME.enterprise.roles?.[0] ?? null,
     what, target: target ?? null, asBrand, detail,
-    kind, body, note, link, where: null,
+    /*
+     * WHERE IT WAS DONE, AND ONLY WHAT WE ACTUALLY KNOW.
+     *
+     * This was `null` on every entry the running product wrote, so the
+     * origin column was populated for the seeded rows and empty for
+     * everything anybody did — the log's own answer to "was that you?"
+     * was missing on exactly the entries somebody would be asking about.
+     *
+     * The seeded rows read "London · Chrome on a Mac". We can derive the
+     * second half from the browser and we cannot derive the first half
+     * from anything, so we write the second half and stop. A plausible
+     * city is worse than no city: it is a fact-shaped guess in the one
+     * record that exists to be trusted, and the first time somebody checks
+     * it against where they actually were, the whole log is suspect.
+     */
+    kind, body, note, link, where: thisDevice(),
     /*
      * WHAT MOVED, BY REFERENCE AND NOT BY COPY.
      *
@@ -5918,7 +5964,7 @@ export const source = {
         at: new Date().toISOString(), action, count: rows.length,
         by: F.ME.enterprise.person.name, where: 'Inbox selection',
       });
-      recordAudit(`${verb.label} applied`, `${rows.length} ${rows.length === 1 ? 'conversation' : 'conversations'}`,
+      recordAudit(verb.did ?? verb.label, `${rows.length} ${rows.length === 1 ? 'conversation' : 'conversations'}`,
         {
           kind: 'moderated',
           asBrand: true,

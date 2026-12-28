@@ -580,7 +580,17 @@
    * makes it safe to fix with one number: 56ch holds about 75 characters,
    * the top of the 45-75 band. The top rather than the middle, deliberately
    * — this is a working tool full of one-line notes, and a 66-character
-   * column makes a short note look like a pull quote. */
+   * column makes a short note look like a pull quote.
+   *
+   * ONE MEASURE IS SEVERAL PIXEL WIDTHS, AND THAT IS THE TOKEN WORKING.
+   * `ch` is the element's OWN zero, so this resolves to 423px at 12px,
+   * 458 at 13, 493 at 14, 529 at 15 — and 553 at 15 semibold, because a
+   * 650-weight zero is 4.6% wider than a 400-weight one. Six numbers on
+   * one screen, all of them the same number of characters. Anybody
+   * measuring the rendered page sees six measures and reaches for a pixel
+   * value to "fix" it; that is how `.lede` and `.standfirst` ended up with
+   * a hand-typed `54ch` and `.qrow-main p` with `62ch`, three literals
+   * two characters either side of the token they were avoiding. */
   --measure: 56ch;
 
   /* How wide a control is allowed to get.
