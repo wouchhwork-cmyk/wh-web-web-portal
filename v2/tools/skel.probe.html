@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>skeleton</title>
+<link rel="stylesheet" href="/shared/styles.css">
+<body style="padding:40px"><div id="stage" style="width:600px"></div><pre id="r">running…</pre>
+<script type="module">
+const { loading, el } = await import('/shared/ui.js');
+const out = [];
+const stage = document.getElementById('stage');
+
+let release;
+const slow = () => new Promise(r => { release = r; });
+const p = loading(stage, slow, (v) => { stage.innerHTML = '<div class="card">arrived</div>'; });
+await new Promise(r => setTimeout(r, 60));
+
+const lines = stage.querySelectorAll('.skel.skel-line');
+const region = stage.firstElementChild;
+out.push(`skeleton lines: ${lines.length} (want 3)`);
+out.push(`aria-busy="${region.getAttribute('aria-busy')}" aria-label="${region.getAttribute('aria-label')}"`);
+out.push(`says the word "Loading" anywhere visible? ${/Loading/.test(stage.textContent) ? 'YES — wrong' : 'no (correct)'}`);
+out.push(`mounted as an EMPTY state? ${stage.querySelector('.empty') ? 'YES — wrong' : 'no (correct)'}`);
+const h = stage.getBoundingClientRect().height;
+out.push(`space held open: ${Math.round(h)}px tall while loading`);
+const widths = [...lines].map(n => Math.round(n.getBoundingClientRect().width));
+out.push(`line widths: ${widths.join(', ')}  (varied, not identical: ${new Set(widths).size > 1 ? 'yes' : 'NO'})`);
+
+release();
+await p;
+await new Promise(r => setTimeout(r, 60));
+out.push(`after the data lands: "${stage.textContent.trim()}"`);
+
+// and a caller that knows its shape can pass one
+const stage2 = el('div');
+document.body.append(stage2);
+let release2;
+loading(stage2, () => new Promise(r => { release2 = r; }), () => {},
+  { skeleton: el('table', [el('tbody', [el('tr', [el('td', 'x')])])]) });
+await new Promise(r => setTimeout(r, 60));
+out.push(`custom shape honoured? ${stage2.querySelector('table') ? 'yes' : 'NO'}`);
+document.getElementById('r').textContent = out.join('\n');
+</script>

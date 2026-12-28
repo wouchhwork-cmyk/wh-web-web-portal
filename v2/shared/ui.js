@@ -1383,15 +1383,46 @@ export function confirmDialog({ title, body, confirmText = 'Confirm', cancelText
 }
 
 /**
+ * A stack of grey lines the width of real text, for holding a space open.
+ *
+ * NOT ANNOUNCED. `aria-busy` on the region is the whole message for a screen
+ * reader; reading out six grey rectangles is worse than silence. The widths
+ * vary because a column of identical bars reads as a loading GRAPHIC, and
+ * the thing it is standing in for is prose.
+ */
+function skelLines(n) {
+  const widths = ['', '.w-80', '.w-60'];
+  return el('div', { 'aria-busy': 'true', 'aria-label': 'Loading' },
+    Array.from({ length: Math.max(1, n) },
+      (_, i) => el(`div.skel.skel-line${widths[i % widths.length]}`)));
+}
+
+/**
  * Renders a loader, awaits the promise, then renders the result — or the error.
  *
  * Failure is a first-class state here because of what this prototype is for:
  * when the fixtures are swapped for the API, most of what we will be looking at
  * IS the failure, and a screen that renders a blank div on a 403 teaches us
  * nothing.
+ *
+ * A SKELETON, NOT THE WORD "LOADING". This used to mount `div.empty` holding
+ * the text "Loading…", which is two problems in one element. It is an EMPTY
+ * STATE — the element the product uses to say "there is nothing here" — doing
+ * duty for "there is something here and it is on its way", so for a moment
+ * every section claims to be empty. And a word gives the layout no height, so
+ * the section is one line tall until the data lands and then jumps to twenty.
+ * The skeleton machinery for this already existed in `css/display.css` and in
+ * `page.js`; this function was the one path that did not use it.
+ *
+ * @param {object} [o]
+ * @param {number|Node} [o.skeleton] How many lines to hold the space with, or
+ *   a node shaped like what is coming. Pass the real shape where the shape is
+ *   known — the point of a skeleton is that the layout does not move when the
+ *   content arrives, and a generic three lines standing in for a table still
+ *   moves it, only less.
  */
-export async function loading(host, work, render) {
-  mount(host, el('div.empty', 'Loading…'));
+export async function loading(host, work, render, { skeleton = 3 } = {}) {
+  mount(host, skeleton instanceof Node ? skeleton : skelLines(skeleton));
   try {
     render(await work());
   } catch (err) {
