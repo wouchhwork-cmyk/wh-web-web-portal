@@ -18,6 +18,24 @@
  *   UNUSED   a rule no JS or HTML writes. Not an error — a lot of them are
  *            state classes set by hand or markup in a probe — so it is
  *            printed only with --unused and never fails the run.
+ *
+ * THE UNUSED LIST WAS UNREADABLE, AND THAT IS WHY `.person*` AND
+ * `.peopleline*` OUTLIVED THEIR SCREENS BY WEEKS. It reported 149 names and
+ * most of them were this tool not being able to read three ordinary forms:
+ *
+ *   el('td', { class: 'num' })       — the class as an attribute, not in the
+ *                                      spec string. Every table column does
+ *                                      it; `table()` writes `th.<c.class>`.
+ *   button('Keys', fn, 'quiet.sm')   — the variant is the third argument and
+ *                                      `button()` dot-joins it onto `button`.
+ *   badge('paused', 'warn')          — the tone is the second argument, and
+ *                                      when it is omitted TONES picks one
+ *                                      from the value.
+ *
+ * All three are read now, which is what makes the remainder worth reading.
+ * A name written only by a probe is listed separately rather than counted
+ * as dead, because a probe is the one caller a stylesheet may legitimately
+ * have and no product screen does.
  */
 import { readdirSync, statSync, readFileSync } from 'node:fs';
 import { join, relative, extname } from 'node:path';
@@ -37,11 +55,20 @@ const showUnused = process.argv.includes('--unused');
  * Anything added here should be one of those. A class that is MEANT to look
  * like something and has no rule is the bug this file is for.
  */
+/* The file extensions this repo serves. A dot and a word is a class chain
+ * everywhere in this product except in `server.js` and `extname()` calls. */
+const EXTENSIONS = new Set([
+  'js', 'mjs', 'css', 'html', 'json', 'md', 'txt', 'map',
+  'svg', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'ico', 'woff', 'woff2',
+]);
+
 const IGNORE = new Set([
   'emptypane',     // holds two already-styled paragraphs in the inbox's empty pane
   'relpost',       // wrapper; .relpost-caption and .hint carry the look
   'starrow-main',  // first cell of the .starrow grid
   'viewas-list',   // groups .viewas-group, which is styled
+  'lc-marks',      // the <g> the hover dots are put in; .lc-dot carries the look
+  'listfind',      // a handle for querySelector; the input's look is .field
 ]);
 
 function walk(dir, out = []) {
@@ -60,12 +87,24 @@ const sheets = files.filter((f) => extname(f) === '.css');
 
 /* ── what the code writes ───────────────────────────────────────────────── */
 const used = new Map(); // class -> first file that writes it
+/*
+ * THE LEFT HALF OF A CONCATENATION, KEPT RATHER THAN DROPPED.
+ *
+ * `el(`li.act-${a.kind ?? 'noted'}`)` reads as the literal `act-`, which is
+ * never a real class name — but `.act-noted` and `.act-recorded` in the
+ * sheet are exactly what it writes, and dropping the fragment put both of
+ * them on the dead list. A styled name that begins with a fragment the code
+ * builds from is written as far as this tool can tell, and saying so is the
+ * difference between a list somebody reads and a list of 149 names nobody
+ * does.
+ */
+const prefixes = new Set();
 function note(cls, file) {
-  /* `el('div.act-' + kind)` matches as the literal `act-`. A trailing dash is
-   * never a real class name and always the left half of a concatenation. */
-  if (!cls || cls.endsWith('-') || IGNORE.has(cls)) return;
+  if (!cls || IGNORE.has(cls)) return;
+  if (cls.endsWith('-')) { prefixes.add(cls); return; }
   if (!used.has(cls)) used.set(cls, relative(root, file));
 }
+const builtFrom = (cls) => [...prefixes].some((p) => cls.startsWith(p) && cls !== p);
 
 for (const file of code) {
   const src = readFileSync(file, 'utf8');
@@ -87,6 +126,88 @@ for (const file of code) {
   for (const m of src.matchAll(/className\s*=\s*['"]([^'"]+)['"]/g)) {
     for (const c of m[1].split(/\s+/)) note(c, file);
   }
+  /*
+   * `{ class: 'num' }` — el()'s second argument, and every `table()` column
+   * that asks for one. `table()` turns it into `th.num` / `td.num`, so the
+   * name never appears after a dot anywhere in the code and this tool used
+   * to call the rule dead.
+   */
+  for (const m of src.matchAll(/\bclass\s*:\s*(['"])([\w\s.-]+)\1/g)) {
+    for (const c of m[2].split(/[\s.]+/)) note(c, file);
+  }
+  /* The same attribute written as a template, `class: `lc-line ${s.tone}``.
+   * Read up to the first ${, the way the el() spec reader does: what comes
+   * after is computed and this tool does not run the program. */
+  for (const m of src.matchAll(/\bclass\s*:\s*`([\w\s.-]*)/g)) {
+    for (const c of m[1].split(/[\s.]+/)) note(c, file);
+  }
+  /*
+   * A BARE CLASS CHAIN IN A STRING, wherever it is: `line('.w-60')` hands
+   * one to a helper that appends it to a spec, and a `querySelector('.x')`
+   * is a reference the same rule has to survive. Only chains — a selector
+   * with a space, a tag or a combinator in it is somebody reading the DOM
+   * and tells us nothing about who writes the class.
+   */
+  for (const m of src.matchAll(/(['"])(\.[_a-zA-Z-][\w-]*(?:\.[\w-]+)*)\1/g)) {
+    /* `'.svg'` in the static server is a file extension, not a class, and
+     * reading it as one failed the whole run on a missing `.svg` rule. */
+    if (EXTENSIONS.has(m[2].slice(1))) continue;
+    for (const c of m[2].slice(1).split('.')) note(c, file);
+  }
+  /* The variant arguments: button(text, onclick, 'quiet.sm') dot-joins its
+   * third onto `button`, badge(value, 'warn') its second onto `badge`. */
+  for (const [fn, which] of [['button', 2], ['badge', 1]]) {
+    for (const call of callsTo(src, fn)) {
+      const arg = call[which];
+      if (!arg) continue;
+      const lit = arg.trim().match(/^(['"])([\w.-]+)\1$/);
+      if (lit) for (const c of lit[2].split('.')) note(c, file);
+    }
+  }
+}
+
+/*
+ * THE ARGUMENTS OF ONE CALL, AT THE TOP LEVEL ONLY.
+ *
+ * A regex cannot do this: `button('Delete', () => confirm(x, y), 'quiet')`
+ * has commas and parentheses inside its second argument, and the variant is
+ * whatever follows the last one that is not nested. So count brackets and
+ * quotes by hand. It does not run the program, so a variant that is a
+ * variable stays invisible — that is a gap, not a bug, and it fails safe:
+ * an unread variant leaves its class in the UNUSED list, which is where
+ * somebody looks, rather than silently marking a dead rule live.
+ */
+function callsTo(src, fn) {
+  const out = [];
+  const name = new RegExp(`\\b${fn}\\(`, 'g');
+  for (const m of src.matchAll(name)) {
+    let depth = 1;
+    let quote = null;
+    let arg = '';
+    const args = [];
+    for (let i = m.index + m[0].length; i < src.length; i += 1) {
+      const ch = src[i];
+      if (quote) {
+        if (ch === '\\') { arg += ch + src[i + 1]; i += 1; continue; }
+        if (ch === quote) quote = null;
+        arg += ch;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === '`') { quote = ch; arg += ch; continue; }
+      if (ch === '(' || ch === '[' || ch === '{') depth += 1;
+      else if (ch === ')' || ch === ']' || ch === '}') {
+        depth -= 1;
+        if (depth === 0) { args.push(arg); break; }
+      }
+      if (ch === ',' && depth === 1) { args.push(arg); arg = ''; continue; }
+      arg += ch;
+      /* A call that never closes is a file this tool cannot parse; stop
+       * rather than read the rest of the module into one argument. */
+      if (arg.length > 4000) break;
+    }
+    out.push(args);
+  }
+  return out;
 }
 
 /* ── what the stylesheets style ─────────────────────────────────────────── */
@@ -97,11 +218,39 @@ for (const file of sheets) {
 }
 
 const missing = [...used].filter(([c]) => !styled.has(c));
-const unused = [...styled].filter((c) => !used.has(c)).sort();
+
+/*
+ * A PROBE IS A CALLER, AND THE ONLY ONE A RULE MAY HAVE THAT NO SCREEN DOES.
+ *
+ * The walk above drops `tools/` so a probe's markup can never make a class
+ * look live. For the dead list the opposite is wanted: a rule written only
+ * by a probe is not a rule for a screen, but it is not an accident either,
+ * and mixing the two is how the list stopped being read.
+ */
+const probeWrites = new Set();
+{
+  const probes = walk(join(root, 'tools')).filter((f) => ['.js', '.html', '.mjs'].includes(extname(f)));
+  for (const file of probes) {
+    const src = readFileSync(file, 'utf8');
+    for (const m of src.matchAll(/\bclass="([^"]+)"/g)) for (const c of m[1].split(/\s+/)) probeWrites.add(c);
+    for (const m of src.matchAll(/querySelector(?:All)?\(\s*([`'"])([^`'"]+)\1/g)) {
+      for (const c of m[2].matchAll(/\.([\w-]+)/g)) probeWrites.add(c[1]);
+    }
+  }
+}
+
+const dead = [...styled].filter((c) => !used.has(c) && !builtFrom(c)).sort();
+const unused = dead.filter((c) => !probeWrites.has(c));
+const probeOnly = dead.filter((c) => probeWrites.has(c));
 
 if (showUnused) {
-  console.log(`${unused.length} styled but never written by the code:`);
+  console.log(`${unused.length} styled and written nowhere:`);
   console.log('  ' + unused.join(' '));
+  console.log(`${probeOnly.length} styled and written only by a probe:`);
+  console.log('  ' + probeOnly.join(' '));
+  const built = [...styled].filter((c) => !used.has(c) && builtFrom(c)).sort();
+  console.log(`${built.length} styled and built from a prefix the code writes:`);
+  console.log('  ' + built.join(' '));
 }
 
 /*
@@ -116,7 +265,11 @@ for (const file of code) {
   const src = readFileSync(file, 'utf8');
   for (const [cls] of used) {
     if (!counts.has(cls)) counts.set(cls, 0);
-    const n = src.split(`.${cls}`).length - 1;
+    /* WHOLE TOKENS ONLY. `src.split('.in')` counts `.index`, `.includes`
+     * and `.innerHTML`, which put `.in` in this report at 187 writes when
+     * the real number is two. A class name ends where a word character
+     * and a dash stop. */
+    const n = (src.match(new RegExp(`\\.${cls.replace(/[-]/g, '\\-')}(?![\\w-])`, 'g')) || []).length;
     if (n) counts.set(cls, counts.get(cls) + n);
   }
 }
@@ -141,6 +294,14 @@ for (const file of sheets) {
 const SCOPED = new Set([
   'on', 'open', 'last', 'flat', 'tall', 'prev', 'next', 'ours', 'gone',
   'k', 'n', 'ref', 'sub', 'line', 'who', 'post', 'values', 'total',
+  /* The tone and size modifiers, once the count above stopped reading
+   * `.index` as a write of `.in`. Every one of these is a word that only
+   * means something on the thing it modifies: `.badge.bad`, `.chat.from`,
+   * `button.quiet`, `.igc-row.mine`, `.igc-row.us`. A utility that looks
+   * like one of these and is not — `.row` was the afternoon this file
+   * exists for — still shows up, because a utility is written on things
+   * that have nothing else in common. */
+  'bad', 'warn', 'good', 'quiet', 'sm', 'md', 'lg', 'from', 'mine', 'us',
 ]);
 const thin = [...used.keys()]
   .filter((c) => styled.has(c) && !standalone.has(c) && !SCOPED.has(c)
