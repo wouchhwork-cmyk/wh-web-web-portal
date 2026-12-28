@@ -239,14 +239,67 @@ CTRL = {
 
 SURFACE = {'light': '#ffffff', 'dark': DARK['neutral'][1]}
 RAISED = {'light': '#ffffff', 'dark': DARK['neutral'][2]}
-APP = {'light': LIGHT['neutral'][0], 'dark': DARK['neutral'][0]}
+
+# ── THE PAGE BEHIND EVERYTHING ────────────────────────────────────────────
+#
+# WHITE IN LIGHT, AND THAT IS A DECISION, NOT A DEFAULT.
+#
+# The light page used to be neutral[0] — #ecfafe, the top of a ramp whose
+# hue is 217. At that lightness it is a 1.07:1 step under the white panels,
+# which is the step that made a card look raised. It also meant the product
+# read as faintly BLUE, which is the one thing it was never meant to say:
+# the hue in the neutral ramp is there to keep greys from going dead, not to
+# tint the paper.
+#
+# So the page is white and the panels earn their edge the way they already
+# did everywhere it mattered — `.card` has a hairline and a shadow, the
+# appbar and the sidebar have borders, and `--sunk` is now a BIGGER step
+# against the page than it used to be (1.15:1, up from 1.07:1) rather than
+# a smaller one. Dark is untouched; it never had this problem, because
+# there the page is darker than the panels and the step is doing real work.
+APP = {'light': '#ffffff', 'dark': DARK['neutral'][0]}
 SUNK = {'light': LIGHT['neutral'][2], 'dark': oklch(L_DARK_SUNK, NC * N_SHAPE[0], NH)}
 
-# The one categorical colour, for a chart line that is neither a status nor a
-# button. Literals, not a ramp: it is a borrowed, published value and pinning
-# it is the point. emit.py carries the measurements and the reason there is
-# only one of it.
-SERIES_1 = {'light': '#164e81', 'dark': '#6da3da'}
+# ── THE CATEGORICAL SCALE ─────────────────────────────────────────────────
+#
+# FOUR, AND FOUR IS WHAT THERE IS.
+#
+# These are for a chart line that is neither a status nor a button. Literals,
+# not a ramp: slot 1 is a borrowed, published value and pinning it is the
+# point, and the other three were SOLVED against it rather than chosen.
+#
+# What the solver was asked for, on every candidate in this palette's own
+# gamut, in BOTH themes at once with the same hue either side of the flip:
+#
+#   * >= 6.6 dE from every status step 8 and from --ink-faint, under
+#     deuteranopia and protanopia (the audit's own floor is 6.0; the extra
+#     is headroom, because a colour that passes by 0.0 passes by luck)
+#   * >= 15 dE between any two of them for full-colour sight — below that a
+#     sighted reader cannot name which line is which
+#   * >= 6 dE between any two under CVD, which is the floor that is legal
+#     only with a second channel; the legend, the lift and the hover readout
+#     are that channel and all three are always present
+#   * 3:1 to 9:1 against the surface, so no line is near-black and none
+#     sits a shade off the paper: eight lines of equal weight, not a
+#     hierarchy nobody meant
+#
+# WHAT IT COST: a fifth hue exists only by letting one line be near-black or
+# by dropping two of them to 13 dE apart for normal sight, and a sixth only
+# by giving up both. So the scale stops at four and the fifth word on a chart
+# takes slot 1 again WITH A DASHED STROKE — composite encoding, which is a
+# real second channel, rather than a fifth hue that would be a lie about how
+# distinguishable it is. Eight words, eight marks, no repeats.
+#
+# Worst measured pair, after solving: light 17.7 normal / 7.6 CVD,
+# dark 18.4 normal / 7.3 CVD. `audit()` re-measures all of it.
+SERIES = {
+    'light': ['#164e81', '#963aee', '#444e05', '#851c68'],
+    'dark': ['#6da3da', '#9032e7', '#b9c491', '#f16dc5'],
+}
+
+# Slot 1 by its old name. The band below is derived from it, and so is every
+# chart in the product that had one line before this scale existed.
+SERIES_1 = {'light': SERIES['light'][0], 'dark': SERIES['dark'][0]}
 
 
 # ── THE BAND BETWEEN THE TWO LINES ────────────────────────────────────────
@@ -380,7 +433,8 @@ def audit():
             ('primary ink on primary', PRIMARY_INK[mode], PRIMARY[mode], 4.5),
             ('primary ink on primary hover', PRIMARY_INK[mode], PRIMARY_HOVER[mode], 4.5),
             ('primary vs surface', PRIMARY[mode], s, 3.0),
-            ('series-1 vs surface', SERIES_1[mode], s, 3.0),
+            *[(f'series-{i + 1} vs surface', c, s, 3.0)
+              for i, c in enumerate(SERIES[mode])],
             # The band is a field that two lines and the gridlines cross.
             # A band nobody can read a line over is a prettier way of
             # losing the chart.
@@ -434,21 +488,55 @@ def audit():
         # on a chart is the one place colour is alone, so --series-1 has to
         # clear both the statuses it sits beside and the neutral series it
         # is measured against.
-        for fam in ('good', 'warn', 'bad', 'accent', 'staff'):
+        #
+        # EVERY SLOT, AGAINST EVERY MEANING AND AGAINST EACH OTHER.
+        #
+        # This used to check slot 1 alone, which was the whole scale. A
+        # scale polices two different things and the second one only exists
+        # once there is more than one of them: a line must not be mistaken
+        # for a STATUS (that would read as a verdict nobody passed), and two
+        # lines must not be mistaken for EACH OTHER (that would read as one
+        # word's shape attributed to another).
+        #
+        scale = SERIES[mode]
+        for i, colour in enumerate(scale):
+            for fam in ('good', 'warn', 'bad', 'accent', 'staff'):
+                for kind in ('deutan', 'protan'):
+                    d = de(simulate(colour, kind), simulate(R[fam][8], kind))
+                    label = f'series-{i + 1} vs {fam}, {kind}opia'
+                    if d < 6.0:
+                        fails.append(f'{mode}: {label}')
+                    out.append(f'  {"ok  " if d >= 6.0 else "FAIL"} {label:36s} '
+                               f'{colour} / {R[fam][8]}  dE {d:5.1f}  (need 6.0)')
             for kind in ('deutan', 'protan'):
-                d = de(simulate(SERIES_1[mode], kind), simulate(R[fam][8], kind))
-                label = f'series-1 vs {fam}, {kind}opia'
+                d = de(simulate(colour, kind), simulate(FAINT[mode], kind))
+                label = f'series-{i + 1} vs ink-faint, {kind}opia'
                 if d < 6.0:
                     fails.append(f'{mode}: {label}')
                 out.append(f'  {"ok  " if d >= 6.0 else "FAIL"} {label:36s} '
-                           f'{SERIES_1[mode]} / {R[fam][8]}  dE {d:5.1f}  (need 6.0)')
-        for kind in ('deutan', 'protan'):
-            d = de(simulate(SERIES_1[mode], kind), simulate(FAINT[mode], kind))
-            label = f'series-1 vs ink-faint, {kind}opia'
-            if d < 6.0:
-                fails.append(f'{mode}: {label}')
-            out.append(f'  {"ok  " if d >= 6.0 else "FAIL"} {label:36s} '
-                       f'{SERIES_1[mode]} / {FAINT[mode]}  dE {d:5.1f}  (need 6.0)')
+                           f'{colour} / {FAINT[mode]}  dE {d:5.1f}  (need 6.0)')
+            out.append('')
+
+        # One line against another. 15.0 for full-colour sight is the hard
+        # one — under it a sighted reader cannot tell the pair apart, and no
+        # amount of legend fixes that. 6.0 under CVD is the floor that the
+        # legend, the lift and the hover readout make legal.
+        for i in range(len(scale)):
+            for j in range(i + 1, len(scale)):
+                a, b = scale[i], scale[j]
+                n = de(a, b)
+                label = f'series-{i + 1} vs series-{j + 1}, full colour'
+                if n < 15.0:
+                    fails.append(f'{mode}: {label}')
+                out.append(f'  {"ok  " if n >= 15.0 else "FAIL"} {label:36s} '
+                           f'{a} / {b}  dE {n:5.1f}  (need 15.0)')
+                for kind in ('deutan', 'protan'):
+                    d = de(simulate(a, kind), simulate(b, kind))
+                    label = f'series-{i + 1} vs series-{j + 1}, {kind}opia'
+                    if d < 6.0:
+                        fails.append(f'{mode}: {label}')
+                    out.append(f'  {"ok  " if d >= 6.0 else "FAIL"} {label:36s} '
+                               f'{a} / {b}  dE {d:5.1f}  (need 6.0)')
         out.append('')
 
         for a, b in (('good', 'warn'), ('warn', 'bad'), ('good', 'bad')):
