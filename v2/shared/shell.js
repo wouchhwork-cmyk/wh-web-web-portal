@@ -334,13 +334,17 @@ function noticeBar(portal) {
     const worst = live.some((n) => n.tone === 'bad') ? 'bad'
       : live.some((n) => n.tone === 'warn') ? 'warn' : 'info';
 
-    bar.replaceChildren(
+    /* `mount` rather than `replaceChildren`: the Show/Hide toggle below is
+     * inside the thing being replaced, so pressing it destroyed it and the
+     * keyboard fell to <body>. `mount` is where the floor under that lives. */
+    mount(bar,
       el('div.notices-head', [
         el(`span.notices-pip.${worst}`, { 'aria-hidden': 'true' }),
         el('strong', live.length === 1 ? '1 notification' : `${live.length} notifications`),
         el('div.spacer'),
         el('button.notices-toggle', {
           type: 'button',
+          'data-keep': 'notices-toggle',
           'aria-expanded': String(!collapsed),
           text: collapsed ? 'Show' : 'Hide',
           onclick: () => {

@@ -41,7 +41,7 @@ import { MOODS } from '/shared/mood.js';
 import { liveSection } from '/shared/live.js';
 import {
   el, mount, panel, count, compact, delta, meter, loading, badge, note, button,
-  money, hours, pct, fig, figures, lede, well,
+  money, hours, pct, fig, figures, lede, well, landOn,
 } from '/shared/ui.js';
 
 
@@ -406,7 +406,13 @@ function firstRun(key, text) {
   const box = note('info', '');
   const dismiss = button('Got it', () => {
     try { localStorage.setItem(TAUGHT + key, '1'); } catch { /* see above */ }
+    /* Taking the note away takes this button with it, so the keyboard would
+     * land on <body> — at the top of the document, from a control halfway
+     * down it. It goes to whatever the note was sitting in instead, which
+     * is where the reader was. */
+    const around = box.parentNode;
     box.remove();
+    landOn(around);
   }, 'quiet.sm');
   /* Named for somebody who cannot see which box the button belongs to. */
   dismiss.setAttribute('aria-label', 'Got it \u2014 do not show this again');

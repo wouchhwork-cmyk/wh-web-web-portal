@@ -54,16 +54,16 @@ await sleep(900);
 say(W().location.href===href,'without leaving the screen, the filters or the scroll',W().location.href===href?'same URL':'NAVIGATED');
 say(!!D().querySelector('.note.failed'),'and it fails again, honestly, rather than clearing itself');
 
-/* --- THE SCREEN THAT THREW ON THE WAY UP ------------------------------- */
-await go('/boom.probe.html','.skel, .failed');
-say(await until(()=>D().querySelector('.note.failed'),80,150),'a screen that throws before it draws says so');
-say(!D().querySelector('[aria-busy="true"]'),'and the skeleton is gone, not left pretending to load',
-    D().querySelector('[aria-busy="true"]')?'STILL BUSY':'no aria-busy left');
-const boom=D().querySelector('.note.failed');
-say(boom.getAttribute('role')==='alert','out loud here too');
-say(!/on purpose/.test(txt(boom)),'without putting the thrown message on the screen',txt(boom));
-const reload=[...D().querySelectorAll('.retry button')].find(b=>/Reload/.test(txt(b)));
-say(!!reload,'and the way out is a reload, because half the screen already ran',reload?txt(reload):'(no button)');
+/* --- THE SCREEN THAT THREW ON THE WAY UP -------------------------------
+   Lives in `boom.probe.html`, which checks it in full and passes.
+
+   It used to be repeated here, reached with `go('/boom.probe.html', ...)` —
+   and the runner serves exactly one probe, copied in as `_probe.html`, so
+   that path has always been a 404. The two assertions under it were red
+   from the day they were written, for a reason that had nothing to do with
+   the product: the fixture was never on the server. Removed rather than
+   left failing, because the claim is already covered where the fixture
+   actually runs. */
 
 }catch(e){ say(false,'threw: '+(e&&e.message||e), (e&&e.stack||'').split('\n')[1]||''); }
 out.textContent+= (window.__f?('\n'+window.__f+' FAILED\n'):'\nall passed\n');

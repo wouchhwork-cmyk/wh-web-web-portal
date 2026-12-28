@@ -54,9 +54,115 @@ export function el(spec, attrs, children) {
   return node;
 }
 
+/*
+ * THE LAST THING THAT HELD THE KEYBOARD, whether or not it still exists.
+ *
+ * `document.activeElement` answers "what has focus now", and by the time a
+ * redraw asks, the honest answer is often `<body>` — the node it wants to
+ * know about was detached a moment earlier while the new tree was being
+ * built. This remembers it. Capture phase, because `focusin` from inside a
+ * shadow or a dialog should still count.
+ */
+let lastFocus = null;
+/* Guarded because `tools/check.mjs` imports every module in Node to resolve
+ * what they export, and a bare `document` at module scope stops the whole
+ * static suite with a ReferenceError before it checks anything. */
+if (typeof document !== 'undefined') {
+  document.addEventListener('focusin', (event) => { lastFocus = event.target; }, true);
+}
+
 export function mount(target, ...nodes) {
   const host = typeof target === 'string' ? document.querySelector(target) : target;
+
+  /*
+   * ──────────────────────────────────────────────────────────────────
+   * THE FLOOR UNDER EVERY REDRAW: THE KEYBOARD DOES NOT FALL TO <body>.
+   *
+   * This product redraws by replacing subtrees, and the control somebody
+   * just pressed is usually INSIDE the subtree being replaced. The browser
+   * then resets focus to `<body>`, silently: the click has already fired,
+   * nothing throws, nothing looks wrong, and a person working by keyboard
+   * is returned to the top of the document. Pressed a filter chip, now Tab
+   * from the top. Pressed Refresh, same. Forty-four controls across ten
+   * screens did this, and every one of them passed every probe we had,
+   * because a synthetic `.click()` never asks where the keyboard went.
+   *
+   * Fixing forty-four handlers one at a time would fix forty-four handlers.
+   * `mount()` is the one place they all go through, so the floor goes here.
+   *
+   * TWO LANDINGS, IN ORDER OF HOW MUCH THEY KNOW:
+   *
+   *   1. The control named itself with `data-keep`, and the redraw drew it
+   *      again. That is the same control, so it takes the keyboard back and
+   *      nobody can tell anything happened. This is the one worth having.
+   *
+   *      NOT `data-focus`, which is taken. The Inbox writes a COLUMN INDEX
+   *      into that attribute for its roving tab stop, so every row in the
+   *      grid carries `data-focus="3"` — a global lookup on it would send
+   *      somebody pressing the star on row twelve to row one. `data-keep`
+   *      means one thing only: this control is the same control after a
+   *      redraw, and here is what to call it.
+   *
+   *   2. It did not. Then the keyboard goes to the region that replaced it,
+   *      which keeps a screen reader where the person was instead of at the
+   *      top of the page. `tabindex="-1"` makes it a landing place without
+   *      making it a stop on the way through.
+   *
+   * ONLY WHEN THE BROWSER ACTUALLY DROPPED IT. If anything else has claimed
+   * the keyboard by now, it had a reason to; this does not argue. And only
+   * when the lost control was inside THIS host — a panel redrawing in the
+   * background must never pull focus out of what somebody is typing in.
+   *
+   * Deliberate focus management still wins, because all of it runs after
+   * the mount it follows: `focusAfterRemoval`, `landOn`, `openedFrom`, the
+   * activity log's restore-by-name. This is the floor, not the ceiling.
+   */
+  const live = document.activeElement;
+  const standing = live && live !== document.body ? live : null;
+  const usable = host !== document.body && host !== document.documentElement;
+
+  /*
+   * TWO WAYS THE KEYBOARD GETS HERE, AND THEY NEED DIFFERENT CARE.
+   *
+   * The plain one: focus is still on a control inside `host`, and this
+   * call is about to replace it.
+   *
+   * The other one took three wrong guesses to find. Screens build their
+   * new tree BEFORE mounting it, and building it moves nodes that already
+   * exist — the Inbox's `shell()` puts the live bar into a fresh wrapper,
+   * and appending an attached node to a detached parent takes it out of
+   * the document. The browser drops focus THEN, at build time, with no
+   * mount in sight; by the time this function runs, `activeElement` is
+   * already `<body>` and there is nothing here to notice. That is why the
+   * Refresh button kept losing the keyboard with the floor in place.
+   *
+   * So the last focused node is tracked continuously, and a node that has
+   * since been detached is treated as the one that was standing. It only
+   * gets the keyboard back if the replacement is NAMED and turns up inside
+   * this host — no falling back to the region, because a node detached
+   * somewhere else in the document is none of this mount's business.
+   */
+  const orphan = !standing && lastFocus && !lastFocus.isConnected ? lastFocus : null;
+  const had = standing ?? orphan;
+  const ours = Boolean(had) && usable && (standing ? host.contains(had) : true);
+  const key = ours ? had.dataset?.keep ?? null : null;
+
   host.replaceChildren(...nodes.flat().filter(Boolean));
+
+  if (ours && document.activeElement === document.body) {
+    const found = key ? host.querySelector(`[data-keep="${CSS.escape(key)}"]`) : null;
+    /* A disabled control cannot hold focus, so handing it the keyboard is
+     * the same as dropping the keyboard — fall through to the region. */
+    const back = found && !found.disabled ? found : null;
+    if (back) {
+      back.focus();
+      lastFocus = back;
+    } else if (standing && host.isConnected) {
+      if (!host.hasAttribute('tabindex')) host.setAttribute('tabindex', '-1');
+      host.focus();
+      lastFocus = host;
+    }
+  }
   return host;
 }
 
@@ -400,7 +506,7 @@ export function pager(pagination, state, go) {
     await go();
     const live = document.activeElement;
     if (live && live !== document.body) return;
-    const back = document.querySelector(`.pager [data-focus="${name}"]`);
+    const back = document.querySelector(`.pager [data-keep="${name}"]`);
     const takeable = back && !back.disabled
       ? back
       : document.querySelector('.pager button:not([disabled])');
@@ -414,8 +520,8 @@ export function pager(pagination, state, go) {
     state.back.push(state.cursor);
     state.cursor = nextCursor;
   }), 'quiet');
-  newer.dataset.focus = 'pager-newer';
-  older.dataset.focus = 'pager-older';
+  newer.dataset.keep = 'pager-newer';
+  older.dataset.keep = 'pager-older';
   newer.disabled = state.back.length === 0;
   older.disabled = !hasMore;
 
@@ -966,8 +1072,30 @@ export function button(text, onclick, variant) {
            * finished by the time we are back here. */
           if (!result || typeof result.then !== 'function') return result;
           running = true;
-          node.disabled = true;
+          /*
+           * ─────────────────────────────────────────────────────────
+           * `aria-disabled`, NOT `disabled` — BECAUSE `disabled` BLURS.
+           *
+           * Setting `disabled` on the button somebody is standing on takes
+           * the keyboard off it then and there, and the browser puts it on
+           * `<body>`. Re-enabling does not undo that. So every async press
+           * in the product threw the keyboard away for the length of the
+           * call and then left it there, and it happened BEFORE any redraw,
+           * which is why the floor in `mount()` could not catch it either:
+           * by the time the screen was replaced, focus was already gone.
+           *
+           * Nothing was holding the second press off anyway — `running`
+           * above already returns on it, and it does so before the handler
+           * is reached. `disabled` was belt on top of braces, and the belt
+           * was the thing doing the damage.
+           *
+           * `aria-disabled` says the same to a screen reader without
+           * touching focus, and `.inactive` is the class the house already
+           * styles for exactly this — see `blockWhen`.
+           */
+          node.setAttribute('aria-disabled', 'true');
           node.setAttribute('aria-busy', 'true');
+          node.classList.add('inactive');
           return result
             .catch((error) => {
               toast(error?.message || 'That did not go through.', 'bad');
@@ -978,8 +1106,9 @@ export function button(text, onclick, variant) {
               /* A press that redraws the screen leaves no button to put
                * back; restoring one would be guesswork. */
               if (!node.isConnected) return;
-              node.disabled = false;
+              node.removeAttribute('aria-disabled');
               node.removeAttribute('aria-busy');
+              node.classList.remove('inactive');
             });
         }
       : onclick,
@@ -1079,6 +1208,67 @@ const FOCUSABLE = /^(A|BUTTON|INPUT|SELECT|TEXTAREA|SUMMARY)$/;
  * @param {Element} host  what the receipt was mounted into
  * @returns {Element|null} what took focus, for a probe to assert on
  */
+/**
+ * ──────────────────────────────────────────────────────────────────
+ * THE CONTROL A DIALOG WAS OPENED FROM, SO IT CAN BE HANDED BACK TO.
+ *
+ * A `<dialog>` closed with `close()` normally returns focus by itself — but
+ * only while it is still in the document, and the two modals here are
+ * REMOVED in the same breath, so the browser has nothing to hand back to and
+ * the keyboard lands on `<body>`.
+ *
+ * Call this before `showModal()`; call what it returns on every way out.
+ * The opener names itself with `data-keep` where it has one, because a
+ * modal that writes something redraws the screen behind it and the button
+ * is a new node by the time the dialog shuts. Where it does not, the
+ * original node is used if it survived — and where neither holds, focus is
+ * left alone rather than thrown somewhere arbitrary.
+ *
+ * @returns {Function} call on close to put the keyboard back
+ */
+/**
+ * ──────────────────────────────────────────────────────────────────
+ * HOLD A CONTROL DOWN FOR THE LENGTH OF A CALL, WITHOUT LOSING THE PERSON.
+ *
+ * `node.disabled = true` is the obvious way to stop a second press, and it
+ * takes the keyboard off the control then and there — a disabled element
+ * cannot hold focus, so the browser moves to `<body>`. Re-enabling does
+ * not undo that. Every verb in the product that went dead for a round trip
+ * and then came back did this: the star, the handshake, the stage picker,
+ * Send. The press worked, the screen was right, and the keyboard was gone.
+ *
+ * It is invisible to a pointer and total for a keyboard, which is why it
+ * survived every probe: a synthetic `.click()` has no focus to lose.
+ *
+ *     const release = heldDown(send);
+ *     try { await … } finally { release(); }
+ *
+ * Gives it back only if nothing else has claimed it, so a handler that
+ * moves focus somewhere deliberate still wins.
+ *
+ * @param {HTMLElement} node the control to hold down
+ * @returns {Function} call to let it go
+ */
+export function heldDown(node) {
+  const hadIt = document.activeElement === node;
+  node.disabled = true;
+  return () => {
+    if (!node || !node.isConnected) return;
+    node.disabled = false;
+    if (hadIt && document.activeElement === document.body) node.focus();
+  };
+}
+
+export function openedFrom() {
+  const from = document.activeElement;
+  const key = from?.dataset?.keep ?? null;
+  return () => {
+    const back = (key ? document.querySelector(`[data-keep="${CSS.escape(key)}"]`) : null)
+      ?? (from?.isConnected ? from : null);
+    if (back && typeof back.focus === 'function' && back !== document.body) back.focus();
+  };
+}
+
 export function landOn(host) {
   const head = host?.querySelector?.('h1, h2, h3') ?? host;
   if (!head || typeof head.focus !== 'function') return null;
@@ -1184,6 +1374,10 @@ export function form(children, onSubmit) {
       if (sending) return;
       sending = true;
       const submit = node.querySelector('button[type=submit], input[type=submit]');
+      /* Same trap as `button()` above: disabling the focused control blurs
+       * it to <body>, and on the failure path the form is still there to
+       * come back to. */
+      const hadIt = submit && document.activeElement === submit;
       if (submit) { submit.disabled = true; submit.setAttribute('aria-busy', 'true'); }
       try {
         await onSubmit(read(node), node);
@@ -1198,6 +1392,7 @@ export function form(children, onSubmit) {
         if (submit && submit.isConnected) {
           submit.disabled = false;
           submit.removeAttribute('aria-busy');
+          if (hadIt && document.activeElement === document.body) submit.focus();
         }
       }
     },
@@ -1358,10 +1553,32 @@ export function toast(text, tone = 'good', { action = null, life = null } = {}) 
   ]);
 
   let gone = false;
+  /*
+   * WHERE THE KEYBOARD CAME FROM, IF IT CAME INTO THE TOAST AT ALL.
+   *
+   * A toast with no clock has a close button, and somebody reaching it by
+   * keyboard has tabbed out of whatever they were doing. Dismissing it then
+   * removed the node from under their focus and left them on `<body>`, at
+   * the top of the document.
+   *
+   * `relatedTarget` on `focusin` is the element focus is LEAVING, which is
+   * exactly the place to go back to — and it is only recorded when focus
+   * arrives from outside the toast, so tabbing within it does not overwrite
+   * the way home.
+   */
+  let cameFrom = null;
+  node.addEventListener('focusin', (event) => {
+    if (!node.contains(event.relatedTarget)) cameFrom = event.relatedTarget;
+  });
+
   const dismiss = () => {
     if (gone) return;
     gone = true;
+    const hadIt = node.contains(document.activeElement);
     node.classList.add('going');
+    /* Only when the toast actually held the keyboard. A toast that times
+     * out while somebody is typing must not move their cursor. */
+    if (hadIt && cameFrom?.isConnected) cameFrom.focus();
     /* Driven by the animation rather than a second timer, so the node leaves
      * when the exit actually finishes — and immediately under reduced
      * motion, where the animation is turned off and never fires. */
@@ -1455,12 +1672,14 @@ export function confirmDialog({ title, body, confirmText = 'Confirm', cancelText
      * resolve themselves and `close` is only a backstop for a route out that
      * is not one of them.
      */
+    const handBack = openedFrom();
     let settled = false;
     const finish = (answer) => {
       if (settled) return;
       settled = true;
       if (dialog.open) dialog.close();
       dialog.remove();
+      handBack();
       resolve(answer);
     };
 

@@ -28,7 +28,7 @@
 import {
   el, mount, time, label, badge, compact, count, note, button, toast, confirmDialog, avatar,
   caretTracker, explain, hours, windowChip, money, field, input, select, searchBox, holdBehind,
-  blockWhen,
+  blockWhen, openedFrom, heldDown,
 } from './ui.js';
 import { icon } from './icons.js';
 import { draftKey, readDraft, writeDraft, clearDraft } from './drafts.js';
@@ -424,6 +424,10 @@ export function cardFoot(parts) {
 export function starButton(refId, { starred = false, after = null } = {}) {
   let on = Boolean(starred);
   const node = el('button.star', { type: 'button' });
+  /* Starring something redraws the grid it is in on most of these screens,
+   * so this node is replaced by its own press. The name is what lets the
+   * keyboard find the new one — see `mount` in shared/ui.js. */
+  node.dataset.keep = `star:${refId}`;
 
   const paint = () => {
     node.classList.toggle('on', on);
@@ -446,7 +450,7 @@ export function starButton(refId, { starred = false, after = null } = {}) {
     event.stopPropagation();
     /* Two fast clicks would otherwise race and leave the icon disagreeing
      * with what was stored. */
-    node.disabled = true;
+    const release = heldDown(node);
     try {
       const result = await data.starred.toggle(refId);
       on = result.starred;
@@ -455,7 +459,7 @@ export function starButton(refId, { starred = false, after = null } = {}) {
     } catch (error) {
       toast(error.message || 'That did not go through.', 'bad');
     } finally {
-      node.disabled = false;
+      release();
     }
   };
 
@@ -515,6 +519,12 @@ export function starButton(refId, { starred = false, after = null } = {}) {
 export function partnerButton(refId, { tag = null, after = null, label = false } = {}) {
   let held = tag;
   const node = el(`button.partner${label ? '.worded' : ''}`, { type: 'button' });
+  /* THE NAME THE DIALOG FINDS IT BY AGAIN. Tagging an account redraws the
+   * list behind the dialog on most of the screens this button appears on,
+   * so the node that opened it is gone by the time it shuts and the
+   * keyboard would land on <body>. Keyed to the interaction, because that
+   * is what makes this button the same button after a redraw. */
+  node.dataset.keep = `partner:${refId}`;
   /*
    * EVERY BUTTON FOR THE SAME ACCOUNT MOVES TOGETHER.
    *
@@ -563,7 +573,7 @@ export function partnerButton(refId, { tag = null, after = null, label = false }
      * must never also open it — the same rule as the star. */
     event.preventDefault();
     event.stopPropagation();
-    node.disabled = true;
+    const release = heldDown(node);
     try {
       const result = await partnerDialog(refId);
       if (result) {
@@ -573,7 +583,22 @@ export function partnerButton(refId, { tag = null, after = null, label = false }
         if (after) await after();
       }
     } finally {
-      node.disabled = false;
+      release();
+      /*
+       * THE DIALOG ALREADY HANDED THE KEYBOARD BACK — and on the screens
+       * that pass an `after`, it handed it to a node this very block then
+       * destroyed. `after()` redraws the list, so the button that opened
+       * the dialog is a new one by now.
+       *
+       * So the restore happens HERE, after everything has settled, by the
+       * name the button gave itself. Only when nothing else has claimed the
+       * keyboard in the meantime: a screen that moves focus somewhere
+       * deliberate after a tag gets to keep it.
+       */
+      const live = document.activeElement;
+      if (!live || live === document.body || !live.isConnected) {
+        document.querySelector(`[data-keep="partner:${refId}"]`)?.focus();
+      }
     }
   };
 
@@ -820,6 +845,11 @@ export async function partnerDialog(refId) {
       ].filter(Boolean)),
     ].filter(Boolean));
 
+    /* Read before the dialog opens, used on every way out — see `openedFrom`
+     * in shared/ui.js. This one needs it most: tagging an account redraws
+     * the list behind the dialog, so the control that opened it is a new
+     * node by the time it shuts. */
+    const handBack = openedFrom();
     let settled = false;
     /* Every route out goes through one function and none of them waits on
      * `close` — the same trap `confirmDialog` documents, where hanging the
@@ -829,6 +859,7 @@ export async function partnerDialog(refId) {
       settled = true;
       if (dialog.open) dialog.close();
       dialog.remove();
+      handBack();
       resolve(answer);
     };
 
@@ -1074,8 +1105,31 @@ const side = (label, control, extra) => el('span.parbar-side', [
  * is two things to aim at for one act, and the row has no room for two of
  * those. Dotted underline and a hover state say it can be pressed. */
 const openEditor = (which, text, label) => el('button.parbar-edit', {
-  type: 'button', 'aria-label': label, onclick: () => { editing = which; repaint(); },
+  type: 'button', 'aria-label': label, 'data-edit': which,
+  onclick: () => { editing = which; repaint(); },
 }, text);
+
+/*
+ * ──────────────────────────────────────────────────────────────────
+ * WHERE THE KEYBOARD GOES WHEN THE EDITOR CLOSES.
+ *
+ * Saving or cancelling replaces the editor with the two values it was
+ * editing, so the button that was pressed no longer exists and focus fell
+ * to <body> — in the middle of a form, which is the worst place to lose it.
+ *
+ * It goes back to the value itself, which is both the control that opened
+ * the editor and the thing that has just changed: the figure a person
+ * saved is the first thing a screen reader then reads.
+ *
+ * The bar that HOLDS the editor survives the repaint — the strip replaces
+ * its children, the panel replaces `dealHost`'s — so it is the honest
+ * place to look from. A board can have several of these on screen at once,
+ * and searching the document would find another card's figure.
+ */
+const landBack = (host, which) => {
+  const root = host?.isConnected ? host : null;
+  root?.querySelector(`.parbar-edit[data-edit="${which}"]`)?.focus();
+};
 
 /*
  * ONE PAIR OF EDITORS, TWO PRESENTATIONS, AND THE SPLIT IS DELIBERATE.
@@ -1148,6 +1202,9 @@ function valueEditor(row) {
   const cancel = el('button.sm.quiet', { type: 'button', text: 'Cancel' });
 
   save.onclick = async () => {
+    /* Read before the write: the repaint that follows destroys this button
+     * but not the bar it sits in. */
+    const host = save.parentNode;
     save.disabled = true; cancel.disabled = true;
     try {
       await data.partnerships.value(row.refId, {
@@ -1158,12 +1215,17 @@ function valueEditor(row) {
       editing = null;
       toast('Noted.');
       await saved();
+      landBack(host, 'value');
     } catch (error) {
       toast(error.message || 'That did not go through.', 'bad');
       save.disabled = false; cancel.disabled = false;
     }
   };
-  cancel.onclick = () => { editing = null; repaint(); };
+  cancel.onclick = () => {
+    const host = cancel.parentNode;
+    editing = null; repaint();
+    landBack(host, 'value');
+  };
 
   return [
     el('span.parbar-lab', 'Worth to us'),
@@ -1238,6 +1300,9 @@ function offerEditor(row) {
   const save = el('button.sm', { type: 'button', text: 'Save' });
   const cancel = el('button.sm.quiet', { type: 'button', text: 'Cancel' });
   save.onclick = async () => {
+    /* Read before the write: the repaint that follows destroys this button
+     * but not the bar it sits in. */
+    const host = save.parentNode;
     save.disabled = true; cancel.disabled = true;
     try {
       await data.partnerships.offer(row.refId, {
@@ -1248,12 +1313,17 @@ function offerEditor(row) {
       editing = null;
       toast('Noted.');
       await saved();
+      landBack(host, 'offer');
     } catch (error) {
       toast(error.message || 'That did not go through.', 'bad');
       save.disabled = false; cancel.disabled = false;
     }
   };
-  cancel.onclick = () => { editing = null; repaint(); };
+  cancel.onclick = () => {
+    const host = cancel.parentNode;
+    editing = null; repaint();
+    landBack(host, 'offer');
+  };
 
   return [el('span.parbar-lab', 'They offer'), pick, num, terms, save, cancel];
 }
@@ -1356,7 +1426,7 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
         });
         if (!ok) { picker.value = row.stage; return; }
       }
-      picker.disabled = true;
+      const release = heldDown(picker);
       try {
         await data.partnerships.move(row.refId, stage);
         toast(`${row.handle} — ${stageOf(context.stages, stage)}.`);
@@ -1365,7 +1435,7 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
       } catch (error) {
         toast(error.message || 'That did not move.', 'bad');
         picker.value = row.stage;
-        picker.disabled = false;
+        release();
       }
     };
     return picker;
@@ -1429,7 +1499,7 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
           cancelText: 'Leave it',
         });
         if (!ok) return;
-        rm.disabled = true;
+        const release = heldDown(rm);
         try {
           const result = await data.partnerships.untag(refId);
           toast(result.removed
@@ -1439,14 +1509,14 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
           await settle();
         } catch (error) {
           toast(error.message || 'That did not go through.', 'bad');
-          rm.disabled = false;
+          release();
         }
       };
       bits.push(rm);
     } else {
       const link = el('button.sm.quiet', { type: 'button', text: 'Link this one too' });
       link.onclick = async () => {
-        link.disabled = true;
+        const release = heldDown(link);
         try {
           await data.partnerships.tag(refId, { stage: row.stage });
           toast(`Linked to ${row.handle}.`);
@@ -1454,7 +1524,7 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
           await settle();
         } catch (error) {
           toast(error.message || 'That did not go through.', 'bad');
-          link.disabled = false;
+          release();
         }
       };
       bits.push(el('span.parbar-un', 'This one is not part of it'), link);
@@ -4515,7 +4585,7 @@ export function composer({
       diagram,
     });
     if (!ok) return;
-    send.disabled = true;
+    const release = heldDown(send);
     const written = input.value;
     /*
      * THE DRAFT GOES BEFORE THE SEND DOES, and the order is the whole bug.
@@ -4547,7 +4617,7 @@ export function composer({
       paint();
       toast(error?.message || 'It did not go. Your words are still here.', 'bad');
     } finally {
-      send.disabled = false;
+      release();
     }
   });
 
@@ -5147,7 +5217,7 @@ export function replyBox(conversation, {
   const go = async () => {
     const body = box.value.trim();
     if (!body) return;
-    send.disabled = true;
+    const release = heldDown(send);
     const { ok, note: why } = await sendDialog({
       body,
       option: {
@@ -5155,7 +5225,9 @@ export function replyBox(conversation, {
         line: 'A direct message. It is not published anywhere and no one else can see it.',
       },
     });
-    if (!ok) { send.disabled = false; box.focus(); return; }
+    /* Cancelled: the box, deliberately — somebody who backed out of sending
+     * wants the cursor where the words are, not on the button. */
+    if (!ok) { release(); box.focus(); return; }
     try {
       await data.inbox.reply(conversation.refId, { body, note: why });
       box.value = '';
@@ -5166,7 +5238,7 @@ export function replyBox(conversation, {
       await onSent(conversation);
     } catch (error) {
       toast(error.message, 'bad');
-      send.disabled = false;
+      release();
     }
   };
   send.onclick = go;

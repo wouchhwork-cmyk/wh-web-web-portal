@@ -26,98 +26,134 @@ const key=(node,name)=>node.dispatchEvent(new (W().KeyboardEvent)('keydown',{key
    reachable without a pointer at all.
    ════════════════════════════════════════════════════════════════════════ */
 
-await go('/app/inbox.html?lane=all','.threadlist');
-const rows=()=>[...D().querySelectorAll('li.thread')];
-const list=()=>D().querySelector('.threadlist');
-const open=()=>D().querySelector('li.thread.on');
+await go('/app/inbox.html?lane=all','[role="grid"]');
+
+/* ════════════════════════════════════════════════════════════════════════
+   THIS SECTION WAS DEAD AND SAID NOTHING ABOUT IT.
+
+   It was written against the inbox's first shape — a `listbox` of
+   `li.thread` rows, one tab stop on the row, `aria-selected` meaning "the
+   open one". The inbox was deliberately rebuilt as a `role="grid"`: rows
+   are `[role=row][data-ref]`, each holds `[role=gridcell]`s, the roving
+   tab stop is on a CELL, `aria-current` marks the open conversation and
+   `aria-selected` now means ticked for a bulk action.
+
+   None of those selectors matched any more, so the first assertion failed
+   and the walk, the debounce and the no-refetch claim below it never ran
+   at all — the busiest screen in the product with no live cover over its
+   keyboard. Repaired against the shape that is actually there, because
+   retiring it would lose the claims rather than check them.
+   ════════════════════════════════════════════════════════════════════════ */
+const grid=()=>D().querySelector('[role="grid"]');
+const rows=()=>[...D().querySelectorAll('[role="row"][data-ref]')];
+const current=()=>D().querySelector('[role="row"][aria-current="true"]');
+/* The grid's roving tab stop lives on the WIDGET inside a cell, and the
+   widget carries `data-focus` — the inbox's own name for which column it
+   is. (Not `data-keep`, which is the portal-wide "same control after a
+   redraw" name; the two were deliberately separated after this attribute
+   turned out to mean two things.) */
+const cells=(row)=>[...row.querySelectorAll('[data-focus]')];
+const stops=()=>rows().filter(r=>cells(r).some(c=>c.tabIndex===0));
+const whoOf=(row)=>txt(row?.querySelector('[data-who]'))
+  .replace('Open conversation with','').trim().split(/Verified|Champion|Critic/)[0].trim();
+
 say(await until(()=>rows().length>3),'the inbox draws a lane',rows().length+'');
+say(!!grid(),'the list says it is a grid',grid()?.getAttribute('role')||'(none)');
+say(Number(grid().getAttribute('aria-colcount'))>0,'and how many columns each row has',
+    grid().getAttribute('aria-colcount')||'(none)');
+say(rows().every(r=>r.getAttribute('aria-rowindex')),'every row carries its number in the whole list');
+say(rows().every(r=>cells(r).length>0),'and every row is made of cells');
 
-say(list().getAttribute('role')==='listbox','the list says it is a list of choices',list().getAttribute('role')||'(none)');
-say(rows().every(r=>r.getAttribute('role')==='option'),'and every row says it is one of them');
-say(rows().filter(r=>r.getAttribute('aria-selected')==='true').length===1,
-    'exactly one of which is the open one',
-    rows().filter(r=>r.getAttribute('aria-selected')==='true').length+' marked');
+/* Open one, so there is a current row to walk from. */
+rows()[0].querySelector('[data-open]').click();
+say(await until(()=>!!current()),'opening one marks it as the one being read',whoOf(current()));
+say(rows().filter(r=>r.getAttribute('aria-current')==='true').length===1,
+    'exactly one of them, never two');
 
-/* ONE TAB STOP FOR THE WHOLE LIST. Twenty rows each carrying a tick, a
+/* ONE TAB STOP FOR THE WHOLE GRID. Twenty rows each carrying a tick, a
    star and a handshake is eighty tab stops between the first conversation
    and the second — not a way through a list, a reason to reach for the
-   mouse. */
-const stops=rows().filter(r=>r.tabIndex===0);
-say(stops.length===1,'there is one tab stop for the list, not one per row',stops.length+' of '+rows().length);
-say(stops[0]===open(),'and it is the row that is open');
+   mouse. In a grid the stop sits on a CELL, and there is still one. */
+say(stops().length===1,'there is one tab stop for the list, not one per row',
+    stops().length+' of '+rows().length);
+say(stops()[0]===current(),'and it is on the row being read');
 
 /* --- WALKING ----------------------------------------------------------- */
-const first=open();
-const firstWho=txt(first.querySelector('.thread-who'));
-first.focus();
-say(D().activeElement===first,'the row takes focus');
-key(first,'ArrowDown');
-await sleep(80);
-const second=open();
-say(second && second!==first,'down moves to the next conversation',txt(second?.querySelector('.thread-who')));
-say(D().activeElement===second,'and the keyboard goes with it');
-say(second.tabIndex===0 && first.tabIndex===-1,'the single tab stop moves with it too',
-    'first='+first.tabIndex+' second='+second.tabIndex);
-say(second.getAttribute('aria-selected')==='true' && first.getAttribute('aria-selected')==='false',
-    'and so does what is announced as chosen');
+const first=current();
+const firstWho=whoOf(first);
+(cells(first).find(c=>c.tabIndex===0)||cells(first)[0]).focus();
+say(D().activeElement!==D().body,'the row takes focus',txt(D().activeElement).slice(0,30));
+key(D().activeElement,'ArrowDown');
+await sleep(200);
+const second=current();
+say(second && second!==first,'down moves to the next conversation',whoOf(second));
+say(second.contains(D().activeElement),'and the keyboard goes with it');
+say(stops().length===1 && stops()[0]===second,'the single tab stop moves with it too',
+    stops().length+' stop(s), on '+whoOf(stops()[0]));
+say(first.getAttribute('aria-current')!=='true','and the row left behind lets go of it');
 
 /*
  * THE HIGHLIGHT MOVES ON THE KEY; THE FETCH WAITS.
  *
- * Holding an arrow down through ten rows must not fetch ten threads. The
- * probe walks four rows inside the debounce and checks the thread pane is
- * still showing the one it started on \u2014 then that it catches up.
+ * Holding an arrow down through ten rows must not fetch ten conversations.
+ * The probe walks three rows inside the debounce and checks the pane is
+ * still showing the one it started on — then that it catches up.
  */
-const pane=()=>txt(D().querySelector('.inboxgrid > div:last-child')).slice(0,70);
-await sleep(700);                 /* let the last walk's reading land */
+/* The pane leads with its position in the lane and the state chips, so the
+   handle is well past the first seventy characters. Read more of it. */
+const pane=()=>txt(D().querySelector('[data-pane]')).slice(0,400);
+await sleep(900);                 /* let the last walk's reading land */
 const before=pane();
-for(const _ of [1,2,3]){ key(open(),'ArrowDown'); await sleep(40); }
-say(pane()===before,'walking fast does not fetch a thread per keypress',before.slice(0,40));
-/* Not "it changed" — the pane says "Loading…" on its way, and a probe
-   that accepts that has only watched a spinner. It has to arrive at the
+for(const _ of [1,2,3]){ key(D().activeElement,'ArrowDown'); await sleep(40); }
+say(pane()===before,'walking fast does not fetch a conversation per keypress',before.slice(0,40));
+/* Not "it changed" — the pane says "Loading…" on its way, and a probe that
+   accepts that has only watched a spinner. It has to arrive at the
    conversation the highlight is actually on. */
-const who=txt(open().querySelector('.thread-who')).split(/Verified|Champion|Critic/)[0].trim();
+const who=whoOf(current());
 say(await until(()=>pane().includes(who),50,150),'and the reading arrives at the row the highlight is on',
     who+' → '+pane().slice(0,44));
 
 /*
  * AND THE LANE IS NOT RE-FETCHED TO MOVE A HIGHLIGHT. Opening a
  * conversation used to redraw the whole list — a second request for the
- * lane and the word "Loading…" where the rows were, to move one blue
- * background from one row to another.
+ * lane and the word "Loading…" where the rows were, to move one mark from
+ * one row to another.
  */
 let blanked=false;
-const watch=setInterval(()=>{ if(!D().querySelector('li.thread')) blanked=true; },16);
-key(open(),'ArrowUp'); await sleep(500);
-D().querySelector('li.thread:not(.on)').click(); await sleep(500);
-clearInterval(watch);
+const watchBlank=setInterval(()=>{ if(rows().length===0) blanked=true; },16);
+key(D().activeElement,'ArrowUp'); await sleep(500);
+rows().find(r=>r.getAttribute('aria-current')!=='true')?.querySelector('[data-open]')?.click();
+await sleep(600);
+clearInterval(watchBlank);
 say(!blanked,'and the list never blinks out while the open row changes');
 
 /* --- THE ENDS ARE WALLS ------------------------------------------------ */
-open().focus();
-key(open(),'Home'); await sleep(160);
-const top=open();
-key(top,'ArrowUp'); await sleep(160);
-say(open()===top,'the top of the list is a wall, not a wrap-around');
-key(open(),'End'); await sleep(160);
-const bottom=open();
-key(bottom,'ArrowDown'); await sleep(160);
-say(open()===bottom,'and so is the bottom');
+const standOn=(row)=>{ (cells(row).find(c=>c.tabIndex===0)||cells(row)[0])?.focus(); };
+standOn(current());
+key(D().activeElement,'Home'); await sleep(200);
+key(D().activeElement,'ArrowUp'); await sleep(200);   /* Home moves within the row */
+const top=rows()[0];
+standOn(top); key(D().activeElement,'ArrowUp'); await sleep(200);
+say(rows()[0]===top && top.contains(D().activeElement),'the top of the list is a wall, not a wrap-around',
+    whoOf(top));
+const bottom=rows()[rows().length-1];
+standOn(bottom); key(D().activeElement,'ArrowDown'); await sleep(200);
+say(bottom.contains(D().activeElement),'and so is the bottom',whoOf(bottom));
 
-/* --- THE CONTROLS INSIDE A ROW KEEP THEIR OWN KEYS ---------------------
-   Space ticks a box. It does not open a conversation, and an arrow key
-   pressed in one does not walk the list out from under it. */
-const box=open().querySelector('input[type=checkbox]');
-if(box){
-  box.focus();
-  const was=open();
-  key(box,'ArrowDown');
-  await sleep(140);
-  say(open()===was,'an arrow pressed inside a tick box does not walk the list');
-} else say(true,'(no tick box on this row to test)');
+/* --- ACROSS A ROW, NOT ONLY DOWN THE LIST -----------------------------
+   A grid's other axis. Left and right step between the controls on one
+   conversation — the tick, the opener, the handshake, the star, the menu —
+   so none of them needs a tab stop of its own. */
+const row=current()||rows()[0];
+standOn(row);
+const atFirst=D().activeElement;
+key(atFirst,'ArrowRight'); await sleep(140);
+say(D().activeElement!==atFirst && row.contains(D().activeElement),
+    'right steps to the next control in the same row',txt(D().activeElement).slice(0,24));
+key(D().activeElement,'ArrowLeft'); await sleep(140);
+say(row.contains(D().activeElement),'and left steps back along it');
 
 /* --- AND THE URL KEEPS UP ---------------------------------------------- */
-open().focus(); key(open(),'Home'); await sleep(500);
 say(/[?&]c=/.test(W().location.href),'walking writes the conversation into the URL',
     W().location.href.split('?')[1]||'(none)');
 

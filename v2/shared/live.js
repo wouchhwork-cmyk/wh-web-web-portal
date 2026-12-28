@@ -35,7 +35,7 @@
  * ──────────────────────────────────────────────────────────────────────────
  */
 
-import { el, mount, button } from './ui.js';
+import { el, mount, button, blockWhen } from './ui.js';
 
 /**
  * How long a screen may be left before coming back to it is worth a check.
@@ -71,7 +71,24 @@ export function freshBar({ at, onRefresh, busy = false, noun = 'list' }) {
   }, busy ? 'checking\u2026' : `as of ${clockOf(at)}`);
 
   const again = button('Refresh', () => onRefresh(), 'quiet.xs');
-  again.disabled = busy;
+  /*
+   * BLOCKED WHILE CHECKING, NOT DISABLED.
+   *
+   * `again.disabled = busy` took the keyboard off this button every time a
+   * background check started — a disabled element cannot hold focus, so
+   * somebody standing on Refresh was moved to <body> by a poll they never
+   * asked for, every thirty seconds. Worse, the bar redraws on that flip,
+   * so the replacement arrived already disabled and could not be handed
+   * the keyboard back either.
+   *
+   * `blockWhen` says the same thing with `aria-disabled`, which a screen
+   * reader reads and the focus model ignores, and it stops the press in
+   * the capture phase with a reason rather than silently.
+   */
+  blockWhen(again, busy ? 'Already checking for new items.' : null);
+  /* Refreshing redraws the screen, which redraws this bar, which destroys
+   * this button mid-press. Named so the keyboard finds it again. */
+  again.dataset.keep = 'fresh-refresh';
   /* Named for what it refreshes. Nine screens with a bare "Refresh" in them
    * is nine controls a screen reader cannot tell apart. */
   again.setAttribute('aria-label', `Refresh this ${noun}`);

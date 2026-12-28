@@ -1,0 +1,75 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+/*
+ * DOES ANY SCREEN THROW?
+ *
+ * Almost all of this product's work happens AFTER load — `page()` hands a
+ * host to an async draw that fetches, then mounts. An exception in there is
+ * swallowed by the promise and leaves a half-drawn screen with nothing in
+ * the console anybody is watching. This walks every page in both portals,
+ * hooks `onerror`, `unhandledrejection` and `console.error` as soon as the
+ * document exists, waits for the draw to settle, and reports anything that
+ * went bang — plus any screen that ended up with no content at all.
+ */
+const out=document.getElementById('out');
+let fails=0;
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) fails++;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+
+const APP = ['today','dashboard','signals','inbox','partnerships','mentions',
+  'story-mentions','posts','starred','replies','workload','team','audit',
+  'account','connections','billing','settings','help','profile','permissions'];
+const DEEP = ['moment.html?m=mom-0001','person.html?p=cus-0101',
+  'inbox.html?lane=abuse','inbox.html?lane=opportunities',
+  'dashboard.html?period=90d','audit.html?kind=moderated'];
+const PUBLIC = ['index','about','products','blog','careers','contact','demo',
+  'help','privacy','terms'];
+
+const f=document.createElement('iframe');
+f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f);
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+
+async function signIn(){
+  f.src='/signin.html'; await new Promise(r=>{f.onload=r});
+  D().querySelector('input[name=email]').value='a@a.com';
+  D().querySelector('form').requestSubmit();
+  for(let i=0;i<60;i++){await sleep(120);const pw=D()?.querySelector('input[name=password]');
+    if(pw){pw.value='1234';D().querySelector('form').requestSubmit();break}}
+  for(let i=0;i<80;i++){await sleep(120); if(!W().location.pathname.includes('signin'))break}
+}
+
+/* The hooks go on at `load`, which is after the module ran but before the
+   async draw it kicked off has done anything — which is where the work is. */
+async function visit(path, { settle = 2600 } = {}){
+  const seen=[];
+  f.src=path;
+  await new Promise(r=>{f.onload=r});
+  const w=W();
+  w.addEventListener('error',(e)=>seen.push('error: '+(e.message||e.error)));
+  w.addEventListener('unhandledrejection',(e)=>
+    seen.push('unhandled: '+(e.reason?.message||e.reason)));
+  const was=w.console.error.bind(w.console);
+  w.console.error=(...a)=>{ seen.push('console.error: '+a.map(String).join(' ').slice(0,120)); was(...a); };
+  await sleep(settle);
+  const main=D()?.querySelector('main')||D()?.body;
+  const words=(main?.textContent||'').replace(/\s+/g,' ').trim();
+  return { seen, words };
+}
+
+try{
+await signIn();
+say(true,'signed in');
+for (const p of [...APP.map(n=>`/app/${n}.html`), ...DEEP.map(n=>`/app/${n}`)]) {
+  const { seen, words } = await visit(p);
+  say(seen.length===0, `${p}`, seen.slice(0,2).join(' | '));
+  if (words.length < 40) say(false, `${p}: has barely any content`, `${words.length} chars`);
+}
+for (const p of PUBLIC) {
+  const { seen, words } = await visit(`/${p}.html`, { settle: 1600 });
+  say(seen.length===0, `/${p}.html`, seen.slice(0,2).join(' | '));
+  if (words.length < 40) say(false, `/${p}.html: has barely any content`, `${words.length} chars`);
+}
+}catch(e){ say(false,'threw: '+(e&&e.message||e)); }
+out.textContent+=(fails?`\n${fails} FAIL\n`:'\nall ok\n');
+</script></body></html>

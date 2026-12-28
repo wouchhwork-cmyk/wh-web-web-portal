@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+/*
+ * THE PARTNERSHIP DIALOG, OPENED AND CLOSED THE WAY A PERSON DOES IT.
+ *
+ * Tagging an account redraws the list behind the dialog, so the button that
+ * opened it is a new node by the time it shuts. Each way out is checked
+ * separately — Save writes and redraws, Cancel does neither, and they fail
+ * for different reasons.
+ */
+const out=document.getElementById('out');
+let fails=0;
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) fails++;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const f=document.createElement('iframe');
+f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f);
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const txt=(n)=>n?(n.textContent||'').replace(/\s+/g,' ').trim():'';
+const nm=(n)=>!n||n===D().body?'<body>':(txt(n).slice(0,34)||n.getAttribute('aria-label')?.slice(0,34)||n.tagName);
+const press=async(b,wait=900)=>{const w=W();
+  b.focus();
+  b.dispatchEvent(new w.PointerEvent('pointerenter',{bubbles:true,view:w}));
+  b.dispatchEvent(new w.MouseEvent('mousedown',{bubbles:true,cancelable:true,view:w,button:0}));
+  const alive=b.isConnected;
+  b.dispatchEvent(new w.MouseEvent('mouseup',{bubbles:true,cancelable:true,view:w,button:0}));
+  if(alive&&b.isConnected) b.click();
+  await sleep(wait); return alive;};
+
+try{
+f.src='/signin.html'; await new Promise(r=>{f.onload=r});
+D().querySelector('input[name=email]').value='a@a.com';
+D().querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=D()?.querySelector('input[name=password]');
+  if(pw){pw.value='1234';D().querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!W().location.pathname.includes('signin'))break}
+
+for (const [page, how] of [['/app/starred.html','Save'], ['/app/starred.html','Cancel'],
+                           ['/app/mentions.html','Save']]) {
+  f.src=page; await new Promise(r=>{f.onload=r}); await sleep(2400);
+  const partner=[...D().querySelectorAll('button.partner')].find(b=>!b.disabled);
+  say(!!partner, `${page}: a partnership button is on the page (${how})`);
+  if(!partner) continue;
+  const key=partner.dataset.keep;
+  say(!!key, `${page}: it names itself so it can be found again`, key||'(no name)');
+  await press(partner, 1400);
+  const dialog=D().querySelector('dialog.partnermodal[open]');
+  say(!!dialog, `${page}: the dialog opened`);
+  if(!dialog) continue;
+  const verb=[...dialog.querySelectorAll('button')]
+    .find(b=>new RegExp(`^${how}$|^Add to Partnerships$|^Link this one too$`).test(txt(b))
+             && (how!=='Cancel' || txt(b)==='Cancel'));
+  say(!!verb, `${page}: the dialog offers ${how}`, verb?txt(verb):'');
+  if(!verb) continue;
+  await press(verb, 2200);
+  say(!D().querySelector('dialog.partnermodal[open]'), `${page}: ${how} closed the dialog`);
+  const a=D().activeElement;
+  say(a && a!==D().body, `${page}: ${how} handed the keyboard back`, nm(a));
+  if(key) say(a?.dataset?.keep===key, `${page}: and handed it to the button it came from`,
+              a?.dataset?.keep||nm(a));
+}
+}catch(e){ say(false,'threw: '+(e&&e.message||e)); }
+out.textContent+=(fails?`\n${fails} FAIL\n`:'\nall ok\n');
+</script></body></html>

@@ -1,0 +1,136 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+/*
+ * PRESS EVERY BUTTON IN THE PRODUCT, THE WAY A POINTER DOES.
+ *
+ * `node.click()` dispatches the event directly: it never needs the node to
+ * survive mousedown→mouseup, and it never says where the keyboard ended up.
+ * Every bug found in the last pass was invisible to it. So each control gets
+ * pointerenter → mousedown → (is it still connected?) → mouseup → click, and
+ * four questions afterwards:
+ *
+ *   did a click event actually fire?
+ *   did anything throw, reject, or get logged as an error?
+ *   is the keyboard still somewhere, or did it fall to <body>?
+ *   is the screen still drawn?
+ *
+ * Presses run in sequence on one load, with Escape between them, because
+ * reloading between 500 presses would take longer than it is worth. A press
+ * that navigates away is followed by going back.
+ */
+const out=document.getElementById('out');
+let fails=0, pressed=0;
+const line=(s)=>{out.textContent+=s+'\n'};
+const bad=(m,x='')=>{line('FAIL '+m+(x?'  '+x:'')); fails++;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+
+const PAGES = ['today','dashboard','signals','inbox','partnerships','mentions',
+  'story-mentions','posts','starred','replies','workload','team','audit',
+  'account','connections','billing','settings','help','profile','permissions'];
+
+const SKIP = /sign out|log out|delete my account|close account/i;
+
+const f=document.createElement('iframe');
+f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f);
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+const txt=(n)=>n?(n.textContent||'').replace(/\s+/g,' ').trim():'';
+const name=(n)=>txt(n).slice(0,34)||n.getAttribute('aria-label')||n.className||'button';
+/* A label alone does not say WHICH "Save" — several screens have more than
+   one, and the one that fails is usually inside something a previous press
+   opened. The chain of classes says where it actually lives. */
+const chain=(n)=>{const c=[];for(let k=0;k<5&&n;k++,n=n.parentElement)
+  c.push(n.tagName.toLowerCase()+(n.className?'.'+String(n.className).trim().split(/\s+/).join('.'):''));
+  return c.join(' < ');};
+
+let seen=[];
+function watch(){
+  const w=W();
+  w.addEventListener('error',(e)=>seen.push('error: '+(e.message||e.error)));
+  w.addEventListener('unhandledrejection',(e)=>seen.push('unhandled: '+(e.reason?.message||e.reason)));
+  const was=w.console.error.bind(w.console);
+  w.console.error=(...a)=>{ seen.push('console.error: '+a.map(String).join(' ').slice(0,140)); was(...a); };
+}
+
+async function signIn(){
+  f.src='/signin.html'; await new Promise(r=>{f.onload=r});
+  D().querySelector('input[name=email]').value='a@a.com';
+  D().querySelector('form').requestSubmit();
+  for(let i=0;i<60;i++){await sleep(120);const pw=D()?.querySelector('input[name=password]');
+    if(pw){pw.value='1234';D().querySelector('form').requestSubmit();break}}
+  for(let i=0;i<80;i++){await sleep(120); if(!W().location.pathname.includes('signin'))break}
+}
+
+async function open(path){
+  f.src=path; await new Promise(r=>{f.onload=r});
+  watch(); await sleep(2200);
+}
+
+/* Visible, enabled, and not one of the two verbs that would end the sweep. */
+const pressable=()=>[...D().querySelectorAll('button')].filter((b)=>{
+  if (b.disabled || b.getAttribute('aria-disabled')==='true') return false;
+  if (SKIP.test(txt(b))) return false;
+  const r=b.getBoundingClientRect();
+  return r.width>0 && r.height>0;
+});
+
+async function press(node){
+  const w=W();
+  let clicks=0;
+  const count=()=>{clicks++};
+  w.addEventListener('click',count,true);
+  node.focus();
+  node.dispatchEvent(new w.PointerEvent('pointerenter',{bubbles:true,view:w}));
+  node.dispatchEvent(new w.MouseEvent('mousedown',{bubbles:true,cancelable:true,view:w,button:0}));
+  const alive=node.isConnected;
+  node.dispatchEvent(new w.MouseEvent('mouseup',{bubbles:true,cancelable:true,view:w,button:0}));
+  if(alive&&node.isConnected) node.click();
+  await sleep(520);
+  w.removeEventListener('click',count,true);
+  return { alive, clicks };
+}
+
+try{
+await signIn();
+line('signed in');
+for (const p of PAGES) {
+  const path=`/app/${p}.html`;
+  await open(path);
+  const first=pressable();
+  line(`\n── ${path}  (${first.length} controls)`);
+  for (let i=0; i<first.length; i++) {
+    /* Re-query: a press earlier in the row may have replaced this one. */
+    const now=pressable();
+    const node=now[i];
+    if(!node) continue;
+    const label=name(node);
+    seen=[];
+    const { alive, clicks } = await press(node);
+    pressed++;
+    if(clicks===0) bad(`${path} › ${label}: pressing it fired no click at all`,
+                       alive?'':'(the node died under its own mousedown)');
+    if(seen.length) bad(`${path} › ${label}: threw`, seen.slice(0,2).join(' | '));
+    const live=D()?.activeElement;
+    if(!live || live===D().body) bad(`${path} › ${label}: the keyboard fell to <body>`, chain(node));
+    const words=(D()?.querySelector('main')||D()?.body)?.textContent?.trim()||'';
+    if(words.length<40) bad(`${path} › ${label}: the screen went blank`, words.length+' chars');
+    /*
+     * Back to a clean slate for the next one.
+     *
+     * A synthetic Escape keydown does NOT close a <dialog> — the browser
+     * closes those itself, off a real key, through the `cancel` event. The
+     * first version of this sweep sent one anyway, so the command palette
+     * opened on press 0 and stayed open for the whole page, and every
+     * press after that was made in a state no person could be in. One
+     * false failure came out of it. Dialogs are closed properly here, and
+     * the keydown is left in for everything else that listens for it.
+     */
+    for (const open of D().querySelectorAll('dialog[open]')) open.close();
+    D().body.dispatchEvent(new (W().KeyboardEvent)('keydown',{key:'Escape',bubbles:true}));
+    await sleep(220);
+    if(!W().location.pathname.endsWith(`${p}.html`)) { await open(path); }
+  }
+}
+}catch(e){ bad('threw: '+(e&&e.message||e)); }
+line(`\n${pressed} presses — ${fails?fails+' FAIL':'all ok'}`);
+</script></body></html>
