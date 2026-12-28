@@ -1782,13 +1782,13 @@ export function calendarRange({ from = null, to = null, max = null, onPick = nul
     && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
   function choose(day) {
-    if (!anchor) { anchor = day; hover = null; draw(); return; }
+    if (!anchor) { anchor = day; hover = null; paint(); return; }
     const [a, b] = [anchor, day].sort((x, y) => x - y);
     anchor = null;
     hover = null;
     from = ymd(a);
     to = ymd(b);
-    draw();
+    paint();
     onPick?.(from, to);
   }
 
@@ -1801,9 +1801,11 @@ export function calendarRange({ from = null, to = null, max = null, onPick = nul
     const left = new Date(shown);
     const right = new Date(shown.getFullYear(), shown.getMonth() + 1, 1);
     const month = new Date(focused.getFullYear(), focused.getMonth(), 1);
-    if (month < left) shown = month;
-    else if (month > right) shown = new Date(month.getFullYear(), month.getMonth() - 1, 1);
-    draw();
+    if (month < left) { shown = month; draw(); }
+    else if (month > right) {
+      shown = new Date(month.getFullYear(), month.getMonth() - 1, 1);
+      draw();
+    } else paint();
     node.querySelector('.calday[tabindex="0"]')?.focus();
   }
 
@@ -1816,18 +1818,37 @@ export function calendarRange({ from = null, to = null, max = null, onPick = nul
     const canOn = side === 'right'
       && new Date(year, month + 1, 1) <= new Date(last.getFullYear(), last.getMonth(), 1);
 
+    /*
+     * THE ARROW REBUILDS THE THING IT IS STANDING ON.
+     *
+     * Paging the months is the one move here that genuinely has to replace
+     * every cell — and the arrow is one of them, so pressing it destroys
+     * the button under the cursor. The press itself completes (`click` has
+     * already fired by then), but the keyboard was left on `<body>`:
+     * somebody tabbing to "earlier months" and pressing Enter got one
+     * month back and then found themselves at the top of the document.
+     *
+     * `data-nav` is how the replacement is found again. It cannot be the
+     * class, because both arrows are `.calnav` and the two of them page in
+     * opposite directions.
+     */
+    const page = (to, which) => {
+      shown = to;
+      draw();
+      grids.querySelector(`.calnav[data-nav="${which}"]`)?.focus();
+    };
     const head = el('div.calhead', [
       canBack
         ? el('button.calnav', {
-            type: 'button', 'aria-label': 'Earlier months', text: '\u2039',
-            onclick: () => { shown = new Date(year, month - 1, 1); draw(); },
+            type: 'button', 'aria-label': 'Earlier months', text: '\u2039', 'data-nav': 'back',
+            onclick: () => page(new Date(year, month - 1, 1), 'back'),
           })
         : el('span.calnav-gap'),
       el('strong', first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })),
       canOn
         ? el('button.calnav', {
-            type: 'button', 'aria-label': 'Later months', text: '\u203a',
-            onclick: () => { shown = new Date(shown.getFullYear(), shown.getMonth() + 1, 1); draw(); },
+            type: 'button', 'aria-label': 'Later months', text: '\u203a', 'data-nav': 'on',
+            onclick: () => page(new Date(shown.getFullYear(), shown.getMonth() + 1, 1), 'on'),
           })
         : el('span.calnav-gap'),
     ]);
@@ -1842,20 +1863,25 @@ export function calendarRange({ from = null, to = null, max = null, onPick = nul
     for (let d = 1; d <= days; d += 1) {
       const day = new Date(year, month, d);
       const off = day > last;
-      const isEnd = span && (sameDay(day, span[0]) || sameDay(day, span[1]));
-      const within = span && day > span[0] && day < span[1];
-      const cell = el(`button.calday${isEnd ? '.on' : ''}${within ? '.in' : ''}`, {
+      const cell = el('button.calday', {
         type: 'button',
         text: String(d),
         disabled: off ? '' : null,
-        tabindex: sameDay(day, focused) ? '0' : '-1',
+        /* The day it is, on the node, so `paint` can find it again without
+           rebuilding anything. */
+        'data-day': ymd(day),
         'aria-label': day.toLocaleDateString(undefined,
           { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-        'aria-pressed': isEnd ? 'true' : 'false',
       });
       if (!off) {
         cell.onclick = () => { focused = day; choose(day); };
-        cell.onpointerenter = () => { if (anchor) { hover = day; draw(); } };
+        cell.onpointerenter = () => {
+          /* SAME DAY, NOTHING TO DO. Repainting on every pointerenter would
+             be harmless now and was not always — see `paint`. */
+          if (!anchor || sameDay(hover, day)) return;
+          hover = day;
+          paint();
+        };
       }
       cells.push(cell);
     }
@@ -1869,11 +1895,50 @@ export function calendarRange({ from = null, to = null, max = null, onPick = nul
     ]);
   }
 
+  /*
+   * ══════════════════════════════════════════════════════════════════════
+   *  CLASSES CHANGE IN PLACE. THE CELLS ARE NOT REBUILT.
+   * ══════════════════════════════════════════════════════════════════════
+   *
+   * THE SECOND DATE COULD NOT BE PICKED, AND THIS IS WHY.
+   *
+   * Choosing a day and hovering a day both used to call `draw()`, which
+   * re-mounts both months — so the cell under the cursor was DESTROYED and
+   * replaced. A browser only fires `click` when mousedown and mouseup land
+   * on the SAME element, and that element was gone between the two. So the
+   * first press worked (nothing had been drawn over it yet) and the second
+   * press did nothing at all, with no error anywhere: the range simply
+   * never finished.
+   *
+   * It was also a loop. Replacing the node under the pointer makes the
+   * browser fire `pointerenter` on its replacement, which drew again,
+   * which replaced it again.
+   *
+   * A SYNTHETIC `.click()` NEEDS NONE OF THAT — it fires the click event
+   * directly — which is exactly why the probe passed on a control nobody
+   * could use. `tools/calbug.probe.html` presses the way a pointer does.
+   */
+  function paint() {
+    const span = ends();
+    for (const cell of grids.querySelectorAll('.calday[data-day]')) {
+      const day = fromYmd(cell.dataset.day);
+      const isEnd = span && (sameDay(day, span[0]) || sameDay(day, span[1]));
+      const within = span && day > span[0] && day < span[1];
+      cell.classList.toggle('on', !!isEnd);
+      cell.classList.toggle('in', !!within);
+      cell.setAttribute('aria-pressed', isEnd ? 'true' : 'false');
+      cell.setAttribute('tabindex', sameDay(day, focused) ? '0' : '-1');
+    }
+  }
+
+  /* The expensive one: new months, new cells. Only the two arrows and an
+     arrow-key walk off the fold have any business calling it. */
   function draw() {
     mount(grids, [
       monthBlock(new Date(shown), 'left'),
       monthBlock(new Date(shown.getFullYear(), shown.getMonth() + 1, 1), 'right'),
     ]);
+    paint();
   }
 
   node.onkeydown = (event) => {
@@ -1884,7 +1949,7 @@ export function calendarRange({ from = null, to = null, max = null, onPick = nul
   };
   /* Leaving the grid abandons a half-drawn range rather than leaving a
      preview standing on days nobody chose. */
-  node.onpointerleave = () => { if (hover) { hover = null; draw(); } };
+  node.onpointerleave = () => { if (hover) { hover = null; paint(); } };
 
   draw();
   return node;

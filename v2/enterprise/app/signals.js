@@ -58,7 +58,7 @@ import { openDetail, historyTrail } from '/shared/gallery.js';
 import {
   el, mount, panel, count, delta, columns, loading, button, badge,
   form, input, toast, note, confirmDialog, dayLabel, time, lineChart,
-  calendarRange,
+  calendarRange, focusAfterRemoval,
 } from '/shared/ui.js';
 
 /**
@@ -149,6 +149,20 @@ function isoDay(date) {
  * the same shape as `dayLabel`, with the year, parsed as UTC and printed as
  * UTC — a bare `YYYY-MM-DD` has no zone and nothing may invent one for it.
  */
+/**
+ * The stretch a panel covers, said once: "29 Nov – 28 Dec 2026". The year
+ * is printed once when both ends share one and twice when they do not,
+ * which is the only time anybody needs it said twice.
+ */
+function windowLabel(from, to) {
+  const a = String(from).slice(0, 4);
+  const b = String(to).slice(0, 4);
+  const short = (value) => rangeDay(value).replace(/ \d{4}$/, '');
+  return a === b
+    ? `${short(from)} \u2013 ${rangeDay(to)}`
+    : `${rangeDay(from)} \u2013 ${rangeDay(to)}`;
+}
+
 function rangeDay(value) {
   const [year, month, date] = String(value).slice(0, 10).split('-').map(Number);
   if (!year || !month || !date) return String(value);
@@ -200,8 +214,22 @@ page(
   {
     portal: 'enterprise',
     title: 'Signals',
-    eyebrow: ['This week', 'Against the seven days before'],
-    subtitle: 'What is moving this week, and how far from normal.',
+    /*
+     * NO EYEBROW, BECAUSE THERE IS NO LONGER ONE WINDOW ON THIS PAGE.
+     *
+     * It read "This week · Against the seven days before", which was true
+     * of everything here until the chart arrived. The chart's window is
+     * the reader's — a week, a month, a year, or two dates they picked —
+     * and a masthead saying "This week" over a chart showing a year is the
+     * page contradicting itself in the largest type on it.
+     *
+     * The other two panels really are weekly, and that is a fact about
+     * THEM: the ranking only means anything against the seven days before
+     * it, which is the whole point of the screen. So each panel now states
+     * its own window in its own header, where it is true, instead of one
+     * of them being promoted to the top of the page and spoken for all.
+     */
+    subtitle: 'What is moving, and how far from normal.',
     actions: [manualButton],
   },
   async ({ host, me }) => {
@@ -232,7 +260,10 @@ page(
           panel(
             'Rising and falling',
             {
-              note: `${signals.topics.length} ${signals.topics.length === 1 ? 'topic' : 'topics'}`,
+              /* The window the eyebrow used to carry for the whole page,
+                 said by the panel it is actually true of. */
+              note: `${signals.topics.length} ${signals.topics.length === 1 ? 'topic' : 'topics'}`
+                + ` \u00b7 ${windowLabel(signals.days[0], signals.days.at(-1))}`,
               /* THE COLOUR CODE, SAID ON THE SCREEN RATHER THAN LEARNED.
                * The last sentence is the one that stops somebody "fixing"
                * a green fall: see the note at the head of this file. */
@@ -248,6 +279,7 @@ page(
           panel(
             'Moments',
             {
+              note: windowLabel(signals.days[0], signals.days.at(-1)),
               hint: 'A spike with the explanation attached. An alarm with no cause is just a worse mood. '
                 + 'The colour says whether it is good news or bad; the word says which way it is going.',
             },
@@ -309,6 +341,9 @@ page(
          yet — which is a blank screen with "Cannot access 'pop' before
          initialization" on it, not a warning. */
       const pop = el('div.rangepop', { hidden: true });
+      /* A live node rather than a string, because `panel()` takes its note
+         once and this one changes every time the range does. */
+      const windowNote = el('span');
       let offClick = null;
       let offKey = null;
 
@@ -435,6 +470,9 @@ page(
       }
 
       function paint(read) {
+        /* Set before the early return: a range with nothing in it still
+           has to say which range found nothing. */
+        windowNote.textContent = windowLabel(read.from, read.to);
         if (!read.series.length) {
           mount(body, note('info', [
             'No word was being counted in this stretch. Try a longer range, or add one under ',
@@ -469,6 +507,7 @@ page(
         node: panel(
           'What your words did',
           {
+            note: windowNote,
             hint: 'Every word counted in this stretch, including ones since paused or taken off the list. '
               + 'Each word keeps its own colour wherever it appears. Point at a line — or at a name '
               + 'under the chart — to lift it out of the rest; press either to see what it has done.',
@@ -839,7 +878,7 @@ page(
 
     /** The same row in the drawer, where it can be stopped. */
     function watchRow(row, after) {
-      return el('li.watchrow', [
+      return el('li.watchrow', { 'data-key': row.key }, [
         el('span.watchterm', [
           el('span.watchquote', '\u201c'), row.term, el('span.watchquote', '\u201d'),
           badge(MATCH_WORDS[row.match] ?? row.match),
@@ -850,7 +889,10 @@ page(
           /* No confirmation: pausing destroys nothing and the row is one
            * click from coming back. Asking before a reversible thing is how
            * a product teaches people to click through its questions. */
-          ? button('Pause', () => pause(row, after), 'quiet.sm')
+          ? (() => {
+              const stop = button('Pause', () => pause(row, after, stop), 'quiet.sm');
+              return stop;
+            })()
           : null,
       ].filter(Boolean));
     }
@@ -873,7 +915,7 @@ page(
       const stoppedAt = kind === 'paused' ? row.pausedAt : row.removedAt;
       const stoppedBy = (kind === 'paused' ? row.pausedBy : row.removedBy) ?? 'somebody';
 
-      return el('li.watchrow.watchrow-off', [
+      return el('li.watchrow.watchrow-off', { 'data-key': row.key }, [
         el('span.watchterm', [
           el('span.watchquote', '\u201c'), row.term, el('span.watchquote', '\u201d'),
           badge(MATCH_WORDS[row.match] ?? row.match),
@@ -888,10 +930,19 @@ page(
         ]),
         canWatch
           ? el('span.watchacts', [
-              button(kind === 'paused' ? 'Resume' : 'Watch it again', () => resume(row, after), 'quiet.sm'),
+              (() => {
+                const again = button(kind === 'paused' ? 'Resume' : 'Watch it again',
+                  () => resume(row, after, again), 'quiet.sm');
+                return again;
+              })(),
               /* Retiring is a move, not a deletion \u2014 so it is offered only
                  where there is somewhere to move to. */
-              kind === 'paused' ? button('Take off the list', () => remove(row, after), 'ghost.sm') : null,
+              kind === 'paused'
+                ? (() => {
+                    const off = button('Take off the list', () => remove(row, after, off), 'ghost.sm');
+                    return off;
+                  })()
+                : null,
             ].filter(Boolean))
           : null,
       ].filter(Boolean));
@@ -1006,21 +1057,59 @@ page(
       return node;
     }
 
-    async function pause(row, after) {
+    /*
+     * ═════════════════════════════════════════════════════════════════════
+     *  WHERE THE KEYBOARD GOES WHEN THE ROW IT WAS STANDING ON LEAVES.
+     * ═════════════════════════════════════════════════════════════════════
+     *
+     * Pausing a word reloads the whole drawer, which destroys the Pause
+     * button that was pressed — so focus fell to `<body>` and the next Tab
+     * started at the top of the document. Somebody stopping three words in
+     * a row had to find their way back into the drawer each time.
+     *
+     * The landing is the row that took its place, which is what somebody
+     * doing this repeatedly is reaching for next; then the row above it, if
+     * it was the last one; then the tab group, which is at least still
+     * inside the drawer. `focusAfterRemoval` does all three, and tries the
+     * trigger first for the cases where it survived.
+     */
+    function watchlistPlace(key) {
+      const list = document.querySelector('.wltabbody .watchlist');
+      const rows = list ? [...list.querySelectorAll('.watchrow')] : [];
+      const at = rows.findIndex((node) => node.dataset.key === key);
+      return at < 0 ? 0 : at;
+    }
+
+    function landAfter(index, trigger) {
+      focusAfterRemoval({
+        list: document.querySelector('.wltabbody .watchlist'),
+        rowSel: '.watchrow',
+        index,
+        trigger,
+        colSel: 'button',
+        fallback: document.querySelector('.wltabs button[aria-pressed="true"]'),
+      });
+    }
+
+    async function pause(row, after, trigger = null) {
+      const at = watchlistPlace(row.key);
       try {
         await data.signals.pause(row.key);
         toast(`Paused “${row.term}”. It is in the paused list, with what it counted.`);
         await after();
+        landAfter(at, trigger);
       } catch (error) {
         toast(error.message || 'That did not go through.', 'bad');
       }
     }
 
-    async function resume(row, after) {
+    async function resume(row, after, trigger = null) {
+      const at = watchlistPlace(row.key);
       try {
         await data.signals.resume(row.key);
         toast(`Watching “${row.term}” again. Nothing was counted while it was off.`);
         await after();
+        landAfter(at, trigger);
       } catch (error) {
         toast(error.message || 'That did not go through.', 'bad');
       }
@@ -1035,7 +1124,8 @@ page(
      * nothing is lost would be the dialog lying to make itself sound
      * important, which is how people learn to click through dialogs.
      */
-    async function remove(row, after) {
+    async function remove(row, after, trigger = null) {
+      const at = watchlistPlace(row.key);
       const ok = await confirmDialog({
         title: `Take “${row.term}” off the list?`,
         body: [
@@ -1052,6 +1142,7 @@ page(
         await data.signals.remove(row.key);
         toast(`“${row.term}” is off the list. It is still readable under "Off the list".`);
         await after();
+        landAfter(at, trigger);
       } catch (error) {
         toast(error.message || 'That did not go through.', 'bad');
       }

@@ -1,0 +1,58 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');const p=(m)=>{out.textContent+=m+'\n';};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument, W=()=>f.contentWindow;
+f.contentWindow.localStorage.setItem('wh.theme','light');
+f.contentWindow.location.href='/app/signals.html'; await new Promise(r=>{f.onload=r});
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.linechart')) break;}
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+[...D().querySelectorAll('.periods button')].find(b=>txt(b)==='Custom').click();
+for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('.calday')) break;}
+
+const nov=()=>[...D().querySelectorAll('.calmonth')][0];
+const cell=(n)=>[...nov().querySelectorAll('.calday')].find(b=>txt(b)===String(n));
+
+/* A REAL PRESS, not .click(): down, up, then click — and only if the node
+   survived from the down to the up, which is what the browser requires. */
+const press=(n)=>{
+  const w=W();
+  n.dispatchEvent(new w.PointerEvent('pointerenter',{bubbles:false}));
+  n.dispatchEvent(new w.MouseEvent('mousedown',{bubbles:true,cancelable:true,view:w,button:0}));
+  const stillThere=n.isConnected;
+  n.dispatchEvent(new w.MouseEvent('mouseup',{bubbles:true,cancelable:true,view:w,button:0}));
+  if (stillThere && n.isConnected) n.click();
+  return stillThere && n.isConnected;
+};
+
+const a=cell(5);
+p('first press, node survived mousedown→mouseup: '+press(a));
+await sleep(200);
+p('  after it: .on='+D().querySelectorAll('.calday.on').length+' .in='+D().querySelectorAll('.calday.in').length);
+
+/* Now the thing a pointer does that .click() never did: move onto another
+   day while a range is half-made. */
+const b=cell(20);
+const before=b.isConnected;
+b.dispatchEvent(new (W().PointerEvent)('pointerenter',{bubbles:false}));
+await sleep(120);
+p('hovering a second day while half-made:');
+p('  the hovered node was connected before: '+before);
+p('  and is still the same node after:      '+b.isConnected);
+p('  preview drawn? .in='+D().querySelectorAll('.calday.in').length);
+
+const b2=cell(20);
+p('second press, node survived mousedown→mouseup: '+press(b2));
+await sleep(300);
+p('  popover closed: '+!!D().querySelector('.rangepop[hidden]'));
+p('  axis now: '+[...D().querySelectorAll('.lc-xlab')].map(txt).join(' -> '));
+}catch(e){p('threw '+e.message)}
+</script></body></html>

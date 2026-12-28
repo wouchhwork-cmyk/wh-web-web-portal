@@ -37,6 +37,16 @@ say(txt(panels[0]?.querySelector('.panel-h h2'))==='What your words did',
 say(panels.length===3,'with Rising and falling and Moments under it, and no third copy of the list',
     panels.map(n=>txt(n.querySelector('.panel-h h2'))).join(' | '));
 
+/* ══ EVERY PANEL SAYS ITS OWN WINDOW, AND THE MASTHEAD SAYS NONE ══════ */
+say(!/This week/i.test(txt(D().querySelector('.masthead, .page-head'))),
+    'the masthead no longer claims a window for the whole page',
+    txt(D().querySelector('.masthead, .page-head')).slice(0,80));
+const notes=()=>panels.map(n=>txt(n.querySelector('.panel-note')));
+say(notes().every(n=>/\d/.test(n)),'and all three panels date themselves',notes().join('  |  '));
+const chartNote=()=>txt(panels[0].querySelector('.panel-note'));
+const weekNote=chartNote();
+say(/Dec/.test(weekNote),'the chart header names the stretch it is drawing',weekNote);
+
 const ranges=D().querySelector('.panel-h .periods');
 say(!!ranges,'the range control is inside the panel head, not the masthead');
 const rbtn=ranges?[...ranges.querySelectorAll('button')]:[];
@@ -122,6 +132,12 @@ const names=legend().map(b=>txt(b).toLowerCase()).join(' | ');
 say(/black friday/.test(names),'including one that has been paused since',names);
 say(/old lid/.test(names),'and one taken off the list altogether');
 say(xlabs()!==weekAxis,'and the axis moved with it',`${weekAxis}   vs   ${xlabs()}`);
+say(chartNote()!==weekNote&&/\d{4}/.test(chartNote()),
+    'and so did the header, which is the thing the masthead could never do',
+    `${weekNote}  ->  ${chartNote()}`);
+say(txt(panels[1].querySelector('.panel-note'))!==chartNote(),
+    'while the weekly panel under it kept its own, because it really is weekly',
+    txt(panels[1].querySelector('.panel-note')));
 const pressed=[...D().querySelectorAll('.panel-h .periods button')]
   .filter(b=>b.getAttribute('aria-pressed')==='true');
 say(pressed.length===1&&txt(pressed[0])==='Year','only one range reads as chosen',
@@ -158,6 +174,8 @@ for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('.rangepop[hidden]'
 say(!!D().querySelector('.rangepop[hidden]'),'the second press finishes it and shuts the panel');
 for(let i=0;i<80;i++){await sleep(150); if(/5 Nov/.test(xlabs())) break;}
 say(/5 Nov/.test(xlabs())&&/20 Nov/.test(xlabs()),'and the chart is drawn on exactly those days',xlabs());
+say(/5 Nov/.test(chartNote())&&/20 Nov/.test(chartNote()),
+    'and the header says the two days that were pressed',chartNote());
 say(txt(D().activeElement)==='Custom','with the keyboard handed back to the button that opened it',
     txt(D().activeElement));
 
