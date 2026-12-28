@@ -510,8 +510,16 @@ out.append('''
    * lighter plane means "nearer" there — so it would float in front of the
    * cards it is meant to sit behind. In dark the rail is the same plane as
    * the page and the border alone separates them.
+   *
+   * DERIVED, BECAUSE IT WAS A LITERAL AND A LITERAL CANNOT FOLLOW. This
+   * was light-dark(#f3f3f5, #111112), hand-written, and it drifted twice.
+   * It stopped matching the paragraph above it — #111112 against a page at
+   * #161717 is not "the same plane", it is a step below — and when the
+   * neutral ramp took the accent's hue the rail stayed the only dead grey
+   * on the screen, 240px wide down the side of every page. Written as
+   * neutral[1] and neutral[0] it is now the sentence above, in code.
    */
-  --side-bg: light-dark(#f3f3f5, #111112);
+  --side-bg: @SIDE_BG@;
 
   /* Control heights, one system for every control in the product. */
   --control-xs: 24px;
@@ -762,6 +770,11 @@ css = ''.join(out)
 #
 # So: no literal to drift. The template carries a name, this substitutes the
 # solved value, and the only failure left is a missing placeholder.
+if '@SIDE_BG@' not in css:
+    raise SystemExit('refusing to emit: the --side-bg placeholder is gone from '
+                     'the template, so the rail has nowhere to come from.')
+css = css.replace('@SIDE_BG@', ld(LIGHT['neutral'][1], DARK['neutral'][0]))
+
 if '@SERIES_BAND@' not in css:
     raise SystemExit('refusing to emit: the --series-band placeholder is gone '
                      'from the template, so the solved band has nowhere to go.')
