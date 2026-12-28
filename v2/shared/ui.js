@@ -912,6 +912,74 @@ export function button(text, onclick, variant) {
 }
 
 /**
+ * ──────────────────────────────────────────────────────────────────────────
+ * A BUTTON THAT CANNOT BE PRESSED YET, AND SAYS WHY WHEN YOU PRESS IT.
+ *
+ * `disabled` is the obvious way to write this and it is the wrong one. A
+ * disabled button cannot be focused, cannot be hovered, and carries no
+ * tooltip, so the one question it provokes — "why not?" — is the one
+ * question it is incapable of answering. The person is left comparing a
+ * grey button against a form, guessing which field it is waiting on.
+ *
+ * So: `aria-disabled` instead. The button keeps its place in the tab order
+ * and keeps its hover, a screen reader still announces it and now announces
+ * it as unavailable, and pressing it does not run the handler — it says the
+ * reason out loud instead.
+ *
+ * THIS IS NOT FOR THE IN-FLIGHT CASE, and that distinction is measured
+ * rather than assumed. A button disabled for 300ms while its own request is
+ * out is a loading state, not a blocker; it has nothing to explain, and the
+ * thing that would have justified changing it — focus falling to <body>
+ * when the element is disabled — does not happen: `tools/busy.probe.html`
+ * focuses a button, presses it, and finds `document.activeElement` still on
+ * the button while it is disabled and still there afterwards. `button()`
+ * and `form()` keep using `disabled` for that, on purpose.
+ *
+ *     blockWhen(save, dirty ? null : 'Nothing has changed yet.');
+ *
+ * Pass null to free it again. Safe to call on every redraw.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+export function blockWhen(node, reason) {
+  if (!node) return node;
+
+  if (!reason) {
+    node.removeAttribute('aria-disabled');
+    node.classList.remove('inactive');
+    node.removeAttribute('data-blocked');
+    return node;
+  }
+
+  node.setAttribute('aria-disabled', 'true');
+  node.classList.add('inactive');
+  node.dataset.blocked = reason;
+
+  /*
+   * ONE LISTENER, IN THE CAPTURE PHASE, ADDED ONCE.
+   *
+   * Capture, because it has to stop the press before the button's own
+   * handler sees it — `button()` attaches its handler in the bubble phase.
+   * Once, because this is called on every redraw and a listener per redraw
+   * is a toast per redraw by the end of an afternoon; the flag is on the
+   * node rather than in a WeakSet so it survives being read in a debugger.
+   */
+  if (!node.dataset.blockWired) {
+    node.dataset.blockWired = '1';
+    node.addEventListener('click', (event) => {
+      if (node.getAttribute('aria-disabled') !== 'true') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      toast(node.dataset.blocked || 'Not available yet.', 'warn');
+    }, true);
+    /* Enter and Space on a focused button fire a click, so the listener
+     * above covers the keyboard too — except that a <button> inside a form
+     * also submits on Enter without one. preventDefault on the click stops
+     * that, which is why this is preventDefault and not only a return. */
+  }
+  return node;
+}
+
+/**
  * A form whose submit handler gets a plain object of its named fields.
  *
  * Trimmed on the way out. The API trims too — this is so the screen agrees

@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>blocked</title>
+<link rel="stylesheet" href="/shared/styles.css">
+<body style="padding:40px"><div id="stage"></div><pre id="r">running…</pre>
+<script type="module">
+const { button, blockWhen } = await import('/shared/ui.js');
+const out = [];
+let ran = 0;
+const b = button('Save', () => { ran++; }, 'quiet');
+document.getElementById('stage').append(b);
+
+blockWhen(b, 'Nothing has changed yet.');
+out.push(`blocked: aria-disabled=${b.getAttribute('aria-disabled')} class="${b.className}" disabled=${b.disabled}`);
+b.focus();
+out.push(`         focusable while blocked? ${document.activeElement === b ? 'YES' : 'NO'}`);
+b.click();
+await new Promise(r => setTimeout(r, 60));
+out.push(`         handler ran? ${ran === 0 ? 'no (correct)' : 'YES — WRONG'}`);
+const t = document.querySelector('.toast');
+out.push(`         explained itself? ${t ? '"' + t.textContent.trim() + '"' : 'NO TOAST'}`);
+
+// redraw-safe: calling it again must not add a second listener
+blockWhen(b, 'Nothing has changed yet.');
+blockWhen(b, 'Nothing has changed yet.');
+document.querySelectorAll('.toast').forEach(n => n.remove());
+b.click();
+await new Promise(r => setTimeout(r, 60));
+out.push(`         after 3 calls, toasts from one press: ${document.querySelectorAll('.toast').length} (want 1)`);
+
+blockWhen(b, null);
+out.push(`freed:   aria-disabled=${b.getAttribute('aria-disabled')} class="${b.className}"`);
+b.click();
+await new Promise(r => setTimeout(r, 60));
+out.push(`         handler ran? ${ran === 1 ? 'yes (correct)' : 'NO — ran ' + ran + ' times'}`);
+document.getElementById('r').textContent = out.join('\n');
+</script>

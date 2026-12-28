@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>busy</title>
+<link rel="stylesheet" href="/shared/styles.css">
+<body style="padding:40px"><div id="stage"></div><pre id="r">running…</pre>
+<script type="module">
+const { button, form, el } = await import('/shared/ui.js');
+const out = [];
+const stage = document.getElementById('stage');
+
+// A button whose handler returns a promise that takes a while.
+let release;
+const slow = () => new Promise(r => { release = r; });
+const b = button('Send', slow, 'quiet');
+stage.append(b);
+
+b.focus();
+out.push(`before press: activeElement = ${document.activeElement.tagName}.${document.activeElement.className}`);
+b.click();
+await new Promise(r => setTimeout(r, 50));
+const whileBusy = document.activeElement;
+out.push(`while busy:   activeElement = ${whileBusy.tagName}${whileBusy.className ? '.' + whileBusy.className : ''}`);
+out.push(`              button disabled=${b.disabled} aria-disabled=${b.getAttribute('aria-disabled')} aria-busy=${b.getAttribute('aria-busy')}`);
+out.push(`              focus still on the button? ${whileBusy === b ? 'YES' : 'NO — it went to ' + whileBusy.tagName}`);
+release();
+await new Promise(r => setTimeout(r, 120));
+out.push(`after:        activeElement = ${document.activeElement.tagName}${document.activeElement.className ? '.' + document.activeElement.className : ''}`);
+out.push(`              focus back on the button? ${document.activeElement === b ? 'YES' : 'NO'}`);
+
+// and the same question for a form's submit button
+let release2;
+const f = form([el('input', { name: 'x' }), el('button', { type: 'submit', text: 'Save' })],
+  () => new Promise(r => { release2 = r; }));
+stage.append(f);
+const sub = f.querySelector('button[type=submit]');
+sub.focus();
+f.requestSubmit();
+await new Promise(r => setTimeout(r, 50));
+out.push('');
+out.push(`form submit while sending: activeElement = ${document.activeElement.tagName}`);
+out.push(`              disabled=${sub.disabled} aria-disabled=${sub.getAttribute('aria-disabled')}`);
+out.push(`              focus still on Save? ${document.activeElement === sub ? 'YES' : 'NO'}`);
+release2();
+await new Promise(r => setTimeout(r, 120));
+out.push(`after:        focus back on Save? ${document.activeElement === sub ? 'YES' : 'NO'}`);
+document.getElementById('r').textContent = out.join('\n');
+</script>

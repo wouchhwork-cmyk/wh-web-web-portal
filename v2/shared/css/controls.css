@@ -839,3 +839,26 @@ kbd, .kbd {
   display: inline-flex;
   align-items: center;
 }
+
+/*
+ * A CONTROL THAT IS NOT AVAILABLE YET — but is still focusable, still
+ * hoverable, and still able to say why. See `blockWhen` in shared/ui.js for
+ * the reasoning; the short version is that `disabled` cannot answer the one
+ * question a greyed-out button provokes.
+ *
+ * It must NOT look identical to a disabled control, because it behaves
+ * differently: this one responds. Same de-emphasis, but the cursor stays a
+ * pointer and the hover still happens, so the surface reads as live.
+ */
+:where(button, .btn, a.actbtn)[aria-disabled='true'],
+:where(button, .btn, a.actbtn).inactive {
+  color: var(--ink-faint);
+  background: var(--fill);
+  border-color: var(--line);
+  box-shadow: none;
+}
+:where(button, .btn, a.actbtn)[aria-disabled='true']:hover,
+:where(button, .btn, a.actbtn).inactive:hover {
+  border-color: var(--line-strong);
+  color: var(--ink-soft);
+}
