@@ -96,8 +96,17 @@ for (const file of files) {
    * `go` callback and page.js exports a `go()`; without this the parameter
    * is reported as a missing import. Found the moment the scan was widened
    * past ui.js and gallery.js — which is also why it was never hit before.
+   *
+   * AND `async (` IS ONE OF THE THREE WAYS A PARAMETER LIST STARTS. The
+   * alternation ended in `\b`, which is zero-width between a word character
+   * and a non-word one — and the character before the paren in
+   * `async ({ host, setTitle }) => {` is a space, so there is no boundary
+   * there and the whole of `page()`'s bag was invisible to this scan. It
+   * never showed because every screen so far destructured only `host` and
+   * `me`, neither of which any shared module exports. The first screen to
+   * take `setTitle` from the bag was reported for not importing it.
    */
-  for (const m of code.matchAll(/(?:function\s*[A-Za-z0-9_$]*\s*|=>\s*|\b)\(([^()]*)\)\s*(?:=>|\{)/g)) {
+  for (const m of code.matchAll(/(?:function\s*[A-Za-z0-9_$]*\s*|=>\s*|\basync\s*|\b)\(([^()]*)\)\s*(?:=>|\{)/g)) {
     for (const part of m[1].split(',')) {
       const name = part.replace(/[{}[\]]/g, ' ').trim()
         .replace(/^\.\.\./, '').split(/[=:]/)[0].trim();
