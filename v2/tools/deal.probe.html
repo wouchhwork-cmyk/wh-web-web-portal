@@ -1,0 +1,114 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+/*
+ * THE PANEL BEHIND A CARD, AND THE THREE THINGS IT COULD NOT DO.
+ *
+ * The board's panel showed a deal's two figures and its stage and gave no
+ * way to change either figure, no account of how the deal got to where it
+ * is, and nowhere to write down what somebody knows about it. All three
+ * existed elsewhere in the product — the figures on the conversation
+ * strip, the trail on an interaction, notes on everything else — which is
+ * the kind of gap nothing fails loudly about.
+ *
+ * What this asserts is behaviour, not markup: press the figure, get an
+ * editor; save, see the new figure; open the history, find the act you
+ * just performed IN it; leave a note, find the note.
+ */
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const until=async(fn,n=70,ms=120)=>{for(let i=0;i<n;i++){ if(fn()) return true; await sleep(ms);} return false;};
+
+const panel=()=>D().querySelector('.postback');
+const halves=()=>[...D().querySelectorAll('.postback .pardeal-half')];
+const edits=()=>[...D().querySelectorAll('.postback button.parbar-edit')];
+const dialog=()=>[...D().querySelectorAll('dialog[open], .modal')].pop()||null;
+
+await go('/app/partnerships.html','.pipecol');
+f.contentWindow.addEventListener('unhandledrejection',(e)=>{
+  say(false,'REJECTED: '+(e.reason&&e.reason.message),(e.reason&&e.reason.stack||'').split('\n').slice(0,3).join(' | '));
+});
+f.contentWindow.addEventListener('error',(e)=>{ say(false,'ERROR: '+e.message, e.filename+':'+e.lineno); });
+const card=D().querySelector('.pipecol .pipecard');
+card.querySelector('.pipecard-handle').click();
+/* `.postback` is the shell and arrives before the fetch resolves — waiting
+   on it measures the animation, not the panel. Wait for the deal itself. */
+await until(()=>D().querySelector('.postback .pardeal'),90);
+say(!!panel(),'a card opens its panel');
+
+/* ── 1. THE TWO FIGURES ARE THE CONTROLS ──────────────────────────────── */
+say(halves().length===2,'the panel still shows the deal as two claims',halves().length+'');
+say(txt(halves()[0]).startsWith('They offer'),'theirs first',txt(halves()[0]).slice(0,40));
+say(/Worth to us|Our estimate/.test(txt(halves()[1])),'ours second',txt(halves()[1]).slice(0,40));
+say(edits().length===2,'and each of them can be pressed to change it',edits().length+'');
+
+const worth=edits()[1];
+const before=txt(worth);
+worth.click();
+const opened=await until(()=>D().querySelector('.postback input[name=value]'));
+say(opened,'pressing our figure opens an editor on it, in place');
+const box=D().querySelector('.postback input[name=value]');
+if(box){
+  box.value='4321';
+  const save=[...D().querySelectorAll('.postback button')].find(b=>txt(b)==='Save');
+  say(!!save,'with a way to save it');
+  save?.click();
+  const landed=await until(()=>/4,321/.test(txt(D().querySelector('.postback .pardeal'))),90);
+  say(landed,'and the panel shows the new figure without being reopened',
+      txt(D().querySelector('.postback .pardeal')).slice(0,60));
+  say(before!==txt(edits()[1]),'which is not the figure it had before',`${before} -> ${txt(edits()[1])}`);
+}
+
+/* ── 2. HOW IT GOT HERE ───────────────────────────────────────────────── */
+const hist=[...D().querySelectorAll('.postback button')].find(b=>/What happened/i.test(txt(b)));
+say(!!hist,'the panel offers an account of what happened to this one');
+hist?.click();
+await until(()=>D().querySelector('.trail'));
+const rows=[...D().querySelectorAll('.trail .trail-row')];
+say(rows.length>0,'which opens a trail with entries in it',rows.length+' entries');
+say(rows.some(r=>/Arrived/.test(txt(r))),'starting where the offer arrived');
+say(rows.some(r=>/Worth to us/.test(txt(r))&&/4,321/.test(txt(r))),
+    'and carrying the change just made, as its own entry');
+say(/partnership/i.test(txt(D().querySelector('.modal h2, dialog h2, .modal-title'))||''),
+    'under a title that says what it is the history OF',
+    txt(D().querySelector('.modal h2, dialog h2, .modal-title')));
+const close=[...D().querySelectorAll('.modal button, dialog button')].find(b=>txt(b)==='Close');
+close?.click();
+await until(()=>!D().querySelector('.trail'));
+
+/* ── 3. WHAT SOMEBODY KNOWS ABOUT IT ──────────────────────────────────── */
+const addNote=[...D().querySelectorAll('.postback button')].find(b=>/Add a note/i.test(txt(b)));
+say(!!addNote,'and somewhere to write down what somebody knows');
+addNote?.click();
+const boxUp=await until(()=>D().querySelector('textarea.notebox'));
+say(boxUp,'which opens a note box');
+const nb=D().querySelector('textarea.notebox');
+if(nb){
+  say(/never sent|colleagues only/i.test(txt(nb.closest('label')||nb.parentElement)),
+      'that says in words it is internal, rather than leaving it to be assumed');
+  nb.value='Their legal team is slow — chase on Friday.';
+  nb.dispatchEvent(new (f.contentWindow.Event)('input',{bubbles:true}));
+  const ok=[...D().querySelectorAll('.modal button, dialog button')].find(b=>/Save the note/i.test(txt(b)));
+  ok?.click();
+  const shown=await until(()=>/legal team is slow/.test(txt(D().querySelector('.postback .parnotes'))),90);
+  say(shown,'and the note comes back on the panel, not only into a dialog');
+  say(/Internal note/i.test(txt(D().querySelector('.postback .parnotes'))),
+      'labelled as internal there too');
+}
+
+}catch(e){ say(false,'threw: '+(e&&e.message), (e&&e.stack||'').split('\n')[1]||''); }
+out.textContent+=(window.__f?window.__f+' FAILED':'all ok')+'\n';
+document.title='done';
+</script></body></html>

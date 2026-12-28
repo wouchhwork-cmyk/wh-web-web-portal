@@ -1030,6 +1030,249 @@ export function partnerControl(refId, { tags = null, me = null, after = null, ca
  * @param {boolean} [options.can] False where there is no account behind the
  *   row at all — our own comment, or one Instagram will not name.
  */
+/* ══════════════════════════════════════════════════════════════════════
+   THE DEAL, EDITED IN PLACE — ONE IMPLEMENTATION, TWO SURFACES.
+
+   Their offer and our figure are the two facts a partnership IS, and both
+   are read in two places: the strip on a conversation, and the panel that
+   opens from the board. They were editable in the first and frozen in the
+   second — so the board, the screen whose entire subject is these two
+   numbers, was the one place you could not change them.
+
+   The fix is not a second editor. A number with two editors is a number
+   with two validation rules, two unit-switching bugs and two places to
+   forget the "our estimate" flag; this product already says, about the
+   thread, that a second rendering of a thing is a second thing that can
+   disagree with the first. So the fields moved out here, and both
+   surfaces call them.
+
+   WHAT THE CALLER OWNS: where the nodes go, and what counts as a redraw.
+   WHAT THIS OWNS: which field is open, the unit that follows the kind,
+   and what is sent.
+
+   @param {function} ctx Returns { currency, offerKinds }. A getter, not a
+     value: the strip does not know either until its own load resolves.
+   @param {function} saved Awaited after a write goes through.
+   @param {function} repaint Redraws whatever is holding these nodes.
+   ══════════════════════════════════════════════════════════════════════ */
+export function dealFields({ ctx, saved, repaint, layout = 'strip' }) {
+  let editing = null;   /* null | 'value' | 'offer' — only ever one at a time */
+
+/*
+ * TWO SIDES, AND THE LABELS ARE NOT DECORATION.
+ *
+ * "~£4,200" on its own is unreadable the moment a partnership can also
+ * carry "2 reels": the reader cannot tell whose number they are looking
+ * at. The labels are what make the pair mean anything, so they are not
+ * dropped at narrow widths — the strip wraps instead.
+ */
+const side = (label, control, extra) => el('span.parbar-side', [
+  el('span.parbar-lab', label), control, extra,
+].filter(Boolean));
+
+/* The value IS the control. A figure beside a "Change the figure" button
+ * is two things to aim at for one act, and the row has no room for two of
+ * those. Dotted underline and a hover state say it can be pressed. */
+const openEditor = (which, text, label) => el('button.parbar-edit', {
+  type: 'button', 'aria-label': label, onclick: () => { editing = which; repaint(); },
+}, text);
+
+/*
+ * ONE PAIR OF EDITORS, TWO PRESENTATIONS, AND THE SPLIT IS DELIBERATE.
+ *
+ * A strip on a conversation has one line to say both facts in, so it says
+ * them small and sideways. The panel is where the figure is READ — it is
+ * the number somebody repeats in a meeting — so it keeps the full-size
+ * amount and, under it, the sentence saying whose claim it is.
+ *
+ * What is NOT duplicated is the part that can be wrong: the unit that
+ * follows the kind, the estimate flag, what gets sent. Both layouts open
+ * the same two editors below. Presentation differing by surface is
+ * ordinary; a second set of rules about money is not.
+ */
+const panel = layout === 'panel';
+
+function worthSide(row) {
+  const unset = row.value === null || row.value === undefined;
+  const said = unset
+    ? 'Put a figure on it'
+    : `${row.valueEstimated ? '~' : ''}${money(row.value, ctx().currency, { exact: true })}`;
+  const button = openEditor('value', said,
+    `Change what ${row.handle} is worth to us`);
+  if (unset) button.classList.add('unknown');
+  if (panel) {
+    button.classList.add('parv-n');
+    /* The label carries "Our estimate" here, so the amber chip the strip
+     * uses can go: it was the alarm colour spent on a caveat. */
+    return el('div.pardeal-half', [
+      el('span.parbar-lab', row.valueEstimated ? 'Our estimate' : 'Worth to us'),
+      button,
+      row.valueNote ? el('p.hint', row.valueNote) : null,
+    ].filter(Boolean));
+  }
+  return side('Worth to us', button,
+    row.valueEstimated ? badge('our estimate', 'warn') : null);
+}
+
+function offerSide(row) {
+  const button = openEditor('offer', row.offerSaid ?? 'Add what they offered',
+    `Change what ${row.handle} is offering`);
+  if (!row.offerSaid) button.classList.add('unknown');
+  if (panel) {
+    button.classList.add('parv-n');
+    return el('div.pardeal-half', [
+      el('span.parbar-lab', 'They offer'),
+      button,
+      /* Their words, whole. The strip clips them to its row; a panel has
+       * the width, and the terms are what a partnership is agreed on. */
+      row.offerTerms ? el('p.hint', `\u201c${row.offerTerms}\u201d`) : null,
+    ].filter(Boolean));
+  }
+  /* Their words sit beside the kind, clipped to the row and whole in the
+   * title — a partnership is agreed on the terms, not on the category. */
+  const terms = row.offerTerms
+    ? el('span.parbar-terms', { title: row.offerTerms }, row.offerTerms)
+    : null;
+  return side('They offer', button, terms);
+}
+
+/* ── EDITING THE FIGURE, IN PLACE ────────────────────────────────────── */
+function valueEditor(row) {
+  const box = input('value', {
+    type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'no figure',
+    value: row.value === null || row.value === undefined ? '' : String(row.value),
+  });
+  box.classList.add('parbar-in');
+  const est = input('estimated', { type: 'checkbox', checked: Boolean(row.valueEstimated) });
+  const save = el('button.sm', { type: 'button', text: 'Save' });
+  const cancel = el('button.sm.quiet', { type: 'button', text: 'Cancel' });
+
+  save.onclick = async () => {
+    save.disabled = true; cancel.disabled = true;
+    try {
+      await data.partnerships.value(row.refId, {
+        /* An empty box is "take the figure off", which is a real answer
+         * and the reason this sends '' rather than skipping the call. */
+        value: box.value.trim(), estimated: est.checked,
+      });
+      editing = null;
+      toast('Noted.');
+      await saved();
+    } catch (error) {
+      toast(error.message || 'That did not go through.', 'bad');
+      save.disabled = false; cancel.disabled = false;
+    }
+  };
+  cancel.onclick = () => { editing = null; repaint(); };
+
+  return [
+    el('span.parbar-lab', 'Worth to us'),
+    el('span.parbar-c', ctx().currency.symbol),
+    box,
+    el('label.check.parbar-est', [est, el('span', 'our estimate')]),
+    save,
+    cancel,
+  ];
+}
+
+/* ── EDITING WHAT THEY OFFERED, IN PLACE ─────────────────────────────── */
+function offerEditor(row) {
+  const kinds = ctx().offerKinds ?? [];
+  const pick = select('kind',
+    [{ value: '', text: 'Nothing recorded yet' },
+      ...kinds.map((k) => ({ value: k.key, text: k.label }))],
+    row.offerKind ?? '');
+  pick.classList.add('sm');
+  pick.setAttribute('aria-label', 'What kind of thing they are offering');
+
+  const amount = input('offerAmount', {
+    type: 'text', inputmode: 'numeric', autocomplete: 'off',
+    value: row.offerAmount === null || row.offerAmount === undefined ? '' : String(row.offerAmount),
+  });
+  amount.classList.add('parbar-in');
+
+  const terms = input('offerTerms', {
+    type: 'text', autocomplete: 'off', maxlength: '240',
+    placeholder: 'in their words \u2014 "a joint story and two reels"',
+    value: row.offerTerms ?? '',
+  });
+  terms.classList.add('parbar-said');
+
+  /*
+   * THE UNIT FOLLOWS THE KIND, AND THE KIND CAN CHANGE WHILE THE BOX IS
+   * OPEN. A "£" left standing in front of a box that now counts reels is
+   * the mistake this whole pair of fields exists to stop.
+   */
+  /*
+   * A COUNT BELONGS TO ITS KIND. Switching "Something together · 3 posts"
+   * to "A swap" and leaving the 3 behind produces "A swap · 3 posts",
+   * which is a sentence nobody wrote. The source clears the figure on a
+   * kind change for the same reason; the box has to agree with it, or it
+   * keeps handing the old number straight back.
+   */
+  let lastKind = row.offerKind ?? '';
+  const unit = el('span.parbar-c', '');
+  /* One box for the pair, so the symbol can swap sides with the kind:
+   * "£ 2000" reads as money and "2 reels" reads as a count, and `order`
+   * moves it without rebuilding the field and losing what was typed. */
+  const num = el('span.parbar-num', [unit, amount]);
+  const syncUnit = () => {
+    if (pick.value !== lastKind) {
+      amount.value = '';
+      lastKind = pick.value;
+    }
+    const kind = kinds.find((k) => k.key === pick.value) ?? null;
+    const none = !kind;
+    num.hidden = none;
+    terms.hidden = none;
+    if (none) return;
+    unit.textContent = kind.money ? ctx().currency.symbol : (kind.unit ?? '');
+    unit.style.order = kind.money ? '0' : '2';
+    amount.placeholder = kind.money ? 'no figure' : 'how many';
+    amount.setAttribute('aria-label',
+      kind.money ? 'How much, in pounds' : `How many ${kind.unit ?? 'of them'}`);
+  };
+  pick.addEventListener('change', syncUnit);
+  syncUnit();
+
+  const save = el('button.sm', { type: 'button', text: 'Save' });
+  const cancel = el('button.sm.quiet', { type: 'button', text: 'Cancel' });
+  save.onclick = async () => {
+    save.disabled = true; cancel.disabled = true;
+    try {
+      await data.partnerships.offer(row.refId, {
+        kind: pick.value || null,
+        amount: pick.value ? amount.value.trim() : null,
+        terms: pick.value ? terms.value.trim() : null,
+      });
+      editing = null;
+      toast('Noted.');
+      await saved();
+    } catch (error) {
+      toast(error.message || 'That did not go through.', 'bad');
+      save.disabled = false; cancel.disabled = false;
+    }
+  };
+  cancel.onclick = () => { editing = null; repaint(); };
+
+  return [el('span.parbar-lab', 'They offer'), pick, num, terms, save, cancel];
+}
+
+  return {
+    get open() { return editing; },
+    close() { editing = null; },
+    /* The two sides, or the single editor that has replaced them. */
+    render(row) {
+      if (editing === 'value') return valueEditor(row);
+      if (editing === 'offer') return offerEditor(row);
+      /* Their side first. It is the thing that arrived; our figure is the
+       * answer to it, and a pipeline that shows only the answer is how
+       * somebody forgets a partnership was never about money. */
+      return [offerSide(row), worthSide(row)];
+    },
+  };
+}
+
 export function partnerBar(refId, { me = null, after = null, can = true } = {}) {
   if (!can || !canPartner(me)) return null;
   /*
@@ -1042,7 +1285,13 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
    */
   const node = el('div.parbar.wait');
   let context = null;
-  let editing = null;   /* null | 'value' | 'offer' — only ever one at a time */
+
+  /* The two editable facts, from the one place they are implemented. */
+  const deal = dealFields({
+    ctx: () => context,
+    saved: async () => { await load(); await settle(); },
+    repaint: () => paint(),
+  });
 
   const settle = async () => {
     /* Everything else on the page that shows this account's state moves with
@@ -1080,171 +1329,6 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
     paint();
   };
 
-  /*
-   * TWO SIDES, AND THE LABELS ARE NOT DECORATION.
-   *
-   * "~£4,200" on its own is unreadable the moment a partnership can also
-   * carry "2 reels": the reader cannot tell whose number they are looking
-   * at. The labels are what make the pair mean anything, so they are not
-   * dropped at narrow widths — the strip wraps instead.
-   */
-  const side = (label, control, extra) => el('span.parbar-side', [
-    el('span.parbar-lab', label), control, extra,
-  ].filter(Boolean));
-
-  /* The value IS the control. A figure beside a "Change the figure" button
-   * is two things to aim at for one act, and the row has no room for two of
-   * those. Dotted underline and a hover state say it can be pressed. */
-  const openEditor = (which, text, label) => el('button.parbar-edit', {
-    type: 'button', 'aria-label': label, onclick: () => { editing = which; paint(); },
-  }, text);
-
-  function worthSide(row) {
-    const said = row.value === null || row.value === undefined
-      ? 'Put a figure on it'
-      : `${row.valueEstimated ? '~' : ''}${money(row.value, context.currency, { exact: true })}`;
-    const button = openEditor('value', said,
-      `Change what ${row.handle} is worth to us`);
-    if (row.value === null || row.value === undefined) button.classList.add('unknown');
-    return side('Worth to us', button,
-      row.valueEstimated ? badge('our estimate', 'warn') : null);
-  }
-
-  function offerSide(row) {
-    const button = openEditor('offer', row.offerSaid ?? 'Add what they offered',
-      `Change what ${row.handle} is offering`);
-    if (!row.offerSaid) button.classList.add('unknown');
-    /* Their words sit beside the kind, clipped to the row and whole in the
-     * title — a partnership is agreed on the terms, not on the category. */
-    const terms = row.offerTerms
-      ? el('span.parbar-terms', { title: row.offerTerms }, row.offerTerms)
-      : null;
-    return side('They offer', button, terms);
-  }
-
-  /* ── EDITING THE FIGURE, IN PLACE ────────────────────────────────────── */
-  function valueEditor(row) {
-    const box = input('value', {
-      type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: 'no figure',
-      value: row.value === null || row.value === undefined ? '' : String(row.value),
-    });
-    box.classList.add('parbar-in');
-    const est = input('estimated', { type: 'checkbox', checked: Boolean(row.valueEstimated) });
-    const save = el('button.sm', { type: 'button', text: 'Save' });
-    const cancel = el('button.sm.quiet', { type: 'button', text: 'Cancel' });
-
-    save.onclick = async () => {
-      save.disabled = true; cancel.disabled = true;
-      try {
-        await data.partnerships.value(row.refId, {
-          /* An empty box is "take the figure off", which is a real answer
-           * and the reason this sends '' rather than skipping the call. */
-          value: box.value.trim(), estimated: est.checked,
-        });
-        editing = null;
-        toast('Noted.');
-        await load();
-        await settle();
-      } catch (error) {
-        toast(error.message || 'That did not go through.', 'bad');
-        save.disabled = false; cancel.disabled = false;
-      }
-    };
-    cancel.onclick = () => { editing = null; paint(); };
-
-    return [
-      el('span.parbar-lab', 'Worth to us'),
-      el('span.parbar-c', context.currency.symbol),
-      box,
-      el('label.check.parbar-est', [est, el('span', 'our estimate')]),
-      save,
-      cancel,
-    ];
-  }
-
-  /* ── EDITING WHAT THEY OFFERED, IN PLACE ─────────────────────────────── */
-  function offerEditor(row) {
-    const kinds = context.offerKinds ?? [];
-    const pick = select('kind',
-      [{ value: '', text: 'Nothing recorded yet' },
-        ...kinds.map((k) => ({ value: k.key, text: k.label }))],
-      row.offerKind ?? '');
-    pick.classList.add('sm');
-    pick.setAttribute('aria-label', 'What kind of thing they are offering');
-
-    const amount = input('offerAmount', {
-      type: 'text', inputmode: 'numeric', autocomplete: 'off',
-      value: row.offerAmount === null || row.offerAmount === undefined ? '' : String(row.offerAmount),
-    });
-    amount.classList.add('parbar-in');
-
-    const terms = input('offerTerms', {
-      type: 'text', autocomplete: 'off', maxlength: '240',
-      placeholder: 'in their words \u2014 "a joint story and two reels"',
-      value: row.offerTerms ?? '',
-    });
-    terms.classList.add('parbar-said');
-
-    /*
-     * THE UNIT FOLLOWS THE KIND, AND THE KIND CAN CHANGE WHILE THE BOX IS
-     * OPEN. A "£" left standing in front of a box that now counts reels is
-     * the mistake this whole pair of fields exists to stop.
-     */
-    /*
-     * A COUNT BELONGS TO ITS KIND. Switching "Something together · 3 posts"
-     * to "A swap" and leaving the 3 behind produces "A swap · 3 posts",
-     * which is a sentence nobody wrote. The source clears the figure on a
-     * kind change for the same reason; the box has to agree with it, or it
-     * keeps handing the old number straight back.
-     */
-    let lastKind = row.offerKind ?? '';
-    const unit = el('span.parbar-c', '');
-    /* One box for the pair, so the symbol can swap sides with the kind:
-     * "£ 2000" reads as money and "2 reels" reads as a count, and `order`
-     * moves it without rebuilding the field and losing what was typed. */
-    const num = el('span.parbar-num', [unit, amount]);
-    const syncUnit = () => {
-      if (pick.value !== lastKind) {
-        amount.value = '';
-        lastKind = pick.value;
-      }
-      const kind = kinds.find((k) => k.key === pick.value) ?? null;
-      const none = !kind;
-      num.hidden = none;
-      terms.hidden = none;
-      if (none) return;
-      unit.textContent = kind.money ? context.currency.symbol : (kind.unit ?? '');
-      unit.style.order = kind.money ? '0' : '2';
-      amount.placeholder = kind.money ? 'no figure' : 'how many';
-      amount.setAttribute('aria-label',
-        kind.money ? 'How much, in pounds' : `How many ${kind.unit ?? 'of them'}`);
-    };
-    pick.addEventListener('change', syncUnit);
-    syncUnit();
-
-    const save = el('button.sm', { type: 'button', text: 'Save' });
-    const cancel = el('button.sm.quiet', { type: 'button', text: 'Cancel' });
-    save.onclick = async () => {
-      save.disabled = true; cancel.disabled = true;
-      try {
-        await data.partnerships.offer(row.refId, {
-          kind: pick.value || null,
-          amount: pick.value ? amount.value.trim() : null,
-          terms: pick.value ? terms.value.trim() : null,
-        });
-        editing = null;
-        toast('Noted.');
-        await load();
-        await settle();
-      } catch (error) {
-        toast(error.message || 'That did not go through.', 'bad');
-        save.disabled = false; cancel.disabled = false;
-      }
-    };
-    cancel.onclick = () => { editing = null; paint(); };
-
-    return [el('span.parbar-lab', 'They offer'), pick, num, terms, save, cancel];
-  }
 
   /* ── THE STAGE, AS THE BOARD'S OWN LIST ──────────────────────────────── */
   function stagePick(row) {
@@ -1324,16 +1408,7 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
       stagePick(row),
     ];
 
-    if (editing === 'value') {
-      bits.push(...valueEditor(row));
-    } else if (editing === 'offer') {
-      bits.push(...offerEditor(row));
-    } else {
-      /* Their side first. It is the thing that arrived; our figure is the
-       * answer to it, and a pipeline that shows only the answer is how
-       * somebody forgets a partnership was never about money. */
-      bits.push(offerSide(row), worthSide(row));
-    }
+    bits.push(...deal.render(row));
 
     bits.push(el('span.parbar-gap'));
 
@@ -3026,9 +3101,27 @@ const TRAIL_WORDS = {
   replied: 'Replied',
   closed: 'Closed',
   reopened: 'Reopened',
+  /*
+   * A DEAL'S OWN VERBS. Same rows, same dialog, five more things that can
+   * happen to a partnership — because a partnership has a past too, and
+   * the board was showing only its present.
+   *
+   * "Worth to us" and "They offer" are the labels the board and the strip
+   * already use for these two facts. A history that called them "Valued"
+   * and "Offer changed" would be a third vocabulary for figures somebody
+   * has been reading all day under two.
+   */
+  offered: 'They offer',
+  valued: 'Worth to us',
+  moved: 'Moved to',
+  completed: 'Completed',
+  linked: 'Linked to',
 };
 
-const TRAIL_TONE = { closed: 'good', reopened: 'warn', replied: 'accent', noted: 'note' };
+const TRAIL_TONE = {
+  closed: 'good', reopened: 'warn', replied: 'accent', noted: 'note',
+  completed: 'good', valued: 'accent', moved: 'accent',
+};
 
 export function historyTrail(items) {
   if (!items?.length) return note('info', 'Nothing has happened to this one yet.');
@@ -3147,6 +3240,27 @@ export async function showThreadHistory(refId) {
   const trail = await data.inbox.history(refId);
   await confirmDialog({
     title: 'What happened to this conversation',
+    body: [historyTrail(trail.items)],
+    confirmText: 'Close',
+    cancelText: '',
+    tone: '',
+  });
+}
+
+/**
+ * The same dialog again, for a partnership.
+ *
+ * THE THIRD CALLER, AND DELIBERATELY NOT A THIRD DIALOG. An interaction, a
+ * conversation and a deal are different things with the same question asked
+ * of them — how did this get to where it is — and somebody who has learned
+ * to read one of these trails has learned to read all three. The only thing
+ * that differs is the title, because "this conversation" and "this deal"
+ * are not the same noun and the title is the one place that matters.
+ */
+export async function showDealHistory(refId) {
+  const trail = await data.partnerships.history(refId);
+  await confirmDialog({
+    title: 'What happened to this partnership',
     body: [historyTrail(trail.items)],
     confirmText: 'Close',
     cancelText: '',

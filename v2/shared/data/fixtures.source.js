@@ -168,7 +168,83 @@ function seedPartnership(row) {
     sources: conversationRefId
       ? [{ kind: 'conversation', refId: conversationRefId, at: rest.receivedAt, by: null }]
       : [],
+    history: seedDealHistory(rest, conversationRefId),
   };
+}
+
+/**
+ * THE TRAIL FOR A PARTNERSHIP — how this deal got to where it is.
+ *
+ * The board answers "what stage is it in" and the card answers "what is it
+ * worth". Neither answers the question somebody asks when they disagree
+ * with either: who put that figure on it, was it their number or ours, who
+ * moved it to Agreed, and when did anybody last touch it. On a screen whose
+ * whole subject is money somebody will be held to, that is the question.
+ *
+ * SEEDED FROM THE ROW, for the reason `seedHistory` gives at length: one
+ * past, not two. The fields on the row are a cache of this list's last
+ * entry, and a trail computed from anywhere else is a second source of
+ * truth that can contradict the first.
+ *
+ * NO TIMES ARE INVENTED. A fixture row records when the offer arrived and
+ * when it completed, and nothing else — not when somebody took it, not when
+ * the figure was put on. Those entries are filed at `receivedAt` and say
+ * who, not when, because a plausible-looking timestamp nobody recorded is
+ * worse than an honest absence on a record people are meant to trust.
+ */
+function seedDealHistory(row, conversationRefId) {
+  const at = row.receivedAt;
+  const trail = [{ at, what: 'arrived', by: null }];
+
+  if (conversationRefId) {
+    trail.push({ at, what: 'linked', by: null, to: 'the conversation it came in on' });
+  }
+  if (row.offerKind) {
+    trail.push({ at, what: 'offered', by: null, to: offerLine(row), reason: row.offerTerms || null });
+  }
+  if (row.value !== null && row.value !== undefined) {
+    trail.push({
+      at,
+      what: 'valued',
+      by: null,
+      to: `${row.valueEstimated ? 'our estimate ~' : ''}${logMoney(row.value)}`,
+      reason: row.valueNote || null,
+    });
+  }
+  if (row.owner) trail.push({ at, what: 'assigned', by: null, to: row.owner.name });
+  if (row.completedAt) {
+    trail.push({
+      at: row.completedAt,
+      what: 'completed',
+      by: row.completedBy ?? null,
+      to: stageLabel(row.stage),
+      reason: row.completedFrom ? `from ${stageLabel(row.completedFrom)}` : null,
+    });
+  }
+  return trail;
+}
+
+/**
+ * ONE WRITE, ONE ENTRY, ONE AUDIT LINE.
+ *
+ * The partnership mutators each called `recordAudit` by hand, which put the
+ * act in the activity log and nowhere else — so the log knew the figure had
+ * changed and the partnership itself did not. This does both from one call,
+ * the way `remember` does for an interaction, so the two cannot disagree
+ * about what happened or go out of step when a sixth mutator is added.
+ */
+function rememberDeal(row, entry, audit) {
+  (row.history ||= []).push({
+    at: new Date().toISOString(),
+    by: F.ME.enterprise.person.name,
+    ...entry,
+  });
+  recordAudit(audit.title, row.handle, {
+    kind: 'pipeline',
+    detail: audit.detail ?? null,
+    note: entry.note ?? null,
+    link: '/app/partnerships.html',
+  });
 }
 
 /**
@@ -1289,7 +1365,7 @@ try {
  * `seedPartnership` changes shape.
  * ───────────────────────────────────────────────────────────
  */
-const PIPELINE_KEY = 'v2.partnerships.2';
+const PIPELINE_KEY = 'v2.partnerships.3';
 
 function savePartnerships() {
   try {
@@ -4188,11 +4264,10 @@ export const source = {
       const now = offerLine(row);
       if (now === was && row.offerTerms === wasTerms) return clone(withLinks(row));
       savePartnerships();
-      recordAudit('Recorded what the other side is offering', row.handle, {
-        kind: 'pipeline',
-        detail: `${was ?? 'nothing recorded'} to ${now ?? 'nothing recorded'}`,
-        link: '/app/partnerships.html',
-      });
+      rememberDeal(row,
+        { what: 'offered', to: now ?? 'nothing recorded', reason: row.offerTerms || null },
+        { title: 'Recorded what the other side is offering',
+          detail: `${was ?? 'nothing recorded'} to ${now ?? 'nothing recorded'}` });
       return clone(withLinks(row));
     },
 
@@ -4231,11 +4306,10 @@ export const source = {
       const say = (v, est) => (v === null || v === undefined
         ? 'not valued'
         : `${est ? 'our estimate ~' : ''}${logMoney(v)}`);
-      recordAudit('Changed what a partnership is worth', row.handle, {
-        kind: 'pipeline',
-        detail: `${say(was, wasEstimated)} to ${say(row.value, row.valueEstimated)}`,
-        link: '/app/partnerships.html',
-      });
+      rememberDeal(row,
+        { what: 'valued', to: say(row.value, row.valueEstimated), reason: row.valueNote || null },
+        { title: 'Changed what a partnership is worth',
+          detail: `${say(was, wasEstimated)} to ${say(row.value, row.valueEstimated)}` });
       return clone(withLinks(row));
     },
 
@@ -4250,9 +4324,10 @@ export const source = {
       row.stage = stage;
       markCompletion(row, from);
       savePartnerships();
-      recordAudit('Moved a partnership', row.handle,
-        {
-        kind: 'pipeline', detail: `${stageLabel(from)} to ${stageLabel(stage)}`, link: '/app/partnerships.html' });
+      rememberDeal(row,
+        { what: 'moved', to: stageLabel(stage), reason: `from ${stageLabel(from)}` },
+        { title: 'Moved a partnership',
+          detail: `${stageLabel(from)} to ${stageLabel(stage)}` });
       return clone(withLinks(row));
     },
 
@@ -4284,9 +4359,9 @@ export const source = {
       row.completedBy = null;
       row.completedFrom = null;
       savePartnerships();
-      recordAudit('Reopened a partnership', row.handle,
-        {
-        kind: 'pipeline', detail: `back to ${stageLabel(back)}`, link: '/app/partnerships.html' });
+      rememberDeal(row,
+        { what: 'reopened', to: stageLabel(back) },
+        { title: 'Reopened a partnership', detail: `back to ${stageLabel(back)}` });
       return clone(withLinks(row));
     },
 
@@ -4296,10 +4371,21 @@ export const source = {
       const row = state.partnerships.find((p) => p.refId === refId);
       if (!row) throw notFound('PARTNERSHIP');
       row.owner = { refId: F.ME.enterprise.person.refId ?? 'emp-0001-aaaa', name: F.ME.enterprise.person.name };
+      /* Taking an unowned offer also starts it moving, and the trail says
+       * so. A stage that changed with no entry explaining it is the kind of
+       * gap that makes somebody distrust the whole record. */
+      const from = row.stage;
       if (row.stage === 'new') row.stage = 'reviewing';
       savePartnerships();
-      recordAudit('Took a partnership', row.handle, {
-        kind: 'pipeline', link: '/app/partnerships.html' });
+      rememberDeal(row,
+        { what: 'assigned', to: F.ME.enterprise.person.name },
+        { title: 'Took a partnership' });
+      if (row.stage !== from) {
+        rememberDeal(row,
+          { what: 'moved', to: stageLabel(row.stage), reason: `from ${stageLabel(from)}` },
+          { title: 'Moved a partnership',
+            detail: `${stageLabel(from)} to ${stageLabel(row.stage)}` });
+      }
       return clone(withLinks(row));
     },
 
@@ -4318,6 +4404,49 @@ export const source = {
      * the pipeline. Ninety questions is a screen that stutters; one is a
      * map the screen reads from.
      * ──────────────────────────────────────────────────────────────────── */
+
+    /**
+     * AN INTERNAL NOTE ON THE DEAL ITSELF.
+     *
+     * Partnerships already carried notes in two places that are not this
+     * one: `valueNote` explains a figure, and a note on a linked
+     * interaction explains a message. Neither is where somebody writes
+     * "their legal team is slow, chase on Friday" — a fact about the deal
+     * that belongs to no figure and no message, and which today lives in
+     * somebody's head or in a chat the product cannot see.
+     *
+     * INTERNAL MEANS INTERNAL. It goes in the trail and the activity log,
+     * both of which are ours. Nothing here is ever sent anywhere, and the
+     * UI says so on the box rather than leaving it to be assumed.
+     */
+    async note(refId, { body } = {}) {
+      await wait();
+      const row = state.partnerships.find((p) => p.refId === refId);
+      if (!row) throw notFound('PARTNERSHIP');
+      /* `cleanNote` and not a second rule written out here: the length cap,
+       * the trimming and the wording of the refusal are decisions somebody
+       * made once, and a note on a deal is a note. */
+      const text = cleanNote(body, { required: true, what: 'leave a note' });
+      rememberDeal(row, { what: 'noted', note: text }, { title: 'Left a note on a partnership' });
+      savePartnerships();
+      return clone(withLinks(row));
+    },
+
+    /**
+     * THE WHOLE ACCOUNT, OLDEST FIRST.
+     *
+     * Sorted here rather than at the point of writing, so a seeded entry
+     * filed at `receivedAt` and a note written this afternoon land in the
+     * order they happened rather than the order they were appended.
+     */
+    async history(refId) {
+      await wait();
+      const row = state.partnerships.find((p) => p.refId === refId);
+      if (!row) throw notFound('PARTNERSHIP');
+      const items = [...(row.history || [])]
+        .sort((a, b) => new Date(a.at) - new Date(b.at));
+      return clone({ refId, items });
+    },
 
     async tags() {
       await wait();

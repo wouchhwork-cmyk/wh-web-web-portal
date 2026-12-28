@@ -3798,6 +3798,48 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   margin-block: var(--space-6);
 }
 .pardeal-half { flex: 1 1 11rem; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+
+/*
+ * THE DEAL WHEN IT IS EDITABLE. Same two columns at rest, because it is
+ * the same two facts — but an open editor is a row of controls, not a
+ * column of text, so the live one lets its children lay themselves out
+ * and only guarantees the gap between them.
+ */
+.pardeal-live {
+  align-items: baseline;
+  gap: var(--space-5) var(--space-7);
+  margin-block: var(--space-6);
+}
+.pardeal-live .parbar-lab { flex: 0 0 auto; }
+
+/*
+ * THE TWO READINGS OF THE PAST, side by side at the foot of the facts.
+ * Quiet buttons: neither is the thing to do on this panel — taking it and
+ * moving it are — and a record is something you go and look at.
+ */
+.paracts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin-top: var(--space-8);
+}
+
+/* What colleagues have said about this deal. A tinted block, because it is
+ * ours and never theirs, and the colour is the second signal — the label
+ * says "Internal note" in words. */
+.parnotes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-top: var(--space-9);
+  padding: var(--space-7);
+  border-radius: var(--radius-md);
+  background: var(--fill);
+}
+.parnote { display: flex; flex-direction: column; gap: var(--space-2); }
+.parnote p { margin: 0; font-size: var(--text-md); }
+.parnote + .parnote { padding-top: var(--space-5); border-top: 1px solid var(--line); }
+.parnotes > button { align-self: flex-start; }
 .pardeal-half .hint { margin: 0; }
 .pardeal-n {
   font-size: var(--text-lg);

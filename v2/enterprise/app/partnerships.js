@@ -137,7 +137,10 @@ import {
   money, avatar, toast, confirmDialog, select, hours, explain, stampFull, fig, figures,
   searchBox,
 } from '/shared/ui.js';
-import { openDetail, detailHead, placeHere, chatThread, atBottom } from '/shared/gallery.js';
+import {
+  openDetail, detailHead, placeHere, chatThread, atBottom,
+  dealFields, showDealHistory, noteBox,
+} from '/shared/gallery.js';
 
 page(
   { portal: 'enterprise', title: 'Partnerships', subtitle: 'Inbound offers, by what they are worth.' },
@@ -1201,6 +1204,29 @@ page(
            * panel closes. */
           const after = () => { void again(); void draw({ quiet: true }); };
 
+          /*
+           * THE EDITABLE DEAL, built before the tree so the panel can hand
+           * the same node to `render` on every repaint. `dealFields` keeps
+           * which field is open; this only says where the nodes live and
+           * what a redraw means here — the panel's own `again()`, which
+           * refetches, plus the board behind it.
+           */
+          const dealHost = el('div.pardeal.pardeal-live');
+          const deal = dealFields({
+            layout: 'panel',
+            ctx: () => ({ currency: result.currency, offerKinds: result.offerKinds }),
+            saved: async () => { await again(); void draw({ quiet: true }); },
+            repaint: () => dealHost.replaceChildren(...deal.render(p)),
+          });
+          dealHost.replaceChildren(...deal.render(p));
+
+          /* The notes on this deal, newest first. They live in the trail
+           * with everything else — this is a window onto it, not a second
+           * list that could fall out of step with the history dialog. */
+          const notes = [...(p.history || [])]
+            .filter((entry) => entry.what === 'noted' && entry.note)
+            .sort((a, b) => new Date(b.at) - new Date(a.at));
+
           return [
             el('div.postleft', el('div.postmeta', [
               el('p.posthead-who', [
@@ -1219,7 +1245,18 @@ page(
                * is in the label here too, so the amber chip that used to
                * sit under it can go — it was the alarm colour spent on a
                * caveat, two inches from the alarm itself. */
-              el('div.pardeal', [
+              /*
+               * AND EDITABLE HERE, which it was not.
+               *
+               * These two figures could be changed from the strip on a
+               * conversation and nowhere else — so the board, the screen
+               * whose whole subject is what each deal is worth, was the one
+               * place you could read the number and not correct it. The
+               * fields are `dealFields`, the same implementation the strip
+               * uses, for the reason given there: one editor, one set of
+               * rules about units and estimates.
+               */
+              canMove ? dealHost : el('div.pardeal', [
                 el('div.pardeal-half', [
                   el('span.parbar-lab', 'They offer'),
                   el('span', { class: `parv-n${p.offerKindLabel ? '' : ' unknown'}` },
@@ -1254,6 +1291,70 @@ page(
                       ? button('Reopen', async () => { await reopen(p); void again(); }, 'quiet')
                       : (p.owner ? null : button('Take it', async () => { await claim(p); void again(); }, 'quiet')),
                     movePicker(p, after),
+                  ].filter(Boolean))
+                : null,
+
+              /*
+               * HOW IT GOT HERE, AND WHAT WE SAID TO EACH OTHER ABOUT IT.
+               *
+               * The panel answered "what is this deal now" completely and
+               * "how did it get to be that" not at all. On a screen whose
+               * subject is money somebody will be held to, the second
+               * question is the one asked at the moment anybody disagrees
+               * with the first: who put that figure on it, was it their
+               * number or ours, who moved it to Agreed.
+               *
+               * The trail is the same trail, in the same dialog, as an
+               * interaction's and a conversation's. Reading is not gated —
+               * anybody who can see the deal can see how it got here.
+               * Writing is, by the same permission as moving it.
+               */
+              el('div.paracts', [
+                button('What happened to this', () => { void showDealHistory(p.refId); }, 'quiet.sm'),
+                canMove
+                  ? button('Add a note\u2026', async () => {
+                      const why = noteBox({
+                        placeholder: 'What should the next person know about this deal?',
+                      });
+                      const ok = await confirmDialog({
+                        title: `Leave a note on ${p.handle}`,
+                        body: ['It goes on the history, under your name.', why],
+                        confirmText: 'Save the note',
+                        tone: '',
+                      });
+                      if (!ok) return;
+                      try {
+                        await data.partnerships.note(p.refId, { body: why.value });
+                        toast('Noted.');
+                        after();
+                      } catch (error) {
+                        toast(error.message, 'bad');
+                      }
+                    }, 'quiet.sm')
+                  : null,
+              ].filter(Boolean)),
+
+              /*
+               * THE NOTES THEMSELVES, not only a way to add one.
+               *
+               * A note nobody can see without opening a dialog is a note
+               * people stop writing. The two most recent sit in the panel;
+               * the rest are in the history, where they are interleaved
+               * with the moves and figures they were written about — which
+               * is the only place that order can be true.
+               */
+              notes.length
+                ? el('div.parnotes', [
+                    el('span.notelabel', notes.length === 1
+                      ? 'Internal note' : `Internal notes \u00b7 ${notes.length}`),
+                    ...notes.slice(0, 2).map((entry) => el('div.parnote', [
+                      el('p', entry.note),
+                      el('span.hint', `${entry.by || 'somebody'} \u00b7 ${stamp(entry.at)}`),
+                    ])),
+                    notes.length > 2
+                      ? button(`All ${notes.length} in the history`,
+                          () => { void showDealHistory(p.refId); }, 'quiet.sm')
+                      : null,
                   ].filter(Boolean))
                 : null,
 
