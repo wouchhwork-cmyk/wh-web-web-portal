@@ -2,6 +2,18 @@
 import io
 import os
 import sys
+
+# NO BYTECODE. Apple's system python does not write .pyc beside the source; it
+# writes to ~/Library/Caches/com.apple.python/<absolute path>/, which no amount
+# of deleting __pycache__ or `git checkout` will touch. Restore tokens.py from
+# a backup and the cache entry recorded against that same mtime-second stays
+# valid, so `import tokens` serves the OLD ramp while the file on disk, the
+# editor and `git status` all agree it is the new one. That cost an hour: the
+# generator refused to emit, naming a band solved from a neutral that existed
+# nowhere on disk. A palette generator is run by hand a few times a day and
+# saves nothing measurable by caching itself.
+sys.dont_write_bytecode = True
+
 from tokens import (LIGHT, DARK, FAINT, CTRL, SURFACE, RAISED, APP, SUNK,
                     PRIMARY, PRIMARY_HOVER, PRIMARY_INK, SERIES_BAND, audit)
 
@@ -678,7 +690,7 @@ out.append("""  --accent: var(--staff-9);
      The figure printed ON it is `--ink`, not `--ink-soft`. The audit
      settled that: soft ink failed 4.5:1 here and the generator refused to
      emit until it moved. */
-  --series-band: light-dark(#c5d3e0, #2c3540);
+  --series-band: @SERIES_BAND@;
 
   /* The unfilled part of a bar: a workload lane's remainder, a gauge's
      track, the lighter stripe of the "could not tell" texture. Dark enough
@@ -739,16 +751,22 @@ out.append("""}
 
 css = ''.join(out)
 
-# THE TEMPLATE HOLDS A LITERAL AND tokens.py HOLDS THE SOLVED VALUE.
-# `--series-1` has always been written that way and nothing has ever stopped
-# the two from drifting apart — a hand-edited hex in the template would be
-# emitted happily while the audit went on proving a different colour. For
-# the band they cannot drift: solve it, audit it, then refuse to write a
-# file that does not say what was solved.
-_band = f"--series-band: light-dark({SERIES_BAND['light']}, {SERIES_BAND['dark']});"
-if _band not in css:
-    raise SystemExit('refusing to emit: the band in the template is not the one '
-                     f'that was solved and audited.\n  solved: {_band}')
+# THE TEMPLATE HOLDS A PLACEHOLDER AND tokens.py HOLDS THE SOLVED VALUE.
+# `--series-1` is a hand-written literal and nothing has ever stopped it from
+# drifting away from what the audit proves — edit the hex in the template and
+# the generator emits it happily. The band got a guard against exactly that,
+# and the guard was the wrong shape: it policed a literal instead of removing
+# it. The band is solved AGAINST THE DARK SURFACE, so moving the neutral ramp
+# moves the band, and a literal cannot follow — the guard then fires on a
+# correct change and the whole palette is frozen by its own tripwire.
+#
+# So: no literal to drift. The template carries a name, this substitutes the
+# solved value, and the only failure left is a missing placeholder.
+if '@SERIES_BAND@' not in css:
+    raise SystemExit('refusing to emit: the --series-band placeholder is gone '
+                     'from the template, so the solved band has nowhere to go.')
+css = css.replace('@SERIES_BAND@',
+                  f"light-dark({SERIES_BAND['light']}, {SERIES_BAND['dark']})")
 # The sheet this writes, found from this file rather than from a path
 # somebody's machine happened to have. `tools/palette/emit.py` ->
 # `shared/css/tokens.css`, wherever the checkout lives.
