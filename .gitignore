@@ -1,0 +1,9 @@
+# Python leaves these beside tools/palette/*.py every time the generator runs.
+# They are build residue of a build step we do not have — nothing in the
+# prototype imports them, and a stale one has already shadowed an edited
+# module once. They are never committed.
+__pycache__/
+*.pyc
+
+# macOS writes one into any folder somebody has opened in Finder.
+.DS_Store
