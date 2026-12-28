@@ -18,6 +18,14 @@
  *   Copyright (c) 2026 Lucide Icons and Contributors, ISC licence.
  *   https://github.com/lucide-icons/lucide/blob/main/LICENSE
  *
+ * BOTH NOTICES ARE IN `v2/NOTICE.md`, AND THERE ARE TWO. Lucide carries an
+ * ISC licence over the whole set and an MIT one over the part that descends
+ * from Feather; distributing the geometry means distributing both. 27 of
+ * the 88 icons here are Feather-derived and are named individually in that
+ * file. ADDING AN ICON MEANS CHECKING LUCIDE'S OWN LICENSE for whether it
+ * is on their Feather list, and adding it to ours if it is — a comment
+ * saying "ISC" over a file that also contains MIT work is not a notice.
+ *
  * STROKE, NOT FILL, AND `currentColor`. An icon takes the colour of the text
  * it sits beside, so there is no palette here and nothing to keep in step
  * with the theme — light mode, dark mode and a disabled control all come
