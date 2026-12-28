@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><title>open</title>
+<style>body{font:12px ui-monospace,monospace;margin:12px}</style></head><body><pre id="r">…</pre>
+<iframe id="f" style="width:1440px;height:1000px;border:0;position:absolute;left:-4000px"></iframe>
+<script type="module">
+const out=[]; const say=s=>{out.push(s);document.getElementById('r').textContent=out.join('\n');};
+const f=document.getElementById('f'); const D=()=>f.contentDocument;
+const { makeSession } = await import('/shared/session.js');
+const s = makeSession('enterprise'); s.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email:'a@a.com', password:'1234' });
+s.set({ me:r.me, enterpriseRefId:r.enterprise?.enterpriseRefId ?? null, accessToken:r.accessToken });
+
+/* Find the longest thread in the fixture, because a pane that is barely
+   scrollable cannot tell you whether the opening scroll works. */
+const list = await data.inbox.list({ lane:'all', limit: 60 });
+let best=null;
+for (const c of list.items.slice(0,40)) {
+  const t = await data.inbox.thread(c.refId);
+  const n = (t.messages||[]).length;
+  if (!best || n > best.n) best = { ref:c.refId, n };
+}
+say('longest thread in the first 40: '+best.ref+' with '+best.n+' messages');
+say('');
+let bad=0;
+for (const ref of [best.ref, 'cnv-0102']) {
+  await new Promise(d=>{f.onload=d;f.src='/app/inbox.html?lane=all&c='+ref});
+  await new Promise(d=>setTimeout(d,2200));
+  const bd=D().querySelector('.chatbody');
+  const gap = bd.scrollHeight - bd.scrollTop - bd.clientHeight;
+  const over = bd.scrollHeight - bd.clientHeight;
+  const ok = gap <= 4;
+  if (!ok) bad++;
+  say((ok?'ok   ':'FAIL ')+ref.padEnd(10)
+    +' scrollable '+String(over).padStart(5)
+    +'  scrollTop '+String(Math.round(bd.scrollTop)).padStart(5)
+    +'  gap to bottom '+String(Math.round(gap)).padStart(5)
+    +(over<=4?'   (too short to tell)':''));
+}
+say('');
+say(bad?('FAIL '+bad+' pane(s) did not open at the newest message'):'ok   every pane opened at its newest message');
+document.title='done';
+</script></body></html>

@@ -28,6 +28,7 @@
 import {
   el, mount, time, label, badge, compact, count, note, button, toast, confirmDialog, avatar,
   caretTracker, explain, hours, windowChip, money, field, input, select, searchBox, holdBehind,
+  blockWhen,
 } from './ui.js';
 import { icon } from './icons.js';
 import { draftKey, readDraft, writeDraft, clearDraft } from './drafts.js';
@@ -1983,6 +1984,25 @@ export function detailHead(text, extra = null) {
  * and laid out and `scrollHeight` is a real number.
  */
 export function atBottom(node) {
+  /*
+   * A FRAME, AND A LIMIT WORTH KNOWING ABOUT.
+   *
+   * The node is not in the document when it is built, so the scroll waits
+   * one frame — by then it has been mounted and laid out.
+   *
+   * WHAT THIS HAS NEVER BEEN TESTED AGAINST: the longest thread in the
+   * fixtures is THREE messages, and the tallest pane it makes overflows its
+   * port by 3px. So every pane this has ever opened was already showing its
+   * newest message, and nothing here has had a real scroll to perform.
+   * `tools/open.probe.html` measures it and says "too short to tell" rather
+   * than passing quietly, because a green check on a pane that cannot
+   * scroll is not evidence this works.
+   *
+   * A rewrite onto a ResizeObserver was tried here and taken out again: it
+   * could not be shown to fix anything, for the same reason — there was
+   * nothing to fix that this fixture can express. Whoever adds a long
+   * thread should re-run that probe FIRST, before trusting this line.
+   */
   requestAnimationFrame(() => { node.scrollTop = node.scrollHeight; });
   return node;
 }
@@ -4759,13 +4779,58 @@ export function composerTools({ box, context = null, me = null, append, onInsert
  * a box that takes a reply and then answers 409 is worse than a disabled one
  * that says why.
  */
+/*
+ * THE CAP, ON A LINE BOUNDARY.
+ *
+ * 120px was a round number and the box is 14px text on a 1.45 line box —
+ * 20.3px a line — inside 12px of vertical padding. 120 lands at 5.3 lines,
+ * so the sixth line was sliced through its x-height and the box gave no
+ * sign it scrolls. Five whole lines and nothing of a sixth.
+ */
+const COMPOSER_LINES = 5;
+const COMPOSER_MAX = Math.round(14 * 1.45 * COMPOSER_LINES) + 12;
+
 export function replyBox(conversation, {
   onSent = () => {}, who = null, placeholder = 'Message\u2026', me = null,
 } = {}) {
   if (!conversation.canReply) {
     return note('warn', `You cannot reply here \u2014 ${label(conversation.replyBlockedReason) || 'the platform will not accept it'}.`);
   }
-  const box = el('textarea', { rows: 1, placeholder });
+
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   *  THE WINDOW HAS SHUT, AND THE BOX HAS TO SAY SO.
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * `windowFor()` has computed this per thread since the Eye was built, the
+   * chat head has shown "Not from here" for as long, and the list counts
+   * how many have passed in the strip above it. The composer knew none of
+   * it. So on a thread 35 hours old the head said the door was shut and the
+   * box underneath offered a placeholder, a live Send and no hint — and
+   * somebody writes a paragraph into a box that cannot deliver it.
+   *
+   * That is the worst shape a block can take. A greyed box costs somebody a
+   * second; a live box that silently will not send costs them the reply AND
+   * the time they spent on it, and the customer never learns anybody wrote.
+   *
+   * THE SENTENCE IS ABOUT US, NOT ABOUT THEM. Meta stops accepting an API
+   * reply 24 hours after the customer's last message. The ACCOUNT is not
+   * restricted — somebody can open the Instagram app and answer at hour
+   * thirty. `window.fallback` is written that way already; it is used here
+   * verbatim rather than re-worded, so the two places cannot drift.
+   *
+   * NOT `disabled`. A disabled textarea leaves the keyboard, so the reason
+   * beside it is unreachable by the one person most likely to need it read
+   * aloud. Readonly plus `aria-disabled` keeps it focusable, keeps any
+   * draft selectable, and still takes no new text.
+   */
+  const win = conversation.window;
+  const shut = Boolean(win?.applies && win.state === 'closed');
+
+  const box = el('textarea', {
+    rows: 1,
+    placeholder: shut ? 'Replies cannot be sent from here any more' : placeholder,
+  });
   const send = el('button.chatsend', { type: 'button', text: 'Send', disabled: true });
 
   /*
@@ -4780,12 +4845,78 @@ export function replyBox(conversation, {
   const kept = readDraft(key);
   const mark = el('div.draftmark', { hidden: true });
 
-  /* Grows with what is in it, to a cap. A fixed three-row box is a third of
-   * the thread gone before anybody types. */
+  /*
+   * GROWING MUST NOT SWALLOW THE MESSAGE BEING ANSWERED.
+   *
+   * The box grows with what is in it, to a cap — a fixed three-row box is a
+   * third of the thread gone before anybody types. But the pane above it is
+   * a scroll port that was already sitting at its bottom, and taking 88px
+   * of height from it does not move its scroll position. Measured on a
+   * four-line reply: the composer's top rose from 868 to 781 while the last
+   * message's bottom stayed at 868, so the customer's most recent message —
+   * the one being answered, the whole reason the box is open — slid behind
+   * the composer as the reply was typed. At rest it was already 3px under.
+   *
+   * So the port is re-pinned after every resize, and ONLY if it was at the
+   * bottom to begin with. Somebody who has scrolled up to re-read something
+   * from Tuesday is reading it on purpose, and yanking them back to the
+   * bottom because they started typing would be the same fault in the
+   * opposite direction.
+   */
+  /* 4px, not 0: a port pinned to the bottom is routinely a fraction of a
+     pixel off it after a resize, and an exact test reads that as "they have
+     scrolled away" on every single keystroke. */
+  const AT_BOTTOM = 4;
+
+  /*
+   * THE PORT IS A SIBLING, NOT AN ANCESTOR, and the first version of this
+   * walked ancestors and found nothing. The pane is `.chatbody` beside
+   * `.chatfoot` inside `.chatpane` — measured: `.chatbody.contains(box)`
+   * is false, and every ancestor of the box reports 0 scrollable pixels.
+   * The one element that did match an ancestor walk was the TEXTAREA
+   * itself, which is scrollable and is not the thing being covered.
+   *
+   * So: climb, and at each level look at the siblings BEFORE us. That finds
+   * the message list in the inbox, in a mention and in a story mention
+   * without any of them naming a class to this function.
+   */
+  /*
+   * "CAN THIS SCROLL" IS NOT "IS THERE ANYTHING TO SCROLL RIGHT NOW".
+   *
+   * The first version asked for more than AT_BOTTOM pixels of overflow
+   * before it would call something the port — using one threshold for two
+   * different questions. A pane resting 3px from its bottom is a pane that
+   * IS at the bottom, which is the exact case this exists to handle, and it
+   * was being rejected as "not scrollable" for being tidy. Measured: the
+   * message list reported 384 against 381 and was skipped every time.
+   *
+   * The port is whatever declares itself one. Setting scrollTop on a pane
+   * with nothing to scroll costs nothing.
+   */
+  const scrolls = (node) => Boolean(node)
+    && node.nodeType === 1
+    && /(auto|scroll)/.test(getComputedStyle(node).overflowY);
+
+  const scrollPort = () => {
+    for (let node = box; node && node.parentElement; node = node.parentElement) {
+      for (let prev = node.previousElementSibling; prev; prev = prev.previousElementSibling) {
+        if (scrolls(prev)) return prev;
+        /* One level in, for a port wrapped in a positioning div. */
+        for (const inner of prev.children) if (scrolls(inner)) return inner;
+      }
+    }
+    return null;
+  };
+
   const fit = () => {
+    const port = scrollPort();
+    const wasDown = port
+      ? port.scrollHeight - port.scrollTop - port.clientHeight <= AT_BOTTOM
+      : false;
     box.style.height = 'auto';
-    box.style.height = Math.min(box.scrollHeight, 120) + 'px';
+    box.style.height = Math.min(box.scrollHeight, COMPOSER_MAX) + 'px';
     send.disabled = !box.value.trim();
+    if (port && wasDown) port.scrollTop = port.scrollHeight;
   };
 
   /*
@@ -4887,6 +5018,60 @@ export function replyBox(conversation, {
   /* The box is restored at full height rather than at one row: a draft
      drawn as a single line reads as a placeholder. */
   if (kept) queueMicrotask(fit);
+
+  /* The opening scroll belongs to `atBottom()`, which owns the pane. This
+     function owns only what typing does to it. */
+
+  if (shut) {
+    box.readOnly = true;
+    box.setAttribute('aria-disabled', 'true');
+    box.classList.add('inactive');
+    box.onkeydown = null;
+    blockWhen(send, win.fallback);
+    for (const control of tools ? [...tools.querySelectorAll('button')] : []) {
+      blockWhen(control, win.fallback);
+    }
+
+    /*
+     * AND IF THEY ALREADY WROTE ONE, IT IS NOT THROWN AWAY.
+     *
+     * A draft kept from before the window shut is still the reply somebody
+     * wants to send — it just has to be sent somewhere else now. Deleting
+     * it to tidy the screen would destroy the only copy, so it stays, and
+     * the one thing it needs is a way out of here and into the app where
+     * it can be pasted.
+     */
+    const carry = kept || box.value.trim()
+      ? button('Copy what you wrote', async () => {
+        try {
+          await navigator.clipboard.writeText(box.value);
+          toast('Copied. Paste it into the Instagram app.', 'good');
+        } catch {
+          box.select();
+          toast('Press copy now \u2014 the text is selected.', 'warn');
+        }
+      }, 'quiet.sm')
+      : null;
+
+    return el('div.chatwrap.shut', [
+      mark,
+      /*
+       * ABOVE THE BOX, NOT INSIDE IT. A reason printed as placeholder text
+       * disappears the moment anything is in the box, which is exactly the
+       * case where a draft is sitting there and the reason matters most.
+       */
+      el('div.chatshut', [
+        icon('clock', { size: 15, cls: 'chatshut-i' }),
+        el('div.chatshut-t', [
+          el('b', 'Instagram will not take a reply to this one from here.'),
+          el('span', win.fallback),
+        ]),
+        carry,
+      ].filter(Boolean)),
+      el('div.chatbox', [tools, box, send].filter(Boolean)),
+    ]);
+  }
+
   return el('div.chatwrap', [mark, el('div.chatbox', [tools, box, send].filter(Boolean))]);
 }
 

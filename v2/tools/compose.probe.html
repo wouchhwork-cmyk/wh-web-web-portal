@@ -1,0 +1,94 @@
+<!doctype html><html><head><meta charset="utf-8"><title>compose</title>
+<style>body{font:12px ui-monospace,monospace;margin:12px}</style></head><body><pre id="r">…</pre>
+<iframe id="f" style="width:1440px;height:1000px;border:0;position:absolute;left:-4000px"></iframe>
+<script type="module">
+const out=[]; const say=s=>{out.push(s);document.getElementById('r').textContent=out.join('\n');};
+const f=document.getElementById('f'); const D=()=>f.contentDocument;
+const { makeSession } = await import('/shared/session.js');
+const s = makeSession('enterprise'); s.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email:'a@a.com', password:'1234' });
+s.set({ me:r.me, enterpriseRefId:r.enterprise?.enterpriseRefId ?? null, accessToken:r.accessToken });
+await new Promise(d=>{f.onload=d;f.src='/app/inbox.html?lane=all&c=cnv-0102'});
+await new Promise(d=>setTimeout(d,1800));
+const g=sel=>{const n=D().querySelector(sel); if(!n)return null; const b=n.getBoundingClientRect();
+  return {n,b,cs:getComputedStyle(n)}};
+const box=g('.chatbox textarea'), pane=g('.chatpane'), body=g('.chatbody'), foot=g('.chatfoot');
+say('SELECTORS  textarea '+!!box+'  chatpane '+!!pane+'  chatbody '+!!body+'  chatfoot '+!!foot);
+say('');
+const type=async n=>{
+  box.n.focus();
+  box.n.value=Array.from({length:n},(_,i)=>'Line '+(i+1)+' of a reply somebody is really typing in here.').join('\n');
+  box.n.dispatchEvent(new f.contentWindow.Event('input',{bubbles:true}));
+  await new Promise(d=>setTimeout(d,350));
+};
+const snap=lbl=>{
+  const b=g('.chatbox textarea'), bx=g('.chatbox'), bd=g('.chatbody'), ft=g('.chatfoot');
+  const last=[...D().querySelectorAll('.chatbody .chat')].pop();
+  const lb=last?last.getBoundingClientRect():null;
+  say(lbl.padEnd(10)
+    +'textarea h '+String(Math.round(b.b.height)).padStart(4)
+    +'   scrollH '+String(b.n.scrollHeight).padStart(4)
+    +'   chatbox h '+String(Math.round(bx.b.height)).padStart(4)
+    +'   body h '+String(Math.round(bd.b.height)).padStart(4)
+    +'   foot top '+String(Math.round(ft.b.top)).padStart(4)
+    +'   last msg bottom '+(lb?Math.round(lb.bottom):'—'));
+  /* Over about four pixels this is the composer eating the message. At or
+     under it, it is the tail of a pane that is barely scrollable at all —
+     the tallest thread in the fixtures overflows its port by 3px — and
+     calling that "covered" sent one investigation down a blind alley. */
+  const over = lb ? Math.round(lb.bottom-ft.b.top) : 0;
+  if(over>4) say('           ^^ THE COMPOSER COVERS THE LAST MESSAGE by '+over+'px');
+};
+{
+  const bd=D().querySelector('.chatbody');
+  const kids=[...bd.children];
+  const lastKid=kids[kids.length-1];
+  say('REST, inside .chatbody:');
+  say('  scrollTop '+Math.round(bd.scrollTop)+'  scrollHeight '+bd.scrollHeight
+    +'  clientHeight '+bd.clientHeight+'  gap '+Math.round(bd.scrollHeight-bd.scrollTop-bd.clientHeight));
+  say('  body rect bottom '+Math.round(bd.getBoundingClientRect().bottom)
+    +'  padding-bottom '+getComputedStyle(bd).paddingBottom);
+  say('  last child <'+lastKid.tagName.toLowerCase()+' class="'+lastKid.className+'"> bottom '
+    +Math.round(lastKid.getBoundingClientRect().bottom));
+  const lastChat=[...bd.querySelectorAll('.chat')].pop();
+  say('  last .chat bottom '+Math.round(lastChat.getBoundingClientRect().bottom)
+    +'  is it the last child? '+(lastChat===lastKid || lastKid.contains(lastChat)));
+  say('');
+}
+snap('rest');
+await type(1); snap('1 line');
+await type(4); snap('4 lines');
+await type(8); snap('8 lines');
+say('');
+const b2=g('.chatbox textarea');
+say('focused textarea outline      : '+b2.cs.outlineStyle+' '+b2.cs.outlineWidth+' '+b2.cs.outlineColor);
+say('focused textarea box-shadow   : '+b2.cs.boxShadow);
+say('focused textarea border       : '+b2.cs.borderTopWidth+' '+b2.cs.borderTopStyle+' '+b2.cs.borderTopColor);
+say('focused textarea background   : '+b2.cs.backgroundColor);
+say('focused textarea overflow-y   : '+b2.cs.overflowY);
+const bx=g('.chatbox');
+say('.chatbox radius / shadow      : '+bx.cs.borderRadius+'  |  '+bx.cs.boxShadow);
+const sd=g('.chatsend');
+say('.chatsend radius / height     : '+sd.cs.borderRadius+'  '+Math.round(sd.b.height)+'px');
+const tl=g('.chatbox .ctools');
+say('.ctools align-self / top      : '+tl.cs.alignSelf+'  y='+Math.round(tl.b.top));
+say('');
+say('ANCESTOR CHAIN FROM THE TEXTAREA, and what scrolls:');
+for(let n=D().querySelector('.chatbox textarea'); n && n!==D().body; n=n.parentElement){
+  const cs=getComputedStyle(n);
+  const can=n.scrollHeight-n.clientHeight;
+  say('  '+(n.className||n.tagName).toString().slice(0,34).padEnd(36)
+    +'overflowY '+cs.overflowY.padEnd(8)+' scrollable '+String(can).padStart(5));
+}
+say('');
+const bd=D().querySelector('.chatbody');
+say('.chatbody  parent='+(bd.parentElement.className||'?')
+  +'  overflowY='+getComputedStyle(bd).overflowY
+  +'  scrollTop='+Math.round(bd.scrollTop)
+  +'  scrollHeight='+bd.scrollHeight+'  clientHeight='+bd.clientHeight
+  +'  gap-to-bottom='+Math.round(bd.scrollHeight-bd.scrollTop-bd.clientHeight));
+say('is .chatbody an ancestor of the box? '
+  + bd.contains(D().querySelector('.chatbox textarea')));
+document.title='done';
+</script></body></html>

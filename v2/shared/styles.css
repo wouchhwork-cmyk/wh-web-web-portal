@@ -4461,15 +4461,38 @@ label.inline input[type='checkbox'] { margin: 0; }
    opening nine conversations to find out. */
 .thread-draft { color: var(--accent-ink); }
 /* The composer as a pill, the way every one of these looks. */
-.chatbox > .ctools { align-self: center; }
+/*
+ * THE TOOLS STAY WITH THE FIRST LINE, NOT WITH THE MIDDLE.
+ *
+ * `center` put the saved-replies and emoji buttons halfway up a five-line
+ * reply, floating against nothing. They belong to the box, and the box's
+ * anchor is its bottom edge, where Send is — which is also where the hand
+ * already is.
+ */
+.chatbox > .ctools { align-self: flex-end; }
 .chatbox .srb-open { padding: 4px 9px; }
 .chatbox .emj-open { width: 26px; height: 26px; }
 .chatbox { display: flex; align-items: flex-end; gap: 8px; padding: 5px 5px 5px 10px;
-  background: var(--bg); border: 1px solid var(--line); border-radius: 22px; }
-.chatbox textarea { flex: 1 1 auto; min-height: 22px; max-height: 120px; padding: 6px 0;
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-xl);
+  transition: border-color var(--dur-fast) var(--ease-out),
+              box-shadow var(--dur-fast) var(--ease-out); }
+/*
+ * FIVE WHOLE LINES. 120px cut the sixth through its x-height and the box
+ * showed no sign it scrolls, so a reply looked truncated rather than
+ * scrolled. 114px is 5 x 20.3 plus the 12px of padding — see COMPOSER_MAX
+ * in gallery.js, which has to agree with this and says so.
+ */
+.chatbox textarea { flex: 1 1 auto; min-height: 22px; max-height: 114px; padding: 6px 0;
   font: inherit; font-size: var(--text-base); line-height: 1.45; color: var(--ink);
-  background: none; border: 0; resize: none; }
-.chatbox textarea:focus { outline: none; }
+  background: none; border: 0; resize: none; scrollbar-width: thin; }
+/*
+ * `:focus-visible`, NOT `:focus`. `:focus-visible` implies `:focus`, so a
+ * bare `:focus { outline: none }` here does not beat the global ring — it
+ * ties with it and loses on source order. The ring is on the pill around
+ * it, which is the shape somebody is actually typing into.
+ */
+.chatbox textarea:focus,
+.chatbox textarea:focus-visible { outline: none; }
 .chatbox:focus-within { border-color: var(--accent-ink); box-shadow: 0 0 0 3px var(--accent-soft); }
 /* THE ONE PRIMARY ON THE SCREEN. It is ink rather than accent for the same
    reason every primary in the product is — and in a composer that already
@@ -4483,6 +4506,60 @@ label.inline input[type='checkbox'] { margin: 0; }
 }
 .chatsend:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
 .chatsend:disabled { background: var(--fill); border-color: var(--line); color: var(--ink-faint); cursor: default; }
+
+/*
+ * A SQUARE BUTTON INSIDE A PILL READS AS A MISTAKE. The composer's corner
+ * is 12px and Send's was 4px, sitting 5px inside it — two radii that nearly
+ * agree, which is worse than two that plainly do not. It takes the pill's
+ * own shape.
+ */
+.chatsend { border-radius: var(--radius-full); padding-inline: var(--space-7); }
+
+/*
+ * ─── THE WINDOW HAS SHUT ───────────────────────────────────────────────────
+ *
+ * Instagram stops accepting an API reply 24 hours after the customer's last
+ * message. The head has said "Not from here" for as long as the Eye has
+ * existed; the composer under it did not know, and offered a live box and a
+ * live Send on a thread that could not take either.
+ *
+ * GREYED, AND SAYING WHY IN THE SAME BREATH. A box that is merely dimmed is
+ * a box somebody clicks twice and then reports as broken. The reason sits
+ * above it, at full strength, because the reason is the content — the box
+ * is just the thing the reason is about.
+ *
+ * IT IS NOT `warn` AND IT IS NOT `bad`. Nothing has gone wrong and nobody
+ * has made a mistake: a clock ran out, which is ordinary, and there is a
+ * way to answer that still works. Amber here would make Meta's ordinary
+ * rule look like our failure, every time, on every old thread.
+ */
+.chatwrap.shut .chatbox {
+  background: var(--fill);
+  border-style: dashed;
+  border-color: var(--line);
+}
+.chatwrap.shut .chatbox:focus-within { box-shadow: none; border-color: var(--line-strong); }
+.chatwrap.shut .chatbox textarea { color: var(--ink-faint); cursor: default; }
+.chatwrap.shut .chatbox textarea::placeholder { color: var(--ink-faint); }
+
+.chatshut {
+  display: flex; align-items: flex-start; gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  background: var(--surface-sunk);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.chatshut-i { flex: 0 0 auto; margin-top: 2px; color: var(--ink-faint); }
+.chatshut-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.chatshut-t b { font-size: var(--text-md); font-weight: var(--weight-semi); color: var(--ink); }
+.chatshut-t span { font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--ink-soft); }
+.chatshut > button { flex: 0 0 auto; align-self: center; margin-inline-start: auto; }
+
+/* Under 560px the sentence and the way out stop being a row. */
+@media (max-width: 560px) {
+  .chatshut { flex-wrap: wrap; }
+  .chatshut > button { margin-inline-start: 0; align-self: flex-start; }
+}
 
 .igc { border-top: 1px solid var(--line); margin-top: 12px; }
 /* STICKY, because the section is reached by scrolling past the post and its
