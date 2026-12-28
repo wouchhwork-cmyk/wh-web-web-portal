@@ -31,17 +31,12 @@
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
+import { MOODS, moodTone } from '/shared/mood.js';
 import {
   el, mount, card, panel, count, compact, delta, loading, badge, note, table,
   money, pct, hours, lineChart, stacked, label, fig, figures,
 } from '/shared/ui.js';
 
-const MOODS = [
-  { key: 'happy', label: 'Happy', tone: 'good' },
-  { key: 'neutral', label: 'Neutral', tone: 'flat' },
-  { key: 'unhappy', label: 'Unhappy', tone: 'bad' },
-  { key: 'unclear', label: 'Could not tell', tone: 'unknown' },
-];
 
 /*
  * ══════════════════════════════════════════════════════════════════════════
@@ -99,23 +94,6 @@ function trend(series, options) {
   const node = lineChart(series, options);
   node.style.maxWidth = `${CHART_W}px`;
   return node;
-}
-
-/**
- * The mood that dominates a topic, as a tone — or `flat` where none does.
- *
- * A SECOND COPY OF `signalRow`'s RULE IN signals.js, and deliberately the
- * same rule: the two screens print the same five topics, and a verdict that
- * disagreed between them would be the product contradicting itself one click
- * apart. It is four lines rather than an import because both files are page
- * entry modules — importing one into the other would run its `page()`.
- */
-function moodTone(mood) {
-  if (!mood) return 'flat';
-  const total = Math.max(Object.values(mood).reduce((sum, n) => sum + n, 0), 1);
-  if (mood.unhappy / total > 0.5) return 'bad';
-  if (mood.happy / total > 0.5) return 'good';
-  return 'flat';
 }
 
 /*
@@ -439,7 +417,7 @@ function questionRow(q) {
     ]),
     el('div.qrow-fix', [
       q.savedReply
-        ? badge('Answer written', 'good')
+        ? badge('answer written', 'good')
         : el('a.btn-link', { href: '/app/replies.html' }, 'Write one answer →'),
       el('span.hint', `oldest ${hours(q.medianAgeHours)}`),
     ]),
