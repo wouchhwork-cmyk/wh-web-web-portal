@@ -437,6 +437,33 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
 }
 .toast-do:hover { color: var(--ink); }
 
+/*
+ * THE WAY OUT OF A TOAST THAT HAS NO CLOCK. Failures, warnings and anything
+ * carrying an undo stay until they are dismissed, so they need a control a
+ * keyboard can reach — the click-anywhere-on-it gesture the others use is
+ * invisible and pointer-only. 24px of target around a 14px glyph, like every
+ * other icon-only control in the product.
+ */
+.toast-x {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  margin-left: var(--space-2);
+  margin-top: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+.toast-x:hover { background: var(--fill); color: var(--ink); }
+
 .toast.good { border-left-color: var(--good); }
 .toast.good .icon { color: var(--good-ink); }
 .toast.warn { border-left-color: var(--warn); }

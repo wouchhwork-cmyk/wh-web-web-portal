@@ -1057,9 +1057,28 @@ const TOAST_MARK = { good: 'check', warn: 'triangle-alert', bad: 'circle-alert' 
  */
 const MAX = 3;
 const LIFE = 4000;
-/* Long enough to notice the card went to the wrong lane, look at where it
- * landed, and decide — which is three acts, not one reading. */
-const UNDO_LIFE = 9000;
+
+/*
+ * TWO KINDS OF TOAST STAY UNTIL THEY ARE DISMISSED, AND IT IS NOT A STYLE
+ * CHOICE EITHER TIME.
+ *
+ *   A FAILURE. House rule: errors and warnings never auto-dismiss. A message
+ *   saying the thing you asked for did not happen is the one message nobody
+ *   can afford to have scroll past them while they were looking at the row
+ *   it was about.
+ *
+ *   ANYTHING CARRYING AN ACTION. WCAG 2.2.1 Timing Adjustable: a time limit
+ *   on an interaction is only allowed if it can be turned off, adjusted or
+ *   extended. An undo that expires in nine seconds is a time limit on a
+ *   decision, and "hover to pause" does not satisfy it — a pointer user who
+ *   is reading rather than hovering still loses the offer, and a keyboard
+ *   user has no hover at all.
+ *
+ * Both get a real close button instead, which is also the only way a
+ * keyboard user could ever dismiss one: the whole-surface click this used to
+ * rely on is not reachable from a keyboard.
+ */
+const PERSISTENT = (tone, action) => tone === 'bad' || tone === 'warn' || !!action;
 
 /**
  * @param {object} [options]
@@ -1072,8 +1091,10 @@ const UNDO_LIFE = 9000;
  *   had to work out what "it" was. This is for actions a person can take by
  *   accident — a card dropped in the wrong lane — and not for every write.
  *
- *   It LIVES LONGER when it carries one. Four seconds is the right life for
- *   a message to read and the wrong one for a decision to make.
+ *   It DOES NOT EXPIRE when it carries one. Four seconds is the right life
+ *   for a message to read and no life at all is the right one for a decision
+ *   to make — see PERSISTENT above for why that is WCAG 2.2.1 and not
+ *   generosity. Pass an explicit `life` to override, and have a reason.
  * @param {number} [options.life] Milliseconds before it leaves by itself.
  */
 export function toast(text, tone = 'good', { action = null, life = null } = {}) {
@@ -1122,9 +1143,26 @@ export function toast(text, tone = 'good', { action = null, life = null } = {}) 
     });
     node.append(act);
   }
-  let timer = setTimeout(dismiss, life ?? (action ? UNDO_LIFE : LIFE));
-  node.onmouseenter = () => clearTimeout(timer);
-  node.onmouseleave = () => { timer = setTimeout(dismiss, action ? 3000 : 1200); };
+  if (life != null || !PERSISTENT(tone, action)) {
+    let timer = setTimeout(dismiss, life ?? LIFE);
+    /*
+     * THE POINTER PAUSES THE CLOCK, AND LEAVING RESTARTS IT IN FULL. The
+     * first version restarted it at 1200ms, which meant stopping to read
+     * gave you LESS time than not stopping — the opposite of what pausing
+     * on hover is for.
+     */
+    node.onmouseenter = () => clearTimeout(timer);
+    node.onmouseleave = () => { timer = setTimeout(dismiss, life ?? LIFE); };
+  } else {
+    /* No clock, so it needs a way out that is not "click anywhere on it":
+     * that gesture is invisible and unreachable without a pointer. */
+    const close = el('button.toast-x', {
+      type: 'button',
+      'aria-label': `Dismiss: ${text}`,
+      onclick: (event) => { event.stopPropagation(); dismiss(); },
+    }, icon('x', { size: 14 }));
+    node.append(close);
+  }
 
   host.append(node);
   return dismiss;

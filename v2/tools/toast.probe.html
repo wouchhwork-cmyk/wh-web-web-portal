@@ -1,0 +1,55 @@
+<!doctype html><meta charset="utf-8"><title>toast</title>
+<link rel="stylesheet" href="/shared/styles.css">
+<pre id="r">running…</pre>
+<script type="module">
+const { toast } = await import('/shared/ui.js');
+const out = [];
+const alive = () => document.querySelectorAll('.toast:not(.going)').length;
+
+// one at a time, because MAX is 3 and the oldest is evicted
+async function check(label, fn, waitMs, wantAlive) {
+  document.querySelectorAll('.toast').forEach(n => n.remove());
+  fn();
+  const before = alive();
+  await new Promise(r => setTimeout(r, waitMs));
+  const after = alive();
+  const ok = (after > 0) === wantAlive;
+  out.push(`${ok ? 'ok  ' : 'FAIL'} ${label.padEnd(34)} after ${before}, ${waitMs}ms later ${after}`
+    + `  (wanted ${wantAlive ? 'still there' : 'gone'})`);
+}
+
+await check('good, no action -> expires', () => toast('Saved.', 'good'), 5200, false);
+await check('bad -> stays', () => toast('That did not send.', 'bad'), 5200, true);
+await check('warn -> stays', () => toast('Two are unassigned.', 'warn'), 5200, true);
+await check('good WITH an undo -> stays',
+  () => toast('Moved to Agreed.', 'good', { action: { text: 'Undo', onclick(){} } }), 5200, true);
+await check('explicit life overrides', () => toast('Gone soon.', 'bad', { life: 800 }), 1600, false);
+
+// the close button must exist on the persistent ones, and be reachable
+document.querySelectorAll('.toast').forEach(n => n.remove());
+toast('That did not send.', 'bad');
+/* The toast scales up on entry, so a rect read straight away is the rect of
+   a half-arrived toast. Measure the target once it has finished moving. */
+/* Headless Chrome under --virtual-time-budget does not advance the entrance
+   animation, so the node sits at its first keyframe, scale(0.97), for ever.
+   A rect read there is 0.97 of the truth. Turn the animation off and measure
+   the box the layout actually gives it. */
+document.querySelectorAll('.toast').forEach(n => { n.style.animation = 'none'; n.style.transform = 'none'; });
+await new Promise(r => setTimeout(r, 120));
+const x = document.querySelector('.toast-x');
+out.push(x ? `ok   close button present, label "${x.getAttribute('aria-label')}"`
+           : 'FAIL close button missing on a persistent toast');
+if (x) {
+  const b = x.getBoundingClientRect();
+  const big = b.width >= 24 && b.height >= 24;
+  out.push(`${big ? 'ok  ' : 'FAIL'} close button target ${b.width.toFixed(2)}x${b.height.toFixed(2)} (need 24x24)`);
+  const cs = getComputedStyle(x);
+  out.push(`     computed w=${cs.width} h=${cs.height} minw=${cs.minWidth} box=${cs.boxSizing} border=${cs.borderWidth} pad=${cs.padding}`);
+  out.push(`     --target-min = "${getComputedStyle(document.documentElement).getPropertyValue('--target-min')}"`);
+  out.push(`     parent display=${getComputedStyle(x.parentElement).display} align=${getComputedStyle(x.parentElement).alignItems}`);
+}
+const region = document.querySelector('.toast-region');
+const rb = region.getBoundingClientRect();
+out.push(`     region at ${Math.round(rb.left)},${Math.round(rb.top)} ${Math.round(rb.width)}x${Math.round(rb.height)} of ${innerWidth}x${innerHeight}`);
+document.getElementById('r').textContent = out.join('\n');
+</script>
