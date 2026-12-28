@@ -376,6 +376,18 @@ page(
         },
         {
           head: '',
+          /*
+           * THE ONLY ACTION ON THE ROW STAYS ON THE SCREEN.
+           *
+           * Ten columns do not fit a card between the rail breakpoint and
+           * about 1,340px, so this one sat outside the scroll port and read
+           * "Mar" against the card's edge. The product already wrote down
+           * what that costs — reachable is not the same as present, and
+           * nobody scrolls a table sideways to find out there was a button
+           * there. `.act` pins it to the right-hand edge of the scroller so
+           * the columns slide under it instead.
+           */
+          class: 'tight act',
           cell: (p) => (canAssign
             ? button(view.selected === p.employeeRefId ? 'Close' : 'Manage', () => {
                 view.selected = view.selected === p.employeeRefId ? null : p.employeeRefId;

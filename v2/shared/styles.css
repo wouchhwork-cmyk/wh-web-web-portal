@@ -4332,9 +4332,65 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
  * a comparison between four people rather than a measuring stick — 92px
  * says the same thing 120px did.
  */
-.slatable { overflow-x: auto; }
+/*
+ * AND THE SCROLLER IS THE WRAPPER, NOT THIS.
+ *
+ * `overflow-x: auto` here made THIS element the scroll container, and
+ * `table()` returns a `.table-wrap` in between, so at any width where the
+ * table wanted more room than the card had, the table overflowed a
+ * `.table-wrap` that does not scroll above 860px and was only caught one
+ * level further out. Measured at 1280: a 990px table inside a 934px
+ * wrapper. Nothing was painted over anything — the outer box clipped it —
+ * but a box 67px outside its parent is a thing that is true or false, not
+ * a thing to reason about each time, and `layout.probe` was right to keep
+ * saying so.
+ *
+ * The wrapper already knows how to be a scroller and already carries the
+ * edge shadows that say it is one; it simply only became one on a phone.
+ * For these two tables it becomes one at every width, which puts the
+ * scroll box immediately around the thing that overflows.
+ */
+.slatable > .table-wrap {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
 .slatable thead th { white-space: normal; line-height: var(--leading-snug); vertical-align: bottom; padding-block: var(--space-3); }
+/*
+ * AND THE BAR IS 92px BECAUSE IT HAS TO BE A NUMBER.
+ *
+ * Letting it range to claw back the last 56px was tried here and measured
+ * straight back out: `flex: 1 1 auto` gives each bar its own cell's
+ * leftover, and the number printed beside it is a different width on every
+ * row, so one column came out 65px, 92px and 56px down three rows. A bar
+ * whose length does not share a scale with the bar under it is not a
+ * comparison, which is the only thing this column is for. Whatever width
+ * is chosen, every bar in the column has to be told the same one.
+ */
 .slatable td .bar { display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; width: 92px; flex: none; }
+/*
+ * THE ACTION COLUMN RIDES THE EDGE OF THE SCROLLER.
+ *
+ * Two rounds of cuts — wrapping heads, a shorter bar — did not make ten
+ * columns fit a card at 1280, and the third cut would have been the one
+ * that broke something: the bar was tried as a flexible width and came
+ * out 65px, 92px and 56px down a single column, which stops being a
+ * comparison. So the table keeps the width it needs and scrolls, and the
+ * one thing that must not be hidden stops moving.
+ *
+ * The hairline is the whole reason this does not just look like the last
+ * column: pinned and flush it reads as the end of the table, and the
+ * reader has no reason to push the columns under it. A line says there
+ * is something behind this.
+ */
+.slatable td.act,
+.slatable th.act {
+  position: sticky;
+  right: 0;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+}
+.slatable td.act { z-index: 1; }
+.slatable th.act { z-index: 2; }
 .slatable td .bar span { display: block; height: 100%; border-radius: 3px; background: var(--good); }
 .slatable td .bar span.warn { background: var(--warn); }
 .slatable td .bar span.bad { background: var(--bad); }
