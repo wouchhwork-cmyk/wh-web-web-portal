@@ -50,7 +50,11 @@ const showUnused = process.argv.includes('--unused');
  *   defines, or to group children the parent selects through — giving it a
  *   rule would be inventing a reason for it to have one;
  *
- *   a name used only by a probe or by querySelector.
+ *   a name used only by a probe or by querySelector;
+ *
+ *   a marker on an element whose look is drawn by attributes rather than by
+ *   a rule — the missing-icon box is an inline SVG and needs no CSS at all,
+ *   but the class is what makes one findable in devtools.
  *
  * Anything added here should be one of those. A class that is MEANT to look
  * like something and has no rule is the bug this file is for.
@@ -69,6 +73,7 @@ const IGNORE = new Set([
   'viewas-list',   // groups .viewas-group, which is styled
   'lc-marks',      // the <g> the hover dots are put in; .lc-dot carries the look
   'listfind',      // a handle for querySelector; the input's look is .field
+  'i-missing',     // the no-such-icon box; its dashes are SVG attributes
 ]);
 
 function walk(dir, out = []) {
@@ -106,8 +111,24 @@ function note(cls, file) {
 }
 const builtFrom = (cls) => [...prefixes].some((p) => cls.startsWith(p) && cls !== p);
 
+/*
+ * THE COMMENTS COME OUT FIRST, and this file is the reason that matters.
+ *
+ * Every module here carries long prose, and that prose quotes class names
+ * in backticks — "the first draft invented `.tabs`/`.tab`". Once the
+ * readers below learned to see a bare chain in a string, three sentences
+ * explaining why a class was NOT used became three classes the code
+ * supposedly writes, and the run failed on missing rules for all three.
+ * A line comment is only stripped when it starts its line, so `https://`
+ * inside a string survives.
+ */
+function strip(file, src) {
+  if (extname(file) === '.html') return src.replace(/<!--[\s\S]*?-->/g, '');
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
+}
+
 for (const file of code) {
-  const src = readFileSync(file, 'utf8');
+  const src = strip(file, readFileSync(file, 'utf8'));
   /* el('div.row.listcontrols', …) and el(`button.lanetab${…}`, …) — the
    * template-literal form is read up to the first ${, because what follows
    * is computed and this tool does not run the program. */
@@ -153,6 +174,28 @@ for (const file of code) {
      * reading it as one failed the whole run on a missing `.svg` rule. */
     if (EXTENSIONS.has(m[2].slice(1))) continue;
     for (const c of m[2].slice(1).split('.')) note(c, file);
+  }
+  /*
+   * The same chain opening a template, `` `.n-${option.tone}` `` — read up
+   * to the ${ like everywhere else, which leaves the prefix `n-`.
+   *
+   * The lookahead is not optional. A backtick followed by a dot is just as
+   * often a template CLOSING and a method being called on it —
+   * `` `figure ${cls}`.trim() `` — and without it this reader invented a
+   * class called `trim` and failed the run on a missing rule for it.
+   */
+  for (const m of src.matchAll(/`(\.[_a-zA-Z-][\w-]*(?:\.[\w-]+)*)(?=\$\{|`)/g)) {
+    for (const c of m[1].slice(1).split('.')) note(c, file);
+  }
+  /* setAttribute('class', 'figure ' + cls) — shared/figures.js builds its
+   * root that way, and nothing else in the product does. */
+  for (const m of src.matchAll(/setAttribute\(\s*['"]class['"]\s*,\s*(['"`])([\w\s.-]*)/g)) {
+    for (const c of m[2].split(/[\s.]+/)) note(c, file);
+  }
+  /* `cls: 'navlink-i'` — icon()'s option for a class on the <svg> it
+   * returns. The name is never written after a dot anywhere. */
+  for (const m of src.matchAll(/\bcls\s*:\s*(['"`])([\w\s.-]*)/g)) {
+    for (const c of m[2].split(/[\s.]+/)) note(c, file);
   }
   /* The variant arguments: button(text, onclick, 'quiet.sm') dot-joins its
    * third onto `button`, badge(value, 'warn') its second onto `badge`. */
@@ -262,7 +305,7 @@ if (showUnused) {
  */
 const counts = new Map();
 for (const file of code) {
-  const src = readFileSync(file, 'utf8');
+  const src = strip(file, readFileSync(file, 'utf8'));
   for (const [cls] of used) {
     if (!counts.has(cls)) counts.set(cls, 0);
     /* WHOLE TOKENS ONLY. `src.split('.in')` counts `.index`, `.includes`
