@@ -297,8 +297,15 @@ textarea {
  */
 select {
   appearance: none;
+  /*
+   * 2.25, not 2, so this chevron renders at the same 1.5 CSS px as every
+   * icon beside it: a 24-unit drawing in a 16px box scales its stroke down
+   * by two thirds. `shared/icons.js` solves the same sum in JavaScript and
+   * explains it at length; this one copy has to be a number because a
+   * data URI cannot do arithmetic.
+   */
   padding-right: var(--space-10);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right var(--space-5) center;
   cursor: pointer;
@@ -414,6 +421,15 @@ input.auto, select.auto { width: auto; }
  * A 16px BOX WITH A 24px TARGET. The box is the size the design wants; the
  * target is the size a finger needs, and the two are reconciled with an
  * invisible `::before` rather than by making the box bigger.
+ *
+ * THE INSET IS 5px, NOT 4, AND THE DIFFERENCE IS NOT ROUNDING. An absolutely
+ * positioned child is laid out against its ancestor's PADDING box, not its
+ * border box, and this control has a 1px border. So the pseudo-element grows
+ * from 14px, not 16: `inset: -4px` yields a 22px target and `inset: -5px`
+ * yields 24. The first version of this rule said -4px and the comment above
+ * it said 24px, and both looked right for months — the only way to catch it
+ * was to hit-test the rendered page with elementFromPoint, which is what
+ * `tools/targets.probe.html` now does on every screen.
  */
 input[type='checkbox'],
 input[type='radio'] {
@@ -438,7 +454,7 @@ input[type='checkbox']::before,
 input[type='radio']::before {
   content: '';
   position: absolute;
-  inset: -4px;
+  inset: -5px;
 }
 
 input[type='checkbox']:hover:not([disabled]),
@@ -743,4 +759,83 @@ kbd, .kbd {
   transition: background var(--dur-fast) var(--ease-out),
               border-color var(--dur-fast) var(--ease-out),
               color var(--dur-fast) var(--ease-out);
+}
+
+/* ═══ HIT TARGETS ═══════════════════════════════════════════════════════ */
+
+/*
+ * EVERY CONTROL CAN BE HIT AT 24×24, AND THE ROW IS WHY THERE IS NO WAY OUT.
+ *
+ * WCAG 2.2 SC 2.5.8 (AA) asks for a 24×24 CSS pixel target. It offers an
+ * Undersized exception when a target is small but has 24px of clear space
+ * around it — and that exception is CLOSED TO US, specifically because our
+ * rows are themselves clickable. Understanding 2.5.8 spells the case out:
+ * where a small target sits on top of a large one, the 24px circle drawn
+ * around the small target "will intersect the large target itself", and the
+ * exception does not apply. A star inside a conversation row is exactly that
+ * picture. So the star gets a real 24px box; there is no arrangement of
+ * whitespace that saves it.
+ *
+ * THE GLYPH DOES NOT GROW. 16px is the right size for a mark beside 13–14px
+ * text and stays 16px. What grows is the area that responds, which nobody
+ * sees and everybody uses.
+ *
+ * WHAT IS DELIBERATELY NOT HERE: links inside a sentence. 2.5.8 exempts a
+ * target "in a sentence, or whose size is otherwise constrained by the
+ * line-height of non-target text", and padding those out to 24px would put
+ * visible gaps in running prose to fix something the spec does not consider
+ * broken. `.wholink` on a conversation row is the borderline case and is
+ * left alone on the same ground: it sits on a line with the text beside it
+ * and takes its height from that line.
+ *
+ * MEASURED, NOT ASSERTED. `tools/targets.probe.html` hit-tests every control
+ * on twenty-one screens with elementFromPoint and reports anything under 24.
+ * getBoundingClientRect is not enough — it cannot see a target extended by a
+ * pseudo-element, and it was the reason the checkbox rule above claimed a
+ * 24px target while shipping 22.
+ */
+
+/* Icon-only controls: square, centred, no visual change but the box. */
+:where(
+  button.star,
+  button.partner,
+  button.notice-x,
+  button.draftmark-x,
+  button.x,
+  button.dot,
+  button.arrow,
+  button.prev,
+  button.next,
+  button.wayup
+) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+}
+
+/* Controls that read as text but act as buttons. These fail on height only,
+   so only the height is given back; the text stays where it was. */
+:where(
+  a.btn-link,
+  a.finding-action,
+  button.notices-toggle,
+  button.chatnote-mark,
+  button.pipecard-handle,
+  button.reading-edit,
+  button.parbar-edit,
+  button.standing-more,
+  button.facets-toggle,
+  button.acct-toggle,
+  button.dial-toggle,
+  button.filterclear
+) {
+  min-height: var(--target-min);
+}
+
+/* …and the two that are inline need a box before a min-height can apply. */
+:where(a.btn-link, a.finding-action) {
+  display: inline-flex;
+  align-items: center;
 }

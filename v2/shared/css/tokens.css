@@ -428,6 +428,18 @@
   --radius-2xl: 16px;
   --radius-full: 999px;
 
+  /* ═══ TARGETS ═══
+     THE SMALLEST THING A POINTER IS ASKED TO HIT. WCAG 2.2 SC 2.5.8 sets
+     this at 24×24 CSS pixels at level AA, and it is a token rather than a
+     number typed into controls.css because it is the kind of constant that
+     gets rounded down to "about right" by whoever is next in the file.
+
+     It is NOT the icon size. A 16px glyph in a 24px box is the normal case:
+     the mark stays the size that reads well beside 13–14px text, and the
+     area that responds is bigger than the mark. Nothing about this token is
+     visible. */
+  --target-min: 24px;
+
   /* ═══ ELEVATION ═══
      A BORDER FIRST, A SHADOW SECOND. The modern look is a hairline that
      does the separating and a shadow so soft it only says "this is above

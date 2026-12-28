@@ -1,0 +1,132 @@
+<!doctype html><meta charset="utf-8"><title>target sizes</title>
+<style>html,body{margin:0}iframe{width:1440px;height:1000px;border:0;position:absolute;left:-99999px}</style>
+<pre id="r">running…</pre>
+<script type="module">
+import { makeSession } from '/shared/session.js';
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const SCREENS = [
+  'app/inbox.html?lane=all', 'app/inbox.html?lane=needs_you', 'app/today.html',
+  'app/mentions.html', 'app/story-mentions.html', 'app/starred.html',
+  'app/partnerships.html', 'app/person.html?h=%40slowbrewdaily', 'app/posts.html',
+  'app/dashboard.html', 'app/signals.html', 'app/workload.html', 'app/audit.html',
+  'app/settings.html', 'app/connections.html', 'app/team.html', 'app/replies.html',
+  'app/billing.html', 'app/account.html', 'app/permissions.html', 'app/help.html',
+];
+const MIN = 24;
+const SEL = 'button, a[href], summary, [role=button], [role=menuitem], [role=option], input[type=checkbox], input[type=radio], select';
+const out = [];
+const byClass = new Map();
+
+function visibleText(el) {
+  // text a sighted user reads inside the control, ignoring aria-hidden icons
+  const c = el.cloneNode(true);
+  c.querySelectorAll('[aria-hidden=true], svg').forEach(n => n.remove());
+  return c.textContent.replace(/\s+/g, ' ').trim();
+}
+
+for (const path of SCREENS) {
+  const f = document.createElement('iframe');
+  f.src = '/' + path;
+  document.body.appendChild(f);
+  await new Promise(res => { f.onload = res; setTimeout(res, 4000); });
+  await new Promise(res => setTimeout(res, 900));
+  const d = f.contentDocument;
+  if (!d) { out.push(`${path}: NO DOCUMENT`); continue; }
+  let n = 0, bad = 0, skipped = 0, covered = 0;
+  /*
+   * TILE DOWN THE PAGE. Only what is in the viewport can be hit-tested, so
+   * walk the scroller a screen at a time and measure whatever is on it. A
+   * control seen twice is measured twice and reports the same number, so
+   * the dedupe by class key below absorbs it.
+   */
+  /* The app scrolls an inner container, not the document, so find whichever
+     element actually has the most to scroll rather than assuming. */
+  let sc = d.scrollingElement;
+  let best = sc.scrollHeight - sc.clientHeight;
+  for (const el of d.querySelectorAll('*')) {
+    const over = el.scrollHeight - el.clientHeight;
+    const ov = f.contentWindow.getComputedStyle(el).overflowY;
+    if (over > best && (ov === 'auto' || ov === 'scroll')) { best = over; sc = el; }
+  }
+  /* Half a viewport at a time, and always finish at the bottom, so nothing
+     falls between two stops or is left below the last one. */
+  const step = Math.max(160, Math.floor(sc.clientHeight / 2));
+  const stops = [];
+  for (let y = 0; y < best; y += step) stops.push(y);
+  stops.push(best);
+  const seen = new Set();
+  for (const y of stops) {
+   sc.scrollTop = y;
+   await new Promise(res => setTimeout(res, 120));
+   for (const el of d.querySelectorAll(SEL)) {
+    if (seen.has(el)) continue;
+    const b = el.getBoundingClientRect();
+    if (b.width === 0 || b.height === 0) continue;           // not rendered
+    const cs = f.contentWindow.getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+    /*
+     * ONLY WHAT CAN BE HIT-TESTED. elementFromPoint is viewport-relative and
+     * returns null outside it, so a control below the iframe's fold cannot be
+     * measured this way at all. Counting it from its bounding box instead
+     * would quietly report every off-screen checkbox as a 16px failure —
+     * which is exactly what the first version of this probe did. Skip them
+     * and say how many were skipped.
+     */
+    if (b.top < 4 || b.bottom > f.clientHeight - 4
+        || b.left < 4 || b.right > f.clientWidth - 4) { continue; }
+    n++;
+    /*
+     * THE TARGET IS WHAT YOU CAN HIT, NOT WHAT THE BOX MEASURES. A control
+     * may extend its hit area with an absolutely-positioned pseudo-element
+     * (our checkboxes do exactly that), and getBoundingClientRect knows
+     * nothing about it. So probe outward from the centre with
+     * elementFromPoint and find the real edges.
+     */
+    const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    const hits = (x, y) => {
+      const hit = d.elementFromPoint(x, y);
+      return hit === el || el.contains(hit);
+    };
+    const reach = (dx, dy) => {
+      let k = 0;
+      while (k < 20 && hits(cx + dx * (k + 1), cy + dy * (k + 1))) k++;
+      return k;
+    };
+    if (!hits(cx, cy)) { covered++; continue; }   // something sits on top of it
+    seen.add(el);
+    const w = reach(-1, 0) + reach(1, 0) + 1;
+    const h = reach(0, -1) + reach(0, 1) + 1;
+    if (w >= MIN && h >= MIN) continue;
+    bad++;
+    const txt = visibleText(el);
+    const key = (el.tagName.toLowerCase() + '.' + (el.className?.baseVal ?? el.className ?? ''))
+      .trim().replace(/\s+/g, '.') + (txt ? '' : ' [ICON-ONLY]');
+    const rec = byClass.get(key) ?? { key, w, h, n: 0, where: new Set(), txt };
+    rec.n++; rec.where.add(path.split('?')[0]);
+    rec.w = Math.min(rec.w, w); rec.h = Math.min(rec.h, h);
+    byClass.set(key, rec);
+   }
+  }
+  const total = d.querySelectorAll(SEL).length;
+  if (n < total) out.push(`    scroller <${sc.tagName.toLowerCase()} class="${sc.className}"> overflow ${best}px, ${stops.length} stops`);
+  out.push(`${path}  ${n} measured of ${total}, ${bad} under ${MIN}px`
+    + `  (${covered} covered)`);
+  f.remove();
+}
+
+out.push('', '=== DISTINCT FAILING CONTROLS (smallest box seen) ===');
+const rows = [...byClass.values()].sort((a, b) => (a.w * a.h) - (b.w * b.h));
+for (const r of rows) {
+  out.push(`${String(r.w).padStart(6)} x ${String(r.h).padEnd(6)}  n=${String(r.n).padStart(4)}  ${r.key}`
+    + (r.txt ? `  text="${r.txt.slice(0, 24)}"` : '')
+    + `\n                           on ${[...r.where].join(' ')}`);
+}
+out.push('', `${rows.length} distinct failing controls`);
+document.getElementById('r').textContent = out.join('\n');
+</script>

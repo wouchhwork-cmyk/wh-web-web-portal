@@ -1849,8 +1849,14 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    thing you have to look for. It sits apart from the buttons by the row's
    own gap and nothing else — a box that needed a label would be a box in
    the wrong place. */
-.gtile-pick { width: 15px; height: 15px; flex: 0 0 auto; margin: 0; padding: 0;
-  accent-color: var(--accent); cursor: pointer; }
+/* 16px, not the 15 this used to ask for, because the shared checkbox rule
+   builds its 24px hit target by growing a pseudo-element out from the
+   padding box: at 15px the target comes out 23px and fails 2.5.8 by one
+   pixel. The difference between a 15px tick and a 16px one is not visible;
+   the difference between a 23px target and a 24px one is a conformance
+   failure. */
+.gtile-pick { width: 16px; height: 16px; flex: 0 0 auto; margin: 0; padding: 0;
+  cursor: pointer; }
 /* WHAT IS IN THE SELECTION, FROM ACROSS THE GRID. A tick is 15px in a
    900px row of cards; the border is how you see which nine you picked
    without reading ninety corners. */

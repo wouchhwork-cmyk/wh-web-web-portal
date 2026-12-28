@@ -23,12 +23,30 @@
  * with the theme — light mode, dark mode and a disabled control all come
  * out right without this file knowing any of them exist.
  *
- * THE STROKE DOES NOT SCALE WITH THE BOX. `vector-effect: non-scaling-stroke`
- * is deliberately NOT used: Lucide is drawn for a 2px stroke at 24px, and at
- * our common 16px that renders as 1.33px, which is the weight that sits
- * right next to 13–14px text. Forcing a constant 2px would put a heavier
- * line beside smaller text, which is the usual reason an icon row looks
- * "chunky" without anyone being able to say why.
+ * THE STROKE IS A CONSTANT 1.5 CSS PIXELS AT EVERY SIZE, and that takes
+ * arithmetic rather than a fixed attribute. Lucide is drawn on a 24-unit
+ * grid for a 2-unit stroke, so an SVG shrunk to a 16px box scales the stroke
+ * down with everything else and renders 1.33px. Nudging the attribute per
+ * call is how an icon set drifts, so the weight is named once in CSS pixels
+ * and the attribute is solved for:
+ *
+ *     stroke-width = STROKE_PX * 24 / size
+ *
+ * giving 2.25 at 16px, 1.8 at 20px and 2 at 24px, which all come out at the
+ * same 1.5px on the glass.
+ *
+ * WHY 1.5 AND NOT THE 1.33 WE SHIPPED. Two reasons, and the second is the
+ * one that settles it. Every icon set surveyed that publishes a target
+ * weight states 1.5 CSS px, across sizes. And 1.33px cannot land on the
+ * pixel grid: at the 2× scale most of this product is read on it is 2.67
+ * device pixels, so every horizontal rule in every icon is painted as two
+ * solid rows plus a grey one. 1.5px is exactly 3 device pixels. The old
+ * note here argued the lighter line sat better beside 13–14px text; what
+ * it was actually describing is an icon set rendered slightly out of focus.
+ *
+ * `vector-effect: non-scaling-stroke` would also hold the weight constant,
+ * and is not used, because it holds it at the AUTHORED weight — 2px, far too
+ * heavy beside small text — and offers nowhere to say otherwise.
  */
 
 /*
@@ -235,6 +253,15 @@ const NS = 'http://www.w3.org/2000/svg';
  * icon is a second, redundant signal. Anywhere an icon has to carry meaning
  * alone, pass a label and think twice.
  */
+/**
+ * The weight every icon renders at, in CSS pixels, before the box scales it.
+ * One number, one place: see the note at the top of this file for why 1.5.
+ */
+const STROKE_PX = 1.5;
+
+/** Lucide's grid. The stroke attribute is solved against it, so it is named. */
+const GRID = 24;
+
 export function icon(name, { size = 16, label = null, cls = '', stroke = null } = {}) {
   const body = ICONS[name];
   /*
@@ -250,7 +277,8 @@ export function icon(name, { size = 16, label = null, cls = '', stroke = null } 
     miss.setAttribute('height', size);
     miss.setAttribute('class', `i i-missing ${cls}`.trim());
     miss.innerHTML = '<rect x="3" y="3" width="18" height="18" rx="3" fill="none"'
-      + ' stroke="currentColor" stroke-dasharray="3 2"/>';
+      + ` stroke="currentColor" stroke-width="${(STROKE_PX * GRID) / size}"`
+      + ' stroke-dasharray="3 2"/>';
     miss.appendChild(titleNode(`no icon named ${name}`));
     return miss;
   }
@@ -261,7 +289,7 @@ export function icon(name, { size = 16, label = null, cls = '', stroke = null } 
   node.setAttribute('height', size);
   node.setAttribute('fill', 'none');
   node.setAttribute('stroke', 'currentColor');
-  node.setAttribute('stroke-width', stroke ?? 2);
+  node.setAttribute('stroke-width', stroke ?? (STROKE_PX * GRID) / size);
   node.setAttribute('stroke-linecap', 'round');
   node.setAttribute('stroke-linejoin', 'round');
   node.setAttribute('class', `i i-${name} ${cls}`.trim());
