@@ -186,9 +186,19 @@
 /* ═══ AVATAR ════════════════════════════════════════════════════════════ */
 
 /*
- * THE INSET RING is what stops a pale avatar dissolving into a white card.
- * It is inside the element rather than a border, so the avatar's size never
- * depends on whether it has one.
+ * THE INSET RING is what stops a pale avatar dissolving into a white card,
+ * and a dark one dissolving into a dark card. It is inside the element
+ * rather than a border, so the avatar's size never depends on whether it
+ * has one, and it sits ON TOP of whatever the avatar contains — which for a
+ * customer's photograph is the only place it can go. Nothing here tints,
+ * dims or filters that photograph: an operator looking at a picture that is
+ * not what the customer sent is a worse outcome than a picture that blends
+ * into the card.
+ *
+ * THE RING IS MODE-AWARE, AND THE FIRST VERSION WAS NOT. `rgb(0 0 0 / .07)`
+ * is a sound choice against a white card and completely invisible against a
+ * dark one — 7% black on #181819 is #181819. Mixed from --ink instead, it
+ * is dark in light mode and light in dark mode, which is the whole job.
  */
 .avatar {
   display: inline-grid;
@@ -197,7 +207,9 @@
   width: 32px;
   height: 32px;
   border-radius: var(--radius-full);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .07);
+  background: var(--fill);
+  color: var(--ink-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 14%, transparent);
   font-size: 13px;
   font-weight: var(--weight-semi);
   text-transform: uppercase;

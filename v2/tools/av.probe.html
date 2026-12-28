@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>avatar</title>
+<link rel="stylesheet" href="/shared/styles.css">
+<body style="padding:40px"><div id="s"></div><pre id="r">running…</pre>
+<script type="module">
+const { avatar } = await import('/shared/ui.js');
+const out = [];
+const s = document.getElementById('s');
+for (const cls of ['', 'sm', 'lg']) {
+  const a = avatar('@slowbrewdaily', 'Slow Brew Daily');
+  if (cls) a.classList.add(cls);
+  s.append(a);
+  const cs = getComputedStyle(a);
+  const b = a.getBoundingClientRect();
+  out.push(`.avatar${cls ? '.' + cls : ''.padEnd(4)}  ${Math.round(b.width)}x${Math.round(b.height)}`
+    + `  display=${cs.display}  border=${cs.borderWidth} ${cs.borderColor}`
+    + `  box-shadow=${cs.boxShadow}  bg=${cs.backgroundColor}`);
+}
+document.getElementById('r').textContent = out.join('\n');
+</script>

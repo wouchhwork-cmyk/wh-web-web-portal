@@ -1876,12 +1876,13 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 
 /* --- avatars ------------------------------------------------------------- */
 
-.avatar {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 34px; height: 34px; flex: 0 0 34px;
-  border-radius: 50%; background: var(--bg); border: 1px solid var(--line);
-  font-size: 12px; font-weight: var(--weight-semi); color: var(--ink-soft); letter-spacing: .02em;
-}
+/* The avatar is defined once, in css/display.css, with the size scale and
+   the ring. This file used to define it a SECOND time — 34px, inline-flex,
+   a border instead of the ring — and because styles.css imports at the top,
+   its own rules win: every avatar in the product was a hybrid of the two,
+   34px from here and the ring from there, and the comment in display.css
+   described a rule that was not in effect. Deleted rather than reconciled;
+   one definition or none. */
 
 /* --- people -------------------------------------------------------------- */
 

@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>avatars</title>
+<link rel="stylesheet" href="/shared/styles.css">
+<body style="padding:32px;background:var(--bg)">
+<div class="card" style="padding:24px;max-width:720px">
+  <h3 style="margin:0 0 16px">Avatars on a card</h3>
+  <div id="s" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"></div>
+  <p class="hint" style="margin-top:20px">The ring has to separate a pale avatar from a white card and a dark one from a dark card, and it sits over a photograph when there is one.</p>
+</div>
+<script type="module">
+/* The product's theme is `color-scheme` on the root and nothing else, so
+   that is all a probe has to set. Chrome's --force-prefers-color-scheme
+   flag does NOT reach a page that states its own color-scheme. */
+document.documentElement.style.colorScheme =
+  new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';
+const { avatar } = await import('/shared/ui.js');
+const s = document.getElementById('s');
+for (const [h, n, cls] of [['@slowbrewdaily','Slow Brew Daily',''],
+                           ['@thecoffeearchive','The Coffee Archive','sm'],
+                           ['@morningritual','Morning Ritual','lg'],
+                           ['@priyacooks','Priya Cooks','xl'],
+                           ['@kettle.and.co','Kettle and Co','org']]) {
+  const a = avatar(h, n);
+  if (cls) a.classList.add(cls);
+  s.append(a);
+}
+</script>
