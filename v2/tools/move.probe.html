@@ -60,8 +60,17 @@ const top=D().querySelector('.picktop').textContent;
 say(boxes.length>=openBefore || /Showing the \d+ oldest of \d+/.test(top),
   'a list shorter than the count says so rather than implying it is everything',top.replace(/\s+/g,' ').trim());
 
+/* BLOCKED, NOT DISABLED, AND THAT IS THE POINT. `disabled` took the
+   button out of the tab order and left it unable to say why, so a
+   keyboard operator never met it. `blockWhen` sets `aria-disabled`,
+   `.inactive` and a `data-blocked` reason, keeps it focusable, and
+   answers on the press. See I0.11 and workload.js's `sync()`. */
 const pick=btn(D(),'Move the picked');
-say(!!pick && pick.disabled,'the move button starts disabled, because nothing is picked yet');
+const blocked=(b)=>!!b && b.getAttribute('aria-disabled')==='true' && !!b.dataset.blocked;
+say(blocked(pick),'the move button starts blocked, because nothing is picked yet',
+  pick?.dataset.blocked||'(not blocked)');
+say(!!pick && !pick.disabled && pick.tabIndex>=0,
+  'and is still reachable from the keyboard, so it can say what it wants');
 const all=[...D().querySelectorAll('button')].find(b=>/^Move everything open \(\d+\)$/.test(b.textContent.trim()));
 say(!!all,'and moving the lot survives as its own counted action',all?.textContent.trim());
 say(Number(all.textContent.replace(/[^0-9]/g,''))===openBefore,'counting what the row counted',openBefore+'');
@@ -99,7 +108,7 @@ say(!!btn(D(),'Move the 4 picked'),'and the button counts all of them');
 say(!allBox.indeterminate,'and stops being half-ticked once it is all of them');
 allBox.click(); await sleep(200);
 say(boxes.every(b=>!b.checked),'pressing it again clears them');
-say(btn(D(),'Move the picked')?.disabled===true,'leaving the move button disabled again');
+say(blocked(btn(D(),'Move the picked')),'leaving the move button blocked again');
 
 // ── ticking two of them ──────────────────────────────────────────────────
 boxes[0].click(); boxes[1].click(); await sleep(150);
@@ -172,7 +181,9 @@ say(!!chat&&!!notesBox&&notesBox.getBoundingClientRect().bottom<=chat.getBoundin
 await go('/app/team.html','tbody tr');
 const jorow=rowFor('Jo Mara');
 say(!!jorow,'Team lists the people');
-const rolesBtn=btn(jorow,'Roles');
+/* The row's verb is "Change roles" — it toggles to "Close" while the
+   editor is open, which is why it is matched on either. */
+const rolesBtn=btn(jorow,'Change roles')||btn(jorow,'Close');
 say(!!rolesBtn,'each row has a way into their roles');
 say(!!btn(jorow,'Disable')||!!btn(jorow,'Enable')||!!btn(jorow,'Revoke invite'),
   'beside the state verb, not replacing it');

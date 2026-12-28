@@ -122,7 +122,8 @@ const byText = (d, sel, t) => [...d.querySelectorAll(sel)].find((n)=>n.textConte
   f = await open('/app/inbox.html?lane=abuse');
   d = f.contentDocument;
   check('abuse list shows no message bodies at all', !txt(d).toLowerCase().includes('withheld'));
-  const ticks = [...d.querySelectorAll('.thread input[type=checkbox]')];
+  /* `role="row"`, not `.thread` — the list is an ARIA grid now. */
+  const ticks = [...d.querySelectorAll('[role="row"][data-ref] input[type=checkbox]')];
   check('abuse threads are tickable', ticks.length > 0, `${ticks.length}`);
   if (ticks.length) {
     ticks[0].click(); await sleep(700); d = f.contentDocument;

@@ -37,13 +37,17 @@ const write=(node,words)=>{
 
 await go('/app/inbox.html?lane=all&c=cnv-0102','.chatfoot');
 const box=()=>D().querySelector('.chatfoot textarea');
-const rows=()=>[...D().querySelectorAll('.threadlist .thread')];
+const rows=()=>[...D().querySelectorAll('[role="row"][data-ref]')];
 say(await until(()=>!!box()),'a conversation opens on a composer');
 /* WHICH ROW IS THIS ONE. The lane is sorted by reach, so the conversation
    the URL names is not row zero \u2014 the first draft of this probe clicked
    row zero to "come back" and landed on a different conversation, found an
    empty box, and reported the product broken. */
-const mine=rows().findIndex(r=>r.classList.contains('on'));
+/* THE ONE BEING READ IS `aria-current`, NOT A CLASS. `markCurrent()` in
+   inbox.js writes it, and `aria-selected` is the tick beside it — two
+   states, two attributes. This looked for `.on`, found nothing, and
+   clicked `rows()[-1]`. */
+const mine=rows().findIndex(r=>r.getAttribute('aria-current')==='true');
 const other=mine===0?1:0;
 say(mine>=0,'and its row in the list is the current one','row '+mine);
 const words='I have chased the courier and will come back to you either way';
@@ -64,8 +68,9 @@ say(/unsent/i.test(txt(mark())),'in words, not only by being there');
 
 /* THE LIST SAYS WHICH ONE. Half a feature otherwise: the only way to find
    a draft would be to open nine conversations and look. */
-say(!!D().querySelector('.thread.on .thread-draft'),'and the row in the list is marked too',
-  txt(D().querySelector('.thread.on .thread-draft')));
+say(!!D().querySelector('[role="row"][aria-current="true"] .thread-draft'),
+  'and the row in the list is marked too',
+  txt(D().querySelector('[role="row"][aria-current="true"] .thread-draft')));
 const marked=[...D().querySelectorAll('.thread-draft')].length;
 say(marked===1,'exactly the one, not all of them',marked+'');
 

@@ -37,10 +37,13 @@ say(stars().every(s=>(s.getAttribute('aria-label')||'').length>6),
 await go('/app/story-mentions.html','.gtile-acts');
 say(stars().length>=4,'every story mention card carries one', stars().length+'');
 
-await go('/app/inbox.html?lane=all','.thread');
-const rowStars=[...D().querySelectorAll('.thread .star')];
+/* THE ROW IS `role="row"` AND HAS BEEN SINCE THE INBOX BECAME A GRID.
+   This said `.thread`, which the list stopped writing, so the next three
+   lines were measuring an empty set and saying so quietly. */
+await go('/app/inbox.html?lane=all','[role="row"][data-ref]');
+const rowStars=[...D().querySelectorAll('[role="row"][data-ref] button.star')];
 say(rowStars.length>=10,'every inbox row carries one', rowStars.length+'');
-say(!!D().querySelector('.chatpane .star, .threadhead .star, .star'),'and the opened conversation does too');
+say(!!D().querySelector('.chatpane .star, .chathead .star, .star'),'and the opened conversation does too');
 
 await go('/app/posts.html?p=pst-0001','.igc-row');
 say([...D().querySelectorAll('.igc-row .star')].length>=3,'every comment under our own post carries one',
@@ -49,7 +52,7 @@ say([...D().querySelectorAll('.igc-row .star')].length>=3,'every comment under o
 /* ════════════════════════════════════════════════════════════════════════
    WHAT WAS ALREADY STARRED, AND WHOSE IT IS.
    ════════════════════════════════════════════════════════════════════════ */
-await go('/app/starred.html','.panel .gtile, .card .gtile, .panel .thread, .note');
+await go('/app/starred.html','.panel .gtile, .card .gtile, .note');
 await sleep(400);
 /* A section is a card whose heading names a kind. Finding them by heading
    rather than by nth-child is deliberate: the screen drops a section that is
@@ -186,10 +189,10 @@ say(on(t)===started,'and back, leaving it as it was');
    it would make keeping something and reading it the same gesture, which is
    the one thing it must not be.
    ════════════════════════════════════════════════════════════════════════ */
-await go('/app/inbox.html?lane=all','.thread');
+await go('/app/inbox.html?lane=all','[role="row"][data-ref]');
 await sleep(500);
 const openedBefore=txt(D().querySelector('.chatpane, .emptypane'));
-const rowStar=[...D().querySelectorAll('.thread .star')][2];
+const rowStar=[...D().querySelectorAll('[role="row"][data-ref] button.star')][2];
 say(!!rowStar,'there is a row star to press');
 rowStar.click();
 await sleep(900);

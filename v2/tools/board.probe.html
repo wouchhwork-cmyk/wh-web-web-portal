@@ -110,7 +110,10 @@ say(/Stage/.test(facts)&&/Owner/.test(facts)&&/Reach/.test(facts)&&/First asked/
   'stage, owner, reach and when they first asked — the four things a decision needs', facts.slice(0,90));
 /* TWO HALVES NOW, and the second one is ours. A single `.parv-n` would
    pick whichever came first, which is the other side's offer. */
-const halves=()=>[...D().querySelectorAll('.pardeal-half')];
+/* SCOPED TO THE PANEL. The board's own cards grew the same two-halves
+   markup when the offer field landed, so an unscoped query counts twenty
+   of them and this check had been failing on it. */
+const halves=()=>[...D().querySelectorAll('.postback .pardeal-half')];
 say(halves().length===2,'the panel shows the deal as two claims',halves().length+'');
 say(/They offer/i.test(txt(halves()[0]))&&/Worth to us/i.test(txt(halves()[1])),
   'theirs first, ours second, each said in words',txt(halves()[0]).slice(0,40));
@@ -419,12 +422,25 @@ say(await until(()=>!!strip()&&/remove|unlink/i.test(txt(strip())),60,100),
 /* ════════════════════════════════════════════════════════════════════════
    AND ON AN ACCOUNT THAT IS IN NOTHING, THE SAME STRIP IS THE WAY IN.
    ════════════════════════════════════════════════════════════════════════ */
-await go('/app/inbox.html?lane=all','.thread');
-const cold=[...D().querySelectorAll('.thread')].find(r=>{
-  const h=r.querySelector('.partner'); return h&&!h.classList.contains('on');});
+/*
+ * `role="row"`, not `.thread`: the inbox is an ARIA grid now. And the row
+ * carries NO partnership control of its own any more — the way in is the
+ * row's own menu, and the state is on the conversation's strip. So the
+ * only honest way to find a conversation that is in nothing is to open
+ * conversations and read what the strip says about each.
+ */
+await go('/app/inbox.html?lane=all','[role="row"][data-ref]');
+const rows=[...D().querySelectorAll('[role="row"][data-ref]')].slice(0,8);
+let cold=null, lastbar=null;
+for(const row of rows){
+  const opener=row.querySelector('[data-open]'); if(!opener) continue;
+  opener.click();
+  if(!await until(()=>{const b=strip(); return !!b&&b!==lastbar;},80,100)) continue;
+  lastbar=strip();
+  if(lastbar.querySelector('.parbar-no')){ cold=row; break; }
+}
 say(!!cold,'the list has a conversation with no partnership on it');
-cold.click();
-say(await until(()=>!!strip()&&/not in the pipeline/i.test(txt(strip())),80,120),
+say(!!cold&&/not in the pipeline/i.test(txt(strip())),
   'and opening it says so outright rather than saying nothing',txt(strip()));
 
 const add=()=>[...strip().querySelectorAll('button')].find(b=>/Add to Partnerships/.test(b.textContent));

@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><title>shape</title></head><body><pre id="r">…</pre>
+<iframe id="f" style="width:1500px;height:1100px;border:0"></iframe>
+<script type="module">
+/*
+ * THIS ONE ASSERTS NOTHING, AND THAT IS THE POINT.
+ *
+ * It prints the inbox's live markup — the grid, one whole row, and a roll
+ * call of the names the old list used to write. When the list is rebuilt
+ * again, every probe that queries it goes red at once and none of them can
+ * say why; this says why in one screen, by showing what the row IS now
+ * instead of what a selector failed to find. It is how the nine probes in
+ * this folder were repaired after the ARIA grid landed. Keep it current
+ * with the row, not with any one probe.
+ */
+const out=[]; const say=s=>{out.push(s);document.getElementById('r').textContent=out.join('\n');};
+const { makeSession } = await import('/shared/session.js');
+const s = makeSession('enterprise'); s.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email:'a@a.com', password:'1234' });
+s.set({ me:r.me, enterpriseRefId:r.enterprise?.enterpriseRefId ?? null, accessToken:r.accessToken });
+const f=document.getElementById('f');
+await new Promise(d=>{f.onload=d;f.src='/app/inbox.html';});
+await new Promise(d=>setTimeout(d,1500));
+const D=f.contentDocument;
+const row=D.querySelector('[role="row"][data-ref]');
+say('GRID        ' + (D.querySelector('[role=grid]')?.className||'—'));
+say('rows        ' + D.querySelectorAll('[role="row"][data-ref]').length);
+say('ROW outer   ' + (row? row.outerHTML.slice(0,1400) : 'none'));
+say('');
+say('lanepick    ' + !!D.getElementById('lanepick'));
+say('listfind    ' + !!D.querySelector('.listfind'));
+say('star btns   ' + D.querySelectorAll('button.star').length);
+say('checkboxes  ' + D.querySelectorAll('[role="row"] input[type=checkbox]').length);
+say('bulkbar     ' + !!D.querySelector('.bulkbar'));
+say('.thread     ' + D.querySelectorAll('.thread').length);
+say('.lanetab    ' + D.querySelectorAll('.lanetab').length);
+document.title='done';
+</script></body></html>

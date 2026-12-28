@@ -51,11 +51,17 @@ await sleep(120);
 say(picked()==='Needs you','typing a lane name puts it under the cursor',picked());
 key('Enter');
 await new Promise(r=>{f.onload=r});
-await until(()=>D().querySelector('.lanetab.on'),90,150);
-const tab=txt(D().querySelector('.lanetab.on .lanetab-name'));
-say(tab==='Needs you','and Enter lands on that lane, lit',tab||'(no tab is lit)');
-say(await until(()=>D().querySelectorAll('.threadlist .thread').length>0,60,150),
-    'with conversations in it',D().querySelectorAll('.threadlist .thread').length+'');
+/* THE LANE IS A SELECT, NOT A STRIP OF TABS. It was `.lanetab.on` until
+   the inbox was rebuilt; the lit tab became the picked option, and the
+   option carries the lane's week after its name. Compare the name only —
+   the figure is checked in tools/lanecount.probe.html. */
+await until(()=>D().getElementById('lanepick'),90,150);
+const pickEl=()=>D().getElementById('lanepick');
+const tab=(txt(pickEl().options[pickEl().selectedIndex])||'').split('\u00b7')[0].trim();
+say(tab==='Needs you','and Enter lands on that lane, picked',tab||'(nothing is picked)');
+const listRows=()=>D().querySelectorAll('[role="row"][data-ref]');
+say(await until(()=>listRows().length>0,60,150),
+    'with conversations in it',listRows().length+'');
 
 /* --- ONE LETTER IS NOT A SEARCH ---------------------------------------- */
 say(await openBar(),'the palette opens on the inbox too');
@@ -93,16 +99,20 @@ say(!!conv,'and the row leads with the handle, which is what the row IS',txt(con
 key('ArrowDown');
 key('Enter');
 await new Promise(r=>{f.onload=r});
-await until(()=>D().querySelector('.threadlist .thread.on'),90,150);
-const open1=D().querySelector('.threadlist .thread.on');
+/* `aria-current` IS THE ONE BEING READ; `aria-selected` IS THE TICK.
+   They are two states and the grid spends an attribute on each — see
+   `markCurrent` in inbox.js. A probe that asks for the wrong one finds
+   the row only when somebody has also ticked it. */
+await until(()=>D().querySelector('[role="row"][aria-current="true"]'),90,150);
+const open1=D().querySelector('[role="row"][aria-current="true"]');
 say(!!open1,'Enter opens that conversation, not the lane it happens to be in');
 /*
  * `lane=all` IS THE HALF THAT IS EASY TO MISS. A conversation found by its
  * words is usually not in the lane the inbox opens on, and a row that names
  * a thing and lands on a list without it reads as broken, not as filtered.
  */
-say(D().querySelectorAll('.threadlist .thread').length>1,'and the list it lands in holds it',
-    D().querySelectorAll('.threadlist .thread').length+'');
+say(D().querySelectorAll('[role="row"][data-ref]').length>1,'and the list it lands in holds it',
+    D().querySelectorAll('[role="row"][data-ref]').length+'');
 
 /* --- THE SLOW ANSWER TO THE OLD QUESTION ------------------------------
    Two lookups in flight come back in whatever order the network gives

@@ -116,9 +116,13 @@ say(!!toast && /first_name|handle/.test(txt(toast)),'and says which ones exist',
    A library on a settings screen the answering screens do not know about is
    a library nobody uses. The rest of this file is the other half.
    ════════════════════════════════════════════════════════════════════════ */
-await go('/app/inbox.html','.chatbox, .chatfoot');
-for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.chatbox .srb-open')) break;}
-const open1=D().querySelector('.chatbox .srb-open');
+/* TWO THINGS WERE STALE HERE. The inbox lands on "Pick a conversation to
+   read it here", so there is no composer until one is open; and the
+   library's button moved into `.ctools`, the one strip every composer
+   mounts — `.chatfoot` is not a class this product writes. */
+await go('/app/inbox.html?lane=all&c=cnv-0102','.chatfoot');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.ctools .srb-open')) break;}
+const open1=D().querySelector('.ctools .srb-open');
 say(!!open1,'the inbox composer carries the library');
 say(vis(open1),'and it is visible, not a zero-size button');
 open1.click();
@@ -132,7 +136,7 @@ const who=txt(D().querySelector('.chathead, .chattop, h2')||D().querySelector('.
 const greeted=items.map(i=>txt(i)).join(' ');
 say(/Hi [A-Z][a-z]+/.test(greeted) || /Hi there/.test(greeted),'addressed to somebody', greeted.slice(0,70));
 
-const box=D().querySelector('.chatbox textarea');
+const box=D().querySelector('.chatfoot textarea');
 const before=box.value;
 items[0].click();
 await sleep(500);
@@ -212,8 +216,11 @@ say(!!guess && /name/.test(txt(guess)),'and which part that was');
    message. Same control, two meanings, decided by which screen somebody
    happened to be on.
    ════════════════════════════════════════════════════════════════════════ */
+/* `.chatfoot` is the composer's own element and `?c=` is what opens one:
+   the inbox lands on "Pick a conversation to read it here". `.chatfoot`
+   is not a class this product writes. */
 const surfaces = [
-  ['/app/inbox.html?lane=all','.chatbox','a direct-message thread'],
+  ['/app/inbox.html?lane=all&c=cnv-0102','.chatfoot','a direct-message thread'],
   ['/app/mentions.html?i=mnt-0011','.composer','a tag on somebody else\u2019s post'],
   ['/app/story-mentions.html?i=stm-0003','.composer','a story mention'],
   ['/app/posts.html?p=pst-0003','.composer','a comment on our own post'],
@@ -237,13 +244,13 @@ for (const [url, host, what] of surfaces) {
 /* ════════════════════════════════════════════════════════════════════════
    THE EMOJI PICKER PUTS ONE IN AT THE CARET.
    ════════════════════════════════════════════════════════════════════════ */
-await go('/app/inbox.html?lane=all','.chatbox');
-for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.chatbox .emj-open')) break;}
-const chatBox=D().querySelector('.chatbox textarea');
+await go('/app/inbox.html?lane=all&c=cnv-0102','.chatfoot');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.chatfoot .emj-open')) break;}
+const chatBox=D().querySelector('.chatfoot textarea');
 chatBox.value='thanks so much'; ev(chatBox,'input');
 chatBox.focus(); chatBox.setSelectionRange(6,6);
 ev(chatBox,'keyup');
-D().querySelector('.chatbox .emj-open').click();
+D().querySelector('.chatfoot .emj-open').click();
 for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('.emj-one')) break;}
 say(!!D().querySelector('.emj-sheet'),'the emoji panel opens');
 say(D().querySelectorAll('.emj-one').length>20,'with a chosen set rather than all of them',
@@ -261,7 +268,7 @@ await sleep(300);
 say(chatBox.value.length>'thanks so much'.length,'picking one puts it in the box', chatBox.value);
 say(/^thanks/.test(chatBox.value) && !/^thanks so much.$/.test(chatBox.value),
   'at the caret rather than at the end', JSON.stringify(chatBox.value));
-say(D().activeElement===chatBox || D().querySelector('.chatbox').contains(D().activeElement),
+say(D().activeElement===chatBox || D().querySelector('.chatfoot').contains(D().activeElement),
   'and the box keeps the caret');
 
 /* ════════════════════════════════════════════════════════════════════════

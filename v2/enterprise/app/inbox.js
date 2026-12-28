@@ -504,9 +504,23 @@ page({
     }
 
     function countLine(key, shown, sole) {
+      /*
+       * A SEARCH MAKES THE WEEK'S FIGURE A LIE, and this line was telling
+       * it. "1 of 282" over one search hit claims we searched two hundred
+       * and eighty-two conversations and found one. We searched the
+       * sample the list is holding — which is exactly what
+       * `fixtures.source.js` says in the comment above `total`, where the
+       * data layer already returns `rows.length` for a search and this
+       * function was reading past it to `lanes`.
+       *
+       * tools/find.probe.html has asserted `found` here since the search
+       * was built; it had been asking a selector the rebuilt list no
+       * longer writes, so it stopped saying so.
+       */
+      if (view.term) return `${count(shown)} found`;
       const lane = lanes.find((l) => l.key === key);
       const whole = lane ? lane.count : null;
-      if (sole && !view.term) {
+      if (sole) {
         /*
          * THE PICKER 90px ABOVE ALREADY SAYS IT, UNIT AND ALL.
          *
@@ -521,8 +535,7 @@ page({
          * five sections under it each hold part of a different lane's
          * week, so each says which part — including the catch-all, which
          * used to print the whole account's 282 over whatever had fallen
-         * into it. Narrow with a search and the picker's figure stops
-         * describing the list either way, so the count comes back.
+         * into it. A search is handled above, before any of this.
          */
         return whole === null ? `${count(shown)} here` : '';
       }
@@ -1569,11 +1582,27 @@ page({
      */
     function moderationControls() {
       if (view.lane !== 'abuse' || picked.size === 0) return [];
-      return MODERATION.map((verb) =>
-        explain(button(verb.label, () => moderate(verb), verb.key === 'hide' ? '' : 'quiet'),
-          verb.key === 'delete'
-            ? 'Blocking and reporting have no API — they are done in the Instagram app, and we cannot see it when they are.'
-            : verb.line));
+      return [
+        ...MODERATION.map((verb) =>
+          explain(button(verb.label, () => moderate(verb), verb.key === 'hide' ? '' : 'quiet'),
+            verb.line)),
+        /*
+         * A TOOLTIP IS NOT "NAMED ON THE SCREEN".
+         *
+         * The note above this function says the missing verbs are named in
+         * words, because "you cannot block from here, do it in the app" is
+         * usable and a silent gap is not. The sentence was in `explain()`
+         * on the Delete button — a tooltip, which needs a pointer and a
+         * pause, and which a keyboard or touch operator never sees at all.
+         * It is the one line on this strip somebody has to read BEFORE
+         * deciding the account is dealt with, so it is on the strip.
+         *
+         * tools/interactions.probe.html asserted this in the document's
+         * own text and had been failing on it unseen.
+         */
+        el('span.hint', 'Blocking and reporting are done in the Instagram app — '
+          + 'there is no API for either, and we cannot see it when they are.'),
+      ];
     }
 
     /* ─── acting on rows ─────────────────────────────────────────────────── */

@@ -36,8 +36,15 @@ const clearToasts=()=>{for(const t of D().querySelectorAll('.toast')) t.remove()
    misunderstood.
    ════════════════════════════════════════════════════════════════════════ */
 
-await go('/app/inbox.html?lane=all','.threadlist');
-say(await until(()=>!!D().querySelector('li.thread')),'the inbox draws');
+/* `li.thread` was the row before the inbox became an ARIA grid. Nothing
+   has written it since, so this probe had been waiting for an element
+   that cannot appear and then pressing `undefined`. */
+/* OPEN ONE. The inbox lands on "Pick a conversation to read it here",
+   and "History" is a control in the conversation's own pane — so a probe
+   that stops at the list is pressing a button that is not on screen. */
+await go('/app/inbox.html?lane=all&c=cnv-0102','[role="row"][data-ref]');
+say(await until(()=>!!D().querySelector('[role="row"][data-ref]')),'the inbox draws');
+await until(()=>!!D().querySelector('.chatfoot, .chathead'),60,150);
 const mod=await W().eval("import('/shared/data/index.js')");
 const histBtn=()=>[...D().querySelectorAll('button')].find(b=>txt(b)==='History');
 say(await until(()=>!!histBtn(),40,150),'the thread offers its history');
