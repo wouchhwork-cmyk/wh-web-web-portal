@@ -320,6 +320,47 @@ hr {
 .measure { max-width: var(--measure); }
 
 /*
+ * ═══ PROSE IS MEASURED BY DEFAULT ═══
+ *
+ * `--measure` has existed since the first commit of this stylesheet and
+ * twelve rules in the whole product opted into it. The result, measured
+ * across nineteen screens at 1440px: every content column is the same
+ * 1125–1136px, and the sentences inside them wrap at ELEVEN different
+ * widths — 183, 219, 221, 258, 299, 340, 463, 508, 590, 635 and 704px. The
+ * 590s are the token doing its job. The 704 is roughly 96 characters at
+ * 14px, which is past the width at which the eye reliably finds the start
+ * of the next line, and the 183 is a sentence trapped in a column that
+ * never asked to be one.
+ *
+ * Eleven measures is not a style. It is the absence of one, and no amount
+ * of care inside a single screen fixes it, because the widths come from
+ * whatever container each paragraph happened to land in.
+ *
+ * SO THE POLARITY IS INVERTED. Prose is measured unless a screen says
+ * otherwise, rather than unmeasured unless a screen remembers. A table, a
+ * chart and a board all legitimately want the full column, and they say so
+ * with `.full` — which is a decision somebody makes once, visibly, instead
+ * of a default nobody notices.
+ *
+ * ZERO SPECIFICITY, DELIBERATELY. Both halves are wrapped in `:where()`, so
+ * any rule anywhere that sets its own max-width already wins and nothing
+ * that was working stops. That is also why this can be added to a product
+ * of this size without auditing every screen first: the failure mode is a
+ * paragraph that stays wide, not a layout that collapses.
+ */
+:where(.main, .panel, .card, .well)
+:where(p, .lede, .explain, .hint, .help, blockquote, dd) {
+  max-width: var(--measure);
+}
+
+/* The opt-out, and the only one. Anything that is not prose — a row of
+   figures, an axis, a board, a table — takes the column it is given. */
+.full,
+:where(.full) :where(p, .lede, .explain, .hint, .help, blockquote, dd) {
+  max-width: none;
+}
+
+/*
  * ═══ MOTION ═══
  *
  * EVERYTHING THAT MOVES, STOPS MOVING ON REQUEST.

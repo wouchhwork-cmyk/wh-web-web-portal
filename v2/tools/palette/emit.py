@@ -462,7 +462,32 @@ out.append('''
   --control-sm: 28px;
   --control-md: 32px;
   --control-lg: 40px;
-  --measure: 72ch;
+  /* HOW WIDE A LINE OF PROSE IS ALLOWED TO GET, AND `ch` IS A LIAR.
+   *
+   * This was 72ch, written to mean "about seventy-two characters", which is
+   * the top of the band every typographer gives for a single column. It did
+   * not mean that. Measured in the product's own font against real English
+   * prose rather than an alphabet:
+   *
+   *     size    1ch      avg prose char    72ch    characters it holds
+   *     12px   7.41px        5.53px        533px          96
+   *     13px   7.97px        5.93px        574px          97
+   *     14px   8.52px        6.33px        613px          97
+   *     15px   9.06px        6.72px        653px          97
+   *
+   * `ch` is the advance of the digit ZERO, and in a proportional UI sans a
+   * zero is about 1.35x the width of the average letter in running text —
+   * English is mostly e, t, a, o, i, n, and every one of those is narrower.
+   * So a `72ch` column holds ninety-seven characters at every size, which is
+   * a third past the point where the eye starts losing the beginning of the
+   * next line on the way back.
+   *
+   * The ratio is almost exactly constant across the scale, which is what
+   * makes it safe to fix with one number: 56ch holds about 75 characters,
+   * the top of the 45-75 band. The top rather than the middle, deliberately
+   * — this is a working tool full of one-line notes, and a 66-character
+   * column makes a short note look like a pull quote. */
+  --measure: 56ch;
 
   /* How wide a control is allowed to get.
    *
