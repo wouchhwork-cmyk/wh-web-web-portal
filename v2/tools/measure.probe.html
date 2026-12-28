@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>measure</title></head>
+<body><pre id="r">running…</pre>
+<script type="module">
+/*
+ * WHAT WIDTH IS EACH SCREEN ACTUALLY USING?
+ *
+ * The screenshots say the product has no content measure: a settings card
+ * 1130px wide holding a 480px control, a chart 1130x250, a paragraph that
+ * wraps at 650. This counts it rather than eyeballing it — for every screen,
+ * the width of the content column and the width of the widest and narrowest
+ * thing actually inside it.
+ */
+import { makeSession } from '/shared/session.js';
+
+const out = [];
+const say = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+
+const SCREENS = ['today','inbox','mentions','story-mentions','person','partnerships',
+  'signals','workload','dashboard','audit','team','replies','settings','connections',
+  'billing','account','starred','posts','moment'];
+
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { say('sign-in: ' + r.outcome); throw new Error(r.outcome); }
+session.set({
+  me: r.me,
+  enterpriseRefId: r.enterprise?.enterpriseRefId ?? null,
+  accessToken: r.accessToken,
+});
+
+const frame = document.createElement('iframe');
+frame.width = 1440; frame.height = 1000;
+frame.style.cssText = 'position:fixed;left:-9999px;top:0;border:0';
+document.body.appendChild(frame);
+
+const load = (path) => new Promise((done) => {
+  frame.onload = () => setTimeout(done, 700);
+  frame.src = path;
+});
+
+say('screen'.padEnd(17) + 'column  widest-child  narrowest-text  text-rows');
+say('-'.repeat(72));
+
+for (const name of SCREENS) {
+  const path = name === 'person'
+    ? '/app/person.html?h=%40slowbrewdaily' : `/app/${name}.html`;
+  await load(path);
+  const d = frame.contentDocument;
+  const main = d.querySelector('main') || d.body;
+  const col = Math.round(main.getBoundingClientRect().width);
+
+  let widest = 0, narrowText = 1e9, textRows = 0;
+  for (const node of main.querySelectorAll('*')) {
+    const w = Math.round(node.getBoundingClientRect().width);
+    if (w > widest && w <= col) widest = w;
+    // a paragraph of real prose: a leaf-ish element with >80 chars of text
+    const own = [...node.childNodes]
+      .filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(' ');
+    if (own.length > 80 && w > 0) { textRows++; if (w < narrowText) narrowText = w; }
+  }
+  say(name.padEnd(17)
+    + String(col).padStart(6)
+    + String(widest).padStart(14)
+    + String(narrowText === 1e9 ? '—' : narrowText).padStart(16)
+    + String(textRows).padStart(11));
+}
+say('\nDONE');
+document.title = 'done';
+</script>
+</body></html>

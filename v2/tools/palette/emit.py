@@ -1,0 +1,594 @@
+"""Write shared/css/tokens.css from the measured ramps. Refuses on a failure."""
+import io
+import os
+import sys
+from tokens import (LIGHT, DARK, FAINT, CTRL, SURFACE, RAISED, APP,
+                    PRIMARY, PRIMARY_HOVER, PRIMARY_INK, audit)
+
+lines, fails = audit()
+if fails:
+    print('\n'.join(lines))
+    sys.exit('refusing to emit: ' + ', '.join(fails))
+
+
+def ld(l, d):
+    return f'light-dark({l}, {d})'
+
+
+def ramp_block(name):
+    out = []
+    for i in range(12):
+        out.append(f'  --{name}-{i + 1}: {ld(LIGHT[name][i], DARK[name][i])};')
+    return '\n'.join(out)
+
+
+HEAD = '''/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  TOKENS — the only file in the product that is allowed to name a colour,
+ *  a size, a duration or a shadow.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * EVERY VALUE HERE WAS MEASURED, NOT PICKED. The ramps are generated in
+ * OKLCh — a space where a step of equal lightness looks like an equal step,
+ * which plain HSL does not give you — and then every pair a component can
+ * actually produce is run through WCAG contrast before the file is written.
+ * The generator refuses to emit if one fails, which is why there is no
+ * "mostly accessible" state for this palette to drift into.
+ *
+ * The one that mattered: the old faint ink sat at 3.31:1 on white. It is on
+ * nearly every card in the product — timestamps, counts, "nobody has it" —
+ * and it was below AA everywhere it appeared. The replacement is solved for
+ * the LIGHTEST grey that still clears 4.5:1 against the card, the page
+ * behind the card, and the filled element it also lands in.
+ *
+ * ─── light-dark(), NOT TWO BLOCKS ──────────────────────────────────────────
+ *
+ * Every colour is `light-dark(a, b)` and `color-scheme` decides which half
+ * applies. Two advantages over a duplicated `@media (prefers-color-scheme)`
+ * block, and both are about things going wrong rather than about elegance:
+ * a token cannot exist in one theme and not the other, and the two halves of
+ * a decision sit on one line where they can be read against each other.
+ *
+ * DARK IS NOT AN INVERSION. Going down from white, a step of equal lightness
+ * is a big visible jump; going up from near-black, the eye is far more
+ * sensitive. The two ramps therefore have different lightness curves, and
+ * the dark one starts well above black — an app background of #000 makes
+ * every surface above it read as the same hole.
+ *
+ * ─── WHAT IS NOT HERE ──────────────────────────────────────────────────────
+ *
+ * No component ever names a ramp step. Steps are the raw material; the
+ * semantic names below them (--ink, --line, --surface) are the vocabulary,
+ * and a component that reaches past them for `--neutral-7` has just made
+ * itself impossible to retheme. The ramps are exposed only because the
+ * semantic layer is built from them and because a chart occasionally needs
+ * a scale rather than a role.
+ */
+
+:root {
+  /*
+   * THE SWITCH. `light dark` means "follow the system"; the two overrides
+   * below are what the theme control writes. Setting `color-scheme` rather
+   * than a class also fixes the form controls, the scrollbars and the
+   * caret, which a class cannot reach.
+   */
+  color-scheme: light dark;
+}
+
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+:root {
+'''
+
+TAIL = '''
+}
+'''
+
+
+def section(title, rule=None):
+    bar = '═' * max(4, 70 - len(title))
+    s = f'\n  /* ── {title} {bar[:70 - len(title)]} */\n'
+    return s
+
+
+out = [HEAD]
+
+out.append('  /* ═══ THE RAMPS ═══ 1 app bg · 2 raised · 3 element · 4 hover ·\n'
+           '     5 active · 6 selected · 7 hairline · 8 border · 9 SOLID ·\n'
+           '     10 solid hover · 11 soft ink · 12 strong ink */\n')
+for name in ('neutral', 'accent', 'staff', 'good', 'warn', 'bad'):
+    out.append(f'\n  /* {name} */\n' + ramp_block(name) + '\n')
+
+out.append(f'''
+  /* ═══ SURFACES ═══
+     Four planes, and no component invents a fifth. A page sits on --bg, the
+     things on it sit on --surface, anything that floats over them sits on
+     --surface-raised, and a well pressed into a card is --surface-sunk. */
+  --bg: {ld(APP['light'], APP['dark'])};
+  --bg-subtle: {ld(LIGHT['neutral'][1], DARK['neutral'][0])};
+  --surface: {ld(SURFACE['light'], SURFACE['dark'])};
+  --surface-raised: {ld(RAISED['light'], RAISED['dark'])};
+  --surface-sunk: {ld(LIGHT['neutral'][2], DARK['neutral'][0])};
+
+  /* ═══ THE DEEP PLANE ═══
+   *
+   * One step below the canvas, for the band a screen uses when one thing on
+   * it is the point. It is the only surface that goes DOWN from the page
+   * rather than up from it: a feature that recedes reads as the ground the
+   * figures are set into, where the same feature raised would read as one
+   * more card among the cards.
+   *
+   * IT IS THE SAME VALUE AS --surface-sunk TODAY, AND THAT IS A FAULT, NOT
+   * A SAVING. Two names for one colour means the plane below the page and
+   * the well pressed into a card are indistinguishable, so a screen using
+   * both has one depth where it meant two. The fix is headroom, and the
+   * dark canvas does not currently have any: at okL 15.0 there is almost
+   * nothing left underneath it, which is why this plane could only be put
+   * 1.0 lightness points below the page. Shipped bases sit at 17.6
+   * (Primer), 17.9 (Radix), 21.8 (Polaris), 24.0 (Atlassian) precisely so
+   * that a plane like this one has somewhere to go. Raising the canvas is a
+   * separate, measured change; naming the fault here so it is not mistaken
+   * for an economy. */
+  --bg-deep: {ld(LIGHT['neutral'][2], DARK['neutral'][0])};
+
+  /* The quiet fills an element uses for its own states. */
+  --fill: {ld(LIGHT['neutral'][2], DARK['neutral'][2])};
+  --fill-hover: {ld(LIGHT['neutral'][3], DARK['neutral'][3])};
+  --fill-active: {ld(LIGHT['neutral'][4], DARK['neutral'][4])};
+  /* SELECTION IS IDENTITY, NOT DEPTH. This was neutral[5] — two steps
+   * darker than --fill — and the rendered-page audit caught five muted
+   * strings sitting on it below AA in the open Inbox conversation. The
+   * accent's own tint carries every ink the product writes, cannot be
+   * mistaken for the grey of hover, and says "this one" in the same
+   * colour as the focus ring and the links. See tokens.py's audit. */
+  --fill-selected: {ld(LIGHT['accent'][2], DARK['accent'][2])};
+
+  /* ═══ LINES ═══
+     --line is a hairline between two planes and is not meant to be seen so
+     much as felt. --line-control is the boundary that TELLS somebody a
+     control is a control, and WCAG 1.4.11 asks 3:1 of it; it is solved
+     against both the card and the page, because inputs sit on both.
+
+     "NOT MEANT TO BE SEEN" IS NOT THE SAME AS "NOT VISIBLE", AND THE SHEET
+     HAD DRIFTED PAST THAT LINE. The hand-edited values these replace
+     measured 1.25:1 in light and 1.17:1 in dark against their own surface.
+     Every system that publishes its primitives sits higher: Primer ships
+     1.43:1 light and 1.92:1 dark, and the honest band across the shipped
+     systems is 1.4–1.9. A divider at 1.17:1 is not restrained, it is
+     absent — which is most of why the dark screens read as undifferentiated
+     slabs no matter how the content above them is arranged.
+
+     THE OTHER HALF OF THAT FIX IS TO DRAW FEWER OF THEM. Polaris reserves
+     divider lines for data and index tables and says so twice; Linear
+     pruned dividers as a headline change because they had "quietly
+     proliferated". Both are solving the same problem from the other end:
+     a line strong enough to do its job is only tolerable if it is rare.
+     Raising these values without also retiring the decorative rules would
+     make the product look MORE ruled-off, not less. They go together.
+
+     Borders are exempt from 1.4.11 — they are decorative separators, and
+     the Understanding document is explicit that a graphic whose
+     information is already in visible text does not need 3:1. The one
+     exception is an edge that is the ONLY thing identifying a control,
+     which is what --line-control is for. */
+  --line: {ld(LIGHT['neutral'][6], DARK['neutral'][6])};
+  --line-strong: {ld(LIGHT['neutral'][7], DARK['neutral'][7])};
+  --line-control: {ld(CTRL['light'], CTRL['dark'])};
+
+  /* ═══ INK ═══ */
+  --ink: {ld(LIGHT['neutral'][11], DARK['neutral'][11])};
+  --ink-soft: {ld(LIGHT['neutral'][10], DARK['neutral'][10])};
+  --ink-faint: {ld(FAINT['light'], FAINT['dark'])};
+  /* On a solid fill. White in both themes, because the solids are solved to
+     carry white in both themes. */
+  --ink-on-solid: #ffffff;
+
+  /* ═══ THE PRIMARY ACTION ═══
+     Ink, not accent. The highest-contrast rectangle available, so the one
+     button that matters wins on contrast rather than on hue — which leaves
+     the accent free to mean "this is the one you are looking at" instead of
+     "this is a button". It inverts with the theme, text and all. */
+  --primary: {ld(PRIMARY['light'], PRIMARY['dark'])};
+  --primary-hover: {ld(PRIMARY_HOVER['light'], PRIMARY_HOVER['dark'])};
+  --primary-ink: {ld(PRIMARY_INK['light'], PRIMARY_INK['dark'])};
+
+  /* ═══ THE TOOLTIP PLANE ═══
+     Inverted in light mode, RAISED in dark. A tooltip has to read as "not
+     part of the page", and in light mode the loudest way to say that is to
+     go dark. Applying the same inversion in dark mode would put a white
+     card over a dark screen — a flare at the exact moment somebody is
+     reading a definition. Dark mode instead goes two steps lighter than the
+     surface, which is the same message in the only direction left. */
+  --tip-bg: {ld(LIGHT['neutral'][11], DARK['neutral'][4])};
+  --tip-ink: {ld('#ffffff', DARK['neutral'][11])};
+''')
+
+for fam, label in (('accent', 'ACCENT — the product'),
+                   ('good', 'GOOD'), ('warn', 'WARN'),
+                   ('bad', 'BAD')):
+    L, D = LIGHT[fam], DARK[fam]
+    out.append(f'''
+  /* ═══ {label} ═══ */
+  --{fam}: {ld(L[8], D[8])};
+  --{fam}-hover: {ld(L[9], D[9])};
+  --{fam}-ink: {ld(L[10], D[10])};
+  --{fam}-ink-strong: {ld(L[11], D[11])};
+  --{fam}-bg: {ld(L[2], D[2])};
+  --{fam}-bg-hover: {ld(L[3], D[3])};
+  --{fam}-line: {ld(L[6], D[6])};
+  --{fam}-line-strong: {ld(L[7], D[7])};''')
+
+out.append('''
+
+  /* ═══ TYPE ═══
+     ONE FAMILY, AND THE PLATFORM'S OWN. A webfont is a request that can be
+     slow, can fail, and shifts every line of text when it lands; the system
+     stack is already excellent on every platform this runs on, and the
+     craft that makes it look designed is in the scale and the tracking
+     below, not in the name of the font.
+
+     The feature settings are the part people forget: `cv11` gives Inter and
+     the newer system faces a single-storey a... and more usefully `ss01`
+     and `cv05` disambiguate 1/l/I, which matters on a screen full of
+     counts and handles. Harmless where the face does not have them. */
+  --font: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text',
+          'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* THE DISPLAY FACE IS THE SAME FACE, OPTICALLY SIZED.
+   *
+   * This was a serif for one commit, and the serif was wrong. Not badly
+   * drawn — wrong for what this is. A serif headline over a data table
+   * reads as publishing: Substack, Medium, a press site. Every product
+   * this one is measured against — Linear, Stripe, Vercel, Attio, Raycast,
+   * Monzo, Notion — sets its display type in a grotesk, and they are not
+   * all following each other by accident. A tool looks engineered; an
+   * article looks written. Linear ships a serif (Tiempos Headline) and
+   * uses it on marketing pages only, never in the product, which is the
+   * same conclusion reached from the other end.
+   *
+   * So the second voice is not a second FAMILY, it is a second CUT. SF Pro
+   * and Segoe UI Variable both ship real display opticals — tighter
+   * spacing, finer joins, shorter ascenders — and the browser picks them
+   * when the stack names the display variant and the size is large enough.
+   * What does the rest of the work is the tracking below: a grotesk set at
+   * 62px needs about -0.04em to look drawn rather than typed, and that one
+   * number is most of the difference between this and a heading. */
+  --font-display: ui-sans-serif, -apple-system, BlinkMacSystemFont,
+                  'Segoe UI Variable Display', 'Segoe UI', Inter, Roboto,
+                  'Helvetica Neue', Arial, sans-serif;
+
+  /* A MAJOR-THIRD SCALE, FLATTENED AT THE BOTTOM. A pure 1.25 ratio puts a
+     gap between 13 and 16 that an interface has no use for, so the small
+     end steps by 1px: an interface spends most of its life between 12 and
+     15, and that is where the fine control is needed. */
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-lg: 15px;
+  --text-xl: 17px;
+  --text-2xl: 20px;
+  --text-3xl: 24px;
+  --text-4xl: 30px;
+  --text-5xl: 38px;
+
+  /* ABOVE THE INTERFACE SCALE, THE SCALE STOPS BEING A RATIO.
+   *
+   * 14 to 17 to 20 is a ratio because those sizes are read in sequence on
+   * the same screen and the steps have to feel even. A figure that is the
+   * whole answer is not in sequence with anything — it is the thing the
+   * page is for — so these are chosen for how they sit in a column rather
+   * than derived from the step below. They are only ever set in the
+   * display cut, where the tracking below keeps a figure this large from
+   * reading as a browser heading. */
+  --text-6xl: 48px;
+  --text-7xl: 62px;
+  --text-8xl: 80px;
+
+  /* TRACKING GOES NEGATIVE AS SIZE GOES UP. Type drawn for body sizes looks
+     loose when it is set large; every display face compensates optically
+     and a UI face has to be told. This is the single change that most makes
+     a heading look typeset rather than typed.
+
+     IT IS BANDED BY SIZE, NOT ONE NUMBER INHERITED EVERYWHERE. Reading the
+     shipped CSS of two products built for this density: Linear bands it 0
+     at 12px, -0.010 to -0.015em across 13-15px, -0.012em for 17-24px
+     titles and -0.022em from 32px up; Geist runs -2% at 14-20px, -4% at
+     24-32px and -6% above 40px, with LABEL AND COPY TRACKED AT ZERO. The
+     values below are that scheme, and --track-normal at -0.011em is
+     Linear's own figure for 15px body. */
+  --track-display: -0.042em;
+  --track-tight: -0.03em;
+  --track-snug: -0.018em;
+  --track-normal: -0.011em;
+  --track-wide: 0.02em;
+  --track-caps: 0.06em;
+
+  --leading-none: 1;
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-loose: 1.65;
+
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semi: 560;
+  --weight-bold: 650;
+
+  /* ═══ SPACE ═══ 4px base. Everything is a multiple, so nothing lands
+     half a pixel off a neighbour that was eyeballed. */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 14px;
+  --space-8: 16px;
+  --space-9: 20px;
+  --space-10: 24px;
+  --space-11: 32px;
+  --space-12: 40px;
+  --space-13: 48px;
+  --space-14: 64px;
+
+  /* ═══ RADII ═══
+     THE NESTED-RADIUS RULE: an inner radius is the outer one minus the gap
+     between them, or the corners run at different curvatures and the inside
+     of the card looks slightly wrong in a way nobody can name. */
+  /* TIGHTENED ONE STEP THROUGHOUT. A 10px radius on a 32px control is a
+     lozenge; the tools this is measured against sit at 4–8px on controls
+     and 8–12px on panels, and the smaller curve is most of why their
+     edges look cut rather than moulded.
+
+     THE RESULTING RAMP IS THE ONE THE EVIDENCE CONVERGES ON. Geist puts
+     controls at 6 and surfaces at 8, with its floating materials at 12 and
+     fullscreen at 16; Primer ships 3/6/12. Read across eleven published
+     systems the spread runs from Carbon's near-zero to Material's 12–28,
+     and the deciding factor is control height: at 28–36px rows anything
+     above 6px starts to eat the content box and reads as consumer
+     software. So --radius-md is the control default, --radius-lg is a
+     card, --radius-xl is anything that floats.
+
+     TWO SHAPES NEVER MOVE WITH THE REST. A checkbox stays at --radius-xs
+     and never goes round, or it reads as a radio — Radix states exactly
+     that reason and Base Web hard-codes it to zero. And a badge or a
+     button keeps its own radius when it is nested inside something else:
+     radius steps DOWN to show containment for SURFACES, but for a shaped
+     element it is identity, and the two systems must not be mixed. */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-full: 999px;
+
+  /* ═══ ELEVATION ═══
+     A BORDER FIRST, A SHADOW SECOND. The modern look is a hairline that
+     does the separating and a shadow so soft it only says "this is above
+     that" — two layers, a tight dark one for the contact edge and a wide
+     soft one for the ambient fall.
+
+     IN DARK MODE A SHADOW IS ALMOST INVISIBLE, because there is nothing
+     darker than the background to cast onto. Depth there comes from the
+     surface getting LIGHTER as it rises, which is why --surface-raised is
+     a step up in dark and identical to --surface in light. The shadows are
+     kept and deepened anyway, for the contact edge. */
+  --shadow-xs: 0 1px 2px light-dark(rgb(15 18 25 / .05), rgb(0 0 0 / .32));
+  --shadow-sm:
+    0 1px 2px light-dark(rgb(15 18 25 / .06), rgb(0 0 0 / .34)),
+    0 1px 1px light-dark(rgb(15 18 25 / .04), rgb(0 0 0 / .22));
+  --shadow-md:
+    0 2px 4px light-dark(rgb(15 18 25 / .05), rgb(0 0 0 / .36)),
+    0 4px 12px light-dark(rgb(15 18 25 / .07), rgb(0 0 0 / .30));
+  --shadow-lg:
+    0 2px 4px light-dark(rgb(15 18 25 / .04), rgb(0 0 0 / .38)),
+    0 8px 24px light-dark(rgb(15 18 25 / .09), rgb(0 0 0 / .40));
+  --shadow-xl:
+    0 4px 8px light-dark(rgb(15 18 25 / .05), rgb(0 0 0 / .44)),
+    0 16px 48px light-dark(rgb(15 18 25 / .13), rgb(0 0 0 / .52));
+
+  /* ═══ MOTION ═══
+     FAST ENOUGH NOT TO BE A DELAY. Anything a pointer triggers has to be
+     under ~120ms or it feels like the machine is thinking; anything that
+     moves a large surface needs longer or it looks like a jump cut.
+
+     The curves matter more than the numbers. `--ease-out` is the workhorse:
+     things that ENTER should decelerate, because that is how a thing that
+     has arrived behaves. Nothing in this product uses a bounce. */
+  --dur-instant: 70ms;
+  --dur-fast: 110ms;
+  --dur-base: 160ms;
+  --dur-slow: 240ms;
+  --dur-slower: 340ms;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+
+  /* ═══ LAYERS ═══
+     Named, so nobody ever writes z-index: 9999 again. */
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-appbar: 40;
+  --z-drawer: 60;
+  --z-dropdown: 80;
+  --z-modal: 100;
+  --z-toast: 120;
+  --z-tooltip: 140;
+
+  /* ═══ FRAME ═══ */
+  --appbar-h: 52px;
+  --side-w: 240px;
+  --side-w-narrow: 56px;
+  /*
+   * THE RAIL IS A STEP BACK FROM THE PAGE IN LIGHT AND LEVEL WITH IT IN DARK.
+   *
+   * In light mode a nav one step darker than the canvas reads as the frame
+   * around the work. Doing the same in dark makes it read as RAISED — a
+   * lighter plane means "nearer" there — so it would float in front of the
+   * cards it is meant to sit behind. In dark the rail is the same plane as
+   * the page and the border alone separates them.
+   */
+  --side-bg: light-dark(#f3f3f5, #111112);
+
+  /* Control heights, one system for every control in the product. */
+  --control-xs: 24px;
+  --control-sm: 28px;
+  --control-md: 32px;
+  --control-lg: 40px;
+  --measure: 72ch;
+
+  /* How wide a control is allowed to get.
+   *
+   * A SETTINGS SELECT IS NOT A BANNER. Two 1,090px-wide dropdowns reading
+   * "Europe/London" is what a form looks like when nothing caps it, and the
+   * only thing that width communicates is that nobody decided. These are the
+   * two decisions: a value you pick or type on one line, and a box you write
+   * prose into. Anything that genuinely needs the whole column asks for it
+   * by name (`.field.wide`). */
+  --field-w: 30rem;
+  --field-prose-w: 44rem;
+  --focus-ring: 2px;
+}
+''')
+
+out.append("""
+/*
+ * ═══ THE STAFF CONSOLE ═══════════════════════════════════════════════════
+ *
+ * Staff act across every business, so the console must never be mistaken
+ * for one business's portal. It remaps the accent family wholesale rather
+ * than overriding a handful of rules, which means every control, chip,
+ * link and focus ring in the product turns purple without any of them
+ * knowing that staff exist.
+ */
+[data-portal='staff'] {
+""")
+for i in range(12):
+    out.append(f'  --accent-{i + 1}: var(--staff-{i + 1});\n')
+out.append("""  --accent: var(--staff-9);
+  --accent-hover: var(--staff-10);
+  --accent-ink: var(--staff-11);
+  --accent-ink-strong: var(--staff-12);
+  --accent-bg: var(--staff-3);
+  --accent-bg-hover: var(--staff-4);
+  --accent-line: var(--staff-7);
+  --accent-line-strong: var(--staff-8);
+}
+
+/*
+ * ═══ MOOD, THE PRODUCT'S MOST-USED ENCODING ══════════════════════════════
+ *
+ * Every signal row, every post, every day of the week. These are FILLS, not
+ * text: contrast against the surface is 3.2–7.6, which is right for a mark
+ * and short of the 4.5 a label needs. Legends and values stay in the text
+ * inks with a swatch beside them.
+ *
+ * MEASURED IN OKLab WITH CVD SIMULATED, because hue is the first thing to
+ * collapse for the one man in twelve who cannot separate red from green,
+ * and mood is encoded in exactly that axis. When hue goes, LIGHTNESS is the
+ * only channel left carrying a difference, which is why all three trios
+ * below run monotonically from happy (lightest) through neutral to unhappy.
+ *
+ *   light    happy/neutral  16.5 normal · 16.4 worst CVD
+ *            happy/unhappy  28.2 normal ·  7.1 worst CVD
+ *            neutral/unhappy 23.9 normal ·  7.0 worst CVD
+ *
+ *   dark     happy/neutral  18.4 normal · 10.3 worst CVD
+ *            happy/unhappy  32.1 normal · 15.4 worst CVD
+ *            neutral/unhappy 17.5 normal · 10.6 worst CVD
+ *
+ * The light trio is the one the product shipped with and its figures came
+ * from a different CVD model; the dark trio was searched for here, against
+ * the dark surface, and comes out better on the worst pair. Both clear the
+ * 15 normal-vision floor on every pair, which is the one that cannot be
+ * bought off with a legend. SECONDARY ENCODING IS STILL NOT OPTIONAL: a
+ * legend with the counts, and a texture rather than a fourth hue for
+ * "could not tell".
+ */
+:root {
+  --mood-happy: light-dark(#3d9466, #4ac777);
+  --mood-neutral: light-dark(#5d5d5d, #8f9299);
+  --mood-unhappy: light-dark(#e24135, #c34f4b);
+
+  /* The unfilled part of a bar: a workload lane's remainder, a gauge's
+     track, the lighter stripe of the "could not tell" texture. Dark enough
+     to read as a track, light enough never to compete with the fill. */
+  --track: light-dark(#dcdee4, #2f3237);
+}
+
+/*
+ * ═══ NAMES THE OLD STYLESHEET STILL USES ═════════════════════════════════
+ *
+ * TEMPORARY, AND DELIBERATELY UGLY SO IT GETS DELETED. Three thousand lines
+ * of component CSS were written against the previous token names. Renaming
+ * them all in one commit would mean one enormous diff where a single typo
+ * is invisible, and it would hold the whole revamp behind a rename.
+ *
+ * Instead the old names are re-pointed at the new ones here, so every
+ * existing screen picks up the new palette AND DARK MODE without being
+ * touched. They are deleted a section at a time as each component is
+ * rewritten; when this block is empty the migration is done.
+ */
+:root {
+  --accent-soft: var(--accent-bg);
+  --accent-edge: var(--accent-line);
+  --good-soft: var(--good-bg);
+  --warn-soft: var(--warn-bg);
+  --bad-soft: var(--bad-bg);
+  /* `info` was retired as its own hue — see FAMILIES in tokens.py. */
+  --info: var(--accent);
+  --info-ink: var(--accent-ink);
+  --info-ink-strong: var(--accent-ink-strong);
+  --info-bg: var(--accent-bg);
+  --info-line: var(--accent-line);
+  --info-soft: var(--accent-bg);
+  --radius: var(--radius-md);
+  --gap: var(--space-8);
+}
+""")
+
+css = ''.join(out)
+# The sheet this writes, found from this file rather than from a path
+# somebody's machine happened to have. `tools/palette/emit.py` ->
+# `shared/css/tokens.css`, wherever the checkout lives.
+path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                    '..', '..', 'shared', 'css', 'tokens.css')
+
+# `--check` COMPARES AND WRITES NOTHING, and it exists because this file once
+# silently rewrote 89 hand-tuned lines of the live sheet. A generated artefact
+# that nobody can safely regenerate stops being generated: the next person
+# edits the output by hand, the generator drifts further, and within a few
+# rounds the only perceptual thing about the palette is the comment claiming
+# it is one. So the drift is now something a command tells you about rather
+# than something you discover by losing work.
+#
+# Exit codes are for a hook or a CI step: 0 the sheet matches, 1 it does not.
+if '--check' in sys.argv:
+    try:
+        live = io.open(path, encoding='utf-8').read()
+    except FileNotFoundError:
+        print('MISSING', path)
+        raise SystemExit(1)
+    if live == css:
+        print('tokens.css matches the generator')
+        raise SystemExit(0)
+    import difflib
+    diff = list(difflib.unified_diff(
+        live.splitlines(), css.splitlines(),
+        fromfile='shared/css/tokens.css (committed)',
+        tofile='tools/palette/emit.py (would write)', lineterm='', n=1))
+    print('DRIFT: the committed sheet and the generator disagree.')
+    print('       %d differing hunks. The sheet is the source of truth —'
+          % sum(1 for ln in diff if ln.startswith('@@')))
+    print('       bring the generator UP to it, never the sheet down.')
+    print('\n'.join(diff[:400]))
+    raise SystemExit(1)
+
+io.open(path, 'w', encoding='utf-8').write(css)
+print('wrote', path, len(css), 'bytes')
