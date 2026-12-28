@@ -340,10 +340,25 @@ page(
               mediaTile(post),
               el('div.postmeta', [
                 el('p', post.caption),
+                /*
+                 * THE COMMENT COUNT BELONGS TO THE COLUMN ABOUT COMMENTS.
+                 *
+                 * It was printed here and again 400px to the right, in the
+                 * heading over the comment list — once as a bare "612
+                 * comments" and once as "41 of 612 comments since you
+                 * connected". The second is the true one, and the first was
+                 * the one in the reader's eye first, which is the wrong way
+                 * round for a number whose whole point is that we do not
+                 * hold all of it.
+                 *
+                 * The split the panel already draws settles it: the left
+                 * column is the post, the right column is what the post
+                 * caused. Likes stay — nothing on this screen says them
+                 * twice, and nothing on this screen can act on them either.
+                 */
                 cardFoot([
                   when(post.publishedAt),
                   el('span', `${compact(post.likeCount)} likes`),
-                  el('span', `${compact(post.commentCount)} comments`),
                 ]),
                 /*
                  * WHAT THIS POST CAUSED, BESIDE THE POST THAT CAUSED IT.

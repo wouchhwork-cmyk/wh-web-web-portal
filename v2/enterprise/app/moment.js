@@ -166,9 +166,23 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
             el('ul.quotes', moment.quotes.map(quoteRow)))
         : null,
 
+      /*
+       * A POST THIS PAGE COULD NAME AND COULD NOT OPEN.
+       *
+       * "The post it hangs off" printed a caption and two counts and stopped
+       * there, which on the one screen whose whole job is explaining a spike
+       * made the thing that caused it the one thing you could not go and
+       * look at. The comments under it are where the spike actually is.
+       *
+       * A link, not a button: middle-click, open-in-a-new-tab and "where
+       * does this go" in the status bar are what somebody reading a finding
+       * and keeping the finding open actually does.
+       */
       moment.related
         ? panel('The post it hangs off', null, el('div.relpost', [
-            el('p.relpost-caption', `“${moment.related.caption}”`),
+            el('p.relpost-caption',
+              el('a.wholink', { href: `/app/posts.html?p=${moment.related.refId}` },
+                `“${moment.related.caption}”`)),
             el('p.hint', [
               `${count(moment.related.likeCount)} likes · ${count(moment.related.commentCount)} comments · published `,
               time(moment.related.publishedAt),

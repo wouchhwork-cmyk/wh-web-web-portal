@@ -509,12 +509,6 @@ export const MOMENTS = [
       { handle: '@slowbrewdaily', followerCount: 184_000, posts: 4, isVerified: false },
       { handle: '@kettle.and.co', followerCount: 96_000, posts: 1, isVerified: false },
     ],
-    related: {
-      caption: 'Same coffee. New box. Ninety per cent less plastic.',
-      publishedAt: days(4),
-      commentCount: 612,
-      likeCount: 18_400,
-    },
     quotes: [
       { handle: '@morningritual', followerCount: 418_000, text: 'ok the new packaging is genuinely beautiful, who did this', mood: 'happy' },
       { handle: '@slowbrewdaily', followerCount: 184_000, text: 'unboxed this on my story — the compostable liner actually works', mood: 'happy' },
@@ -538,7 +532,6 @@ export const MOMENTS = [
       { handle: '@tom.whitfield', followerCount: 58_000, posts: 1, isVerified: false },
       { handle: '@dani.l', followerCount: 9_800, posts: 3, isVerified: false },
     ],
-    related: null,
     quotes: [
       { handle: '@priyacooks', followerCount: 132_000, text: 'day six, no tracking update, no reply to my DM. this is the third time.', mood: 'unhappy' },
       { handle: '@tom.whitfield', followerCount: 58_000, text: 'anyone else still waiting on an order from the 28th?', mood: 'unhappy' },
@@ -567,12 +560,6 @@ export const MOMENTS = [
       { handle: '@greenwash_watch_', followerCount: 41, posts: 6, isVerified: false },
       { handle: '@acct_8821', followerCount: 3, posts: 5, isVerified: false },
     ],
-    related: {
-      caption: 'Our 2026 sourcing report, in full. No summary, no spin.',
-      publishedAt: days(3),
-      commentCount: 88,
-      likeCount: 2_100,
-    },
     quotes: [],
     sample: ['cnv-0107'],
   },
@@ -2285,7 +2272,7 @@ export const AUDIT_KINDS = [
   { key: 'decided', label: 'Closed or reopened', line: 'Saying how something ended, and bringing it back.' },
   { key: 'classified', label: 'Read differently', line: 'Somebody overruling what the assistant read something as.' },
   { key: 'noted', label: 'Written down', line: 'Notes left for colleagues. Never sent to anybody outside.' },
-  { key: 'pipeline', label: 'Partnerships', line: 'Offers recognised, valued, moved, finished and taken off.' },
+  { key: 'pipeline', label: 'Partnerships', line: 'Offers recognised, valued, moved, completed and taken off.' },
   { key: 'access', label: 'Access and people', line: 'Signing in, permissions, who may do what.' },
   { key: 'settings', label: 'Settings and saved replies', line: 'Business settings, watched words, and the reply library.' },
   { key: 'read', label: 'Only looked at', line: 'Exports and support visits. Nothing was changed.' },

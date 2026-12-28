@@ -3895,6 +3895,21 @@ export const source = {
          * under them and a hover that said "Day 4". */
         days: F.WEEK,
         response,
+        /*
+         * THE POST IT HANGS OFF, LOOKED UP RATHER THAN COPIED.
+         *
+         * Each moment carried its own `related` block: the post's caption,
+         * its like count and its comment count, written out a second time
+         * beside the moment. Two copies of one post, and no reference id in
+         * either — so the screen printed a post it could name and could not
+         * open, and the day somebody edited a caption there were two
+         * versions of it in the fixtures.
+         *
+         * `POSTS` already points the other way with `momentRefId`, so the
+         * join exists; this reads it. Nothing matching means no block, which
+         * is what the moment with no post of its own needs anyway.
+         */
+        related: F.POSTS.find((post) => post.momentRefId === refId) ?? null,
         sample: moment.sample
           .map((id) => state.eyeConversations.find((c) => c.refId === id))
           .filter(Boolean)

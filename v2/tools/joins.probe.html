@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>joins</title></head>
+<body><pre id="r">running…</pre>
+<script type="module">
+/*
+ * THE FACTS THAT WERE WRITTEN DOWN TWICE, AND THE DOORS THAT WERE NOT THERE.
+ *
+ * A moment's "the post it hangs off" used to carry its own copy of the
+ * post's caption and counts and no reference to it, so the screen named a
+ * post it could not open and the fixtures held two versions of one caption.
+ * Posts printed the comment count twice, 400px apart, once with the caveat
+ * and once without. This checks that the join is a join and that each fact
+ * is said once.
+ */
+import { makeSession } from '/shared/session.js';
+const out = [];
+const say = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+let bad = 0;
+const is = (what, got, want) => {
+  const ok = String(got) === String(want);
+  if (!ok) bad++;
+  say(`${ok ? 'ok  ' : 'FAIL'} ${what.padEnd(50)} ${ok ? got : `${got}  (wanted ${want})`}`);
+};
+
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { say('sign-in: ' + r.outcome); throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+say('── the join, in the data layer ──');
+const m1 = await data.moments.get('mom-0001');
+is('a moment has its post', m1.related?.refId, 'pst-0001');
+is('and the caption is the post\u2019s own', m1.related.caption,
+  'Same coffee. New box. Ninety per cent less plastic.');
+is('counts come with it', `${m1.related.likeCount}/${m1.related.commentCount}`, '18400/612');
+const m2 = await data.moments.get('mom-0002');
+is('a moment with no post of its own gets null', m2.related, 'null');
+const m3 = await data.moments.get('mom-0003');
+is('and the brigading one finds its post', m3.related?.refId, 'pst-0002');
+
+const frame = document.createElement('iframe');
+frame.width = 1440; frame.height = 1400;
+frame.style.cssText = 'position:fixed;left:-9999px;top:0;border:0';
+document.body.appendChild(frame);
+const load = (path) => new Promise((done) => { frame.onload = () => setTimeout(done, 1100); frame.src = path; });
+const d = () => frame.contentDocument;
+
+say('\n── and on the screen ──');
+await load('/app/moment.html?m=mom-0001');
+const rel = d().querySelector('.relpost');
+is('the post it hangs off is drawn', !!rel, 'true');
+const link = rel?.querySelector('a');
+is('its caption is a link', !!link, 'true');
+is('and it opens that post', (link?.getAttribute('href') || '').endsWith('?p=pst-0001'), 'true');
+
+await load('/app/moment.html?m=mom-0002');
+is('the moment with no post draws none', !!d().querySelector('.relpost'), 'false');
+
+say('\n── the comment count, said once ──');
+await load('/app/posts.html?p=pst-0001');
+const left = d().querySelector('.postleft');
+is('the post panel opened', !!left, 'true');
+/* Inside the panel only: the grid card behind it is a different surface
+ * and is entitled to its own copy of the number. */
+const sheet = left?.closest('[data-panel], .panel-sheet, dialog, .sheet') || left?.parentElement;
+const inPanel = (sheet?.textContent || '').replace(/\s+/g, ' ');
+is('the head carries the caveat', /of 612 comments since you connected/.test(inPanel), 'true');
+is('and the panel says 612 once', (inPanel.match(/612/g) || []).length, 1);
+is('the post foot still carries the likes', /likes/.test(left?.textContent || ''), 'true');
+is('and no longer the comment count', /\d[\d,.k]* comments/.test(left?.textContent || ''), 'false');
+
+say('\n── one word for the completed stage ──');
+await load('/app/partnerships.html');
+const board = d().querySelector('main')?.textContent || '';
+is('nothing on the board says "finished"', /finish/i.test(board), 'false');
+is('and the stage is named', /Completed/.test(board), 'true');
+
+say(`\n${bad} failing of ${out.filter((l) => l.startsWith('ok  ') || l.startsWith('FAIL')).length}`);
+say('DONE');
+document.title = 'done';
+</script>
+</body></html>

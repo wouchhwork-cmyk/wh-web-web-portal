@@ -572,7 +572,7 @@ page(
     function doneSection(rows, t) {
       /* The disclosure stays reachable even when a search has emptied it:
        * a board narrowed to one live card must still be able to say "and
-       * nothing finished matches that either". */
+       * nothing completed matches that either". */
       if (!rows.length && !showDone && !t.completedCount) return null;
       const some = t.completedCount > rows.length;
       /*
@@ -600,14 +600,25 @@ page(
         return dropTarget(el('div.donebar', [
           toggle,
           el('span.hint', 'Delivered and off the board. Still counted, and openable again.'),
-          el('span.donebar-drop', 'Drop it here to finish it'),
+          /*
+            * ONE WORD FOR THE STAGE, AND IT IS THE ONE THE STAGE IS CALLED.
+            *
+            * The stage is `completed`, the picker calls it Completed, the
+            * lane heading calls it Completed, and five surfaces around them
+            * said "finished": the drop hint, the panel's hint, both empty
+            * states, the foot of a done card and its detail label. Two words
+            * for one state is how somebody ends up looking for a Finished
+            * column that does not exist, and asking whether finished and
+            * completed are different things. They are not.
+            */
+          el('span.donebar-drop', 'Drop it here to complete it'),
         ]), 'completed');
       }
 
       return panel(
         says,
         {
-          hint: 'Droppable while it is open, so finishing something is the same gesture as '
+          hint: 'Droppable while it is open, so completing something is the same gesture as '
             + 'moving it anywhere else.',
           action: toggle,
         },
@@ -615,8 +626,8 @@ page(
           el('div.donebox', [
             el('div.pipecards.donecards', rows.map((row) => pipeCard(row, t.currency))),
             rows.length ? null : el('div.pipe-empty', some
-              ? 'Nothing finished matches what you are looking for.'
-              : 'Nothing has been finished yet. Drop a card here when it is.'),
+              ? 'Nothing completed matches what you are looking for.'
+              : 'Nothing has been completed yet. Drop a card here when it is.'),
           ].filter(Boolean)),
           'completed',
         ),
@@ -829,7 +840,7 @@ page(
            * something delivered in December reads as a failure and is the
            * opposite of one. */
           row.stage === 'completed'
-            ? explain(el('span', ['finished ', time(row.completedAt)]),
+            ? explain(el('span', ['completed ', time(row.completedAt)]),
                 `${row.completedBy ? `${row.completedBy} marked it completed. ` : ''}`
                 + `Reopening puts it back at ${stageWord(row.completedFrom)}.`)
             : explain(el('span', `waiting ${hours(waiting)}`),
@@ -1233,7 +1244,7 @@ page(
                 ['Reach', `${compact(p.followerCount)} followers`],
                 ['First asked', stampFull(p.firstAskedAt)],
                 p.stage === 'completed'
-                  ? ['Finished', `${stamp(p.completedAt)}${p.completedBy ? ` by ${p.completedBy}` : ''}`]
+                  ? ['Completed', `${stamp(p.completedAt)}${p.completedBy ? ` by ${p.completedBy}` : ''}`]
                   : ['Waiting', hours(waiting)],
               ].flatMap(([k, v]) => [el('dt', k), el('dd', v)])),
 
