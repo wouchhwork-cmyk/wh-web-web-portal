@@ -56,9 +56,35 @@ import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, card, table, badge, time, loading, button, form, field, input, select, toast, note,
-  confirmDialog,
+  confirmDialog, blockWhen,
 } from '/shared/ui.js';
 import { unsaved } from '/shared/unsaved.js';
+
+/*
+ * ──────────────────────────────────────────────────────────────────────────
+ * WHAT A BLOCKED CONTROL ON THIS SCREEN SAYS, written once each.
+ *
+ * Three different blockers, three different sentences, and each one names
+ * the move rather than the fault — "ask an owner for it" is something a
+ * person can go and do; "you do not have permission" is a description of
+ * their own account handed back to them.
+ *
+ * The permission names are the ones the Permissions screen prints, so the
+ * sentence can be repeated to an owner verbatim and the owner can find the
+ * tick box without translating anything.
+ */
+const NEEDS_TEAM = 'Inviting colleagues and turning their access on or off needs '
+  + 'the team permission. Ask an owner to add it to one of your roles.';
+const NEEDS_ROLES = 'Creating and changing roles needs the roles permission. '
+  + 'Ask an owner to add it to one of your roles.';
+/*
+ * NOT A PERMISSION — A RULE, and the difference is the whole reason this
+ * sentence exists. Somebody with every permission in the product still
+ * cannot do this, so "ask for the permission" would be false and the
+ * absence of the button on one row of four was simply unexplained.
+ */
+const NOT_YOURSELF = 'Ask another owner to do this. Nobody can turn off their own '
+  + 'access, which is what stops the last owner locking everybody out.';
 
 page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, async ({ host, me }) => {
   const canManage = me.permissions.includes('employees.manage');
@@ -72,6 +98,10 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
   /* Whose roles are open for editing, by refId. One at a time: two open
    * editors means two Save buttons and a guess about which one you pressed. */
   let editingRoles = null;
+  /* The unsaved-work guard belonging to that editor, if one is open — see
+   * `leaveRoles`. It lives out here because the controls that can close the
+   * editor are in the table ABOVE it, not inside it. */
+  let openRoles = null;
 
   /*
    * THE PERSON A LINK NAMED. "Gave a permission \u00b7 Jo Mara" in the activity
@@ -92,6 +122,11 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
       ]);
       return { people, roles, permissions };
     }, ({ people, roles, permissions }) => {
+      /* The old editor's node is about to leave the document, and a guard
+       * over a node nobody can see reports clean anyway — but holding the
+       * reference would let a later Cancel ask about a form that no longer
+       * exists. `roleEditor` puts the new one back as it builds. */
+      openRoles = null;
       mount(host, [
         card('People', null, [
           sent
@@ -123,20 +158,33 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
                * An invitation that was never taken up is WITHDRAWN, not
                * disabled: there is no account to disable yet, and "Disable"
                * against a pending invite reads as though one exists.
+               *
+               * NO COLUMN AT ALL when the reader can do nothing to any row.
+               * It used to be an unlabelled column of em dashes, four rows
+               * deep, which reads as data that failed to arrive rather than
+               * as an action nobody here may take. The note under the table
+               * says which of the two it is.
                */
-              { head: '', cell: (e) => rowActions(e) },
-            ],
+              canManage || canManageRoles ? { head: '', cell: (e) => rowActions(e) } : null,
+            ].filter(Boolean),
             people.items,
             { empty: 'Nobody here yet.' },
           ),
+          canManage || canManageRoles ? null : note('info', NEEDS_TEAM),
           /* The invite button belongs UNDER THE LIST IT ADDS TO, the way
            * "New role" sits under the roles. On its own below both cards it
            * was a control with no owner — a button floating on the page
            * background, which is the one place in the product nothing else
-           * sits. */
-          canManage && !inviting
-            ? button('Invite someone', () => { inviting = true; void draw(); })
-            : null,
+           * sits.
+           *
+           * SHOWN EVEN WHEN IT CANNOT BE PRESSED, blocked rather than
+           * absent (I0.11). Somebody who cannot invite still needs to learn
+           * that inviting is a thing this product does and what to ask for
+           * — which is exactly what a missing button cannot tell them. */
+          inviting ? null : blockWhen(
+            button('Invite someone', () => { inviting = true; void draw(); }),
+            canManage ? null : NEEDS_TEAM,
+          ),
         ].filter(Boolean)),
 
         editingRoles
@@ -150,14 +198,36 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
               { head: 'Description', cell: (r) => r.description || '—' },
               { head: 'People', class: 'num', cell: (r) => String(r.employeeCount) },
               { head: 'Permissions', class: 'num', cell: (r) => String(r.permissions.length) },
-              { head: '', cell: (r) => (r.isSystem ? badge('built in') : (canManageRoles ? button('Edit', () => editRole(r, permissions, roles), 'quiet') : '—')) },
+              /*
+               * A built-in role has no Edit to block: there is nothing to
+               * ask an owner for, because nobody can change it. The badge
+               * IS the answer, so it stays.
+               *
+               * AND THIS COLUMN KEEPS ITS BLOCKED BUTTONS WHERE THE PEOPLE
+               * TABLE DROPS THE COLUMN, which is a difference on purpose.
+               * The People table's last column is nothing but actions, so
+               * with none to offer there is no column. This one also holds
+               * the "built in" badge, which every reader needs whatever
+               * they may do — the column exists either way, so the honest
+               * thing is to fill it consistently rather than leave Owner's
+               * badge sitting over two empty cells.
+               */
+              { head: '', cell: (r) => (r.isSystem
+                ? badge('built in')
+                : named(blockWhen(
+                    button('Edit role', () => editRole(r, permissions, roles), 'quiet'),
+                    canManageRoles ? null : NEEDS_ROLES,
+                  ), `Edit role ${r.name}`)) },
             ],
             roles,
           ),
           /* Quiet, not solid. Two black buttons on one screen is two
            * first choices; inviting a person is the thing people come to
            * this screen to do, and a new role is the thing they do once. */
-          canManageRoles ? button('New role', () => editRole(null, permissions, roles), 'quiet') : null,
+          blockWhen(
+            button('New role', () => editRole(null, permissions, roles), 'quiet'),
+            canManageRoles ? null : NEEDS_ROLES,
+          ),
         ]),
 
         canManage && inviting
@@ -187,11 +257,19 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
    */
   function rowActions(e) {
     const kids = [
+      /* "Roles" was a noun with no verb on it, so the row offered a word
+       * that could equally have meant "show me them" or "change them".
+       * Both of our sources on row controls say the same thing — a label is
+       * a verb and its noun — and the cost here is one word. */
       canManageRoles
-        ? button(editingRoles === e.refId ? 'Close' : 'Roles', () => {
+        ? named(button(editingRoles === e.refId ? 'Close' : 'Change roles', async () => {
+            /* Both directions go past the guard: closing the open editor
+             * and swapping it for somebody else's both throw away whatever
+             * is ticked in it. */
+            if (!(await leaveRoles())) return;
             editingRoles = editingRoles === e.refId ? null : e.refId;
-            void draw();
-          }, 'quiet')
+            await draw();
+          }, 'quiet'), editingRoles === e.refId ? `Close ${e.name}` : `Change roles for ${e.name}`)
         : null,
       stateAction(e),
     ].filter(Boolean);
@@ -205,12 +283,32 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
    * pending invitation has no account behind it, so it is withdrawn rather
    * than disabled; and you cannot act on yourself, which is what stops an
    * owner locking themselves out of their own business.
+   *
+   * ────────────────────────────────────────────────────────────────────────
+   * YOUR OWN ROW USED TO BE THE ONE WITH SOMETHING MISSING FROM IT.
+   *
+   * Three rows carried Disable and the fourth — yours — carried nothing, and
+   * nothing is not an answer. The reader is left with a gap where a control
+   * is on every other line and no way to find out whether that is a bug, a
+   * permission, or a rule; the most natural reading is that the screen
+   * failed to draw it.
+   *
+   * It is in fact a rule, and a good one, so the row says so: the button is
+   * there, de-emphasised but focusable and hoverable, and pressing it
+   * explains that nobody turns off their own access and who to ask instead.
+   * `blockWhen` rather than `disabled` for the ordinary reason (I0.11) and
+   * for one specific to a table — a disabled control in a row is skipped by
+   * the keyboard entirely, so a keyboard operator walking the row never
+   * discovers there was anything there to explain.
+   * ────────────────────────────────────────────────────────────────────────
    */
   function stateAction(e) {
-    if (!canManage || e.refId === me.employeeRefId) return null;
+    /* No permission at all: the column itself is gone and the card carries
+     * one sentence instead of one blocked button per row. */
+    if (!canManage) return null;
 
     if (e.status === 'invited') {
-      return button('Revoke invite', async () => {
+      return named(button('Revoke invite', async () => {
         const ok = await confirmDialog({
           title: `Revoke the invitation to ${e.email}?`,
           body: ['The code stops working straight away. You can invite them again whenever you like.'],
@@ -223,14 +321,29 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
           toast('Withdrawn.');
           void draw();
         } catch (err) { toast(err.message, 'bad'); }
-      }, 'quiet');
+      }, 'quiet'), `Revoke invite to ${e.email}`);
     }
 
-    return button(e.status === 'disabled' ? 'Enable' : 'Disable', async () => {
+    const verb = e.status === 'disabled' ? 'Enable' : 'Disable';
+    return named(blockWhen(button(verb, async () => {
       await data.team.setStatus(e.refId, e.status === 'disabled' ? 'active' : 'disabled');
       toast('Updated.');
       void draw();
-    }, 'quiet');
+    }, 'quiet'), e.refId === me.employeeRefId ? NOT_YOURSELF : null), `${verb} ${e.name}`);
+  }
+
+  /**
+   * The accessible name a row control needs and its own word cannot give it.
+   *
+   * "Disable" is unambiguous to somebody looking at the row it sits in and
+   * useless to somebody hearing a list of four — four buttons called
+   * Disable, in a product where the wrong one costs a colleague their
+   * access. The visible word stays the first part of the spoken one, which
+   * is what keeps voice control working: "click Disable" still matches.
+   */
+  function named(node, accessibleName) {
+    node.setAttribute('aria-label', accessibleName);
+    return node;
   }
 
   /**
@@ -327,28 +440,93 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
       ]);
     });
 
-    return card(`What ${person.name} may do`,
+    const save = button('Save', async () => {
+      const wanted = [...chosen];
+      try {
+        await data.team.setRoles(person.refId, wanted);
+        /* Released rather than left to lapse, the way the role form and the
+         * invite form do it: what was on screen is stored now, so the
+         * `beforeunload` listener goes at once instead of on the next
+         * navigation it happens to see. */
+        guard.release();
+        openRoles = null;
+        editingRoles = null;
+        toast(wanted.length
+          ? `${person.name}: ${wanted.join(', ')}.`
+          : `${person.name} now holds no role.`);
+        void draw();
+      } catch (error) {
+        toast(error.message || 'That did not save.', 'bad');
+      }
+    });
+
+    const node = card(`What ${person.name} may do`,
       'Holding no role at all is allowed: they can sign in and see nothing. Somebody has to keep '
       + 'the Owner role — the last one cannot give it up, because only we could put it back.',
       [
         el('div.field', boxes),
         el('div.row', [
-          button('Save', async () => {
-            const wanted = [...chosen];
-            try {
-              await data.team.setRoles(person.refId, wanted);
-              editingRoles = null;
-              toast(wanted.length
-                ? `${person.name}: ${wanted.join(', ')}.`
-                : `${person.name} now holds no role.`);
-              void draw();
-            } catch (error) {
-              toast(error.message || 'That did not save.', 'bad');
-            }
-          }),
-          button('Cancel', () => { editingRoles = null; void draw(); }, 'quiet'),
+          save,
+          button('Cancel', async () => {
+            if (!(await leaveRoles())) return;
+            editingRoles = null;
+            await draw();
+          }, 'quiet'),
         ]),
       ]);
+
+    /*
+     * ────────────────────────────────────────────────────────────────────
+     * THE ONE EDITOR ON THIS SCREEN THAT WAS NOT GUARDED, AND THE SAVE
+     * THAT RECORDED A CHANGE NOBODY MADE.
+     *
+     * Its twin one function down — the role form — has had an `unsaved`
+     * guard since the day the tick boxes went in, with the same `extra`
+     * hook, because the ticks are not `[name]` controls and a guard reading
+     * only named fields would call a freshly-reticked form clean. This one
+     * never got it, so three ticks and a press of Cancel went silently, and
+     * so did three ticks and a click on Inbox.
+     *
+     * And pressing Save on an untouched editor called `setRoles` with the
+     * roles it already had, said "Alex Mehta: Owner." and put
+     * "Changed what somebody may do · Alex Mehta" in the activity log. That
+     * is a record of something that did not happen, on the screen that
+     * decides what people may do — the same fault the business settings
+     * Save was fixed for, with the same fix: `blockWhen`, so the button is
+     * still focusable, still hoverable, and says what to do instead of
+     * going grey and refusing to explain itself.
+     *
+     * THE GUARD IS ALSO REACHABLE FROM OUTSIDE THE EDITOR, which is why it
+     * is parked in `openRoles`. Cancel is not the only way out: the row's
+     * own button turns into Close, and Change roles on anybody else swaps
+     * the editor for theirs. Two controls two inches apart, one asking and
+     * one not, would be worse than neither asking.
+     * ────────────────────────────────────────────────────────────────────
+     */
+    const guard = unsaved(node, {
+      extra: () => [...chosen].sort().join(','),
+      what: `what ${person.name} may do`,
+    });
+    openRoles = guard;
+    guard.watch((dirty) => {
+      blockWhen(save, dirty ? null : `Tick or untick a role for ${person.name}, and then save.`);
+    });
+    return node;
+  }
+
+  /**
+   * Leave the open role editor, asking first if there is anything to lose.
+   * Resolves false when the person decided to keep editing.
+   */
+  async function leaveRoles() {
+    if (!openRoles) return true;
+    const ok = await openRoles.confirmDiscard({
+      title: 'Leave these roles as they were?',
+      body: ['The boxes you ticked have not been saved. Leaving now loses them, and nothing changes for them.'],
+      confirmText: 'Discard them',
+    });
+    if (ok) openRoles = null;
+    return ok;
   }
 
   function editRole(role, permissions, roles) {
@@ -356,7 +534,11 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
     const boxes = permissions.map((p) => {
       const box = el('input', { type: 'checkbox', checked: chosen.has(p.code) });
       box.onchange = () => (box.checked ? chosen.add(p.code) : chosen.delete(p.code));
-      return el('label', { style: 'display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-bottom:6px' }, [
+      /* The bottom margin went with the grid below: the gap is the grid's
+       * job now, and a margin on top of it is a second rhythm fighting the
+       * first — which is what made the last row sit further from the Save
+       * button than the rows sit from each other. */
+      return el('label', { style: 'display:flex;gap:8px;align-items:flex-start;font-weight:400' }, [
         box,
         el('span', [el('span.mono', p.code), el('div', { text: p.description, style: 'color:var(--ink-faint);font-size:12px' })]),
       ]);
@@ -378,7 +560,26 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
       const node = form([
         field('Name', input('name', { value: role?.name || '', required: true })),
         field('Description', input('description', { value: role?.description || '' })),
-        el('div.field', [el('label', 'Permissions'), ...boxes]),
+        /*
+         * SEVENTEEN TICK BOXES IN ONE COLUMN, IN A CARD WITH ROOM FOR TWO.
+         *
+         * A field is capped at `--field-prose-w` because a field is one
+         * answer, and this one was inheriting that cap: seventeen rows of a
+         * code and a sentence, seven hundred pixels tall, inside a card over
+         * a thousand pixels wide with nothing in the right half of it. The
+         * reader scrolls past the Save button to find out what else a role
+         * can grant.
+         *
+         * `.wide` is the existing, deliberate opt-out of the field cap, and
+         * `.grid.cols-2` flows ROW-WISE — so the reading order, the DOM
+         * order and the tab order are the same order, which a CSS `columns`
+         * layout would have broken while looking identical. It collapses
+         * back to one column at 860px on its own.
+         */
+        el('div.field.wide', [
+          el('label', 'Permissions'),
+          el('div.grid.cols-2', { style: 'gap: var(--space-5) var(--space-11)' }, boxes),
+        ]),
         el('div.row', [
           el('button', { type: 'submit', text: 'Save' }),
           button('Cancel', async () => {
