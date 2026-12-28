@@ -3,11 +3,39 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Sign in</title>
+  <!-- Why the scheme is declared here rather than left to the stylesheet:
+       the reasoning is written out once, in index.html. -->
+  <meta name="color-scheme" content="light dark" />
+  <!--
+    THE SAME TITLE THE MODULE WILL SET.
+
+    `renderSignIn` writes `Sign in · Wouchh` the moment it runs, and this
+    file used to say `Sign in`. The difference showed as the tab relabelling
+    itself a beat after the page opened, and as the shorter name in every
+    bookmark and history entry made before the module ran. One string, in
+    two places, and they now agree.
+  -->
+  <title>Sign in · Wouchh</title>
+  <!--
+    NOT A PAGE TO FIND IN A SEARCH RESULT. It is a door for somebody who
+    already knows the product; `signup.html` is the page a stranger is
+    meant to arrive on, and that one is indexed.
+  -->
+  <meta name="robots" content="noindex, follow" />
   <script>try{var t=localStorage.getItem('wh.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="stylesheet" href="/shared/styles.css" />
 </head>
 <body>
+<!-- The body is empty until the module runs; see index.html. This one names
+     the address because somebody who cannot sign in has no account page to
+     reach us from — it is the only route they have left. -->
+<noscript>
+  <div style="max-width:var(--measure);margin:0 auto;display:grid;gap:var(--space-6);padding:var(--space-13) var(--space-8)">
+    <h1>Sign in</h1>
+    <p>Signing in needs JavaScript switched on. Switch it on and reload, and the form will be here.</p>
+    <p>If you cannot, write to <a href="mailto:support@wouchh.com">support@wouchh.com</a> and a person will answer.</p>
+  </div>
+</noscript>
 <script type="module">
   // The business's door. On its own domain; it offers no route to the platform
   // console and the console offers none back.
@@ -21,12 +49,20 @@
     title: 'Wouchh',
     subtitle: 'Your conversations, in one place.',
     home: 'app/dashboard.html',
-    // Only the business's door offers these. Ours has no account to create.
+    /*
+     * Only the business's door offers these. Ours has no account to create.
+     *
+     * TOKENS RATHER THAN THE TWO NUMBERS THAT USED TO BE HERE. `13px` and
+     * `6px` were typed in, which meant this card was the one surface in the
+     * product that would not move when the type scale did — and the type
+     * scale is being moved. They are `--text-md` and `--space-3`, which is
+     * what they already happened to equal.
+     */
     footer: [
-      el('p', { style: 'margin:0 0 6px;font-size:13px' }, [
+      el('p', { style: 'margin:0 0 var(--space-3);font-size:var(--text-md)' }, [
         'No account yet? ', el('a', { href: 'signup.html', text: 'Get onboarded' }),
       ]),
-      el('p', { style: 'margin:0;font-size:13px' }, [
+      el('p', { style: 'margin:0;font-size:var(--text-md)' }, [
         'Invited by a colleague? ', el('a', { href: 'accept-invite.html', text: 'Use your code' }),
       ]),
     ],

@@ -3,9 +3,35 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Accept an invitation</title>
+  <!-- Why the scheme is declared here rather than left to the stylesheet:
+       the reasoning is written out once, in index.html. -->
+  <meta name="color-scheme" content="light dark" />
+  <!--
+    `· Wouchh` LIKE EVERY OTHER PAGE. This one said `Accept an invitation`
+    on its own, which is the only title in the product that does not name
+    the product — and a tab that does not say where it is from is the one a
+    person closes when they are looking for ours.
+  -->
+  <title>Accept an invitation · Wouchh</title>
+  <!--
+    NOT A PAGE TO FIND IN A SEARCH RESULT. It is reached from an invitation
+    somebody was sent by name, and a search result for it would be an
+    invitation to guess at a code.
+  -->
+  <meta name="robots" content="noindex, nofollow" />
   <script>try{var t=localStorage.getItem('wh.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="stylesheet" href="/shared/styles.css" />
 </head>
-<body><script type="module" src="./accept-invite.js"></script></body>
+<body>
+<!-- The body is empty until the module runs; see index.html. -->
+<noscript>
+  <div style="max-width:var(--measure);margin:0 auto;display:grid;gap:var(--space-6);padding:var(--space-13) var(--space-8)">
+    <p><a href="/index.html">&larr; Wouchh</a></p>
+    <h1>Accept an invitation</h1>
+    <p>This page draws itself in your browser, so it needs JavaScript switched on. Switch it on and reload, and your code will be accepted here.</p>
+    <p>Your invitation does not expire because this page did not load. If you cannot switch JavaScript on, ask the colleague who invited you, or write to <a href="mailto:support@wouchh.com">support@wouchh.com</a>.</p>
+  </div>
+</noscript>
+<script type="module" src="./accept-invite.js"></script>
+</body>
 </html>

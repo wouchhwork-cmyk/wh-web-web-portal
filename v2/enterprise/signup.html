@@ -3,9 +3,37 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Why the scheme is declared here rather than left to the stylesheet,
+       why the social tags are partial, and why the canonical is relative:
+       the reasoning is written out once, in index.html. -->
+  <meta name="color-scheme" content="light dark" />
   <title>Get onboarded · Wouchh</title>
+  <!--
+    INDEXED, UNLIKE THE OTHER TWO DOORS. This is the page a stranger is
+    meant to arrive on: it asks for four fields and a person answers it.
+    `signin.html` and `accept-invite.html` are for people who already know
+    us, and both carry noindex.
+  -->
+  <meta name="description" content="Tell us where to find you and we set the rest up with you. Four fields, and a person comes back to you — there is no account to create from out here." />
+  <link rel="canonical" href="/signup.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Wouchh" />
+  <meta property="og:title" content="Get onboarded" />
+  <meta property="og:description" content="Tell us where to find you and we set the rest up with you. Four fields, and a person comes back to you." />
+  <meta name="twitter:card" content="summary" />
   <script>try{var t=localStorage.getItem('wh.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="stylesheet" href="/shared/styles.css" />
 </head>
-<body><script type="module" src="./signup.js"></script></body>
+<body>
+<!-- The body is empty until the module runs; see index.html. -->
+<noscript>
+  <div style="max-width:var(--measure);margin:0 auto;display:grid;gap:var(--space-6);padding:var(--space-13) var(--space-8)">
+    <p><a href="/index.html">&larr; Wouchh</a></p>
+    <h1>Get onboarded</h1>
+    <p>This form draws itself in your browser, so it needs JavaScript switched on. Switch it on and reload, and it will be here.</p>
+    <p>If you would rather not, write to <a href="mailto:support@wouchh.com">support@wouchh.com</a> with your business name and how to reach you. That is the same thing the form does.</p>
+  </div>
+</noscript>
+<script type="module" src="./signup.js"></script>
+</body>
 </html>
