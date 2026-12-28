@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>tint</title>
+<link rel="stylesheet" href="/shared/styles.css"></head>
+<body><pre id="r">running…</pre>
+<script type="module">
+const out = []; let ok = 0, bad = 0;
+const say = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+const is = (c, label, got) => { if (c) { ok++; say('ok   ' + label); } else { bad++; say(`BAD  ${label} — ${JSON.stringify(got)}`); } };
+
+const st = document.createElement('style');
+st.textContent = '*{animation:none!important;transition:none!important}';
+document.head.append(st);
+
+const { toast } = await import('/shared/ui.js');
+const cs = (el) => getComputedStyle(el);
+const px = (v) => v.replace(/\s/g, '');
+
+for (const theme of ['light', 'dark']) {
+  document.documentElement.dataset.theme = theme;
+  const probe = document.createElement('span');
+  document.body.append(probe);
+  const tokenOf = (name) => {
+    probe.style.color = `var(${name})`;
+    return px(cs(probe).color);
+  };
+  const want = { good: tokenOf('--good-ink'), warn: tokenOf('--warn-ink'), bad: tokenOf('--bad-ink') };
+  const faint = tokenOf('--ink-faint');
+  probe.remove();
+
+  for (const tone of ['good', 'warn', 'bad']) {
+    document.querySelectorAll('.toast').forEach((n) => n.remove());
+    toast(`A ${tone} message`, tone, { action: { text: 'Undo', onclick: () => {} } });
+    const node = document.querySelector('.toast');
+    const mark = node.querySelector(':scope > .i');
+    const x = node.querySelector('.toast-x .i');
+    is(!!mark, `${theme}/${tone}: the leading mark is a direct child`, !!mark);
+    if (mark) {
+      is(px(cs(mark).color) === want[tone],
+        `${theme}/${tone}: the mark wears --${tone}-ink`, [px(cs(mark).color), want[tone]]);
+      is(cs(mark).marginTop === '1px', `${theme}/${tone}: the mark keeps its 1px nudge`, cs(mark).marginTop);
+      is(cs(mark).flexGrow === '0' && cs(mark).flexShrink === '0',
+        `${theme}/${tone}: the mark cannot be squeezed`, [cs(mark).flexGrow, cs(mark).flexShrink]);
+    }
+    is(!!x, `${theme}/${tone}: the toast carrying an action has a close button`, !!x);
+    if (x) {
+      is(px(cs(x).color) !== want[tone],
+        `${theme}/${tone}: the close X is NOT tinted with the tone`, [px(cs(x).color), want[tone]]);
+    }
+  }
+  document.querySelectorAll('.toast').forEach((n) => n.remove());
+  say(`     ${theme}: good ${want.good} · warn ${want.warn} · bad ${want.bad} · faint ${faint}`);
+}
+say(`\n${ok} ok, ${bad} bad`);
+document.title = 'done';
+</script></body></html>

@@ -56,17 +56,22 @@
 }
 
 /*
- * THE SAME RULE, FOR THE ROWS THAT ARE NOT ELEMENTS.
+ * THERE ARE NO ROWS THAT ARE NOT ELEMENTS ANY MORE.
  *
- * A conversation row, a kanban card and a person tile are divs that behave
- * like controls, so they get the pointer rule by class. They are listed
- * rather than matched on a pattern because a wildcard here would catch the
- * things that SHOULD take time — the arrival bar, the drawer, the toast.
+ * This was a second list — `.tile`, `.card-click`, `.lane-card`, `.convo`,
+ * `.mention`, `.story`, `.result`, `.pick` — for divs that behaved like
+ * controls, and every one of them has since become a thing the selector
+ * above already matches. A conversation row is `role="row"` with a roving
+ * tabindex, so `[tabindex]` has it. A kanban card's pressable part is
+ * `button.pipecard-handle`. A person tile is a card with buttons in it.
+ * `.row` is a flex utility on two hundred toolbars and was never one of
+ * these.
+ *
+ * If a div that behaves like a control turns up again, it is listed here
+ * by the name it actually wears — and the reason there is no wildcard is
+ * unchanged: it would catch the things that SHOULD take time, the arrival
+ * bar, the drawer and the toast.
  */
-:is(.row, .tile, .card-click, .lane-card, .convo, .mention, .story,
-    .result, .pick):hover {
-  transition-duration: var(--dur-pointer);
-}
 
 /*
  * ENTRANCE IS 4px, NOT 8 AND NOT 16.

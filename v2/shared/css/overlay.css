@@ -85,8 +85,9 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
  * through the top of the modal, which clips it.
  */
 .menu.down .menu-list { top: calc(100% + var(--space-2)); bottom: auto; transform-origin: top right; }
-.menu.left .menu-list { right: auto; left: 0; transform-origin: bottom left; }
-.menu.down.left .menu-list { transform-origin: top left; }
+/* `.left` was the other half of a pair and `menu()` only ever writes
+   `.down`. Both rules are gone rather than kept against a caller that has
+   never existed. */
 
 @keyframes menu-in {
   from { opacity: 0; transform: translateY(4px) scale(0.98); }
@@ -125,29 +126,20 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
 }
 .menu-item:active { background: var(--fill-hover); }
 .menu-item[aria-disabled='true'] { color: var(--ink-faint); pointer-events: none; }
-.menu-item .icon { color: var(--ink-faint); flex: none; }
-.menu-item:hover .icon { color: var(--ink-soft); }
-
 /* Destructive items keep their colour on hover — a red row that turns grey
  * under the pointer is reassuring at exactly the wrong moment. */
 .menu-item.danger { color: var(--bad-ink); }
 .menu-item.danger:hover,
 .menu-item.danger:focus-visible { background: var(--bad-bg); color: var(--bad-ink-strong); }
-.menu-item.danger .icon { color: inherit; }
 
-/* A trailing hint — a shortcut, a count, a current value. */
-.menu-item .menu-hint { margin-left: auto; color: var(--ink-faint); font-size: var(--text-sm); }
-
+/* NO ICON, NO HINT AND NO HEADING IN THIS MENU.
+ *
+ * There were rules for all three — `.menu-item .icon`, `.menu-hint`,
+ * `.menu-head` — and `menu()` in gallery.js builds a row out of a label
+ * and nothing else. They were written against a menu somebody designed
+ * and nobody shipped. If one comes back, it comes back with the markup.
+ */
 .menu-rule { height: 1px; margin: var(--space-2) calc(var(--space-2) * -1); background: var(--line); border: 0; }
-
-.menu-head {
-  padding: var(--space-3) var(--space-4) var(--space-2);
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-semi);
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
 
 /* ═══ DIALOG ════════════════════════════════════════════════════════════ */
 
@@ -413,7 +405,14 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
   animation: toast-in var(--dur-slow) var(--ease-out);
 }
 .toast:hover { border-color: var(--line-strong); }
-.toast .icon { flex: none; margin-top: 1px; }
+/* `> .i` AND NOT `.icon`, WHICH IS WHAT THIS SAID FOR MONTHS.
+ * `icon()` returns an <svg class="i">; there is no `.icon` in this product
+ * and there never was, so the toast's mark has been untinted and
+ * unprotected this whole time. The child combinator keeps it to the
+ * leading mark: the close button holds an icon too, and a red X on a
+ * failure toast reads as a second alarm rather than a way out. `.i`
+ * already carries `flex: none`. */
+.toast > .i { margin-top: 1px; }
 .toast-t { min-width: 0; }
 
 /* THE WAY BACK, AT THE END OF THE SENTENCE THAT CAUSED IT.
@@ -465,11 +464,11 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
 .toast-x:hover { background: var(--fill); color: var(--ink); }
 
 .toast.good { border-left-color: var(--good); }
-.toast.good .icon { color: var(--good-ink); }
+.toast.good > .i { color: var(--good-ink); }
 .toast.warn { border-left-color: var(--warn); }
-.toast.warn .icon { color: var(--warn-ink); }
+.toast.warn > .i { color: var(--warn-ink); }
 .toast.bad { border-left-color: var(--bad); }
-.toast.bad .icon { color: var(--bad-ink); }
+.toast.bad > .i { color: var(--bad-ink); }
 
 /* Up from below, because that is the edge it came from. */
 @keyframes toast-in {
@@ -639,7 +638,7 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
   color: var(--ink);
   cursor: pointer;
 }
-.cmd-row .icon { color: var(--ink-faint); flex: none; }
+.cmd-row > .i { color: var(--ink-faint); }
 /* The name is the row; it clips only once the sentence beside it is gone. */
 .cmd-row .cmd-t { flex: 0 1 auto; }
 /*
@@ -649,7 +648,7 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
  * common bug in a hand-built palette, and it makes Enter unpredictable.
  */
 .cmd-row[aria-selected='true'] { background: var(--fill); }
-.cmd-row[aria-selected='true'] .icon { color: var(--accent-ink); }
+.cmd-row[aria-selected='true'] > .i { color: var(--accent-ink); }
 .cmd-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /*
  * THE SECOND HALF OF A RECORD ROW, and it gives way first.

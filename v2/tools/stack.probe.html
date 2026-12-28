@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>stack</title></head>
+<body><pre id="r">running…</pre>
+<iframe id="f" style="width:1440px;height:900px;border:0"></iframe>
+<script type="module">
+const out = [];
+const say = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+const { makeSession } = await import('/shared/session.js');
+const session = makeSession('enterprise'); session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+const f = document.getElementById('f');
+await new Promise((d) => { f.onload = d; f.src = '/app/inbox.html'; });
+await new Promise((d) => setTimeout(d, 1200));
+const doc = f.contentDocument;
+const g = (sel) => doc.querySelector(sel);
+const cs = (el) => f.contentWindow.getComputedStyle(el);
+for (const sel of ['.app', '.topbar', '.app-body', '.main', '.masthead', '.masthead-t', '.masthead h1', '.masthead .standfirst', '.page-stack']) {
+  const el = g(sel);
+  if (!el) { say(`${sel.padEnd(24)} —`); continue; }
+  const b = el.getBoundingClientRect(); const c = cs(el);
+  say(`${sel.padEnd(24)} top ${Math.round(b.top)}  h ${Math.round(b.height)}  pad ${c.paddingTop}/${c.paddingBottom}  margin ${c.marginTop}/${c.marginBottom}  gap ${c.rowGap || c.gap}  border-b ${c.borderBottomWidth}`);
+}
+const main = g('.main');
+const kids = [...main.children].map((k) => `${k.className || k.tagName}@${Math.round(k.getBoundingClientRect().top)}h${Math.round(k.getBoundingClientRect().height)}`);
+say('main children: ' + kids.join('  '));
+const card = g('.page-stack') && [...g('.page-stack').children][0];
+if (card) { const b = card.getBoundingClientRect(); say(`card top ${Math.round(b.top)} bottom ${Math.round(b.bottom)} h ${Math.round(b.height)} — viewport 900, slack below ${900 - Math.round(b.bottom)}`); }
+say(`document scrollHeight ${doc.documentElement.scrollHeight}`);
+document.title = 'done';
+</script></body></html>

@@ -243,7 +243,12 @@
    its argument, so the rule above scores (0,2,1) and a plain
    `.postleft .gtile-media` scores (0,2,0) — the override lost, silently, and
    the only thing that said so was a probe measuring a button against a
-   picture. Matching the selector shape is what makes the cascade agree. */
+   picture. Matching the selector shape is what makes the cascade agree.
+
+   AND NOTHING IN THE PRODUCT WRITES `.has-media`. It is carrying
+   specificity and nothing else, which is why it shows up on
+   `tools/classes.mjs --unused` and why it must not be deleted from there.
+   The name is a fiction; the weight it adds is not. */
 /* The mark is MASKED, not drawn: a stroke colour baked into a data URI is
    the one ink in the product that cannot follow the theme, and a black
    camera on the dark wash was invisible. The shape comes from the mask and
@@ -612,8 +617,6 @@
    parent that `width: auto` says to the box. */
 select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   font-size: var(--text-sm); color: var(--ink-soft); border-radius: 999px; }
-.reopenwhy { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
-  font: inherit; font-size: var(--text-md); resize: vertical; }
 .gtile-av.sm { --avatar-size: 22px; }
 
 /* The composer. The mirror and the textarea must share every property that
@@ -711,17 +714,10 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   color: var(--warn-ink); }
 .targetstate.done { color: var(--good-ink); }
 
-/* A DM thread inside an opened view. The story card mirrors how the platform
-   shows a story mention in a conversation — see gallery.js. */
-.msg { padding: 10px 16px; border-bottom: 1px solid var(--line); }
-.msg:last-child { border-bottom: 0; }
-.msg.out { background: var(--accent-soft); }
-.msg-head { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); color: var(--ink-faint); }
-.msg-head strong { font-size: var(--text-md); color: var(--ink); }
-.msg-body { margin: 4px 0 0; font-size: var(--text-md); }
-.msg-story { margin: 8px 0 0; max-width: 190px; }
-.msg-story-label { display: block; font-size: var(--text-xs); color: var(--ink-faint); margin-bottom: 4px; }
-.msg-story .gtile-media { border-radius: var(--radius); aspect-ratio: 9 / 16; }
+/* The DM thread inside an opened view used to be `.msg` and seven rules
+   under it. It is `.chat-line` and the gallery's own conversation markup
+   now, in both places that open one, and nothing has written `.msg` since.
+   See `chatBody` in gallery.js. */
 
 /* --- one post, opened --------------------------------------------------- */
 .postback { position: fixed; inset: 0; z-index: 60; background: var(--scrim); display: grid; place-items: center; padding: 18px; }
@@ -1742,9 +1738,8 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .samplethread-who { display: flex; align-items: baseline; gap: 7px; }
 .samplethread-what { font-size: var(--text-base); color: var(--ink-soft); }
 
-/* --- the inbox ----------------------------------------------------------- */
+/* --- the inbox: the stamp and the arrival strip -------------------------- */
 
-.lanetab.on,
 /* ── HOW OLD THIS IS, AND WHAT HAS HAPPENED SINCE ─────────────────────────
 
    FURNITURE, AND IT HAS TO READ AS FURNITURE. The stamp is there so a list
@@ -1823,19 +1818,17 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    900px row of cards; the border is how you see which nine you picked
    without reading ninety corners. */
 .gtile.picked { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
-.withheld { margin-top: 4px; }
 
 /*
  * ═══════════════════════════════════════════════════════════════════════════
- *  THE INBOX. Lift this block into shared/styles.css, replacing the
- *  "--- the inbox ---" section (`.inboxgrid`, `.lanetabs`, `.lanetab*`,
- *  `.listhead*`, `.threadlist`, `.thread*`, `.bulkbar`), none of which any
- *  other screen in the product writes any more.
+ *  THE INBOX.
  *
- *  It is here, in the page's own document, only because the agent that
- *  rebuilt this screen may not edit a shared file while other agents are
- *  editing other screens in the same checkout. Nothing in it is page-local
- *  by intent.
+ *  This block was written in the page's own document because the agent
+ *  rebuilding the screen could not edit a shared file while other agents
+ *  were editing other screens in the same checkout. It has been lifted,
+ *  and the old "--- the inbox ---" section it replaced — `.lanetabs`,
+ *  `.lanetab*`, `.listhead*`, `.threadlist`, `.thread*` — is gone with it.
+ *  `.inboxgrid` and `.bulkbar` kept their names and are below.
  * ═══════════════════════════════════════════════════════════════════════════
  *
  * WHY THIS SHEET IS WRITTEN AGAINST ROLES AND NOT CLASS NAMES.
@@ -2808,8 +2801,11 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   font-size: var(--text-md);
 }
 .parbar.on { border-color: var(--accent-ink); background: var(--accent-soft); }
-.parbar > .icon { flex: none; color: var(--ink-faint); }
-.parbar.on > .icon { color: var(--accent-ink); }
+/* `.i` is what `icon()` writes; `.icon` is a class this product has never
+   had, so the mark at the head of the strip was taking neither the faint
+   ink nor the accent. See the same repair on the toast in css/overlay.css. */
+.parbar > .i { color: var(--ink-faint); }
+.parbar.on > .i { color: var(--accent-ink); }
 .parbar-k { flex: none; font-weight: var(--weight-semi); }
 /* Pushes everything after it to the far end — the removal is kept away
    from the controls you reach for all day, for the reason
@@ -2856,8 +2852,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 }
 .parbar-num { display: inline-flex; align-items: center; gap: var(--space-2); }
 .parbar-said { width: 16rem; min-width: 0; flex: 1 1 12rem; }
-.parbar-v { font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
-.parbar-v.unknown { font-weight: var(--weight-normal); color: var(--ink-faint); }
 .parbar-c { color: var(--ink-faint); }
 .parbar-in { width: 7rem; min-width: 0; }
 .parbar-est { font-size: var(--text-sm); }
@@ -2867,10 +2861,9 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .parbar select { width: auto; min-width: 11rem; flex: 0 0 auto; }
 .parbar .parbar-in { flex: 0 0 auto; }
 
-/* The star and "starred 2h ago", kept together wherever they are dropped in
-   as one node — the comment row joins its meta with middots, and a middot
-   between a mark and its own date would read as two separate facts. */
-.starwhen { display: inline-flex; align-items: center; gap: 6px; }
+/* "starred 2h ago", kept on one line wherever it is dropped in. The
+   wrapper that used to hold the star beside it is gone — the star is a
+   control in its own cell now — and so is `.starwhen`. */
 .starwhen-t { white-space: nowrap; }
 
 /* A row of controls in a panel header, where only the menu used to sit. */
@@ -2883,7 +2876,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 }
 .starlist li:last-child { border-bottom: 0; }
 .starrow.gone { opacity: .7; }
-.starrow-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .starrow-what { margin: 6px 0 0; font-size: var(--text-lg); }
 .starrow-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
 .starrow-right {
@@ -2998,47 +2990,17 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   .loadrow { grid-template-columns: 1fr; gap: 4px; }
   .watchrow { grid-template-columns: minmax(0, 1fr) auto; }
   .watchwho { display: none; }
-  /*
-   * THE FOLLOWER COUNT GOES UNDER THE SENTENCE, NOT BESIDE IT.
+  /* THE NARROW-WIDTH INBOX ROW WAS SEVEN RULES AND IS NOW NONE OF THEM.
    *
-   * This asked for two columns and then let `.thread-main` sit in the `auto`
-   * one, so the text claimed its max-content width and the right-hand block
-   * was squeezed to what was left. Measured at 420px: `.thread-right` had an
-   * 18px box holding 71px of content, every row spilled, and the page itself
-   * scrolled sideways by twenty pixels.
-   *
-   * The columns now only ever hold the tick box and the avatar — the two
-   * things with a fixed size — and everything made of words takes the last
-   * one, with the reach and the wait dropping beneath the meta line as a
-   * single strip. `-2 / -1` is that last column whether or not the tick box
-   * is there, so one declaration covers the inbox, the view-only inbox and
-   * the Starred list.
-   */
-  /*
-   * AND THE THREAD'S OWN VERBS GET A SECOND LINE RATHER THAN THE PAVEMENT.
-   *
-   * `.chathead-acts` is `flex: 0 0 auto` so the buttons keep their labels
-   * instead of turning into three narrow slivers — correct, until the pane
-   * is 320px wide and the row has nowhere to put them. Measured at 360px:
-   * the last button ran 43px past the window. Letting the top row wrap puts
-   * the actions under the handle, which is where a phone keeps them.
-   */
-  /* Both of these are base rules now — see `.chathead-top`. The lesson
-     turned out to be about the PANE's width, not the window's. */
-
-  .thread { grid-template-columns: auto auto minmax(0, 1fr); align-items: start; }
-  .thread:not(:has(input[type="checkbox"])) { grid-template-columns: auto minmax(0, 1fr); }
-  .threadlist.plain .thread { grid-template-columns: minmax(0, 1fr); }
-  .thread > input[type="checkbox"] { margin-top: 4px; }
-  .thread-right {
-    grid-column: -2 / -1;
-    display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px;
-    margin-top: 6px; text-align: left; white-space: normal;
-  }
-  .thread-right > .thread-reach,
-  .thread-right > .hint,
-  .thread-right > .thread-wait { display: inline; margin: 0; }
-  .threadlist.plain .thread-right { padding-top: 0; }
+   * `.thread`, `.threadlist` and `.thread-right` were the list this screen
+   * had before it became an ARIA grid; the row is `role="row"` with its
+   * own column template and nothing has written those names since. The
+   * two long notes that stood here — the follower count going under the
+   * sentence, and the thread's verbs taking a second line — were already
+   * marked "both of these are base rules now", so the argument lives on
+   * in `.chathead-top` and in the grid's own block. The only `.thread*`
+   * left in this sheet is `.thread-draft`, which the new row still
+   * writes. */
   .personsplit { grid-template-columns: 1fr; }
   .personsplit-side { position: static; }
 }
@@ -3782,7 +3744,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   font-weight: var(--weight-medium);
 }
 
-.parv { display: flex; align-items: center; gap: var(--space-5); margin-bottom: var(--space-3); }
 .parv-n { font-size: var(--text-4xl); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums;
   line-height: var(--leading-none); }
 .parv-n.unknown { font-size: var(--text-xl); font-weight: var(--weight-semi); color: var(--ink-faint); }
@@ -3837,18 +3798,9 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .actions li .when { color: var(--ink-faint); font-size: var(--text-sm); }
 .actions li .who { color: var(--ink-soft); font-size: var(--text-sm); display: block; margin-top: 3px; }
 
-/* --- alert rules ---------------------------------------------------------- */
-.rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.rule {
-  display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start;
-  padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
-}
-.rule.off { background: var(--bg); }
-.rule.off .rule-main strong, .rule.off .rule-sentence { color: var(--ink-faint); }
-.rule-sentence { font-size: var(--text-lg); margin: 2px 0 0; }
-.rule-main .note { margin: 8px 0 0; font-size: var(--text-md); color: var(--ink-soft); }
-.rule-to { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-.rule-fired { text-align: right; font-size: var(--text-sm); color: var(--ink-faint); white-space: nowrap; }
+/* The alert-rules screen — `.rules`, `.rule`, `.rule-main`,
+   `.rule-sentence`, `.rule-to`, `.rule-fired` and an `.off` state — is not
+   in this product. Nine rules and a responsive pair outlived it. */
 
 /* The switch lives in css/controls.css, beside the checkbox it is built the
    same way as. A second implementation used to sit here — a label wrapping
@@ -4047,7 +3999,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .listshowing { margin: 10px 0 0; font-size: var(--text-md); }
 
 /* --- the activity log ----------------------------------------------------- */
-.logrow-brand { font-weight: var(--weight-semi); }
 
 /* ─── Narrowing the log ─────────────────────────────────────────────────────
    One row: the words somebody half remembers, then the person, then the kind
@@ -4262,8 +4213,6 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
   .qrow { grid-template-columns: 1fr; }
   .qrow-n, .qrow-fix { text-align: left; align-items: flex-start; }
   .postrow { grid-template-columns: 1fr; }
-  .rule { grid-template-columns: auto 1fr; }
-  .rule-fired { grid-column: 2; text-align: left; }
   .actions li { grid-template-columns: 1fr; gap: 2px; }
 }
 

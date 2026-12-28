@@ -216,15 +216,10 @@
 .navlink[aria-current='page'] .navlink-i { color: var(--ink); }
 .navlink[aria-current='page']:hover { background: var(--fill-active); }
 
-/* A count or a status beside a nav row, pushed to the far edge. */
-.navlink .badge,
-.navlink-count { margin-inline-start: auto; }
-
-.navlink-count {
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-faint);
-}
+/* A count or a status beside a nav row, pushed to the far edge. The badge
+   is the one that exists; `.navlink-count` was a bare number beside the
+   name and the shell has only ever drawn the badge. */
+.navlink .badge { margin-inline-start: auto; }
 
 /* ═══ THE SIDEBAR FOOT ══════════════════════════════════════════════════ */
 
@@ -310,30 +305,12 @@
 .page-stack > * { margin-block: 0; }
 
 /*
- * THE PAGE HEAD: what this screen is, and what you can do on it.
- *
- * `align-items: start` rather than center, because an actions group that is
- * two rows tall should hang from the title's line rather than drag the title
- * down to its own middle.
+ * THE PAGE HEAD IS THE MASTHEAD NOW, and it lives in css/editorial.css.
+ * `.page-head`, `.page-head-t` and `.page-head h1` were the 24px-bold-label
+ * version this product replaced; `renderShell` has written `.masthead` for
+ * as long as anybody can find, and the three rules under the old names
+ * styled nothing. `.page-sub` below is still written and stays.
  */
-.page-head {
-  display: flex;
-  align-items: start;
-  gap: var(--space-8);
-  flex-wrap: wrap;
-}
-.page-head .spacer { flex: 1; min-width: var(--space-10); }
-
-/* Title and subtitle, bound together so the page's own gap cannot get
-   between them. `min-width: 0` so a long title truncates rather than
-   pushing the actions off the end. */
-.page-head-t { min-width: 0; }
-
-.page-head h1 {
-  font-size: var(--text-3xl);
-  letter-spacing: var(--track-tight);
-  font-weight: var(--weight-bold);
-}
 
 .page-sub {
   color: var(--ink-soft);
