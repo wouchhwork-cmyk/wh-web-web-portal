@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>pill</title></head>
+<body><pre id="r">running…</pre>
+<script type="module">
+/*
+ * THE TWO PILLS IN THE SAME CORNER, MEASURED.
+ *
+ * The dark screenshot of Story mentions shows "23h left" as a dark pill with
+ * white text and "gone from Instagram" as a light pill with dark text, in the
+ * same top-right slot of the same grid. Both are `.gtile-badge`. Either the
+ * eye is wrong or a rule is reaching one of them and not the other — this
+ * prints the painted colours of every pill on the page so the answer is a
+ * number rather than an impression.
+ */
+import { makeSession } from '/shared/session.js';
+const out = [];
+const say = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { say('sign-in: ' + r.outcome); throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const frame = document.createElement('iframe');
+frame.width = 1440; frame.height = 1400;
+frame.style.cssText = 'position:fixed;left:-9999px;top:0;border:0';
+document.body.appendChild(frame);
+const load = (path) => new Promise((done) => { frame.onload = () => setTimeout(done, 900); frame.src = path; });
+
+const lin = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const rgb = (s) => (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+const lum = (s) => { const [r, g, b] = rgb(s).map((v) => lin(v / 255)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return ((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)); };
+
+for (const theme of ['light', 'dark']) {
+  await load('/app/story-mentions.html');
+  const d = frame.contentDocument;
+  d.documentElement.dataset.theme = theme;
+  await new Promise((done) => setTimeout(done, 300));
+  say(`\n── ${theme} ──`);
+  say('text'.padEnd(24) + 'class'.padEnd(14) + 'background'.padEnd(26) + 'colour'.padEnd(22) + 'ratio');
+  const seen = new Set();
+  for (const pill of d.querySelectorAll('.gtile-kind, .gtile-badge')) {
+    const cs = frame.contentWindow.getComputedStyle(pill);
+    const key = pill.textContent + cs.backgroundColor + cs.color;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    say(pill.textContent.slice(0, 23).padEnd(24)
+      + (pill.className || '—').padEnd(14)
+      + cs.backgroundColor.padEnd(26)
+      + cs.color.padEnd(22)
+      + ratio(cs.backgroundColor, cs.color).toFixed(2));
+  }
+  const root = frame.contentWindow.getComputedStyle(d.body);
+  say('body background: ' + root.backgroundColor);
+}
+say('\nDONE');
+document.title = 'done';
+</script>
+</body></html>
