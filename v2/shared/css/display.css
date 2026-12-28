@@ -681,6 +681,11 @@ tr.clickable:focus-visible { outline-offset: -2px; }
 .row.wide { gap: var(--space-7); }
 .row.top { align-items: flex-start; }
 .row.baseline { align-items: baseline; }
+/* Where a detail screen stands, directly under its name: the one fact that
+   changes what the page means, and the one control that changes that fact.
+   It takes the page gap above it and sits tight to what it introduces, the
+   same grouping the "as of" strip uses. */
+.statusrow { gap: var(--space-6); margin-bottom: calc(var(--gap) - var(--space-12)); }
 /* A row that holds an answer rather than a page. Same cap as a field, so a
  * one-word input gets the same width whether it is labelled or not — the
  * Signals watchlist box ran a thousand pixels to collect the word "refund". */

@@ -34,7 +34,7 @@ page({
   portal: 'staff',
   title: one ? 'A business' : 'Businesses',
   subtitle: one ? null : 'Every tenant on the platform.',
-}, async ({ host }) => {
+}, async ({ host, setTitle }) => {
   /* Outside the draw functions because it has to survive a redraw. */
   const view = { status: '' };
   const paging = pageState();
@@ -125,6 +125,9 @@ page({
       ]);
       return { enterprise, catalogue, ai, providers };
     }, ({ enterprise, catalogue, ai, providers }) => {
+      /* The subject has arrived, so the page can stop calling itself
+       * "A business". See the note on the status row below. */
+      setTitle(enterprise.name);
       const held = new Set(enterprise.features);
       const chosen = ai.chosen;
       /* The vendor's own spelling, not `label()` on the id — see the AI keys
@@ -220,28 +223,31 @@ page({
         el('p.backlink', el('a.actbtn.quiet.sm', { href: 'businesses.html' }, '\u2190 All businesses')),
 
         /*
-         * THE NAME OF THE THING IS THE BIGGEST WORD ON THE SCREEN.
+         * THE NAME OF THE THING IS THE BIGGEST WORD ON THE SCREEN, AND IT
+         * IS IN THE MASTHEAD NOW.
          *
-         * It was a card heading — 15px, the same size as "Keys" and "People"
-         * on the screens either side of this one — on a page whose entire
-         * subject it is. A panel heading is 17px and, more to the point, it
-         * sits on the page with the status and the one control that changes
-         * it, instead of inside a box with five reference fields.
+         * It was a 15px card heading first, then a 17px panel heading under
+         * a 24px masthead reading "A business". Both were working around the
+         * same thing: `page()` is called before the fetch, so the heading on
+         * a detail screen was whatever could be known without the subject.
+         * `setTitle` fixes that properly — the heading, the browser history
+         * and a bookmark all say which business — so the name goes where
+         * a page's name goes and the row below it is what is left: the one
+         * fact that changes what the page means, and the one control that
+         * changes that fact.
          *
-         * Status is in the heading rather than in the facts below it,
-         * because it is the one fact that changes what the page means and
-         * printing it twice would make the second copy the one people read.
+         * No heading on that row at all. The person page reached the same
+         * shape: once the masthead carries the name, a second heading
+         * repeating it 60px lower is the page saying it twice.
          */
-        panel(enterprise.name, {
-          note: badge(enterprise.status),
-          action: statusButton,
-        }, measured(card(null, null, facts([
+        el('div.row.statusrow', [badge(enterprise.status), statusButton]),
+        measured(card(null, null, facts([
           ['Reference', el('span.mono', enterprise.refId)],
           ['Slug', el('span.mono', enterprise.slug)],
           ['People', count(enterprise.employeeCount)],
           ['Channels', count(enterprise.channelCount)],
           ['Joined', stamp(enterprise.createdAt)],
-        ])))),
+        ]))),
 
         panel('What they have been sold', {
           hint: 'The commercial gate. A role still has to carry the permission code before anyone can use it.',

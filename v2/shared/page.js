@@ -10,7 +10,7 @@
  */
 
 import { makeSession } from './session.js';
-import { renderShell, requireSignIn } from './shell.js';
+import { renderShell, requireSignIn, setTitle } from './shell.js';
 import { el, mount, note, button } from './ui.js';
 
 /*
@@ -70,7 +70,13 @@ export function page({ portal, title, subtitle, eyebrow, actions, notices = fals
    * starting over is both the honest answer and the cheap one.
    */
   Promise.resolve()
-    .then(() => draw({ host, me, session }))
+    /*
+     * `setTitle` TRAVELS WITH THE REST. A detail screen cannot know its own
+     * name before the fetch returns, and reaching into shell.js for the one
+     * function that fixes that is a thing two screens had worked out
+     * separately and a third had not. It is part of the bag now.
+     */
+    .then(() => draw({ host, me, session, setTitle }))
     .catch((error) => {
       const failure = note('bad', 'This screen did not finish loading.');
       failure.classList.add('failed');

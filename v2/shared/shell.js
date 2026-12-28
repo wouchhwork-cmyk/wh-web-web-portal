@@ -395,11 +395,32 @@ function noticeBar(portal) {
  * browser's history and in a bookmark. The heading is the one place a page
  * says what it is; leaving it generic throws that away.
  */
-export function setTitle(text) {
+export function setTitle(text, subtitle) {
   const h1 = document.querySelector('.masthead h1');
   if (h1) h1.textContent = text;
-  const tail = document.title.split(' \u00b7 ').slice(1).join(' \u00b7 ');
-  document.title = tail ? `${text} \u00b7 ${tail}` : text;
+  const tail = document.title.split(' · ').slice(1).join(' · ');
+  document.title = tail ? `${text} · ${tail}` : text;
+
+  /*
+   * AND THE LINE UNDER IT, which is the half this was missing.
+   *
+   * A detail screen that shares a file with its index inherits the index's
+   * standfirst: the platform console renamed its heading to one business and
+   * went on saying "Every tenant on the platform" underneath it. A heading
+   * and a subtitle disagreeing about what you are looking at is worse than
+   * either being generic, because one of them is now wrong.
+   *
+   * `undefined` leaves it alone — most callers only have a name — and an
+   * empty string takes the line away, for a subject whose name says the
+   * whole of it.
+   */
+  if (subtitle === undefined) return;
+  const box = document.querySelector('.masthead-t');
+  if (!box) return;
+  const line = box.querySelector('.standfirst');
+  if (!subtitle) { line?.remove(); return; }
+  if (line) { line.textContent = subtitle; return; }
+  box.append(el('p.standfirst', subtitle));
 }
 
 /**
