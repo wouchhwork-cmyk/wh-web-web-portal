@@ -1658,71 +1658,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 
 /* --- the inbox ----------------------------------------------------------- */
 
-/*
- * A MESSAGING SCREEN IS A FRAME, NOT A PAGE THAT GROWS.
- *
- * Both columns were content-height, so a thread with one message in it drew
- * a small white box in the top right corner of a window that was otherwise
- * empty down to the fold, and a long thread pushed the whole page into a
- * scroll that moved the list and the conversation together. Every messaging
- * app people already use holds the frame still and scrolls the two columns
- * inside it; this one now does too.
- */
-.inboxgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  align-items: stretch; height: calc(100vh - 248px); min-height: 480px; }
-.inboxgrid > * { min-height: 0; overflow: auto; }
-.inboxgrid > * > .card { margin-bottom: 0; }
-
-/*
- * THE LANE STRIP. Six filters that are always visible, so they have to be
- * quiet enough to sit above a list all day.
- *
- * THE TONE IS A DOT, NOT THE WORD. Painting "Complaints" red and "Praise"
- * green turns a row of six filters into a row of six competing signals, and
- * a reader scanning for the one they want has to read past five colours to
- * find it. A 5px dot carries the same information in a place the eye can
- * skip. The words all share one ink, so the row reads as one control.
- *
- * SELECTED IS INK, NOT ACCENT. Same reason the primary button is ink: this
- * is the single strongest state on the screen, and strength here is
- * contrast, not hue.
- */
-.lanetabs {
-  display: flex; gap: var(--space-2); margin-bottom: var(--gap);
-  flex-wrap: wrap;
-}
-.lanetab {
-  display: inline-flex; align-items: center; gap: var(--space-3);
-  height: var(--control-sm); min-width: 0; padding-inline: var(--space-5);
-  background: var(--surface); border: 1px solid var(--line);
-  border-radius: var(--radius-full);
-  font: inherit; font-size: var(--text-sm); font-weight: var(--weight-medium);
-  color: var(--ink-soft); box-shadow: none; cursor: pointer; width: auto;
-}
-.lanetab:hover { background: var(--fill); border-color: var(--line-strong); color: var(--ink); }
 .lanetab.on,
-.lanetab.on:hover {
-  background: var(--primary); border-color: var(--primary); color: var(--primary-ink);
-}
-.lanetab-name { font-weight: inherit; }
-.lanetab-n {
-  font-variant-numeric: tabular-nums; font-size: var(--text-xs);
-  color: var(--ink-faint);
-}
-.lanetab.on .lanetab-n { color: inherit; opacity: .64; }
-
-/* The dot. `currentColor` is wrong here — it would vanish into the fill when
- * the lane is selected, which is exactly when the reader is most sure what
- * they picked and least needs it to shout. It keeps its own tone instead. */
-.lanetab-dot {
-  width: 5px; height: 5px; border-radius: 50%;
-  background: var(--ink-faint); flex: none;
-}
-.lanetab.bad .lanetab-dot { background: var(--bad); }
-.lanetab.warn .lanetab-dot { background: var(--warn); }
-.lanetab.good .lanetab-dot { background: var(--good); }
-.lanetab.on .lanetab-dot { box-shadow: 0 0 0 2px var(--primary); }
-
 /* ── HOW OLD THIS IS, AND WHAT HAS HAPPENED SINCE ─────────────────────────
 
    FURNITURE, AND IT HAS TO READ AS FURNITURE. The stamp is there so a list
@@ -1743,12 +1679,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   padding: 6px 10px; border-radius: var(--radius-sm);
   background: var(--fill); font-size: var(--text-sm); color: var(--ink-soft); }
 
-.listhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
-.listhead h2 { margin: 0 0 2px; font-size: var(--text-xl); }
-.listhead .hint { margin: 0; }
-.listhead-n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.listhead-n strong { display: block; font-size: var(--text-2xl); }
-.listhead-n span { font-size: var(--text-xs); color: var(--ink-faint); }
 /*
  * ONE LINE, FOUR CONTROLS. At the default 32px stop the fourth — "Anyone or
  * nobody" — wrapped onto a line of its own inside a 460px column, so the
@@ -1764,109 +1694,9 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   font-size: var(--text-sm);
 }
 .listcontrols label { font-size: var(--text-sm); color: var(--ink-soft); }
-/* THE SEARCH BOX TAKES THE WHOLE FIRST LINE, which is not a layout
-   compromise. The four controls beside it refine a list somebody is already
-   reading; this one is how they get back to a conversation they remember,
-   and it is asked first. A fifth control squeezed onto their line would wrap
-   one of them anyway inside a 460px column — see the note above. */
-.listcontrols .listfind { flex: 1 1 100%; width: auto; }
 /* The library's own one sits over the list, full width of the card: there
    is nothing beside it to share the line with. */
-/* `.replyfind` was a full-width row that held a search box and overrode its
-   max-width to none, so the saved-replies search ran 1,083px wide. The box
-   moved into the panel header, where `.panel-h .searchbox` already caps it
-   at 15rem, and nothing writes the class any more. */
-
-.threadlist { list-style: none; margin: 0; padding: 0; }
-.thread {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  align-items: center; gap: 11px;
-  padding: 11px 8px; margin: 0 -8px;
-  border-bottom: 1px solid var(--line);
-  cursor: pointer; border-radius: 6px;
-}
-/*
- * THE FIRST COLUMN IS THE TICK BOX, AND THE TICK BOX IS NOT ALWAYS THERE.
- *
- * Four columns were written for the inbox as its author sees it, with the
- * bulk-handover checkbox leading each row. Two cases drop it: somebody with
- * `conversations.view` but not `conversations.assign`, who is offered no
- * bulk action and so gets no box; and the Starred screen, which lists
- * conversations to return to rather than a queue to work through.
- *
- * In both, three children fell into a four-column grid: the text took the
- * narrow `auto` track meant for an avatar and the follower count took the
- * flexible one, so the row read as a squeezed sentence beside a large
- * number. Asking the row what it actually contains fixes the Starred screen
- * and the view-only inbox in the same line, and leaves the ordinary case
- * untouched.
- */
-.thread:not(:has(input[type="checkbox"])) { grid-template-columns: auto minmax(0, 1fr) auto; }
-/* A ROW THAT DOES NOT OPEN MUST NOT OFFER TO. The hand cursor and the hover
- * wash are a promise that clicking anywhere does something; where the only
- * targets are the star and the link, they promise a click that is swallowed. */
-.thread.still { cursor: default; }
-.thread.still:hover { background: transparent; }
-.threadlist li:last-child { border-bottom: 0; }
-.thread:hover { background: var(--fill); }
-/*
- * THE OPEN ROW IS MARKED ON ITS EDGE, NOT FLOODED.
- *
- * It was filled with the accent tint, which on a list of twenty rows made
- * the open one the brightest rectangle on a screen whose actual subject is
- * the conversation in the pane beside it. The reader already knows which one
- * they clicked; the row only has to answer "which one am I reading?" when
- * they look back at the list, and a 2px edge answers that from the far side
- * of the room.
- *
- * The fill underneath is the neutral selected step, so the row still reads
- * as held rather than merely hovered — hover is one step lighter, and the
- * two are distinguishable without either of them being loud.
- */
-.thread.on {
-  background: var(--fill-selected);
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-.thread.on:hover { background: var(--fill-selected); }
-/*
- * THE ROW TAKES THE KEYBOARD, SO IT HAS TO SHOW IT.
- *
- * `focus-visible` rather than `focus`, because the row is also clicked:
- * a ring drawn round every conversation somebody presses with a mouse is
- * a ring that stops meaning anything. Inset, because the row has no
- * margin to spare and an outline outside it is clipped by the list.
- *
- * THERE IS NO `.thread:focus { outline: none }` HERE, AND THERE MUST NOT BE.
- * It reads like the belt-and-braces version of the sentence above and it is
- * the opposite: `:focus-visible` implies `:focus`, and `.thread:focus` is
- * specificity (0,2,0) against the base ring's (0,1,0) — `:where()` adds
- * nothing — so it wins while the row is keyboard-focused and the ring
- * disappears for exactly the person it is for. base.css already says
- * `:focus:not(:focus-visible) { outline: none }`, which is the rule that
- * does what this one looked like it was doing. `tools/focus.mjs` is what
- * caught it; no static check can.
- */
-.thread:focus-visible { outline-offset: -2px; }
-.thread-main { min-width: 0; }
-.thread-who { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.thread-who strong { font-size: var(--text-base); }
-.thread-what { margin: 3px 0 5px; font-size: var(--text-base); color: var(--ink-soft); overflow-wrap: anywhere; }
-.thread-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.thread-meta .hint { font-size: var(--text-sm); }
 .hint.unassigned { color: var(--warn-ink); }
-/* TWO CELLS, NOT FOUR. `.thread` is shared with the inbox list, which fills
-   all four of its columns; the person page fills two, so its timestamp was
-   parked in column 2 right beside the subject with 600px of empty grid to
-   its right, floating between the subject's two lines. */
-.threadlist.plain .thread { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
-.threadlist.plain .thread-right { padding-top: 3px; }
-.threadlist.plain .thread-what { margin-top: 0; }
-.thread-right { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.thread-reach { display: block; font-size: var(--text-lg); font-weight: var(--weight-semi); }
-.thread-right .hint { font-size: var(--text-xs); display: block; }
-.thread-wait { display: block; font-size: var(--text-sm); color: var(--warn-ink); font-weight: var(--weight-semi); margin-top: 3px; }
-
 .bulkbar {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   margin-top: 14px; padding: 10px 12px;
@@ -1891,6 +1721,702 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    without reading ninety corners. */
 .gtile.picked { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
 .withheld { margin-top: 4px; }
+
+
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  THE INBOX. Lift this block into shared/styles.css, replacing the
+ *  "--- the inbox ---" section (`.inboxgrid`, `.lanetabs`, `.lanetab*`,
+ *  `.listhead*`, `.threadlist`, `.thread*`, `.bulkbar`), none of which any
+ *  other screen in the product writes any more.
+ *
+ *  It is here, in the page's own document, only because the agent that
+ *  rebuilt this screen may not edit a shared file while other agents are
+ *  editing other screens in the same checkout. Nothing in it is page-local
+ *  by intent.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * WHY THIS SHEET IS WRITTEN AGAINST ROLES AND NOT CLASS NAMES.
+ *
+ * The list is an ARIA layout grid: `role="grid"` / `role="row"` /
+ * `role="gridcell"`, with a roving tabindex. The roles are not decoration
+ * bolted onto a styled list — they ARE the structure, and the W3C authoring
+ * practices are blunt about what happens when they drift: "missing or
+ * inconsistent values of aria-rowindex could have devastating effects on
+ * assistive technology behavior".
+ *
+ * So the look hangs off the semantics. Take `role="row"` off a row and it
+ * stops looking like a row, immediately and visibly, in the same instant it
+ * stops being one. That is the loud failure the keyboard study asks for
+ * everywhere else on this screen, applied to the stylesheet.
+ */
+
+/* ─── THE FRAME ──────────────────────────────────────────────────────────
+ *
+ * A messaging screen is a frame, not a page that grows: the window holds
+ * still and the two columns scroll inside it. What is new is that the LIST
+ * column is itself a frame — its filters, its stamp and its bulk strip are
+ * pinned, and only the rows move. Search that scrolls away is search you
+ * have to go and find again, and a bulk strip under a hundred rows is a
+ * bulk strip nobody reaches.
+ *
+ * `--split` is the draggable seam, held as a custom property so a drag is
+ * one write and never a layout read.
+ */
+.inboxgrid {
+  grid-template-columns: minmax(300px, var(--split, 46%)) auto minmax(360px, 1fr);
+  align-items: stretch;
+  height: calc(100vh - 248px);
+  min-height: 480px;
+  gap: 0;
+}
+.inboxgrid > * { min-height: 0; }
+.inboxgrid > [data-list] { overflow: hidden; display: flex; }
+/* The pane is a frame like the list beside it: its header is pinned and
+   the conversation scrolls under it. Without this the composer — the one
+   control the whole screen exists to reach — sat below the fold. */
+.inboxgrid > [data-pane] { display: flex; flex-direction: column; overflow: hidden; }
+.inboxgrid > [data-pane] > [data-panehead] { flex: 0 0 auto; }
+.inboxgrid > [data-pane] > [data-panescroll] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+/* Exactly the height of what can be seen, so the composer lands on the
+   bottom edge of the pane and the two tables go under it. */
+.inboxgrid [data-panescroll] > .chatpane { flex: 0 0 100%; }
+.inboxgrid > * > .card { margin-bottom: 0; }
+
+/* The pane, full width. Not a route of its own — there is no conversation
+   URL to route to — so "expand" is the list standing down rather than a
+   navigation, and `u` or Escape brings it back exactly where it was. */
+.inboxgrid[data-view='full'] { grid-template-columns: minmax(0, 1fr); }
+.inboxgrid[data-view='full'] > [data-list],
+.inboxgrid[data-view='full'] > [role='separator'] { display: none; }
+
+/* Under the threshold the two panes cannot both be useful, so only one is
+   shown at a time and opening a conversation is a move rather than a split.
+   840px is the width below which the research says a preview pane stops
+   earning its place; the height half of the test is in the script. */
+.inboxgrid[data-view='list'],
+.inboxgrid[data-view='read'] { grid-template-columns: minmax(0, 1fr); }
+.inboxgrid[data-view='list'] > [data-pane],
+.inboxgrid[data-view='list'] > [role='separator'],
+.inboxgrid[data-view='read'] > [data-list],
+.inboxgrid[data-view='read'] > [role='separator'] { display: none; }
+
+/* ─── THE SEAM ───────────────────────────────────────────────────────────
+ *
+ * WCAG 2.5.7: every dragging movement needs a single-pointer alternative,
+ * and keyboard support does not satisfy it on its own — so this is a double
+ * click to reset as well as a drag, and arrow keys on top of both, because
+ * a separator that cannot be driven from the keyboard is a split somebody
+ * cannot change at all.
+ */
+.inboxgrid > [role='separator'] {
+  width: 11px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: col-resize;
+  position: relative;
+  flex: none;
+  border-radius: var(--radius-full);
+}
+.inboxgrid > [role='separator']::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 5px;
+  width: 1px;
+  background: var(--line);
+}
+.inboxgrid > [role='separator']:hover::before,
+.inboxgrid > [role='separator'][data-dragging]::before {
+  background: var(--accent);
+  width: 2px;
+}
+.inboxgrid > [role='separator']:focus-visible { outline-offset: -1px; }
+
+/* ─── THE LIST COLUMN ────────────────────────────────────────────────────
+ * Head, body, foot. The head describes the list, the body is the only thing
+ * that scrolls, the foot is the bulk strip. */
+.inboxgrid [data-list] > .card {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.inboxgrid [data-head] {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6) var(--space-4);
+}
+.inboxgrid [data-body] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-inline: var(--space-6);
+  /*
+   * THE LAST ROW IS NOT HIDDEN BY THE STRIP THAT SITS OVER IT.
+   *
+   * WCAG 2.4.11, failure technique F110: a pinned element covering the
+   * focused row is the focus being obscured. The strip is 44px at its
+   * smallest and taller once something is ticked, so the scroll port keeps
+   * that much clear at the bottom and the script re-reveals the focused row
+   * at the moment the strip grows.
+   */
+  scroll-padding-block-end: var(--strip-h, 52px);
+  scroll-padding-block-start: 30px;
+}
+.inboxgrid [data-foot] {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-6) var(--space-5);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+/* The way into the shortcut sheet for somebody who has not been told the
+   shortcut. Last in the strip, quiet, and never in the way of the verbs
+   that appear beside it once rows are ticked. */
+.inboxgrid [data-foot] > [data-keyhelp] { flex: none; margin-inline-start: auto; }
+
+/* ─── THE HEAD: TWO FILTER AXES, AND EVERYTHING ELSE ONE PRESS AWAY ──────
+ *
+ * This screen carried a six-tab lane strip, a heading block, a stamp, two
+ * coloured notes, a search box and four more controls on two lines: three
+ * hundred and seventy pixels before the first conversation, on a screen
+ * whose entire job is the conversations. Measured at 1440×1400, six rows
+ * were visible.
+ *
+ * Two axes are visible now — where you are, and what you remember somebody
+ * said — because those are the two questions people actually arrive with.
+ * The four refinements are not gone; they are behind one disclosure that
+ * counts itself, and they are still in the URL, so every link Signals and
+ * the Dashboard send here still lands where it says it will.
+ */
+.inboxgrid [data-axes] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.inboxgrid [data-axes] > select {
+  width: auto;
+  flex: 0 0 auto;
+  height: var(--control-sm);
+  font-size: var(--text-md);
+  max-width: 200px;
+}
+.inboxgrid [data-axes] > input[type='search'] {
+  flex: 1 1 150px;
+  min-width: 110px;
+  height: var(--control-sm);
+  font-size: var(--text-md);
+}
+.inboxgrid [data-axes] > button { flex: 0 0 auto; }
+
+.inboxgrid [data-refine] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+  padding-block: var(--space-2);
+}
+.inboxgrid [data-refine] select { width: auto; height: var(--control-sm); font-size: var(--text-md); }
+.inboxgrid [data-refine] label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+/* The stamp and the arrival strip. Furniture, and it has to read as
+   furniture — see live.js. One change: no margin of its own, because the
+   head owns the spacing between everything in it. */
+.inboxgrid [data-head] .livehost { margin: 0; gap: var(--space-2); }
+
+/*
+ * ─── THE CALLOUT, SHRUNK TO ONE LINE ────────────────────────────────────
+ *
+ * Carbon is right that this is a callout and legitimate: persistent,
+ * informational, never dismissing. It was the SIZE that was wrong. A note
+ * about our own plumbing, set in a 60px tinted panel above the work, is the
+ * screen shouting about itself.
+ *
+ * The reach-at-stake line is not here at all any more — it moved into the
+ * section header, beside the lane's name and count, where it is a fact
+ * about that lane rather than a banner about the screen. Shrunk, not
+ * deleted; moved, not lost.
+ */
+.inboxgrid [data-head] .note {
+  margin: 0;
+  padding: var(--space-2) var(--space-5);
+  font-size: var(--text-md);
+  line-height: var(--leading-snug);
+  border-radius: var(--radius-sm);
+}
+
+/* ─── THE SECTIONS ───────────────────────────────────────────────────────
+ *
+ * LANES ARE SECTIONS, NOT TABS. A tab strip says "here are six screens,
+ * pick one"; a section says "here is your inbox, and this is how it falls
+ * apart". The second is true and the first never was — nobody has six
+ * inboxes.
+ *
+ * Sticky, 28px, label-12, tertiary, NO BORDER. A rule under a section
+ * header is the heaviest thing on a dense list and it separates nothing the
+ * gap and the tone have not separated already.
+ *
+ * It is `aria-hidden` on purpose: the rowgroup it leads carries the same
+ * words in `aria-label`, and a loose heading inside a rowgroup would be an
+ * element the grid's role model does not allow the rowgroup to own.
+ */
+.inboxgrid [data-section] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 28px;
+  padding-inline: var(--space-4);
+  margin-inline: calc(var(--space-4) * -1);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.inboxgrid [data-section] > b {
+  color: var(--ink-soft);
+  font-weight: var(--weight-medium);
+}
+.inboxgrid [data-section] > i {
+  font-style: normal;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+.inboxgrid [data-section] > em {
+  font-style: normal;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Three facts on one line need two separators, and a 6px gap is not one —
+   it reads as a sentence that lost its punctuation. */
+.inboxgrid [data-section] > i::before,
+.inboxgrid [data-section] > em::before { content: '·'; margin-right: var(--space-3); }
+/* A single-lane view drops the name, so the count can be first — and a
+   leading separator dot is the one thing that would give that away. */
+.inboxgrid [data-section] > :first-child::before { content: none; }
+
+/* ─── THE ROW ────────────────────────────────────────────────────────────
+ *
+ * ONE HEIGHT, HELD ABSOLUTELY. 56px, two lines, and `height` rather than
+ * `min-height` so no amount of content can push it: rows that are nearly
+ * the same height are the most recognisable tell of an amateur dense UI,
+ * and what makes it happen is always one row in forty allowed to grow.
+ *
+ * Geist's Entity rules, in order: the scannable identifier first, Title
+ * Case; the secondary line in sentence case under it; typed accessories
+ * right-aligned; at most two controls, and the rest behind an overflow
+ * menu. What used to be on this row — mood, channel, window, owner, reach,
+ * wait, draft, star, handshake, twelve facts in all — is now four
+ * accessories and two buttons, and everything that left is in the pane or
+ * in the menu.
+ */
+.inboxgrid [role='grid'] { display: block; }
+
+.inboxgrid [role='grid'] [role='row'] {
+  display: grid;
+  /*
+   * THE ACCESSORY COLUMN IS A FIXED WIDTH AND THAT IS THE POINT.
+   *
+   * At `auto` it is as wide as whatever that row happens to carry, so the
+   * reach figure sits in a different place on every row and the handle is
+   * squeezed by however many facts its neighbour has. A column of numbers
+   * you have to find before you can compare is a column of numbers nobody
+   * compares. 128px holds the widest honest contents; anything past it is
+   * clipped at the left, which is the least valuable end.
+   */
+  grid-template-columns: var(--row-cols, auto minmax(0, 1fr) 128px auto auto);
+  align-items: center;
+  gap: var(--space-3);
+  height: 56px;
+  box-sizing: border-box;
+  padding-inline: var(--space-3);
+  margin-inline: calc(var(--space-3) * -1);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  position: relative;
+  /* A HAIRLINE DRAWN AS A RING, NOT A BORDER. A border is a layout box, and
+     a layout box is how a 56px row becomes 57. Geist's rule: draw each
+     border once. */
+  box-shadow: inset 0 -1px 0 0 var(--line);
+  /* Pointer-caused states land on the same frame. */
+  transition: background-color var(--dur-pointer) linear;
+}
+.inboxgrid [role='grid'] [role='rowgroup'] > [role='row']:last-child { box-shadow: none; }
+
+.inboxgrid [role='grid'] [role='row']:hover {
+  background: color-mix(in oklab, var(--ink) 5%, transparent);
+}
+
+/*
+ * SELECTED AND CURRENT ARE TWO STATES AND THEY GET TWO TREATMENTS.
+ *
+ * This is what the ARIA study resolved, and what we had been trying to
+ * spend one attribute on: a row ticked for a bulk handover and the row open
+ * in the pane are not the same claim. `aria-selected` is the tick,
+ * `aria-current` is the one being read. So the tick gets a neutral held
+ * fill — it is a count, not a place — and the open one gets the accent and
+ * a 2px edge, because "which one am I reading" is a question asked from the
+ * far side of the room.
+ *
+ * Both are ALPHA, never a solid step. A solid is only correct on step 1 of
+ * its own scale and these sit over avatars; an alpha tint also cannot glow
+ * in dark mode, because its chroma is bounded by its opacity.
+ */
+.inboxgrid [role='grid'] [role='row'][aria-selected='true'] {
+  background: color-mix(in oklab, var(--ink) 7%, transparent);
+}
+.inboxgrid [role='grid'] [role='row'][aria-current='true'] {
+  background: color-mix(in oklab, var(--accent) 9%, transparent);
+  box-shadow: inset 2px 0 0 0 var(--accent), inset 0 -1px 0 0 var(--line);
+}
+.inboxgrid [role='grid'] [role='row'][aria-current='true'][aria-selected='true'] {
+  background: color-mix(in oklab, var(--accent) 15%, transparent);
+}
+.inboxgrid [role='grid'] [role='row'][aria-current='true']:hover {
+  background: color-mix(in oklab, var(--accent) 13%, transparent);
+}
+
+.inboxgrid [role='grid'] [role='gridcell'] { min-width: 0; display: flex; align-items: center; }
+
+/* THE OPENER. The row's whole surface opens the conversation for a pointer;
+   this is the same act for everybody else, and it is one tab stop rather
+   than four. The ring is drawn INSIDE — a full-bleed row has no margin to
+   spare and an outline outside it is clipped by the scroll port. */
+.inboxgrid [role='grid'] button[data-open] {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.inboxgrid [role='grid'] button[data-open]:focus-visible {
+  outline: var(--focus-ring) solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+/* The scale's smallest circle, set the way the scale sets it: the diameter
+   only, so the initials keep the one ratio display.css states. */
+.inboxgrid [role='grid'] button[data-open] > .avatar { --avatar-size: 20px; flex: none; }
+.inboxgrid [data-lines] { min-width: 0; display: block; }
+.inboxgrid [data-who] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  font-size: var(--text-md);
+  line-height: 18px;
+  letter-spacing: var(--track-normal);
+}
+.inboxgrid [data-who] > b {
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Unread is weight, never colour: a coloured handle reads as a status, and
+   the one status this product will not invent is "we have not looked". */
+.inboxgrid [role='row'][data-unread] [data-who] > b { font-weight: var(--weight-bold); }
+.inboxgrid [data-who] .badge { flex: none; }
+.inboxgrid [data-what] {
+  display: block;
+  font-size: var(--text-md);
+  line-height: 18px;
+  letter-spacing: var(--track-normal);
+  font-weight: var(--weight-normal);
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ─── THE ACCESSORIES ────────────────────────────────────────────────────
+ *
+ * Typed and right-aligned, in the order a triage decision needs them:
+ * whether we can still answer, who holds it, how long they have waited and
+ * how far they carry. Every number is tabular with a slashed zero, so a
+ * column of them is compared down the page rather than read one at a time.
+ */
+.inboxgrid [data-acc] {
+  display: grid;
+  grid-template-rows: 18px 18px;
+  align-content: center;
+  justify-items: end;
+  width: 100%;
+  font-size: var(--text-sm);
+  letter-spacing: 0;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+/* Two lines, so they sit against the two lines beside them: who and
+   whether on the first, how long and how far on the second. */
+.inboxgrid [data-acc] > span {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  max-width: 100%;
+  overflow: hidden;
+}
+.inboxgrid [data-reach] { font-weight: var(--weight-medium); color: var(--ink-soft); }
+.inboxgrid [data-wait='warn'] { color: var(--warn-ink); }
+.inboxgrid [data-wait='bad'] { color: var(--bad-ink); font-weight: var(--weight-medium); }
+/* Who has it, and the one that nobody has. The difference is colour, not
+   shape, so the two sit in the same slot at the same size and the eye
+   catches the amber rather than counting the shapes. */
+.inboxgrid [data-owner='who'] {
+  max-width: 7ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inboxgrid [data-owner='none'] { color: var(--warn-ink); }
+.inboxgrid [data-acc] .waitclock { width: 26px; flex: none; }
+.inboxgrid [data-acc] .thread-draft { color: var(--accent-ink); }
+/* The chip is written for a thread header, where there is room for a
+   sentence. On a row it is one fact among four. */
+.inboxgrid [data-acc] .wchip { font-size: var(--text-xs); padding-inline: var(--space-2); }
+
+/*
+ * AND THEY STOP BEING DRAWN THE MOMENT THE PANE IS OPEN.
+ *
+ * Raycast's rule, and it is the answer to the list-versus-conversation
+ * conflict this screen has always had: while you are reading one, the list
+ * is a place-keeper, not a report. Everything hidden here is in the pane's
+ * own header, which is what makes this a move and not a loss.
+ *
+ * An attribute on the grid rather than a redraw: repainting twenty rows to
+ * move one highlight is what used to blank this list for a fifth of a
+ * second every time somebody pressed an arrow key.
+ */
+.inboxgrid [role='grid'][data-reading] [data-acc] { display: none; }
+.inboxgrid [role='grid'][data-reading] [role='row'] { --row-cols: auto minmax(0, 1fr) 0 auto auto; }
+
+/* ─── THE TWO CONTROLS ───────────────────────────────────────────────────
+ *
+ * Quiet until the row is hovered, focused, current or ticked — except a
+ * star that is on, because a mark somebody has made must not vanish when
+ * they look away from it.
+ */
+.inboxgrid [role='grid'] [data-ctl] { opacity: 0; transition: opacity var(--dur-pointer) linear; }
+.inboxgrid [role='grid'] [role='row']:hover [data-ctl],
+.inboxgrid [role='grid'] [role='row']:focus-within [data-ctl],
+.inboxgrid [role='grid'] [role='row'][aria-current='true'] [data-ctl],
+.inboxgrid [role='grid'] [role='row'][aria-selected='true'] [data-ctl],
+.inboxgrid [role='grid'] [data-ctl]:has(.star.on),
+.inboxgrid [role='grid'] [data-ctl]:has(.menu.open) { opacity: 1; }
+
+.inboxgrid [role='grid'] .star { font-size: var(--text-lg); }
+.inboxgrid [role='grid'] button.menu-open {
+  height: var(--target-min);
+  min-width: var(--target-min);
+  padding-inline: 0;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--ink-faint);
+  border-radius: var(--radius-md);
+}
+.inboxgrid [role='grid'] button.menu-open:hover { background: var(--fill); color: var(--ink); }
+
+/* ─── LOADING, EMPTY, AND THE END OF THE LIST ────────────────────────────
+ *
+ * A skeleton row, never the word "Loading…" and never an empty list while a
+ * fetch is out: an empty list is a finding, and the one finding this
+ * product must never make by accident is "nobody is waiting".
+ */
+.inboxgrid [role='grid'] [data-skel] { cursor: default; }
+.inboxgrid [role='grid'] [data-skel]:hover { background: none; }
+
+.inboxgrid [data-body] > .empty { margin-block: var(--space-11); }
+.inboxgrid [data-body] > .listshowing { margin: var(--space-5) 0 0; }
+/* Nothing matched, and the ways back out of whatever did that. Centred,
+   because there is no column of rows left for it to line up with. */
+.inboxgrid [data-nothing-here] {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-6);
+  padding: var(--space-11) var(--space-6);
+  text-align: center;
+}
+.inboxgrid [data-nothing-here] > .empty { margin: 0; max-width: 42ch; }
+.inboxgrid [data-nothing-here] > .row { justify-content: center; gap: var(--space-4); }
+.inboxgrid [data-body] > .pager { margin-block: var(--space-4) var(--space-8); }
+
+/* ─── THE BULK STRIP ─────────────────────────────────────────────────────
+ * Always there, saying what the ticks are for. A control bar that
+ * materialises on the first tick teaches nobody that the ticks exist. */
+.inboxgrid [data-foot] > .bulkbar {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  gap: var(--space-5);
+  font-size: var(--text-md);
+  min-height: var(--control-md);
+}
+.inboxgrid [data-foot] > .bulkbar > .hint { margin: 0; }
+
+/* ─── THE PANE ───────────────────────────────────────────────────────────
+ *
+ * WHERE YOU ARE IN THE QUEUE, AND THE WAY ON WITHOUT GOING BACK.
+ *
+ * "3 of 282 in Needs you" with a step either side is the difference between
+ * a preview pane and a detail page: the whole point of reading in place is
+ * that the next one is one key away and the list never has to be re-found.
+ */
+.inboxgrid [data-panehead] {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 36px;
+  padding: var(--space-3) var(--space-5);
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  font-size: var(--text-sm);
+  letter-spacing: 0;
+  color: var(--ink-faint);
+  flex-wrap: wrap;
+}
+.inboxgrid [data-panehead] [data-at] {
+  font-variant-numeric: tabular-nums slashed-zero;
+  white-space: nowrap;
+}
+/* The actions, as one block that wraps whole and stays at the right. */
+.inboxgrid [data-panehead] [data-acts] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: none;
+  margin-inline-start: auto;
+}
+/* One line here: the pane has the width the row did not, which is the
+   whole reason the row was allowed to stop drawing these. */
+.inboxgrid [data-panehead] [data-acc] {
+  display: flex;
+  width: auto;
+  gap: var(--space-5);
+  font-size: var(--text-sm);
+}
+.inboxgrid [data-panehead] button { flex: none; }
+
+.inboxgrid [data-panescroll] > .chatpane { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+
+/*
+ * NOTHING OPEN, AT THE HEIGHT OF THE THING IT SITS BESIDE.
+ *
+ * The list is a full-height frame. A 220px card next to it reads as a
+ * panel that failed rather than a pane waiting for a choice, so the empty
+ * state takes the column and centres one short paragraph in it.
+ */
+.inboxgrid > [data-pane] > [data-nothing] {
+  min-height: 100%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+}
+.inboxgrid [data-nothing] > .emptypane {
+  max-width: 46ch;
+  text-align: center;
+}
+
+/*
+ * A SHORT THREAD SITS AT THE TOP, NOT ON THE FLOOR.
+ *
+ * `.chatbody > .chat { margin-top: auto }` is right for a conversation with
+ * a history — it opens where every messaging app opens, at the newest line.
+ * Under four messages it is not an anchor, it is seven hundred pixels of
+ * nothing above one sentence, and on a brand-new conversation the first
+ * thing anybody sees is an empty pane with a bubble in the corner.
+ */
+.inboxgrid [data-pane] [data-short] .chatbody > .chat { margin-top: 0; }
+
+/* ─── THE KEYBOARD SHEET ─────────────────────────────────────────────────
+ * Two columns of keys and what they do, inside the ordinary dialog. */
+.modal [data-keys] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-6);
+  align-items: baseline;
+  margin: 0;
+  font-size: var(--text-md);
+}
+.modal [data-keys] > dt { white-space: nowrap; color: var(--ink); }
+.modal [data-keys] > dd { margin: 0; color: var(--ink-soft); }
+
+/* ─── NARROW ─────────────────────────────────────────────────────────────
+ * The 1100px rule in styles.css unstacked the old grid; the view states
+ * above do that work now, from the script, which is the only place that can
+ * also test the HEIGHT. What is left is the row itself. */
+/*
+ * NARROW: THE ROW KEEPS THE ONE FACT THE ORDER IS BUILT ON.
+ *
+ * Under 720px there is no room for four accessories beside a handle and a
+ * subject — the first version of this dropped all of them, and what that
+ * costs is the wait. This list's whole claim is that it is ordered by what
+ * it costs to miss, and the wait is half of that cost; a phone-width row
+ * with no wait on it is a list somebody has to open six conversations to
+ * triage. So the owner, the clock and the reach go, and "31h" stays, in
+ * the colour it carries everywhere else.
+ */
+@media (max-width: 720px) {
+.inboxgrid [role='grid'] [role='row'] { --row-cols: auto minmax(0, 1fr) 40px auto auto; }
+.inboxgrid [role='grid'] [data-acc] { grid-template-rows: 1fr; }
+.inboxgrid [role='grid'] [data-acc] > [data-r='1'],
+.inboxgrid [role='grid'] [data-acc] .waitclock,
+.inboxgrid [role='grid'] [data-acc] [data-reach] { display: none; }
+.inboxgrid [role='grid'][data-reading] [role='row'] { --row-cols: auto minmax(0, 1fr) 0 auto auto; }
+.inboxgrid [data-head] { padding-inline: var(--space-5); }
+.inboxgrid [data-body] { padding-inline: var(--space-5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+.inboxgrid [role='grid'] [role='row'],
+.inboxgrid [role='grid'] [data-ctl] { transition: none; }
+}
+  
 
 /* --- avatars ------------------------------------------------------------- */
 
