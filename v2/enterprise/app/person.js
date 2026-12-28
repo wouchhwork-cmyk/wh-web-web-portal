@@ -17,8 +17,8 @@ import { page, param } from '/shared/page.js';
 import { setTitle } from '/shared/shell.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, loading, badge, time, stamp, compact, count, avatar, note, label,
-  button, toast, explain, emptyState,
+  el, mount, card, panel, loading, badge, time, stamp, compact, count, avatar, note, label,
+  button, toast, explain, emptyState, meter,
 } from '/shared/ui.js';
 import { chipMeaning } from '/shared/chip-meanings.js';
 /* `replyBox`, `resolveAction` and `handAction` are the Inbox's own three,
@@ -219,10 +219,28 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
              * comment, a story. The account whose post somebody ELSE tagged
              * us under has not, and is the case this exists for.
              */
+            /*
+             * NONE OF THESE THREE IS A STATUS, SO NONE OF THEM IS TINTED.
+             *
+             * They were a green "customer", an amber "not a customer" and an
+             * accent "verified", which is three of the four reserved colours
+             * spent in one line on facts nobody can act on. Worse, each was
+             * a claim the colour does not support: a person who has never
+             * written to us is not a WARNING (the note below says what they
+             * are, and it is usually fine), and "verified" is a platform
+             * fact, not this account's accent-worthy event — I0.7 allows one
+             * accented element per region and this page spends it on the
+             * standing rule, which is the one judgement here.
+             *
+             * The words are unchanged and they still say it both ways. I0.3:
+             * the word settles it, the colour is the redundant third signal,
+             * and where there is nothing to be redundant about there is
+             * nothing to colour.
+             */
             person.isCustomer
-              ? badge('customer', 'good')
-              : badge('not a customer', 'warn'),
-            person.isVerified ? badge('verified', 'info') : null,
+              ? badge('customer', null)
+              : badge('not a customer', null),
+            person.isVerified ? badge('verified', null) : null,
             person.followsUs ? badge('follows you', null) : null,
           ].filter(Boolean)),
           el('p.hint', [
@@ -307,6 +325,30 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
       ]),
 
       /*
+       * ═════════════════════════════════════════════════════════════════════
+       * EVERYTHING BELOW THE NAME IS IN THE SPLIT, AND THAT IS THE WHOLE
+       * LAYOUT CHANGE.
+       *
+       * Measured at 1440px, this page used to draw its sections at FOUR
+       * widths: a 1,130px band (the identity card, the standing strip, the
+       * floating note button and the counting card), a 332px half (topics
+       * and the tallies, in a two-column grid), a 660px column (the public
+       * history) and a 426px column (the messages). Three of those four were
+       * accidents of where a block happened to be declared, and the 332px
+       * pair sat beside the 426px message pane as an IRREGULAR THREE-UP ROW
+       * — three columns, no two the same width, nothing to tell a reader
+       * what the ranking was meant to be.
+       *
+       * Now there are two: the identity band, which is the page head and is
+       * not a card at all, and ONE grid underneath it. Public on the left,
+       * private on the right, every section in the left column the same
+       * width as every other and on the same 16px rhythm.
+       * ═════════════════════════════════════════════════════════════════════
+       */
+      el('div.personsplit', [
+       el('div.personsplit-main', [
+
+      /*
        * WHAT WE HAVE LEARNED ABOUT THEM — AT THE TOP, WITH THEM.
        *
        * A note on a comment belongs to that comment: "checked with ops, we
@@ -317,25 +359,62 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
        * outlives every thread it was learned in, and the next contact will
        * be on another surface entirely.
        *
-       * IT SITS DIRECTLY UNDER THEIR CARD because it is a fact about THEM,
-       * in the same class as their name and their standing — and because
-       * "do not send them the discount code" is worth nothing read after
-       * you have sent it. Buried under the grids it was a record; here it
-       * is a warning.
+       * IT SITS AT THE TOP OF THE COLUMN, under the identity band and above
+       * every piece of work, because it is a fact about THEM, in the same
+       * class as their name and their standing — and because "do not send
+       * them the discount code" is worth nothing read after you have sent
+       * it. Buried under the grids it was a record; here it is a warning.
+       *
+       * SECOND, NOT FIRST, and that is the one thing that moved. On a person
+       * nobody has needed to note — most of them — the first thing on the
+       * page was a dashed outline with nothing in it, floating in a band of
+       * its own. An invitation is not a section and it does not get to open
+       * the page. Under the summary it reads as the tail of "here is where
+       * this stands"; above it, it read as a feature nobody had used.
        *
        * MANY, BY MANY, IN ORDER. Not one editable field — that would let
        * the fourth person to open this page quietly delete what the first
        * three learned, with nothing saying it had happened. Every note is
        * signed and dated and stays.
        */
-      notesCard(person, redraw),
-
-      card('Where this has got to', null, [
+      /*
+       * A SECTION, NOT A BOX (F5).
+       *
+       * Every block on this page was a `card()` — a 1px border, a shadow and
+       * a white fill — and the page was eight of them stacked, which is the
+       * "three nested bordered boxes look like a spreadsheet" failure with
+       * the nesting left out. A card is a claim that the thing inside is a
+       * discrete object you could pick up; "where this has got to" is not an
+       * object, it is this page continuing. So it is a heading, a hairline
+       * and space, and the one thing on the page still wearing a border is
+       * the message pane, which genuinely is one object: a correspondence.
+       *
+       * It also closes the type cliff. `.card > h2` is 15px and the page
+       * title is 24px, so every heading on this screen jumped two steps and
+       * skipped both of the sizes we own in between. `.panel` sets 17px.
+       */
+      panel('Where this has got to', null, [
         owedLine(person.interactions),
-        el('div.grid.cols-3.owed-stats', [
+        /*
+         * `.owed-stats` IS GONE WITH THE CARD IT EXISTED FOR. The rule it
+         * carried — `background: var(--bg)` — drew the tiles as grey blocks
+         * so they would read against a white card. On the page itself that
+         * fill is the page's own colour and the tiles would have become
+         * invisible rectangles. `.stat` is already designed to sit bare
+         * ("the box came off"), which is what it now does.
+         *
+         * AND THE DEAD TONE WENT WITH IT. `tile(..., 'warn')` has been
+         * passing a modifier no stylesheet defines: there is a `.stat.bad .n`
+         * rule and no `.stat.warn` anything, so "still open" has been asking
+         * for amber and silently rendering plain since the tile was written.
+         * It is also the right answer — "still open" is the normal state of
+         * this product and colouring it amber on every person would make
+         * amber mean nothing — so the lie is removed rather than the rule
+         * added. One coloured number in the row, and it is the alarm.
+         */
+        el('div.grid.cols-3', [
           tile(count(person.interactions.total), 'times they have come to you'),
-          tile(count(person.interactions.open), 'still open',
-            person.interactions.open > 0 ? 'warn' : null),
+          tile(count(person.interactions.open), 'still open'),
           tile(count(person.interactions.unanswered), 'never answered',
             person.interactions.unanswered > 0 ? 'bad' : null),
         ]),
@@ -364,87 +443,68 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
         })),
       ]),
 
-      /*
-       * TWO CARDS THAT WERE EACH 85% EMPTY, SIDE BY SIDE.
-       *
-       * Topics and the tallies are both "what they talk about and how it
-       * sounds". Full width, one above the other, each held two chips
-       * against 700px of nothing and the pair read as a page that had run
-       * out of things to say. Half the width each, in one row, and they
-       * read as two halves of one answer.
-       *
-       * "Across everything they have sent" also went: it was a near-synonym
-       * of the heading two cards below it ("Everywhere they have tagged or
-       * written to us") while meaning something else entirely — one is a
-       * tally, the other is the things themselves.
-       */
-      /*
-       * BELOW HERE THE PAGE SPLITS, and the split is the product's own.
-       *
-       * Everything on the left is PUBLIC: what they said where other people
-       * could see it, and what we did about it. On the right is the one
-       * place they spoke to us privately. Those are different in kind —
-       * different surfaces, different reply rules, different reply windows
-       * — and the page used to end with a list of links to the second,
-       * labelled "Every thread", which is a word this product does not use
-       * anywhere a customer-facing person can see it. Everything here is a
-       * mention, a story mention, or a direct message.
-       *
-       * So the messages are READ HERE rather than linked to. "What have
-       * they actually said to us" is the question this page exists for, and
-       * it was the one question that sent you to another screen.
-       */
-      el('div.personsplit', [
-       el('div.personsplit-main', [
-      el('div.grid.cols-2', [
-        card('What they keep coming about', 'The model\u2019s own words.',
-          person.topics.length
-            ? el('ul.topicchips', person.topics.map((topic) => el('li',
-                /* THE SAME ANSWER FOR EVERY ONE OF THEM, because the chip is
-                 * the model's own word and we cannot explain a word we did
-                 * not choose. What needs saying is what the row IS \u2014 a
-                 * summary of their history, not a label anybody applied. */
-                explain(el('span.chip', topic),
-                  `Something the model saw them come back to. Drawn from everything `
-                  + `this person has sent, not from one message.`))))
-            : el('p.hint', { style: 'margin:0' }, 'Nothing recorded yet.')),
+      notesSection(person, redraw),
 
-        /*
-         * HOW THEY SOUND AND WHAT ABOUT, over everything rather than one
-         * surface. The question a person page is actually asked: is this
-         * somebody who is usually fine and has had one bad week, or
-         * somebody for whom every contact has been a complaint?
-         */
-        Object.keys(person.categories).length
-          ? card('How it has landed', 'Every tag, comment and story, pooled.',
+      /*
+       * TWO CARDS THAT WERE EACH 85% EMPTY BECAME ONE SECTION.
+       *
+       * "What they keep coming about" and "How it has landed" are one
+       * question — what do they raise, and how does it sound — and they were
+       * two bordered half-width boxes side by side, each holding two chips
+       * against several hundred pixels of nothing. Side by side with the
+       * message pane they made the irregular three-up row the layout note
+       * above describes. One heading, one width, one rhythm.
+       *
+       * AND FOUR CHIPS BECAME A BAR. The mood tallies were pills — "Neutral
+       * 2  Happy 2" — identical in shape and weight to the topic chips
+       * beside them, the category chips above them and the state chips on
+       * every tile below, which is how a page ends up with twenty pills
+       * carrying five unrelated kinds of fact. `meter()` is the one thing
+       * chips cannot do: it says "mostly happy, with two bad weeks" without
+       * anybody dividing. Every segment is still named AND counted in its
+       * own legend, so the word settles it and the colour stays the third,
+       * redundant signal (I0.3).
+       */
+      person.topics.length || Object.keys(person.categories).length
+        ? panel('What they keep coming about',
+            'Pooled across every tag, comment, story and message \u2014 not one of them.',
+            [
               el('div.spread', [
                 el('div.spread-half', [
-                  el('p.dialog-sub', 'What it was'),
-                  el('ul.topicchips', Object.entries(person.categories)
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([key, n]) => el('li', explain(el('span.chip', [
-                      CATEGORY_WORD[key] || key, ' ', el('strong', String(n)),
-                    ]), tally(chipMeaning(CATEGORY_WORD[key] || key), n, 'read that way'))))),
+                  el('p.dialog-sub', 'What they raise'),
+                  person.topics.length
+                    ? el('ul.topicchips', person.topics.map((topic) => el('li',
+                        /* THE SAME ANSWER FOR EVERY ONE OF THEM, because the
+                         * chip is the model's own word and we cannot explain
+                         * a word we did not choose. What needs saying is what
+                         * the row IS — a summary of their history, not a
+                         * label anybody applied. */
+                        explain(el('span.chip', topic),
+                          'Something the model saw them come back to. Drawn from everything '
+                          + 'this person has sent, not from one message.'))))
+                    : el('p.hint', { style: 'margin:0' }, 'Nothing recorded yet.'),
                 ]),
-                el('div.spread-half', [
-                  el('p.dialog-sub', 'How it sounded'),
-                  el('ul.topicchips', Object.entries(person.moods)
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([key, n]) => el('li', explain(el('span.chip', [
-                      el(`span.meter-dot.${MOOD_TONE[key] || 'unknown'}`), ' ',
-                      label(key === 'unknown' ? 'unclear' : key), ' ', el('strong', String(n)),
-                    ]), tally(chipMeaning(key === 'unknown' ? 'unclear' : key), n, 'sounded that way'))))),
-                ]),
-              ]))
-          : null,
-      ].filter(Boolean)),
+                Object.keys(person.categories).length
+                  ? el('div.spread-half', [
+                      el('p.dialog-sub', 'What it was'),
+                      el('ul.topicchips', Object.entries(person.categories)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([key, n]) => el('li', explain(el('span.chip', [
+                          CATEGORY_WORD[key] || key, ' ', el('strong', String(n)),
+                        ]), tally(chipMeaning(CATEGORY_WORD[key] || key), n, 'read that way'))))),
+                    ])
+                  : null,
+              ].filter(Boolean)),
+              moodMeter(person.moods),
+            ].filter(Boolean))
+        : null,
 
       /*
        * THE GRID THE PAGE WAS MISSING: every post of theirs we were tagged
        * in, every story, every comment, with what we made of it and where it
        * got to. Newest first — on a person page the question is "what now".
        */
-      anchored('sent', card('Everything they have sent you',
+      anchored('sent', panel('Everything they have sent you',
         /*
          * IT SAYS WHY IT DISAGREES WITH THE NUMBER ABOVE IT.
          *
@@ -477,7 +537,7 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
        * one click away, where this page's own question gets asked of them.
        */
       person.taggedIn.length
-        ? card('Posts of theirs you were tagged in',
+        ? panel('Posts of theirs you were tagged in',
             /* THE WHOLE COUNT, not the number drawn. The subtitle names how
              * many posts of theirs we are on; the line under the grid says
              * how many of those are on screen. Two different facts, and the
@@ -500,7 +560,7 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
        * no way to ask "what have we actually done for this person". Same
        * rows, one sequence.
        */
-      doneCard(person, more),
+      donePanel(person, more),
        ].filter(Boolean)),
 
        messagePane(person, { canAssign, onChanged: redraw, me }),
@@ -514,8 +574,8 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
 /*
  * AN ID ON THE SECTION, so the breakdown's cells land on their own evidence.
  *
- * Set on the card rather than wrapped around it: a wrapper would break the
- * `.grid` the cards sit in and the anchor would own a box of its own.
+ * Set on the section rather than wrapped around it: a wrapper would break the
+ * column the sections sit in and the anchor would own a box of its own.
  */
 function anchored(id, section) {
   section.id = id;
@@ -571,7 +631,7 @@ function inPublic(person) {
  * paints its own optimistic copy is how a list and its source start to
  * disagree.
  */
-function notesCard(person, redraw) {
+function notesSection(person, redraw) {
   const box = noteBox({
     label: 'Add a note about them',
     placeholder: 'Anything the next person to pick this up should know.',
@@ -603,10 +663,15 @@ function notesCard(person, redraw) {
    * and a quiet button — still a titled, bordered section whose entire
    * content was the word "nothing" and a thing to press.
    *
-   * A card earns its frame by holding something. This one holds an
+   * A section earns its heading by holding something. This one holds an
    * invitation, so it is just the invitation: one button, the size of a
    * button. "Internal notes" is not a heading anybody needs before there
    * are any; the button says the word, and the box it opens says the rest.
+   *
+   * (The frame went from the populated case too — it is a `panel()` now,
+   * like every other section in this column. What is left of the original
+   * argument is the heading, and the heading is still the thing an empty
+   * notes list has not earned.)
    */
   if (!person.notes.length) {
     const open = button('Add an internal note', () => {
@@ -624,7 +689,7 @@ function notesCard(person, redraw) {
     return slot;
   }
 
-  return card('Internal notes',
+  return panel('Internal notes',
     `${person.notes.length} ${person.notes.length === 1 ? 'note' : 'notes'}, oldest first. `
       + 'Everyone on the account can read and add to these.',
     [
@@ -642,7 +707,7 @@ function notesCard(person, redraw) {
 /*
  * One trail out of every trail, newest last, so it reads as a sequence.
  */
-function doneCard(person, more) {
+function donePanel(person, more) {
   if (!person.trail?.length) return null;
   /*
    * EARLIER IS ABOVE, because the sequence reads downwards. The grids above
@@ -651,12 +716,42 @@ function doneCard(person, more) {
    * somebody to press “show more” at the end of a list to make something
    * appear at the start of it.
    */
-  return card('Everything we did',
+  return panel('Everything we did',
     'Every tag, comment, story and message from them, in one sequence.',
     el('div', [
       more(person, 'trail', { unit: 'entries — the most recent', verb: 'earlier' }),
       historyTrail(person.trail),
     ].filter(Boolean)));
+}
+
+/*
+ * HOW THEY SOUND, AS A PROPORTION RATHER THAN AS FOUR MORE PILLS.
+ *
+ * ORDERED BY MOOD, NOT BY COUNT. The chips this replaces sorted biggest
+ * first, which reordered the bar every time somebody sent a message — and a
+ * part-to-whole bar whose segments move is a bar nobody can compare to the
+ * one they saw yesterday. Happy, neutral, unhappy, unclear is a scale, and a
+ * scale has one order.
+ *
+ * ZEROES STAY IN THE LEGEND. `meter()` drops a nought from the bar and keeps
+ * it in the key, which is the honest rendering: "unhappy 0" is worth reading
+ * and a one-pixel sliver is a lie.
+ */
+const MOOD_ORDER = ['happy', 'neutral', 'unhappy', 'unclear', 'unknown'];
+
+function moodMeter(moods) {
+  const keys = Object.keys(moods || {});
+  if (!keys.length) return null;
+  const rank = (key) => {
+    const at = MOOD_ORDER.indexOf(key);
+    return at === -1 ? MOOD_ORDER.length : at;
+  };
+  const segments = keys.sort((a, b) => rank(a) - rank(b)).map((key) => ({
+    label: label(key === 'unknown' ? 'unclear' : key),
+    tone: MOOD_TONE[key] || 'unknown',
+    count: moods[key],
+  }));
+  return el('div', [el('p.dialog-sub', 'How it sounded'), meter(segments)]);
 }
 
 /* The EARLIER of the two, not whichever we happened to compute. Taking the
@@ -692,9 +787,55 @@ function touchTile(item, acts = null) {
   const kind = ref.startsWith('stm-') ? 'their story'
     : ref.startsWith('cmt-') ? 'on our post'
     : (item.kind === 'post' ? 'in a caption' : 'in a comment');
+  /* The same three in the product's own vocabulary (I0.5): what the thing
+     IS, where `kind` says where it sits. */
+  const noun = ref.startsWith('stm-') ? 'story mention'
+    : ref.startsWith('cmt-') ? 'comment'
+    : 'mention';
 
-  return el('div.gtile', [
-    mediaTile(item, { label: kind, onclick: () => { location.href = where; } }),
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * A PLATE ONLY WHERE THERE IS SOMETHING BEHIND IT.
+   *
+   * Every tile on this page drew a 332x133 media plate — a grey wash with a
+   * camera glyph in the middle of it — whether or not the thing on the card
+   * had any media at all. Half of them do not: a comment under one of OUR
+   * posts (`cmt-`) carries a body, a mood and a reading and no picture
+   * whatsoever, so the single largest element on a card about what somebody
+   * WROTE was a picture of nothing, drawn four times down a column. r9's
+   * Polaris finding is the same shape and its don't-illustration is
+   * literally an inbox table: an identical mark repeated down a column
+   * carries no information and costs scan time.
+   *
+   * The fields are the test, and they are the same fields `mediaTile` uses
+   * to decide whether to print the type at all. A story has `mediaKind`; a
+   * mention on somebody else's post has `mediaRefId` and often no declared
+   * type (the platform gives us the media's id and owner and not its
+   * format); a comment under our own post has neither, because there is
+   * nothing there.
+   *
+   * WHAT THE PLATE WAS ALSO DOING, and where it went: it was the card's
+   * click target and it carried the `kind` label in its corner. The label
+   * moves into the footer, as a word among the other facts about this item
+   * rather than as a nineteenth pill; the click lives on in the Open button
+   * and in the menu's "Open where it sits", both of which were already here.
+   *
+   * `.gtile-words` is the existing, styled variant for exactly this case —
+   * see its block in styles.css, which already says "a card with no picture
+   * in it" and gives the words the body ink and the room a headline needs.
+   * ═══════════════════════════════════════════════════════════════════════
+   */
+  const hasMedia = Boolean(
+    item.mediaKind || item.mediaType || item.mediaRefId || item.actuallyVideo,
+  );
+
+  /* It is allowed to be short, and the sheet says so now: see
+     `.grid-gallery > .gtile-words` in styles.css, which carries the reason
+     and the measurement that kept it off `.grid-gallery` itself. */
+  return el(`div.gtile${hasMedia ? '' : '.gtile-words'}`, [
+    hasMedia
+      ? mediaTile(item, { label: kind, onclick: () => { location.href = where; } })
+      : null,
     item.withheld
       ? el('p.gtile-cap', el('span.hint', `Held back — ${item.withheld}.`))
       : ((item.caption || item.body) ? el('p.gtile-cap.said.quoted', `“${item.caption || item.body}”`) : null),
@@ -704,6 +845,10 @@ function touchTile(item, acts = null) {
     noteStrip(item),
     el('div.gtile-state', handledChips(item)),
     cardFoot([
+      /* WHERE IT WAS SAID, first, and only when the plate above is not
+         already saying it. Set as a word rather than as a badge: it is not a
+         state anybody acts on, it is where to look. */
+      hasMedia ? null : el('span', kind),
       when(item.at),
       item.likeCount ? el('span', `${compact(item.likeCount)} likes`) : null,
       item.commentCount ? el('span', `${compact(item.commentCount)} comments`) : null,
@@ -724,7 +869,11 @@ function touchTile(item, acts = null) {
      */
     acts
       ? cardActions([
-          button(acts.canReply ? 'Open and reply' : 'Open',
+          /* VERB AND NOUN, not a bare verb (Geist, via P1). "Open" on its
+             own is fine while the card is in front of you and useless the
+             moment it is read aloud, scrolled past, or sat in a menu beside
+             two other Opens. The noun is the thing this card IS. */
+          button(acts.canReply ? 'Open and reply' : `Open the ${noun}`,
             () => { location.href = where; }, 'quiet'),
           menuButton(handleActions(item, {
             people: acts.people.items,

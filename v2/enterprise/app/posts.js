@@ -136,12 +136,27 @@ page(
         tags = result.partners;
         mount(body, [
           figures([
-            /* ACCOUNT-WIDE, AND SAID TO BE. These were summed over the rows
-             * the grid happened to be holding, which was every row until
-             * the grid learned to page and to search — at which point
-             * "everything published on the account" would have started
-             * describing twenty of them. */
-            hero(count(result.postCount), 'posts', 'Everything published on the account.'),
+            /*
+             * ═════════════════════════════════════════════════════════════
+             * THE RANKING IS THE COMPONENT, AND IT WAS THE WRONG WAY ROUND.
+             *
+             * `figures()` sizes its FIRST item up and widens it, and its own
+             * contract says the caller must put the most important figure
+             * first because "a screen that cannot say which of its numbers
+             * matters most has a content problem that no layout fixes". The
+             * screen's lead was the post count — rendered at 38px, the
+             * largest thing on the page, and the one number here that is
+             * free in the Instagram app and that nobody acts on.
+             *
+             * This file's own header already settles it: "LIKES AND COMMENT
+             * COUNTS ARE NOT THE PRODUCT... What this adds is the column the
+             * platform will never give you: of the 612 comments, how many
+             * asked something and were left." That is the lead.
+             *
+             * Then the two that are somebody's to do — yours, then nobody's
+             * — and the post count last, as the context it is.
+             * ═════════════════════════════════════════════════════════════
+             */
             /* The caveat stays — it is a number people act on and it can
              * overstate — but said from their side. "Invisible to us" and
              * "errs high rather than low" describe our measurement; what they
@@ -153,6 +168,12 @@ page(
               'Comments on our own posts that are yours to deal with, across every post below.'),
             hero(count(result.stats.unassigned), 'on nobody',
               'Still open and not on anybody in particular.'),
+            /* ACCOUNT-WIDE, AND SAID TO BE. These were summed over the rows
+             * the grid happened to be holding, which was every row until
+             * the grid learned to page and to search — at which point
+             * "everything published on the account" would have started
+             * describing twenty of them. */
+            hero(count(result.postCount), 'posts', 'Everything published on the account.'),
           ]),
 
           /*
@@ -188,7 +209,22 @@ page(
               : note('info', gridView.term
                   ? `No post says “${gridView.term}”.`
                   : 'Nothing published yet.'),
+            /*
+             * "SHOWING 1–4 OF 4 POSTS" UNDER FOUR POSTS IS FURNITURE.
+             *
+             * The line earns its place when it says something the grid does
+             * not: that a page is one of several, or that the search is
+             * holding rows back. When every post on the account is on the
+             * screen it restates what the screen already shows, in a row of
+             * its own, on the commonest case there is. The person page's
+             * `more()` has refused that line since it was written ("a line
+             * saying 'all 4 of 4' under a list of four is furniture"); this
+             * is the same rule, held to by the screen next door.
+             */
             result.items.length
+              && (result.pagination.matched < result.postCount
+                || result.pagination.start > 0
+                || result.pagination.hasMore)
               ? el('p.hint.listshowing', showingLine({
                   shown: result.items.length,
                   start: result.pagination.start,
@@ -237,7 +273,12 @@ page(
            * claims and the second is worth making. */
           post.unansweredComments ? null : badge('all answered', 'good'),
         ]),
-        cardActions([button('Open', open, 'quiet')]),
+        /* VERB AND NOUN (Geist, via P1): a bare "Open" is clear while the
+           card is under your eye and means nothing read aloud, or in a row
+           of four identical buttons, or in the one place it matters most —
+           a screen reader running the grid. The noun costs four characters
+           and every other Open on this screen already carries one. */
+        cardActions([button('Open the post', open, 'quiet')]),
       ].filter(Boolean));
     }
 

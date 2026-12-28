@@ -19,9 +19,11 @@
 import { page, param } from '/shared/page.js';
 import { setTitle } from '/shared/shell.js';
 import { data } from '/shared/data/index.js';
+import { MOODS } from '/shared/mood.js';
 import {
   el, mount, card, panel, count, compact, columns, meter, loading, badge, stamp, time,
   note, avatar, button, toast, form, input, confirmDialog, windowChip, select, emptyState,
+  fig, figures,
 } from '/shared/ui.js';
 
 /**
@@ -32,18 +34,21 @@ import {
  */
 const VERDICT = {
   worked: { label: 'It worked', tone: 'good' },
-  moving: { label: 'Moving', tone: 'accent' },
+  /*
+   * `tone: 'accent'` WAS A TONE THAT DOES NOT EXIST. The badge takes
+   * good / warn / bad / info and there is no `.badge.accent` rule anywhere,
+   * so "Moving" has been asking for a colour and silently rendering plain
+   * since this table was written — a lie in the source that the next reader
+   * would have trusted. The plain rendering is also the right one: "moving"
+   * means somebody has started and the numbers have not settled, which is
+   * not a status worth one of four reserved colours. The word says it.
+   */
+  moving: { label: 'Moving', tone: null },
   did_not: { label: 'It did not work', tone: 'bad' },
   unclear: { label: 'Could not tell', tone: null },
   untouched: { label: 'Nothing done yet', tone: 'warn' },
 };
 
-const MOODS = [
-  { key: 'happy', label: 'Happy', tone: 'good' },
-  { key: 'neutral', label: 'Neutral', tone: 'flat' },
-  { key: 'unhappy', label: 'Unhappy', tone: 'bad' },
-  { key: 'unclear', label: 'Could not tell', tone: 'unknown' },
-];
 
 page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host }) => {
   const refId = param('m');
@@ -86,11 +91,44 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
         el('p', moment.line),
       ]),
 
-      el('div.grid.cols-3', [
-        factTile(count(moment.count), 'in seven days'),
-        factTile(lift ? `${lift}×` : '—', 'this business’s normal', `Normally ${count(moment.baseline)} a week.`),
-        factTile(compact(driverReach), 'reach behind it',
-          'The combined following of the accounts driving it — the number that decides whether this is big or just loud.'),
+      /*
+       * ═══════════════════════════════════════════════════════════════════
+       * THREE FIGURES, RANKED — AND THE EXPLANATION IN AN INK PEOPLE CAN
+       * READ.
+       *
+       * These were three `.stat` tiles of identical size, which is the
+       * component for "a plain grid of counts where every number genuinely
+       * is a peer". They are not peers: the count is why you opened the
+       * page, the multiple is what makes it a moment rather than a Tuesday,
+       * and the reach is the one that decides whether to care. Equal weight
+       * handed the reader the ranking to work out, every time.
+       *
+       * Worse, `.stat` has a slot for a figure and a slot for its name and
+       * no slot for a sentence, so the two sentences were smuggled in as a
+       * SECOND `.k` carrying an inline `color: var(--ink-faint)`. Tertiary
+       * is the bottom of the three-step ink ramp — chrome you have read a
+       * hundred times already and are meant to be able to skip. "The number
+       * that decides whether this is big or just loud" is said nowhere else
+       * in the product, so it is not skippable. Both steps clear AA on the
+       * rendered page, so this is a hierarchy fix and not a contrast one;
+       * in dark it is a visible lift too, #83888f to #b1b4b8. `fig()` has
+       * the slot (`.fig-d`, secondary ink) and the ranking, which is
+       * exactly the shape of this row.
+       * ═══════════════════════════════════════════════════════════════════
+       */
+      figures([
+        fig({ n: count(moment.count), k: 'in seven days' }),
+        fig({
+          n: lift ? `${lift}×` : '—',
+          k: 'this business\u2019s normal',
+          d: `Normally ${count(moment.baseline)} a week.`,
+        }),
+        fig({
+          n: compact(driverReach),
+          k: 'reach behind it',
+          d: 'The combined following of the accounts driving it \u2014 the number that '
+            + 'decides whether this is big or just loud.',
+        }),
       ]),
 
       panel('How it built', 'Daily count across the week. The axis starts at zero.',
@@ -198,8 +236,8 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
               el('span.when', time(a.at)),
               el('span', [
                 a.kind === 'recorded'
-                  ? badge('Done here', 'good')
-                  : badge('Said so', null),
+                  ? badge('done here', 'good')
+                  : badge('said so', null),
                 ' ', a.what, el('span.who', a.by),
               ]),
             ])))
@@ -282,14 +320,6 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
   }
 });
 
-function factTile(value, unit, why) {
-  return el('div.stat', [
-    el('div.n', value),
-    el('div.k', unit),
-    why ? el('div.k', { style: 'color:var(--ink-faint);margin-top:4px' }, why) : null,
-  ].filter(Boolean));
-}
-
 /* The sentence that turns a table into a finding. Said in words, because the
  * whole point is that the numbers alone were being misread. */
 function driverNote(moment) {
@@ -301,15 +331,44 @@ function driverNote(moment) {
   return 'Ordered by reach. One account posting three times carries further than thirty posting once.';
 }
 
+/*
+ * EVERY HANDLE ON THIS SCREEN IS A WAY IN.
+ *
+ * "Who drove it" is the finding this page exists for, and the next question
+ * a person has about any row of it — is this a regular, have they complained
+ * before, did we ever answer them — is the whole of the person page. Both
+ * lists printed the handle as a bare `<strong>`, so the one screen in the
+ * product that NAMES twenty accounts was the one screen that would not open
+ * any of them, and the only route to a driver was retyping their handle into
+ * search.
+ *
+ * `.wholink` is the product's handle link and it carries no padding on
+ * purpose: it is one of the two deliberate WCAG 2.5.8 exceptions, a link
+ * constrained by the line-height of the text beside it. Padding it to 24px
+ * would push the follower column off the row and break the one alignment
+ * this table is read down.
+ */
+function whoLink(handle, children) {
+  return el('a.wholink', { href: `/app/person.html?h=${encodeURIComponent(handle)}` }, children);
+}
+
 function driverRow(driver) {
   return el('li.driver', [
     avatar(driver.handle),
     el('span.driver-who', [
-      el('strong', driver.handle),
-      driver.isVerified ? badge('verified', 'info') : null,
+      whoLink(driver.handle, el('strong', driver.handle)),
+      /* NOT THE ACCENT. `badge(…, 'info')` paints the accent tint, and a
+         driver table is up to twenty rows: I0.7 allows one accented element
+         per region and this would have spent it twenty times on a platform
+         fact nobody acts on. The word is the signal. */
+      driver.isVerified ? badge('verified', null) : null,
     ].filter(Boolean)),
     el('span.driver-reach', [el('strong', compact(driver.followerCount)), el('span', 'followers')]),
-    el('span.driver-posts', `${driver.posts}×`),
+    /* "3×" is shorthand for a unit the row never names. Three what — three
+       posts, three times the baseline, three days? The column header says
+       nothing and the number is the second thing read on a brigading
+       moment. */
+    el('span.driver-posts', `${driver.posts} ${driver.posts === 1 ? 'post' : 'posts'}`),
   ]);
 }
 
@@ -317,7 +376,7 @@ function quoteRow(quote) {
   const tone = MOODS.find((m) => m.key === quote.mood);
   return el('li.quote', [
     el('div.quote-head', [
-      el('strong', quote.handle),
+      whoLink(quote.handle, el('strong', quote.handle)),
       el('span.hint', compact(quote.followerCount)),
       tone ? el('span.moodchip', [el(`span.meter-dot.${tone.tone}`), tone.label]) : null,
     ].filter(Boolean)),
