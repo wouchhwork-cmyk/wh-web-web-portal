@@ -1600,7 +1600,10 @@ export function conversationTile(c, {
      */
     el('p.gtile-cap.gsubject', c.topic?.subject || c.subject || '—'),
     el('div.gtile-state', [
-      customer.isVerified ? badge('verified', 'info') : null,
+      /* Plain. A card already spends its accent on what is happening
+       * here; "verified" is true of this person on every card they appear
+       * on. See the note in inbox.js's conversation header. */
+      customer.isVerified ? badge('verified', null) : null,
       customer.standing === 'champion' ? badge('champion', 'good') : null,
       customer.standing === 'critic' ? badge('critic', 'warn') : null,
       moodChip(c.reading?.mood),

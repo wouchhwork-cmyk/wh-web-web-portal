@@ -1146,7 +1146,9 @@ page({
       if (customer.standing === 'champion') return badge('champion', 'good');
       if (customer.standing === 'critic') return badge('critic', 'warn');
       if (customer.standing === 'hostile') return badge('hostile', 'bad');
-      if (customer.isVerified) return badge('verified', 'info');
+      /* Plain, like the other two places this fact is printed: it is a
+       * platform fact about the account, not this conversation's event. */
+      if (customer.isVerified) return badge('verified', null);
       return null;
     }
 
@@ -2226,11 +2228,27 @@ page({
              * buttons are what you can DO, and the two reading jobs were
              * sharing one row.
              */
+            /*
+             * ONE ACCENT IN THIS ROW, AND IT IS THE ONE THAT CHANGES.
+             *
+             * This row could paint four accent-tinted chips at once — a
+             * follower count, "verified", "follows us" and who has it — in a
+             * region whose budget is one. Three of the four are standing
+             * facts about a person: true before you opened the conversation,
+             * true after you close it, and nothing you can act on. The
+             * fourth is the only one that moves and the only one somebody
+             * does something about.
+             *
+             * So the facts go plain and the accent stays on the assignment.
+             * The words are unchanged; what goes is the claim that all four
+             * are equally worth looking at. Person and Moment reached the
+             * same answer about `verified` separately.
+             */
             el('div.chathead-badges', [
               badge(c.status),
-              customer.followerCount ? badge(`${compact(customer.followerCount)} followers`, 'info') : null,
-              customer.isVerified ? badge('verified', 'info') : null,
-              customer.followsUs ? badge('follows us', 'info') : null,
+              customer.followerCount ? badge(`${compact(customer.followerCount)} followers`, null) : null,
+              customer.isVerified ? badge('verified', null) : null,
+              customer.followsUs ? badge('follows us', null) : null,
               c.assignedTo ? badge(`assigned: ${c.assignedTo.name || 'someone'}`, 'info') : badge('unassigned', 'warn'),
             ].filter(Boolean)),
             /*

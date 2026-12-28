@@ -1195,7 +1195,8 @@ page(
               el('p.posthead-who', [
                 el('a.wholink', { href: `/app/person.html?h=${encodeURIComponent(p.handle)}` }, p.handle),
                 p.displayName ? el('span.hint', p.displayName) : null,
-                p.isVerified ? badge('verified', 'info') : null,
+                /* Plain — a standing fact, not this deal's. See inbox.js. */
+                p.isVerified ? badge('verified', null) : null,
               ].filter(Boolean)),
 
               /* The figure, full size, with the reasoning under it rather
