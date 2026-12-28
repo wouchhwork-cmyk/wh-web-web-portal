@@ -87,6 +87,67 @@ def contrast(a, b):
     lo, hi = sorted((la, lb))
     return (hi + 0.05) / (lo + 0.05)
 
+# ---------- APCA 0.1.9 G-4g: a SECOND OPINION, never the judge ----------
+#
+# WCAG 2.2 is the only normative contrast metric there is. WCAG 3.0 is a
+# Working Draft whose contrast requirement literally reads "@@[contrast
+# measure to be determined]", and APCA's own documentation calls itself
+# beta. So this does not replace `contrast()` and it is never allowed to
+# let a pair through that WCAG fails — it only ever tightens.
+#
+# WHY BOTHER, THEN: the two metrics disagree most where this product is
+# least examined. Measured on a grey ramp, WCAG 4.5:1 earns Lc 71.6 on
+# white but only Lc 32.4 on a #111111 background — the same nominal pass,
+# less than half the predicted perceptual contrast. Light-on-dark pairs can
+# clear 4.5:1 and still be thin. That is the dark theme, and nothing in
+# this file was checking for it.
+#
+# The W3C has an open issue on exactly this (w3c/wcag#695, open since 2019)
+# saying WCAG 2 "greatly overstates the contrast of dark colors". It is
+# acknowledged and arithmetically demonstrable, but NOT experimentally
+# settled, and the same source notes WCAG 2 also falsely FAILS some
+# light-on-dark pairs. Hence: a second opinion, reported beside the first.
+#
+# DO NOT read Lc as a WCAG equivalent. There is no fixed conversion — the
+# two coincide only near a #DBDBDB background. On white, Lc 60 is 3.28:1,
+# which is an AA FAIL for body text, and APCA's own font matrix makes Lc 60
+# a 24px level. The widely-copied "Lc 60 = AA" is wrong on a white page,
+# and this product's light page is white.
+_APCA = dict(
+    trc=2.4, rco=0.2126729, gco=0.7151522, bco=0.0721750,
+    norm_bg=0.56, norm_txt=0.57, rev_txt=0.62, rev_bg=0.65,
+    blk_thrs=0.022, blk_clmp=1.414, scale=1.14, offset=0.027,
+    dy_min=0.0005, lo_clip=0.1,
+)
+
+def _apca_y(h):
+    """Screen luminance with APCA's soft black clamp."""
+    k = _APCA
+    # hex2rgb already returns 0-1, so there is no /255 here. APCA is
+    # published against 8-bit input; the sRGB values are the same numbers.
+    r, g, b = hex2rgb(h)
+    y = (k['rco'] * r ** k['trc']
+         + k['gco'] * g ** k['trc']
+         + k['bco'] * b ** k['trc'])
+    return y if y >= k['blk_thrs'] else y + (k['blk_thrs'] - y) ** k['blk_clmp']
+
+def apca(fg, bg):
+    """Lightness contrast Lc. Positive = dark text on light; negative = reverse.
+
+    Validated against the published demonstrator: black on white returns
+    106.0407 and white on black -107.8847."""
+    k = _APCA
+    ytxt, ybg = _apca_y(fg), _apca_y(bg)
+    if abs(ybg - ytxt) < k['dy_min']:
+        return 0.0
+    if ybg > ytxt:                                     # dark text, light ground
+        sapc = (ybg ** k['norm_bg'] - ytxt ** k['norm_txt']) * k['scale']
+        out = 0.0 if sapc < k['lo_clip'] else sapc - k['offset']
+    else:                                              # light text, dark ground
+        sapc = (ybg ** k['rev_bg'] - ytxt ** k['rev_txt']) * k['scale']
+        out = 0.0 if sapc > -k['lo_clip'] else sapc + k['offset']
+    return out * 100
+
 # ---------- CVD (Viénot/Brettel/Mollon 1999, as used by most simulators) ----------
 
 _CVD = {
@@ -125,6 +186,37 @@ def worst_cvd(a, b):
 # ---------- reporting ----------
 
 def row(label, fg, bg, need=4.5):
+    """One audited pair, judged by WCAG and second-guessed by APCA.
+
+    WCAG decides pass/fail — it is the normative metric and the only one
+    this build gates on. Lc is printed beside it, and a pair that clears
+    WCAG while reading thin is marked rather than failed:
+
+        thin   Lc 60-75  below APCA's 16px body level
+        THIN   Lc < 60   below its 24px level
+
+    WCAG 4.5:1 buys Lc 71.6 on white and Lc 32.4 on a near-black ground, so
+    a mark is an invitation to look, not a defect — see the note above
+    `apca()` for why this is a second opinion and not a judge.
+
+    ONLY TEXT PAIRS ARE SECOND-GUESSED, and `need` is how this function
+    knows which those are: 4.5 is the WCAG threshold for body text, while
+    3.0 is a UI component or graphical object under 1.4.11 and anything
+    below that is one surface told apart from another.
+
+    Marking the rest produced 77 flags on the first run, nearly all of them
+    meaningless — "surface vs app" at 1.00:1 scored Lc 0.0 and was duly
+    called THIN. APCA predicts the readability of TEXT; a hairline, a chart
+    band and a selected-row tint are not text, and an indiscriminate gate
+    is worse than none because it teaches everybody to scroll past it."""
     c = contrast(fg, bg)
+    lc = abs(apca(fg, bg))
     mark = 'ok  ' if c >= need else 'FAIL'
-    return f'{mark} {label:<40} {fg} on {bg}  {c:5.2f}:1  (need {need})'
+    thin = ''
+    if c >= need and need >= 4.5:
+        if lc < 60:
+            thin = '  THIN'
+        elif lc < 75:
+            thin = '  thin'
+    return (f'{mark} {label:<40} {fg} on {bg}  {c:5.2f}:1  (need {need})'
+            f'  Lc {lc:5.1f}{thin}')
