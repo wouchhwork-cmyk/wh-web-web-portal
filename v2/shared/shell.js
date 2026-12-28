@@ -105,9 +105,9 @@ import { fixtureChip, narrow } from './asrole.js';
  * that are too slow to act on and too urgent to measure.
  */
 export const ENTERPRISE_NAV = [
-  { href: 'app/today.html', text: 'Today', need: null, feature: null, group: 'Work', icon: 'sun' },
-  { href: 'app/signals.html', text: 'Signals', need: 'conversations.view', feature: null, group: 'Work', icon: 'radar' },
-  { href: 'app/partnerships.html', text: 'Partnerships', need: 'conversations.view', feature: 'partnerships', group: 'Work', icon: 'handshake' },
+  { href: 'app/today.html', text: 'Today', need: null, feature: null, group: 'Work', icon: 'wh-today' },
+  { href: 'app/signals.html', text: 'Signals', need: 'conversations.view', feature: null, group: 'Work', icon: 'wh-signal' },
+  { href: 'app/partnerships.html', text: 'Partnerships', need: 'conversations.view', feature: 'partnerships', group: 'Work', icon: 'wh-partnership' },
   /*
    * NO "PEOPLE" TAB, and the capability is not the reason to have one.
    *
@@ -123,7 +123,7 @@ export const ENTERPRISE_NAV = [
    * many of them are waiting — is on Today, where it changes what you do.
    */
 
-  { href: 'app/story-mentions.html', text: 'Story mentions', need: 'conversations.view', feature: 'inbox', group: 'Interactions', icon: 'camera' },
+  { href: 'app/story-mentions.html', text: 'Story mentions', need: 'conversations.view', feature: 'inbox', group: 'Interactions', icon: 'wh-story' },
   { href: 'app/mentions.html', text: 'Mentions', need: 'conversations.view', feature: 'inbox', group: 'Interactions', icon: 'at-sign' },
   { href: 'app/posts.html', text: 'Our posts', need: 'conversations.view', feature: 'inbox', group: 'Interactions', icon: 'grid-3x3' },
   { href: 'app/inbox.html', text: 'Inbox', need: 'conversations.view', feature: 'inbox', group: 'Interactions', icon: 'inbox' },
@@ -148,7 +148,7 @@ export const ENTERPRISE_NAV = [
   /* CARRYING, MAY DO, DID \u2014 in that order, because that is the order the
    * questions arrive in: somebody is overloaded, so what are they allowed to
    * hand on, and what has already been done about it. */
-  { href: 'app/workload.html', text: 'Workload', need: 'employees.view', feature: 'employees', group: 'Your team', icon: 'gauge' },
+  { href: 'app/workload.html', text: 'Workload', need: 'employees.view', feature: 'employees', group: 'Your team', icon: 'wh-workload' },
   { href: 'app/team.html', text: 'Team', need: ['employees.view', 'roles.view'], feature: null, group: 'Your team', icon: 'users' },
   { href: 'app/audit.html', text: 'Activity log', need: 'enterprise.view', feature: null, group: 'Your team', icon: 'scroll-text' },
 

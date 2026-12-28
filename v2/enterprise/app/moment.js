@@ -57,7 +57,7 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
      * an error state, so it does not wear one — it says what a moment is and
      * opens the screen that lists them. */
     mount(host, emptyState({
-      mark: 'radar',
+      mark: 'wh-signal',
       title: 'No moment opened yet',
       body: 'A moment is one spike with its explanation attached — how big it is, who '
         + 'drove it, and what they said. Signals is where this week’s are listed.',

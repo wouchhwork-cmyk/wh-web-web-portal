@@ -543,7 +543,7 @@ export function partnerButton(refId, { tag = null, after = null, label = false }
     node.setAttribute('aria-label', held
       ? `In Partnerships at ${held.stageLabel}. Press to change or remove.`
       : 'Put this in Partnerships');
-    node.replaceChildren(icon('handshake', { size: 15 }));
+    node.replaceChildren(icon('wh-partnership', { size: 15 }));
     /* THE STAGE, NOT JUST THE WORD. "Partnership" on a lit button says only
      * what the tint already said; the stage is the fact somebody opened the
      * thread to find out. */
@@ -1300,7 +1300,7 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
         if (result) { await load(); await settle(); }
       };
       node.replaceChildren(
-        icon('handshake', { size: 15 }),
+        icon('wh-partnership', { size: 15 }),
         el('span.parbar-k', 'Partnership'),
         el('span.parbar-no', 'Not in the pipeline'),
         el('span.parbar-gap'),
@@ -1311,7 +1311,7 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
     }
 
     const bits = [
-      icon('handshake', { size: 15 }),
+      icon('wh-partnership', { size: 15 }),
       el('span.parbar-k', 'Partnership'),
       stagePick(row),
     ];

@@ -243,6 +243,83 @@ export const ICONS = {
     '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" /> <rect x="2" y="6" width="14" height="12" rx="2" />',
   'x':
     '<path d="M18 6 6 18" /> <path d="m6 6 12 12" />',
+
+  /*
+   * ═══ OURS, NOT LUCIDE'S ══════════════════════════════════════════════
+   *
+   * FIVE MARKS FOR THE FIVE THINGS ONLY THIS PRODUCT HAS. Everything above
+   * is Lucide, and Lucide is right for everything that is not ours: a close,
+   * a star, a credit card, a cog. It has no icon for "the morning briefing",
+   * "a spike in what people are saying", "somebody put you on their story",
+   * "a deal with two sides" or "what each person is carrying", because
+   * nobody's icon set does — and the nearest stock mark for each was saying
+   * something else:
+   *
+   *   sun        is the light-mode control, sitting in the same sidebar as
+   *              the Today it also stood for. One shape, two meanings, 1,200
+   *              pixels apart.
+   *   radar      is a sweep looking for something that might be there. A
+   *              signal here is something that already happened and is
+   *              measurable: 140 in seven days against a normal of 31.
+   *   camera     is the thing that takes a picture, not the thing somebody
+   *              put you in — and Our posts is the grid two rows below.
+   *   handshake  is the agreement. The product's whole point is the part
+   *              before it, where two sides are each putting something in
+   *              and only one of them has been counted.
+   *   gauge      is a dial with a needle, which means a RATE, and it is
+   *              already the Rate limits mark on the platform console.
+   *              Workload is a list of people with different amounts
+   *              against their names.
+   *
+   * Drawn on Lucide's own grid so they sit in the same set: 24×24, 2-unit
+   * stroke, round caps and joins, no fill, nothing smaller than about 2
+   * units across so none of it vanishes at 16px. These are ours, so they are
+   * covered by neither notice in NOTICE.md and that file says so.
+   */
+
+  /* THE MORNING, NOT THE WEATHER. Half a sun on a horizon: the day starting,
+     which is what a briefing is, and a shape the light-mode sun 1,200 pixels
+     below it cannot be mistaken for.
+
+     NO RAYS, AND THAT TOOK THREE TRIES. Five rays closed into a blob at
+     16px; three did too; one vertical ray read as a stray tick floating
+     above the dome, because at 16px the gap between it and the arc is a
+     pixel and a half. Two shapes is what survives the size this is actually
+     drawn at, and an arch over a line is confusable with nothing else in
+     this sidebar — which is the bar an icon has to clear here, since the
+     word beside it is what settles the meaning. */
+  'wh-today':
+    '<path d="M3 17.5h18" /> <path d="M7.5 17.5a4.5 4.5 0 0 1 9 0" />',
+
+  /* A SPIKE ON A FLAT LINE, which is what this product calls a signal: not
+     a trend, not a sweep — the week something went up and came back.
+
+     TALL AND NARROW, because a wide one reads as a tent and a jagged one
+     reads as a heartbeat, which is `activity`, which is the platform
+     console's Overview. 12 units of the 24 are the peak. */
+  'wh-signal':
+    '<path d="M4 17.5h4.5L11 5l2.5 12.5H20" />',
+
+  /* THE PORTRAIT FRAME AND THE BAR ACROSS THE TOP. Nothing else in this
+     product is portrait, and the progress bar is the one piece of a story
+     that no other surface has. Together they are unmistakable at 16px and
+     impossible to confuse with the camera or the grid. */
+  'wh-story':
+    '<rect x="6.5" y="3" width="11" height="18" rx="2.5" /> <path d="M9.5 6.5h5" />',
+
+  /* TWO SIDES, AND THE PART THEY SHARE. A deal here is two claims — what
+     we think it is worth and what they have offered — and the screen exists
+     to hold both. Two circles, overlapping, is the only mark in the set with
+     nothing inside it: the overlap is the subject. */
+  'wh-partnership':
+    '<circle cx="9" cy="12" r="5.5" /> <circle cx="15" cy="12" r="5.5" />',
+
+  /* A COLUMN OF PEOPLE WITH DIFFERENT AMOUNTS AGAINST THEM, which is the
+     shape of the screen itself. The rail is the Who column; the three bars
+     are what each is carrying, longest first, because that is the order the
+     table is sorted in. */
+  'wh-workload':
+    '<path d="M4.5 3.5v17" /> <path d="M4.5 8h14" /> <path d="M4.5 13h9" /> <path d="M4.5 18h5" />',
 };
 
 const NS = 'http://www.w3.org/2000/svg';

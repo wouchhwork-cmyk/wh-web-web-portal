@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>marks</title>
+<link rel="stylesheet" href="/shared/styles.css">
+<style>
+  body { background: var(--bg); color: var(--ink); font: 13px/1.5 var(--sans); padding: 24px; }
+  .set { display: flex; gap: 28px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 28px; }
+  .one { text-align: center; }
+  .one b { display: block; font-weight: var(--weight-medium); margin-top: 8px; font-size: 11px; color: var(--ink-faint); }
+  h2 { font-size: 14px; margin: 0 0 12px; }
+  .nav { width: 220px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  .navrow { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 6px; }
+  .navrow.on { background: var(--fill); font-weight: var(--weight-semi); }
+</style></head>
+<body>
+<h2>96px — the geometry</h2><div class="set" id="big"></div>
+<h2>24px</h2><div class="set" id="mid"></div>
+<h2>16px, as the sidebar draws them</h2><div class="set" id="small"></div>
+<h2>in the sidebar, beside what they replace</h2>
+<div style="display:flex;gap:24px">
+  <div class="nav" id="before"></div>
+  <div class="nav" id="after"></div>
+</div>
+<script type="module">
+import { icon } from '/shared/icons.js';
+const PAIRS = [
+  ['Today', 'sun', 'wh-today'],
+  ['Signals', 'radar', 'wh-signal'],
+  ['Partnerships', 'handshake', 'wh-partnership'],
+  ['Story mentions', 'camera', 'wh-story'],
+  ['Workload', 'gauge', 'wh-workload'],
+];
+for (const [host, size] of [['big', 96], ['mid', 24], ['small', 16]]) {
+  const box = document.getElementById(host);
+  for (const [name, , ours] of PAIRS) {
+    const one = document.createElement('div');
+    one.className = 'one';
+    one.append(icon(ours, { size }));
+    const b = document.createElement('b'); b.textContent = name;
+    one.append(b);
+    box.append(one);
+  }
+}
+for (const [host, which] of [['before', 1], ['after', 2]]) {
+  const box = document.getElementById(host);
+  for (const row of PAIRS) {
+    const r = document.createElement('div');
+    r.className = 'navrow' + (row[0] === 'Signals' ? ' on' : '');
+    r.append(icon(row[which], { size: 16 }));
+    const s = document.createElement('span'); s.textContent = row[0];
+    r.append(s);
+    box.append(r);
+  }
+}
+document.title = 'done';
+</script>
+</body></html>

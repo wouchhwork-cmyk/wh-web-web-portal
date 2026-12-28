@@ -1,17 +1,28 @@
 # Third-party notices
 
-Everything in this prototype is our own except the icon geometry, which is
-Lucide's, vendored into `shared/icons.js` rather than linked at runtime.
-Both notices below are required by the terms they are under, and both are
-reproduced from Lucide's own LICENSE file rather than written from memory.
+Everything in this prototype is our own except most of the icon geometry,
+which is Lucide's, vendored into `shared/icons.js` rather than linked at
+runtime. Both notices below are required by the terms they are under, and
+both are reproduced from Lucide's own LICENSE file rather than written
+from memory.
 
 Lucide ships two licences because part of the set descends from Feather.
 Of the 88 icons this product vendors, **27 are Feather-derived** and so
 carry the MIT notice as well as the ISC one; they are listed in full under
 the MIT heading. The remaining 61 are ISC only.
 
+`shared/icons.js` also holds five marks that are **not Lucide's and carry
+no third-party notice**, because we drew them: `wh-today`, `wh-signal`,
+`wh-story`, `wh-partnership` and `wh-workload`. They are the five places
+where a stock icon named the wrong thing, and the comment above them in
+`shared/icons.js` says what each stock one got wrong. The counts above
+are the vendored set only and do not include them.
+
 If an icon is added to `shared/icons.js`, check it against Lucide's own
 LICENSE: if it appears in their Feather list, add it to the list below.
+If it is one of ours, add it to the paragraph above instead — a file
+under a notice that also contains work the notice does not cover is not
+a notice.
 
 
 ## ISC — all 88 icons
