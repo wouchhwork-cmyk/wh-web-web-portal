@@ -1443,7 +1443,24 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * — and three signals for one fact is how a page gets loud. Dropping it
  * also removes the only reason these needed a border at all.
  */
-.findings { list-style: none; margin: 0; padding: 0; }
+/*
+ * THE RULE BETWEEN TWO FINDINGS IS A LIST SEPARATOR, NOT A PAGE DIVIDER.
+ *
+ * Measured on Today: every hairline ran 1,125px under a column of text
+ * 494px wide, so each one carried on for 631px past the last thing it
+ * had any business separating. Six of them down one section, and nothing
+ * but space between one section and the next, left the page with six
+ * full-width rules INSIDE a section and none at its edges: the reader is
+ * told where every finding ends and never where the section does. That
+ * is most of why the page reads as "one page with a lot on it" — the
+ * smallest unit on it owns the loudest divider.
+ *
+ * Capping the list at the measure fixes both ends of that. The rule now
+ * stops where the words stop, and the lead's detail — which sets at 15px
+ * and so claimed 529px of its 56ch — shares one column with the five
+ * under it instead of being 35px wider than every one of them.
+ */
+.findings { list-style: none; margin: 0; padding: 0; max-width: var(--measure); }
 
 .finding { padding-block: var(--space-10); }
 .finding:first-child { padding-top: var(--space-2); }
@@ -1770,7 +1787,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * one below inverts the grouping. The gap above stays at the stack's; the
  * gap below comes down to the page's inner rhythm.
  */
-.page-stack > .livehost { margin-bottom: calc(var(--gap) - var(--space-12)); }
+.page-stack > .livehost { margin-bottom: calc(var(--gap) - var(--stack-gap)); }
 
 /*
  * ═══════════════════════════════════════════════════════════════════════════
@@ -1804,7 +1821,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * rather than to the figures three blocks up.
  */
 .page-stack > * + .well,
-.page-stack > * + .note { margin-top: calc(var(--gap) - var(--space-12)); }
+.page-stack > * + .note { margin-top: calc(var(--gap) - var(--stack-gap)); }
 
 /*
  * AND ITS OWN BOTTOM MARGIN GOES, because the stack's gap already owns the

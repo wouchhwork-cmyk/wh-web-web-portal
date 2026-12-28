@@ -292,16 +292,38 @@
  * spacing and nothing to do with how screens stack.
  */
 /*
- * THE GAP GREW WHEN THE BORDERS WENT.
+ * THE GAP GREW WHEN THE BORDERS WENT, AND THEN GREW AGAIN.
  *
  * 20px was right when every block on a screen was a bordered card: the
  * border drew the edge and the gap only had to stop two edges touching.
  * Most blocks are now panels with no border at all, where the SPACE is the
  * only thing separating one section from the next — and at 20px the last
  * line of one section sat closer to the next section's heading than that
- * heading sat to its own content, which inverts the grouping.
+ * heading sat to its own content, which inverts the grouping. 40px fixed
+ * the inversion.
+ *
+ * 40px was still not enough to be READ as a boundary, which is a different
+ * thing from being enough to group correctly. Measured on Today: the gap
+ * between two sections was 40px and the gap between two findings inside a
+ * section was 48px of padding, so the space between sections was the
+ * SMALLER of the two. The only reason the page didn't read as one list was
+ * the headings, and those were the same size as the headlines under them.
+ * 64px makes the section boundary the largest piece of empty space on the
+ * page, which is the whole of its job here.
+ *
+ * AND IT IS NAMED, because three other rules subtract it. A well and a
+ * note belong to what precedes them and are pulled back tight; each did
+ * that with `calc(var(--gap) - var(--space-12))`, hard-coding the stack
+ * gap in a third place, so changing the gap left those three pull-ups
+ * landing somewhere nobody aimed them. Now the subtraction is of whatever
+ * the gap IS.
  */
-.page-stack { display: flex; flex-direction: column; gap: var(--space-12); }
+.page-stack {
+  --stack-gap: var(--space-14);
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-gap);
+}
 .page-stack > * { margin-block: 0; }
 
 /*

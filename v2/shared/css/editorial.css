@@ -347,6 +347,29 @@ a.fig:focus-visible { outline-offset: -3px; }
   letter-spacing: var(--track-snug);
 }
 
+/*
+ * A SECTION OF A PAGE OUTRANKS A SECTION OF A CARD, AND SAID SO NOWHERE.
+ *
+ * Measured on Today: the section heading was 17px/560 and the headline of
+ * every finding inside it was also 17px/560, with a 30px figure above
+ * that. So the largest type in a section was its contents and the title
+ * of the section was the smallest heading in it — the hierarchy exactly
+ * inverted, on the page that exists to be skimmed.
+ *
+ * This is the reason the page read as "one page with a lot on it" rather
+ * than as six sections. Nothing was wrong with the spacing in isolation;
+ * there was simply no type signal saying where one thing ended.
+ *
+ * Only for a panel that IS a section of the page. A panel nested in a card
+ * is a subsection and keeps the smaller size — promoting those would make
+ * every card shout, which is the failure the no-container note above was
+ * written about.
+ */
+.page-stack > .panel > .panel-h > h2 {
+  font-size: var(--text-3xl);
+  letter-spacing: var(--track-tight);
+}
+
 /* The count or window that rides with a section heading. */
 .panel-note {
   font-size: var(--text-md);
