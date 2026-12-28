@@ -1,0 +1,108 @@
+<!doctype html><html><head><meta charset="utf-8"><title>hue</title>
+<style>body{font:12px ui-monospace,monospace;margin:12px}pre{white-space:pre-wrap}</style></head><body>
+<pre id="r">…</pre>
+<iframe id="f" style="width:1440px;height:1000px;border:0;position:absolute;left:-4000px"></iframe>
+<script type="module">
+/*
+ * A CENSUS OF THE COLOUR THE PRODUCT ACTUALLY PAINTS.
+ *
+ * "The whole portal looks the same colour" is a claim about area, not about
+ * how many tokens exist. tokens.css defines seven families; that says
+ * nothing about whether a screen ever puts one on a pixel. So this walks
+ * the rendered DOM of a set of screens, converts every painted colour to
+ * OKLCh, and weights it by the area it covers — a 1200x700 card beats a
+ * 40x16 badge, which is the whole point.
+ *
+ * Chroma, not hue, is the measure. A screen can carry seven hues and still
+ * read as grey if every one of them is at C 0.02.
+ */
+const out=[]; const say=s=>{out.push(s);document.getElementById('r').textContent=out.join('\n');};
+const f=document.getElementById('f'); const D=()=>f.contentDocument;
+
+/* ── sRGB → OKLCh. Same maths as tools/palette/color.py, so the numbers
+      here and the generator's are comparable. ─────────────────────────── */
+const lin=c=>{c/=255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4)};
+function oklch(r,g,b){
+  const R=lin(r),G=lin(g),B=lin(b);
+  const l=Math.cbrt(0.4122214708*R+0.5363325363*G+0.0514459929*B);
+  const m=Math.cbrt(0.2119034982*R+0.6806995451*G+0.1073969566*B);
+  const s=Math.cbrt(0.0883024619*R+0.2817188376*G+0.6299787005*B);
+  const L=0.2104542553*l+0.7936177850*m-0.0040720468*s;
+  const a=1.9779984951*l-2.4285922050*m+0.4505937099*s;
+  const bb=0.0259040371*l+0.7827717662*m-0.8086757660*s;
+  let h=Math.atan2(bb,a)*180/Math.PI; if(h<0)h+=360;
+  return {L, C:Math.hypot(a,bb), h};
+}
+const parse=s=>{const m=/rgba?\(([^)]+)\)/.exec(s);if(!m)return null;
+  const p=m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
+  if(p.length>3&&p[3]===0)return null; return p;};
+
+/* A hue is only a hue if somebody can see it. Below this the eye reads grey
+   however many degrees the maths reports. The neutral ramp is built at
+   C 0.016, so that is the floor by construction, not by taste. */
+const GREY=0.022;
+/*
+ * THE HUES AS tools/palette/tokens.py HAS THEM, not as ramps.py had them.
+ * The first run of this probe used the older table (accent 264, info 232)
+ * and reported the accent at 0.000% — which was true of violet and said
+ * nothing about the product, whose accent is a steel blue at 218 and was
+ * being counted under `info`. A census with the wrong key does not fail,
+ * it answers a different question.
+ */
+const FAM=[['bad',25],['warn',72],['good',152],['accent',218],['staff',318]];
+const family=h=>{let best='—',d=999;for(const[n,fh]of FAM){
+  const dd=Math.min(Math.abs(h-fh),360-Math.abs(h-fh)); if(dd<d){d=dd;best=n}} return d<30?best:'other'};
+
+/* `--ink` and `--line` are counted too: a product reads grey because of what
+   its TEXT and BORDERS are as much as its fills. */
+const SCREENS=['/app/today.html','/app/inbox.html','/app/dashboard.html','/app/partnerships.html',
+  '/app/mentions.html','/app/person.html?h=%40slowbrewdaily','/app/team.html','/app/settings.html'];
+
+const { makeSession } = await import('/shared/session.js');
+const s = makeSession('enterprise'); s.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email:'a@a.com', password:'1234' });
+s.set({ me:r.me, enterpriseRefId:r.enterprise?.enterpriseRefId ?? null, accessToken:r.accessToken });
+
+const total={}; let grandArea=0, grandColour=0;
+const rows=[];
+for(const url of SCREENS){
+  await new Promise(d=>{f.onload=d;f.src=url});
+  await new Promise(d=>setTimeout(d,1400));
+  const W=D().documentElement.clientWidth, H=D().documentElement.clientHeight;
+  let area=0, colour=0; const here={};
+  for(const el of D().querySelectorAll('*')){
+    const b=el.getBoundingClientRect();
+    if(b.width<1||b.height<1) continue;
+    /* Clip to the viewport: a list scrolling 4000px below the fold is not
+       what somebody is looking at. */
+    const w=Math.max(0,Math.min(b.right,W)-Math.max(b.left,0));
+    const h=Math.max(0,Math.min(b.bottom,H)-Math.max(b.top,0));
+    if(w<1||h<1) continue;
+    const cs=getComputedStyle(el);
+    const p=parse(cs.backgroundColor); if(!p) continue;
+    const a=w*h; area+=a;
+    const c=oklch(p[0],p[1],p[2]);
+    if(c.C>=GREY){ colour+=a; const k=family(c.h); here[k]=(here[k]||0)+a; total[k]=(total[k]||0)+a; }
+  }
+  grandArea+=area; grandColour+=colour;
+  rows.push([url.replace('/app/','').replace('.html',''), area, colour, here]);
+}
+say('AREA-WEIGHTED COLOUR CENSUS  (background fills, clipped to the viewport)');
+say('a surface counts as coloured at OKLCh chroma >= '+GREY+'; the neutral ramp is built at 0.016');
+say('');
+say('screen           painted px     with any hue      share');
+for(const[n,a,c,here]of rows){
+  const pct=a?(100*c/a):0;
+  say('  '+n.padEnd(14)+String(Math.round(a)).padStart(11)+String(Math.round(c)).padStart(17)
+    +(pct.toFixed(2)+'%').padStart(11)+'   '+Object.entries(here).map(([k,v])=>k+' '+Math.round(100*v/a)+'%').join(' '));
+}
+say('');
+say('  ALL EIGHT     '+String(Math.round(grandArea)).padStart(11)+String(Math.round(grandColour)).padStart(17)
+  +((100*grandColour/grandArea).toFixed(2)+'%').padStart(11));
+say('');
+say('by family, as a share of all painted area:');
+for(const[k,v]of Object.entries(total).sort((a,b)=>b[1]-a[1]))
+  say('  '+k.padEnd(10)+(100*v/grandArea).toFixed(3)+'%');
+document.title='done';
+</script></body></html>
