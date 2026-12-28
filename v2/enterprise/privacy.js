@@ -105,4 +105,3 @@ renderLegalPage({
   ],
 });
 
-if (usingFixtures) document.body.append(el('div.fixture-flag', 'Dummy data'));

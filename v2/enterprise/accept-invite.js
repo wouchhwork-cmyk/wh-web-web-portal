@@ -19,7 +19,7 @@ import { data } from '/shared/data/index.js';
 const session = makeSession('enterprise');
 const host = el('section.card');
 
-mount(document.body, el('div.signin', [
+mount(document.body, el('main.signin', { id: 'main' }, [
   el('div', [
     el('p', { style: 'margin:0 0 10px' }, [el('a', { href: 'index.html', text: '← Wouchh' })]),
     el('h1', 'Accept your invitation'),
@@ -27,7 +27,6 @@ mount(document.body, el('div.signin', [
     host,
   ]),
 ]));
-if (data.kind === 'fixtures') document.body.append(el('div.fixture-flag', 'Dummy data'));
 
 /*
  * An invitation link may carry the address, so the person does not have to

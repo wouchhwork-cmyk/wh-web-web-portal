@@ -29,7 +29,7 @@ import { data } from '/shared/data/index.js';
 
 const host = el('section.card');
 
-mount(document.body, el('div.signin', { style: 'align-items:flex-start;padding-top:48px' }, [
+mount(document.body, el('main.signin', { id: 'main', style: 'align-items:flex-start;padding-top:48px' }, [
   el('div', { style: 'width:100%;max-width:520px' }, [
     el('p', { style: 'margin:0 0 10px' }, [el('a', { href: '/index.html', text: '← Wouchh' })]),
     el('h1', 'Get onboarded'),
@@ -37,7 +37,6 @@ mount(document.body, el('div.signin', { style: 'align-items:flex-start;padding-t
     host,
   ]),
 ]));
-if (data.kind === 'fixtures') document.body.append(el('div.fixture-flag', 'Dummy data'));
 
 /*
  * The picker shows a dial code and submits an ISO code.

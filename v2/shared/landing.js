@@ -16,7 +16,7 @@
 import { el, mount } from './ui.js';
 import { usingFixtures } from './data/index.js';
 import { appShot } from './appshot.js';
-import { siteTopBar, siteFooter } from './site.js';
+import { siteTopBar, siteFooter, sitePage } from './site.js';
 import { logoStrip } from './strip.js';
 import { proofWatch, proofReply, proofSignals } from './proofshots.js';
 
@@ -154,7 +154,7 @@ const PLATFORMS = [
 
 /* --- the page ------------------------------------------------------------ */
 
-mount(document.body, [
+mount(document.body, sitePage([
   siteTopBar(),
 
   /*
@@ -266,6 +266,5 @@ mount(document.body, [
   ]),
 
   siteFooter(),
-]);
+]));
 
-if (usingFixtures) document.body.append(el('div.fixture-flag', 'Dummy data'));

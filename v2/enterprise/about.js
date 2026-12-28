@@ -17,7 +17,7 @@
  * passionate anybody is.
  */
 import { el, mount } from '/shared/ui.js';
-import { siteTopBar, siteFooter } from '/shared/site.js';
+import { siteTopBar, siteFooter, sitePage } from '/shared/site.js';
 import { usingFixtures } from '/shared/data/index.js';
 
 document.documentElement.dataset.portal = 'enterprise';
@@ -59,7 +59,7 @@ const NOT = [
   ],
 ];
 
-mount(document.body, [
+mount(document.body, sitePage([
   siteTopBar(),
 
   el('article.legal', [
@@ -115,6 +115,5 @@ mount(document.body, [
   ]),
 
   siteFooter(),
-]);
+]));
 
-if (usingFixtures) document.body.append(el('div.fixture-flag', 'Dummy data'));

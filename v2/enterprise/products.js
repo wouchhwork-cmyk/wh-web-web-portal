@@ -15,7 +15,7 @@
  */
 
 import { el, mount } from '/shared/ui.js';
-import { siteTopBar, siteFooter } from '/shared/site.js';
+import { siteTopBar, siteFooter, sitePage } from '/shared/site.js';
 import { figure } from '/shared/figures.js';
 import { usingFixtures } from '/shared/data/index.js';
 
@@ -57,7 +57,7 @@ const SOON = [
   ['Retention', 'Keeping the people you have already earned.'],
 ];
 
-mount(document.body, [
+mount(document.body, sitePage([
   siteTopBar(),
 
   /*
@@ -223,6 +223,5 @@ mount(document.body, [
   ]),
 
   siteFooter(),
-]);
+]));
 
-if (usingFixtures) document.body.append(el('div.fixture-flag', 'Dummy data'));

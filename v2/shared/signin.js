@@ -36,8 +36,8 @@ export function renderSignIn({ portal, session, title, subtitle, home, footer })
   }
 
   const host = el('section.card');
-  mount(document.body, el('div.signin', [el('div', [el('h1', title), el('p.sub', subtitle), host])]));
-  if (data.kind === 'fixtures') document.body.append(el('div.fixture-flag', 'Dummy data'));
+  mount(document.body, el('main.signin', { id: 'main' },
+    [el('div', [el('h1', title), el('p.sub', subtitle), host])]));
 
   askForCredentials();
 

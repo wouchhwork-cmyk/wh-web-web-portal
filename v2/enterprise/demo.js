@@ -16,7 +16,7 @@
 import { el, input, field } from '/shared/ui.js';
 import { renderFormPage } from '/shared/site.js';
 import { dialPicker } from '/shared/dialpicker.js';
-import { data, usingFixtures } from '/shared/data/index.js';
+import { data } from '/shared/data/index.js';
 
 renderFormPage({
   title: 'Book a free demo',
@@ -75,4 +75,3 @@ renderFormPage({
       ]),
 });
 
-if (usingFixtures) document.body.append(el('div.fixture-flag', 'Dummy data'));

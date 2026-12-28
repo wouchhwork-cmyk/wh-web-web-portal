@@ -18,7 +18,7 @@
  * It is also the only honest way to cite this evidence base, which is thin.
  */
 import { el, mount } from '/shared/ui.js';
-import { siteTopBar, siteFooter } from '/shared/site.js';
+import { siteTopBar, siteFooter, sitePage } from '/shared/site.js';
 import { POSTS, sourcesFor } from '/shared/data/posts.js';
 import { usingFixtures } from '/shared/data/index.js';
 
@@ -29,7 +29,7 @@ const post = POSTS.find((p) => p.slug === slug);
 
 if (!post) {
   document.title = 'Not found · Wouchh';
-  mount(document.body, [
+  mount(document.body, sitePage([
     siteTopBar(),
     el('article.legal', el('div.wrap', [
       el('h1', 'No such post'),
@@ -38,7 +38,7 @@ if (!post) {
         el('a.btn.line', { href: '/blog.html', text: '← Everything we have written' })),
     ])),
     siteFooter(),
-  ]);
+  ]));
 } else {
   document.title = `${post.title} · Wouchh`;
   const sources = sourcesFor(post);
@@ -46,7 +46,7 @@ if (!post) {
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .slice(0, 2);
 
-  mount(document.body, [
+  mount(document.body, sitePage([
     siteTopBar(),
 
     el('article.legal.post', el('div.wrap', [
@@ -101,10 +101,9 @@ if (!post) {
     ].filter(Boolean))),
 
     siteFooter(),
-  ]);
+  ]));
 }
 
-if (usingFixtures) document.body.append(el('div.fixture-flag', 'Dummy data'));
 
 /**
  * One body block. The vocabulary is deliberately tiny — five shapes, and no

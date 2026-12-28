@@ -32,6 +32,46 @@ export const SECTIONS = [
  * `home` is where the in-page anchors live. On a legal page they have to point
  * back at the landing page rather than at a section this page does not have.
  */
+/**
+ * THE FIRST THING IN THE TAB ORDER, AND INVISIBLE UNTIL IT IS NEEDED.
+ *
+ * Every public page repeats the same header and the same seven nav links.
+ * Somebody on a keyboard or a screen reader walked all of them on every
+ * page, on all fourteen, because there was no way past — WCAG 2.4.1 Bypass
+ * Blocks, Level A, and the one failure on this site that costs a real
+ * person real time on every single visit.
+ *
+ * `.sr-only` already reveals itself on `:focus-visible` (base.css), so this
+ * is the link and nothing else. It is paired with the <main id="main"> each
+ * page now wraps its content in: a skip link that lands nowhere is worse
+ * than none, because it reports success and does nothing.
+ */
+export function skipLink() {
+  return el('a.sr-only', { href: '#main', text: 'Skip to the main content' });
+}
+
+/**
+ * A PUBLIC PAGE: skip link, bar, <main>, footer.
+ *
+ * Takes the array a page was already passing to `mount` — bar first,
+ * footer last, content in between — and puts the content inside the
+ * landmark the skip link points at. Doing it here rather than at fourteen
+ * call sites is the difference between one shape to get right and fourteen
+ * chances to leave one out, which is how all fourteen came to be missing it
+ * in the first place.
+ *
+ * The bar stays outside <main> because it is not main content, and the
+ * footer stays outside for the same reason — a <main> that swallows the
+ * site chrome is a landmark that tells a screen reader nothing.
+ */
+export function sitePage(parts) {
+  const flat = [].concat(parts).filter(Boolean);
+  const bar = flat[0];
+  const foot = flat.at(-1);
+  const body = flat.slice(1, -1);
+  return [skipLink(), bar, el('main', { id: 'main' }, body), foot];
+}
+
 export function siteTopBar({ home = '/' } = {}) {
   const current = makeSession('enterprise').get();
 
@@ -193,7 +233,7 @@ export function renderFormPage({ title, lead, intro, aside, fields, actionText, 
     aside || null,
   ]);
 
-  mount(document.body, [
+  mount(document.body, sitePage([
     siteTopBar(),
     el('article.legal', [
       el('div.wrap', [
@@ -203,7 +243,7 @@ export function renderFormPage({ title, lead, intro, aside, fields, actionText, 
       ]),
     ]),
     siteFooter(),
-  ]);
+  ]));
 
   ask();
 
@@ -252,7 +292,7 @@ export function renderLegalPage({ title, updated, intro, sections, notice }) {
   document.documentElement.dataset.portal = 'enterprise';
   document.title = `${title} · Wouchh`;
 
-  mount(document.body, [
+  mount(document.body, sitePage([
     siteTopBar(),
     el('article.legal', [
       el('div.wrap', [
@@ -267,5 +307,5 @@ export function renderLegalPage({ title, updated, intro, sections, notice }) {
       ]),
     ]),
     siteFooter(),
-  ]);
+  ]));
 }

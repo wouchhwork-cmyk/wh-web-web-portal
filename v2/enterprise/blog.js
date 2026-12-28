@@ -6,7 +6,7 @@
  * items is a confession that there is nothing worth reading in particular.
  */
 import { el, mount } from '/shared/ui.js';
-import { siteTopBar, siteFooter } from '/shared/site.js';
+import { siteTopBar, siteFooter, sitePage } from '/shared/site.js';
 import { POSTS } from '/shared/data/posts.js';
 import { usingFixtures } from '/shared/data/index.js';
 
@@ -16,7 +16,7 @@ document.title = 'Writing · Wouchh';
 const byNewest = [...POSTS].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 const [lead, ...rest] = byNewest;
 
-mount(document.body, [
+mount(document.body, sitePage([
   siteTopBar(),
 
   el('section.plainband', [
@@ -54,9 +54,8 @@ mount(document.body, [
   ]),
 
   siteFooter(),
-]);
+]));
 
-if (usingFixtures) document.body.append(el('div.fixture-flag', 'Dummy data'));
 
 function day(iso) {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {

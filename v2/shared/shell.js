@@ -615,6 +615,22 @@ export function renderShell({ portal, me, title, subtitle, eyebrow, actions, not
   ]);
 
   mount(document.body, el('div.app', [topbar, el('div.app-body', [side, main])]));
+  /*
+   * HERE, AND ON THE ROLE SWITCHER, AND NOWHERE ELSE.
+   *
+   * This flag warns somebody that the figures in front of them are invented
+   * — which matters enormously on a screen where they might act on one, and
+   * not at all on a screen that has no figures. It used to be appended from
+   * sixteen places: every marketing page, both sign-ins, the sign-up and the
+   * invite. A visitor reading the pricing page is a customer, and "Dummy
+   * data" in the corner of a page selling them the product tells them the
+   * product is unfinished. Nobody is signed in at a sign-in screen, so there
+   * is no data there to be dummy either.
+   *
+   * The rule it was breaking: no product puts its own plumbing on the
+   * customer's screen. An operator looking at a workload chart is not that
+   * customer; a stranger reading /about is.
+   */
   if (usingFixtures) document.body.append(el('div.fixture-flag', 'Dummy data'));
   return host;
 }

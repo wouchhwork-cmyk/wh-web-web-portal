@@ -12,7 +12,7 @@
 
 import { el, input, field } from '/shared/ui.js';
 import { renderFormPage, writeToUsInstead } from '/shared/site.js';
-import { data, usingFixtures } from '/shared/data/index.js';
+import { data } from '/shared/data/index.js';
 
 renderFormPage({
   title: 'Contact',
@@ -40,4 +40,3 @@ renderFormPage({
   ],
 });
 
-if (usingFixtures) document.body.append(el('div.fixture-flag', 'Dummy data'));
