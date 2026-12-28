@@ -2334,6 +2334,18 @@ page({
               ]),
               el('div.chathead-acts', [
                 starButton(c.refId, { starred: starred.has(c.refId) }),
+                /*
+                 * THE HANDSHAKE, BESIDE THE STAR, where the other row-level
+                 * marks are. The strip below used to carry an "Add to
+                 * Partnerships" button for every conversation that was not
+                 * one — a permanent announcement of an absence. This is the
+                 * same control the list row carries, so the verb is in one
+                 * shape in both places, and the strip now appears only when
+                 * there is a partnership to show.
+                 */
+                canPartnerHere
+                  ? partnerControl(c.refId, { tags, me, after: () => refresh(c) })
+                  : null,
                 /* RETURNED, NOT VOIDED. `button` marks itself busy and
                  * reports a failure for any handler that hands it a promise
                  * — and `void` is precisely the thing that hides one. */

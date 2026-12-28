@@ -1520,17 +1520,25 @@ export function windowFor(conversation) {
      * What you can still do once it shuts, which is never "nothing" — and
      * which is the whole reason this is a note on a thread and not an alarm.
      *
-     * THE LIMIT IS ON US, NOT ON THE BUSINESS. Meta stops accepting a DM sent
-     * through the API 24 hours after the customer's last message. The account
-     * itself is not restricted: somebody can open the Instagram app and reply
-     * at hour thirty. So the honest sentence is about where a reply has to be
-     * typed, not about whether the person can be reached.
+     * THE LIMIT IS ON US, NOT ON THE BUSINESS. Meta stops accepting a DM
+     * sent through any API 24 hours after the customer's last message. The
+     * account itself is not restricted: somebody can open the Instagram app
+     * and reply at hour thirty. So the sentence is about WHERE a reply has
+     * to be typed, not about whether the person can be reached.
+     *
+     * AND IT SAYS ONLY THAT. It used to say it in four clauses — the API,
+     * the 24 hours, that replies sent from the app are not recorded against
+     * a name, and that a new message reopens the thread. Every clause was
+     * true and not one of them changed what the reader does next, which is:
+     * open the app. Our plumbing is not the customer's business, and a
+     * person who has just been stopped is the worst audience for an
+     * explanation of why. The facts that were cut still live in
+     * `CONFIG.replyWindow` and in the product's own help.
      */
     fallback: isPublic
       ? 'Sending from here has closed, but you can still reply publicly under the comment.'
-      : 'We can no longer send this one for you — Instagram stops accepting API replies after '
-        + '24 hours. The account can still answer in the Instagram app, where nothing is '
-        + 'recorded against a name. A new message from them reopens it here.',
+      : 'Replies cannot be sent from the portal after 24 hours. Please reply in the '
+        + 'Instagram app.',
   };
 }
 

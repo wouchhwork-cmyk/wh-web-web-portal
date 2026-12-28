@@ -420,32 +420,41 @@ say(await until(()=>!!strip()&&/remove|unlink/i.test(txt(strip())),60,100),
   'and pressing that links it back',txt(strip()));
 
 /* ════════════════════════════════════════════════════════════════════════
-   AND ON AN ACCOUNT THAT IS IN NOTHING, THE SAME STRIP IS THE WAY IN.
+   AND ON AN ACCOUNT THAT IS IN NOTHING, THE HANDSHAKE IS THE WAY IN.
    ════════════════════════════════════════════════════════════════════════ */
 /*
- * `role="row"`, not `.thread`: the inbox is an ARIA grid now. And the row
- * carries NO partnership control of its own any more — the way in is the
- * row's own menu, and the state is on the conversation's strip. So the
- * only honest way to find a conversation that is in nothing is to open
- * conversations and read what the strip says about each.
+ * THE STRIP IS GONE FROM THIS CASE AND THAT IS THE POINT.
+ *
+ * It used to draw "Partnership · Not in the pipeline · [Add to
+ * Partnerships]" on every conversation that was not a partnership, which
+ * is nearly all of them — a permanent announcement of an absence, taking a
+ * whole row of the pane. The handshake now carries both states: quiet in
+ * the header beside the star when the account is in nothing, lit when it
+ * is, with the strip appearing only when there is something to show.
+ *
+ * So a cold conversation is found by its header handshake, not by reading
+ * a sentence off a strip that no longer exists.
  */
+const hand=()=>D().querySelector('.chathead-acts button.partner');
 await go('/app/inbox.html?lane=all','[role="row"][data-ref]');
 const rows=[...D().querySelectorAll('[role="row"][data-ref]')].slice(0,8);
-let cold=null, lastbar=null;
+let cold=null, lastHand=null;
 for(const row of rows){
   const opener=row.querySelector('[data-open]'); if(!opener) continue;
   opener.click();
-  if(!await until(()=>{const b=strip(); return !!b&&b!==lastbar;},80,100)) continue;
-  lastbar=strip();
-  if(lastbar.querySelector('.parbar-no')){ cold=row; break; }
+  if(!await until(()=>{const h=hand(); return !!h&&h!==lastHand;},80,100)) continue;
+  lastHand=hand();
+  if(!lastHand.classList.contains('on')){ cold=row; break; }
 }
 say(!!cold,'the list has a conversation with no partnership on it');
-say(!!cold&&/not in the pipeline/i.test(txt(strip())),
-  'and opening it says so outright rather than saying nothing',txt(strip()));
-
-const add=()=>[...strip().querySelectorAll('button')].find(b=>/Add to Partnerships/.test(b.textContent));
-say(!!add(),'with the way in on the strip itself, not behind it');
-add().click();
+say(!!cold&&!strip(),
+  'and opening it draws NO strip, rather than a bar announcing an absence');
+say(!!hand()&&!hand().classList.contains('on'),
+  'the handshake is there and unlit, which is the whole of the interface here');
+say(/partnership/i.test(hand().getAttribute('aria-label')||''),
+  'and it says what it does for anybody who cannot see that it is a handshake',
+  hand().getAttribute('aria-label'));
+hand().click();
 const dlg=()=>D().querySelector('dialog.partnermodal');
 say(await until(()=>!!dlg()),'pressing it opens the question');
 

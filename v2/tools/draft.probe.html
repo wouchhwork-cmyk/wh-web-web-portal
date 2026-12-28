@@ -76,9 +76,13 @@ say(marked===1,'exactly the one, not all of them',marked+'');
 
 /* A REDRAW THAT IS NOT A NAVIGATION. Tagging the conversation as a
    partnership calls refresh(), which remounts this whole pane. */
-const addBtn=()=>[...D().querySelectorAll('.parbar button')].find(b=>/Add to Partnerships/.test(txt(b)));
-/* The strip paints after its own fetch, so it is not there the instant
-   the pane is. */
+/* THE HANDSHAKE IN THE HEADER, not an "Add to Partnerships" button on a
+   strip. The strip is drawn only when there IS a partnership now; on a
+   conversation that is in nothing the quiet handshake beside the star is
+   the whole of the interface. */
+const addBtn=()=>D().querySelector('.chathead-acts button.partner');
+/* It paints after its own fetch, so it is not there the instant the pane
+   is. */
 say(await until(()=>!!addBtn(),50,150),'the conversation offers the partnership handshake');
 if (addBtn()) {
   addBtn().click();

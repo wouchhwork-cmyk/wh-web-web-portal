@@ -1291,25 +1291,32 @@ export function partnerBar(refId, { me = null, after = null, can = true } = {}) 
     node.classList.remove('wait');
     const row = context.partnership;
 
-    /* NOT IN THE PIPELINE, AND SAYING SO RATHER THAN SAYING NOTHING. */
+    /*
+     * NOT IN THE PIPELINE: NOTHING AT ALL.
+     *
+     * This used to draw a full-width strip reading "Partnership · Not in
+     * the pipeline · [Add to Partnerships]" on EVERY conversation, mention
+     * and story tag that was not a partnership — which is nearly all of
+     * them. A bar announcing an absence, permanently, on the busiest
+     * surface in the product.
+     *
+     * It was built to say so "rather than saying nothing", and that was
+     * right while the handshake was nowhere else. It is not right now: the
+     * same control sits on the row in the list and in the header beside
+     * the star, lit when the account is in the pipeline and quiet when it
+     * is not. The strip was a second answer to a question already
+     * answered, taking a whole row of a conversation pane to do it.
+     *
+     * The bar is for a partnership that EXISTS — the stage, their offer,
+     * our figure. With none, the icon is the whole interface.
+     */
     if (!row) {
-      const add = el('button.sm', { type: 'button', text: 'Add to Partnerships' });
-      add.onclick = async () => {
-        add.disabled = true;
-        const result = await partnerDialog(refId);
-        add.disabled = false;
-        if (result) { await load(); await settle(); }
-      };
-      node.replaceChildren(
-        icon('wh-partnership', { size: 15 }),
-        el('span.parbar-k', 'Partnership'),
-        el('span.parbar-no', 'Not in the pipeline'),
-        el('span.parbar-gap'),
-        add,
-      );
+      node.replaceChildren();
+      node.hidden = true;
       node.classList.remove('on');
       return;
     }
+    node.hidden = false;
 
     const bits = [
       icon('wh-partnership', { size: 15 }),
@@ -4829,7 +4836,7 @@ export function replyBox(conversation, {
 
   const box = el('textarea', {
     rows: 1,
-    placeholder: shut ? 'Replies cannot be sent from here any more' : placeholder,
+    placeholder: shut ? 'Reply in the Instagram app' : placeholder,
   });
   const send = el('button.chatsend', { type: 'button', text: 'Send', disabled: true });
 
@@ -5060,11 +5067,19 @@ export function replyBox(conversation, {
        * disappears the moment anything is in the box, which is exactly the
        * case where a draft is sitting there and the reason matters most.
        */
+      /*
+       * TWO LINES, AND NEITHER IS ABOUT HOW THIS WORKS. The heading is the
+       * rule, the line under it is the move. What was here before led with
+       * "Instagram will not take a reply to this one from here" and then
+       * spent three sentences on the API, on what the app does not record,
+       * and on what reopens a thread — a paragraph of our plumbing handed
+       * to somebody who only needs to know where to type.
+       */
       el('div.chatshut', [
         icon('clock', { size: 15, cls: 'chatshut-i' }),
         el('div.chatshut-t', [
-          el('b', 'Instagram will not take a reply to this one from here.'),
-          el('span', win.fallback),
+          el('b', 'Replies can\u2019t be sent from here after 24 hours.'),
+          el('span', 'Please reply in the Instagram app.'),
         ]),
         carry,
       ].filter(Boolean)),
