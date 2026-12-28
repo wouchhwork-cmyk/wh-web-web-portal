@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>undo</title></head>
+<body><pre id="r">running…</pre>
+<script type="module">
+/*
+ * DELETE A SAVED REPLY AND TAKE IT BACK.
+ *
+ * The dialog guards against pressing Delete by accident. The undo catches
+ * the mistake it cannot: answering the dialog correctly about the wrong row.
+ * This drives both — the dialog names the reply, the toast names it again,
+ * the undo never times out, and the row comes back where it was rather than
+ * at the end of a list sorted by use.
+ */
+import { makeSession } from '/shared/session.js';
+const out = [];
+const say = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+let bad = 0;
+const is = (what, got, want) => {
+  const ok = String(got) === String(want);
+  if (!ok) bad++;
+  say(`${ok ? 'ok  ' : 'FAIL'} ${what.padEnd(48)} ${ok ? got : `${got}  (wanted ${want})`}`);
+};
+
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { say('sign-in: ' + r.outcome); throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const frame = document.createElement('iframe');
+frame.width = 1440; frame.height = 1400;
+frame.style.cssText = 'position:fixed;left:-9999px;top:0;border:0';
+document.body.appendChild(frame);
+const settle = (ms = 800) => new Promise((done) => setTimeout(done, ms));
+await new Promise((done) => { frame.onload = () => setTimeout(done, 1000); frame.src = '/app/replies.html'; });
+const d = () => frame.contentDocument;
+const theirs = await frame.contentWindow.eval("import('/shared/data/index.js')");
+
+const titles = () => [...d().querySelectorAll('.replyrow strong')].map((n) => n.textContent.trim());
+const rowFor = (title) => [...d().querySelectorAll('.replyrow')].find((li) => li.textContent.includes(title));
+const press = (text, scope) => {
+  const b = [...(scope || d()).querySelectorAll('button')].find((x) => x.textContent.trim() === text);
+  if (!b) throw new Error(`no "${text}" button`);
+  b.click();
+};
+
+const before = titles();
+say('the library: ' + before.join(' | ') + '\n');
+/* The SECOND row, not the first: restoring to index 0 would pass whether or
+ * not the index is remembered. */
+const victim = before[1];
+is('a second row to delete', !!victim, 'true');
+
+press('Delete', rowFor(victim));
+await settle(400);
+const dialog = d().querySelector('dialog[open], .dialog');
+is('the dialog names which one', dialog.textContent.includes(victim), 'true');
+press('Delete it', dialog);
+await settle(1400);
+
+is('the row is gone', titles().includes(victim), 'false');
+is('the data layer agrees', (await theirs.data.replies.list({})).items.some((x) => x.title === victim), 'false');
+
+const toastNode = d().querySelector('.toast');
+is('a toast appeared', !!toastNode, 'true');
+is('it names the reply', toastNode.textContent.includes(victim), 'true');
+is('it carries an undo', !!toastNode.querySelector('.toast-do'), 'true');
+is('and it has no clock', !!toastNode.querySelector('.toast-x'), 'true');
+
+say('\n── wait out the usual toast life, then undo ──');
+await settle(6000);
+is('the toast is still there', !!d().querySelector('.toast .toast-do'), 'true');
+d().querySelector('.toast .toast-do').click();
+await settle(1400);
+
+const after = titles();
+is('the row is back', after.includes(victim), 'true');
+is('in the place it left from', after.indexOf(victim), before.indexOf(victim));
+is('and the whole list is unchanged', after.join('|'), before.join('|'));
+is('the data layer agrees', (await theirs.data.replies.list({})).items.some((x) => x.title === victim), 'true');
+
+say('\n── undo twice ──');
+const again = await theirs.data.replies.restore(
+  (await theirs.data.replies.list({})).items.find((x) => x.title === victim).refId);
+is('restoring a restored reply is not an error', again.restored, 'true');
+
+say(`\n${bad} failing of ${out.filter((l) => l.startsWith('ok  ') || l.startsWith('FAIL')).length}`);
+say('DONE');
+document.title = 'done';
+</script>
+</body></html>

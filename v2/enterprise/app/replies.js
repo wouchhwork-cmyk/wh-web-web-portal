@@ -767,7 +767,33 @@ page(
       if (!ok) return;
       try {
         await data.replies.remove(row.refId);
-        toast('Deleted.');
+        /*
+         * THE DIALOG ASKS BEFORE; THE UNDO CATCHES THE ONE IT CANNOT.
+         *
+         * A confirm dialog guards against pressing Delete without meaning
+         * to. It does nothing about the mistake people actually make, which
+         * is answering it correctly about the wrong row — four replies in a
+         * list, two of them about delivery, and the title at the top of the
+         * dialog is the only thing that says which. A toast carrying an
+         * action never times out, so the way back is there for as long as it
+         * takes to notice.
+         *
+         * The reply is named, because "Deleted." told you nothing and the
+         * one word that would have shown the mistake is its title.
+         */
+        toast(`Deleted “${row.title}”.`, 'good', {
+          action: { text: 'Undo', onclick: () => undoRemove(row) },
+        });
+        await draw();
+      } catch (error) {
+        toast(error.message || 'That did not go through.', 'bad');
+      }
+    }
+
+    async function undoRemove(row) {
+      try {
+        await data.replies.restore(row.refId);
+        toast(`“${row.title}” is back.`);
         await draw();
       } catch (error) {
         toast(error.message || 'That did not go through.', 'bad');

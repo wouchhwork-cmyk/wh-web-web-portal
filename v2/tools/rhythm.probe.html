@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>rhythm</title></head>
+<body><pre id="r">running…</pre>
+<script type="module">
+/*
+ * THE GAP ABOVE AND BELOW THE "AS OF" STRIP, ON EVERY SCREEN THAT HAS ONE.
+ *
+ * `.livehost` sits between the page masthead and the content on nine
+ * screens, carries a 6px bottom margin of its own, and is `display: none`
+ * when empty — so whatever rhythm a screen has above and below it is the
+ * sum of three margins that were never set together. This counts them.
+ */
+import { makeSession } from '/shared/session.js';
+const out = [];
+const say = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { say('sign-in: ' + r.outcome); throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const frame = document.createElement('iframe');
+frame.width = 1440; frame.height = 1200;
+frame.style.cssText = 'position:fixed;left:-9999px;top:0;border:0';
+document.body.appendChild(frame);
+const load = (path) => new Promise((done) => { frame.onload = () => setTimeout(done, 900); frame.src = path; });
+
+const SCREENS = ['today', 'inbox', 'mentions', 'story-mentions', 'posts', 'starred',
+  'signals', 'workload', 'dashboard', 'audit', 'partnerships', 'replies'];
+
+say('screen'.padEnd(17) + 'above  host  below   what is under it');
+say('-'.repeat(74));
+for (const name of SCREENS) {
+  await load(`/app/${name}.html`);
+  const d = frame.contentDocument;
+  const host = d.querySelector('.livehost');
+  if (!host || !host.offsetParent) { say(name.padEnd(17) + '     —  (no live strip)'); continue; }
+  const box = host.getBoundingClientRect();
+  const prev = host.previousElementSibling;
+  const next = host.nextElementSibling;
+  const above = prev ? Math.round(box.top - prev.getBoundingClientRect().bottom) : null;
+  const below = next ? Math.round(next.getBoundingClientRect().top - box.bottom) : null;
+  say(name.padEnd(17)
+    + String(above ?? '—').padStart(5)
+    + String(Math.round(box.height)).padStart(6)
+    + String(below ?? '—').padStart(7)
+    + '   ' + (next ? `${next.tagName.toLowerCase()}.${(next.className || '').split(' ')[0]}` : '—'));
+}
+say('\nDONE');
+document.title = 'done';
+</script>
+</body></html>

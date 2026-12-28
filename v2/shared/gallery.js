@@ -4257,7 +4257,19 @@ export function composer({
               }, [
                 el('span.targetdot'),
                 el('strong', comment.handle),
-                el('span.hint', comment.body || 'No text.'),
+                /*
+                 * THE WORDS ARE THE LABEL, AND THEY ARE CLAMPED TO TWO
+                 * LINES — so the full text has to be reachable.
+                 *
+                 * This is a picker whose whole job is telling comments
+                 * apart, and `.targetpick.is-comment .hint` cuts them at two
+                 * lines to keep the row of choices the same height. Two
+                 * comments that open the same way then read identically,
+                 * and the one that is cut is the one nobody can check. A
+                 * `title` is the second layer under a preview that works,
+                 * which is the same answer the saved-reply rows reached.
+                 */
+                el('span.hint', { title: comment.body || 'No text.' }, comment.body || 'No text.'),
                 /* Whether somebody already answered this one, on the control
                  * that chooses it — a second reply under the same comment is
                  * the mistake this picker is best placed to prevent. */

@@ -1759,6 +1759,23 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    are — never the warning tone, because nothing is wrong. */
 .livehost:empty { display: none; }
 .livehost { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-3); }
+/*
+ * THE STRIP IS ABOUT WHAT IS UNDER IT, AND IT WAS SITTING CLOSER TO WHAT IS
+ * OVER IT.
+ *
+ * Measured on six screens: 40px above (the page stack's gap) and 46px below
+ * (the same gap plus this block's own 6px, which wins over
+ * `.page-stack > * { margin-block: 0 }` because styles.css imports the other
+ * sheets at the top and therefore outranks all of them). So a 24px line of
+ * chrome floated in 110px of air, nearer the filter card it says nothing
+ * about than the list whose freshness it is reporting.
+ *
+ * shell.css already states the rule this breaks: when the space is the only
+ * thing grouping sections, a block sitting closer to the one above than the
+ * one below inverts the grouping. The gap above stays at the stack's; the
+ * gap below comes down to the page's inner rhythm.
+ */
+.page-stack > .livehost { margin-bottom: calc(var(--gap) - var(--space-12)); }
 .freshbar { display: flex; align-items: center; gap: var(--space-2); }
 .fresh-at { font-size: var(--text-xs); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .arrived { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3);

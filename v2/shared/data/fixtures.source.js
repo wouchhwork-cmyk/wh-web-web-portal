@@ -1199,6 +1199,10 @@ const state = {
   responses: clone(F.RESPONSES),
   partnerships: clone(F.PARTNERSHIPS).map(seedPartnership),
   savedReplies: clone(F.SAVED_REPLIES),
+  /* Deleted saved replies, with the index each came out of, so the undo on
+   * the toast can put one back where it was. Nothing lists this and nothing
+   * ever should — see `replies.remove`. */
+  deletedReplies: [],
   audit: clone(F.AUDIT),
   moderationLog: clone(F.MODERATION_LOG),
   storyMentions: clone(F.STORY_MENTIONS),
@@ -5746,17 +5750,60 @@ export const source = {
       return clone(withVariables(row));
     },
 
+    /**
+     * ──────────────────────────────────────────────────────────────────────
+     * DELETING KEEPS THE ROW, SO THE SCREEN CAN OFFER IT BACK.
+     *
+     * A saved reply is somebody's writing. The dialog that asks about it is
+     * right — this is a destructive act on authored work — but a dialog is
+     * a question asked BEFORE, and the mistake people actually make is
+     * answering it correctly about the wrong row. The product's own answer
+     * to that is an undo on the toast, which the platform console already
+     * uses and which never times out.
+     *
+     * So the row comes out of the list and goes into `state.deletedReplies`
+     * with where it was, and `restore` puts it back at that index rather
+     * than at the end — the library is sorted by use, but a row reappearing
+     * somewhere other than where it vanished from is a second surprise after
+     * the first.
+     *
+     * NOT A BIN, AND NO SCREEN FOR IT. Nothing lists what is in here and
+     * nothing ever will: that would be a feature, with its own emptying
+     * rules and its own permission. This is the width of one toast.
+     * ──────────────────────────────────────────────────────────────────────
+     */
     async remove(refId) {
       await wait();
       const i = state.savedReplies.findIndex((r) => r.refId === refId);
       if (i === -1) throw notFound('SAVED_REPLY');
       mustOwn(state.savedReplies[i]);
       const [gone] = state.savedReplies.splice(i, 1);
+      state.deletedReplies.push({ at: i, row: gone });
       /* No `?r=` on a delete: the row is gone, and a link that opens the
        * library with nothing highlighted is the honest end of that trail. */
       recordAudit('Deleted a saved reply', gone.title, {
         kind: 'settings', link: '/app/replies.html' });
-      return clone({ removed: true });
+      return clone({ removed: true, title: gone.title });
+    },
+
+    /**
+     * The other half. Idempotent in the sense that matters: pressing Undo on
+     * a toast whose row is already back is not an error, because the person
+     * pressing it cannot tell the difference and does not need to.
+     */
+    async restore(refId) {
+      await wait();
+      if (state.savedReplies.some((r) => r.refId === refId)) {
+        return clone({ restored: true, title: state.savedReplies.find((r) => r.refId === refId).title });
+      }
+      const i = state.deletedReplies.findIndex((d) => d.row.refId === refId);
+      if (i === -1) throw notFound('SAVED_REPLY');
+      const [{ at, row }] = state.deletedReplies.splice(i, 1);
+      mustOwn(row);
+      state.savedReplies.splice(Math.min(at, state.savedReplies.length), 0, row);
+      recordAudit('Restored a saved reply', row.title, {
+        kind: 'settings', link: `/app/replies.html?r=${row.refId}` });
+      return clone({ restored: true, title: row.title });
     },
   },
 
