@@ -40,12 +40,12 @@ import { page, param } from '/shared/page.js';
 import { liveSection } from '/shared/live.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, panel, count, compact, loading, badge, note, button, toast,
+  el, mount, panel, count, compact, loading, badge, note, button, toast,
   pageState, pager, showingLine,
 } from '/shared/ui.js';
 import {
-  mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, readingBlock,
-  filterBar, handledChips, noteStrip, handleActions, composer, commentSection, menuButton,
+  mediaTile, authorHead, cardFoot, when, openDetail, detailHead, readingBlock,
+  filterBar, handledChips, handleActions, composer, commentSection, menuButton,
   bulkStrip, bulkTick, sortControl,
   starButton, mentionTile, partnerControl, partnerTags, partnerBar,
   wayUp, placeHere,
@@ -236,14 +236,33 @@ page(
            * the four that is not a chip is the total, and it now heads the
            * bar itself.
            */
+          /*
+           * ═════════════════════════════════════════════════════════════
+           * THE SECTION HEADING IS GONE, AND SO IS THE LINE UNDER IT.
+           *
+           * Measured: 436px of apparatus stood between the top of the page
+           * column and the first card. Fifty-two of those pixels were a
+           * heading reading "Everywhere you were named" sitting 320px below
+           * a masthead reading "Mentions — where you were named, and by
+           * whom", above a line reading "Newest first." sitting 250px below
+           * a control reading "Newest first".
+           *
+           * Both were the page saying a thing it had already said. The one
+           * that had been defended — "said once, not twice", taken from the
+           * served sort list so it could not drift — was right about drift
+           * and wrong about the sentence existing at all: a control that
+           * names the order IS the statement of the order, and a second
+           * copy of it can only ever agree redundantly or disagree.
+           *
+           * `panel` with no title draws no header, which is what the
+           * component is for on a section that is the whole page. Kept as a
+           * panel rather than a bare div so the section still has a named
+           * slot if a heading ever earns its place here.
+           * ═════════════════════════════════════════════════════════════
+           */
           panel(
-            'Everywhere you were named',
-            /* SAID ONCE, NOT TWICE. This line read "Newest first." as a
-             * literal, which was true until the order became a control and
-             * then was a heading that disagreed with the list under it.
-             * Taken from the same served list the control is built from, so
-             * the two cannot drift apart. */
-            `${filterSet.sorts.find((o) => o.key === view.sort)?.label ?? 'Newest first'}.`,
+            null,
+            null,
             result.items.length
               ? el('div.grid-gallery', result.items.map(tile))
               : note('info', view.term
@@ -661,7 +680,7 @@ page(
              * somebody would be choosing their audience for them.
              */
             !canReply
-              ? el('div', { style: 'padding:12px 16px' }, note('info',
+              ? el('div', { style: 'padding:var(--space-6) var(--space-8)' }, note('info',
                   'You can read this but not reply to it. Somebody with the reply permission '
                   + 'has to send it.'))
               : mention.withheld
@@ -682,7 +701,7 @@ page(
                * naming, because a limit with no owner reads as a gap in the
                * product.
                */
-              ? el('div', { style: 'padding:12px 16px' }, [
+              ? el('div', { style: 'padding:var(--space-6) var(--space-8)' }, [
                   note('warn', room?.ours
                     ? 'Held back, and there is nothing useful to reply to. It sits on your own '
                       + 'post, so you can hide or delete it — both are in the menu above.'

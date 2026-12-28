@@ -116,7 +116,11 @@ const SECTIONS = [
   {
     of: 'conversation',
     head: 'Direct messages',
-    line: 'Threads from the inbox.',
+    /* NOT "threads". The house vocabulary has one word for this and it is
+     * not that one: mention, story mention, direct message, and
+     * collectively a conversation. "Thread" is what the implementation
+     * calls it, and it had got out onto a screen a customer reads. */
+    line: 'Conversations you set aside from the inbox.',
   },
   /*
    * THE BROKEN ONES ARE A SECTION, not an afterthought at the foot. They
@@ -316,6 +320,20 @@ page(
        * “N OF M” WHILE NARROWED, and the plain count otherwise. A heading
        * reading “Comments (1)” over a collection holding three is a screen
        * quietly disagreeing with the control directly above it.
+       *
+       * AND IT STAYS IN THE HEADING STRING, which was tried the other way
+       * and measured. `panel` keeps a slot for a section's tally — "set at
+       * the right of the rule" — and it is the only place in the product
+       * that gives one tabular numerals, so it looked like the right home
+       * for this. It is not, on this screen: the slot is pushed to the
+       * right-hand edge of the panel, which is the full width of the page
+       * column, and the sections here hold one 270px card. The result was
+       * the word "Stories" with a lone "1" eleven hundred pixels away from
+       * it and nothing in between — a tally aligns with a table's right
+       * edge, and there is no table here to align with.
+       *
+       * Recorded rather than silently reverted: the slot is right for the
+       * grids that do fill the column, and wrong for a sparse one.
        */
       const whole = result.kinds.find((k) => k.key === section.of)?.count ?? rows.length;
       const head = rows.length < whole

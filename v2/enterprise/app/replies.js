@@ -59,7 +59,7 @@ import { data } from '/shared/data/index.js';
 import { emojiButton } from '/shared/gallery.js';
 import { unsaved } from '/shared/unsaved.js';
 import {
-  el, mount, card, loading, badge, button, note, time, count,
+  el, mount, panel, loading, badge, button, note, time, count,
   form, field, input, toast, confirmDialog, searchBox,
 } from '/shared/ui.js';
 
@@ -71,7 +71,17 @@ page(
   },
   async ({ host, me }) => {
     const canWrite = me.permissions.includes('replies.manage');
-    const host2 = el('div');
+    /*
+     * THE SAME RHYTHM AS THE PAGE ABOVE IT. Everything this screen draws
+     * goes into one container so a redraw can replace the lot, and the
+     * container was a bare div — which was invisible while both sections
+     * were bordered cards and stops being invisible the moment they are
+     * panels, because then the space between them is the only thing
+     * separating them and a bare div has none. `.page-stack` is the gap the
+     * page gives its own children; this is the same screen continuing, so
+     * it gets the same gap.
+     */
+    const host2 = el('div.page-stack');
     mount(host, host2);
 
     /* The row being edited, or 'new', or null. One at a time: two open
@@ -138,29 +148,65 @@ page(
     async function draw() {
       await loading(host2, () => data.replies.list({ term }), ({ items, vocabulary, total }) => {
         mount(host2, [
-          card(
+          /*
+           * ═════════════════════════════════════════════════════════════
+           * A PANEL, NOT A CARD, AND THE SEARCH RIDES ON ITS RULE.
+           *
+           * Two faults, one edit.
+           *
+           * THE BOXES WERE NESTED. Every saved reply is a bordered row, and
+           * the whole library sat inside a bordered card: a border drawn
+           * around a stack of borders, which is F5's "three nested bordered
+           * boxes look like a spreadsheet" with two of the three. `card` is
+           * for a thing a person would call one item; the library is a
+           * section of a page, which is what `panel` is for — a heading, a
+           * rule, and space. The rows keep their hairline, because a row IS
+           * the thing a hairline is for.
+           *
+           * THE SEARCH BOX WAS 1,083px WIDE. Measured. It sat in a bare
+           * `.row` with `max-width: none` set on it explicitly, so a box
+           * for typing one word ran the full width of the page column —
+           * against a house rule that caps a one-line control at 30rem and
+           * against the sibling screen (Our posts), which puts exactly this
+           * control in exactly this slot and gets 15rem for it. One slot,
+           * no new CSS, and the two list screens stop disagreeing.
+           *
+           * WHAT THE NUMBER DOES NOW. "N, most used first" was prose; the
+           * count is a figure and belongs in the slot `panel` keeps for one
+           * — right of the rule, in tabular numerals, where it can also say
+           * "2 of 4" while a search is on without rewriting the sentence.
+           * ═════════════════════════════════════════════════════════════
+           */
+          panel(
             'The library',
-            total
+            {
               /* WHAT THE RULE ACTUALLY IS. This said "anyone with the
                * permission can change these", which stopped being true the
                * moment only an author could: an Owner holding all seventeen
                * permissions reads that line and then finds no Edit on half
-               * the list.
-               *
-               * THE LIBRARY'S SIZE, NOT THE SEARCH'S. It counted the rows on
-               * screen, which was every row until the screen learned to
-               * search — at which point "2, most used first" would be
-               * describing a filtered view as though it were the shelf. */
-              ? `${count(total)}, most used first. ${canWrite
-                ? 'Everyone\u2019s shared ones are here, and your own. You can change the ones '
-                  + 'you wrote \u2014 every change is in the activity log.'
-                : 'You can use these when answering. Writing or changing one needs a '
-                  + 'permission you do not hold.'}`
-              : null,
-            el('div', [
+               * the list. */
+              hint: total
+                ? `Most used first. ${canWrite
+                  ? 'Everyone\u2019s shared ones are here, and your own. You can change the ones '
+                    + 'you wrote \u2014 every change is in the activity log.'
+                  : 'You can use these when answering. Writing or changing one needs a '
+                    + 'permission you do not hold.'}`
+                : null,
+              /* THE LIBRARY'S SIZE, NOT THE SEARCH'S — and both, while a
+               * search is on. It counted the rows on screen, which was
+               * every row until the screen learned to search, at which
+               * point "2 saved" would be describing a filtered view as
+               * though it were the shelf. */
+              note: total
+                ? (items.length < total
+                  ? `${count(items.length)} of ${count(total)}`
+                  : `${count(total)} saved`)
+                : null,
               /* The box stays on screen when a search finds nothing — it
                  is the only way back. */
-              total > 0 ? el('div.row.replyfind', [findBox()]) : null,
+              action: total > 0 ? findBox() : null,
+            },
+            el('div', [
               items.length
                 ? el('ul.replies', items.map((row) => rowNode(row, vocabulary)))
                 : note('info', term
@@ -168,7 +214,7 @@ page(
                     : 'Nothing saved yet. Start with whatever is at the top of the '
                       + 'unanswered-questions list on the Dashboard — that is where the hours go.'),
               canWrite && editing !== 'new'
-                ? el('div.row', { style: 'margin-top:16px' },
+                ? el('div.row', { style: 'margin-top:var(--space-8)' },
                     button('Write a new one', async () => {
                       if (!(await leaveEditor())) return;
                       editing = 'new';
@@ -225,11 +271,37 @@ page(
       if (editing === row.refId) {
         return el('li.replyrow.editing', editor(row, vocabulary));
       }
+      /*
+       * THE ROW'S OWN NAME, SO THE CONTROLS ON IT CAN BORROW IT.
+       *
+       * Four rows, four buttons reading "Edit" and four reading "Delete".
+       * To anybody reading the page through the controls rather than down
+       * it, that is eight identically named buttons and no way to tell
+       * which reply any of them belongs to. `aria-labelledby` pointing at
+       * the button and then the title composes "Edit Delivery is running
+       * late" without putting a second copy of the title on screen.
+       */
+      const titleId = `rep-t-${row.refId}`;
+      const title = el('strong', { id: titleId }, row.title);
+      const named = (node, ownId) => {
+        node.id = ownId;
+        node.setAttribute('aria-labelledby', `${ownId} ${titleId}`);
+        return node;
+      };
       return el(`li.replyrow${row.refId === wanted ? '.here' : ''}`, { 'data-reply': row.refId }, [
         row.refId === wanted ? el('span.igc-flag', 'the one you opened') : null,
-        el('div.replyrow-head', [
-          el('strong', row.title),
-          el('div.row', { style: 'gap:8px' }, [
+        /*
+         * AND THE HEAD KEEPS THE HEIGHT ITS BUTTONS WOULD HAVE GIVEN IT.
+         *
+         * With the body clamped, the last thing moving was this: a reply
+         * written by somebody else carries no Edit and no Delete, so its
+         * title line was 21px where every other row's was a 32px control.
+         * Measured, that was the whole of the remaining 12px spread. The
+         * row has no business getting shorter because of who wrote it.
+         */
+        el('div.replyrow-head', { style: 'min-height:var(--control-md)' }, [
+          title,
+          el('div.row', { style: 'gap:var(--space-4)' }, [
             /*
              * WHOSE IT IS, said on the row that is not everybody's.
              *
@@ -237,8 +309,14 @@ page(
              * a mark that stops being read. The author's name is already in
              * the foot, so \u201conly you\u201d plus \u201cby Alex Mehta\u201d is the whole
              * sentence without either of them repeating the other.
+             *
+             * AND IT IS NO LONGER AMBER. Amber is this product's alarm —
+             * "nobody has it", "waiting 12h+" — and spending it on a scope
+             * that is neither wrong nor urgent is how a warning colour
+             * stops meaning anything. The word carries the fact; the chip
+             * only has to be a chip.
              */
-            row.scope === 'private' ? badge('only you', 'warn') : null,
+            row.scope === 'private' ? badge('only you', null) : null,
             /*
              * EDIT AND DELETE ONLY ON YOUR OWN, AND NO PERMISSION CHANGES
              * THAT. `replies.manage` says whether somebody may keep saved
@@ -250,16 +328,39 @@ page(
              * never earn is a promise of a permission that does not exist.
              */
             canWrite && row.mine
-              ? button('Edit', async () => {
+              ? named(button('Edit', async () => {
                   if (!(await leaveEditor())) return;
                   editing = row.refId;
                   await draw();
-                }, 'quiet')
+                }, 'quiet'), `rep-e-${row.refId}`)
               : null,
-            canWrite && row.mine ? button('Delete', () => remove(row), 'quiet') : null,
+            canWrite && row.mine
+              ? named(button('Delete', () => remove(row), 'quiet'), `rep-d-${row.refId}`)
+              : null,
           ].filter(Boolean)),
         ]),
-        el('p.replyrow-body', bodyParts(row.body, vocabulary)),
+        /*
+         * THREE LINES, AND EVERY ROW THE SAME HEIGHT.
+         *
+         * Measured on the four seeded replies: rows of 170, 165, 105 and
+         * 145px, which is four heights in a list of four — I0.8's "one row
+         * height per surface" failing on the smallest list in the product.
+         * The body is the only thing moving, and it is allowed 900
+         * characters, so on a real library it is nine lines on one row and
+         * two on the next.
+         *
+         * A library is a thing you look something up in: the title names
+         * it, three lines say whether it is the one, and the whole text is
+         * what the composer inserts and what Edit opens. `title` carries
+         * the rest for a pointer, as the second layer under a preview that
+         * already works rather than the first layer under one that does
+         * not.
+         */
+        el('p.replyrow-body', {
+          style: 'display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;'
+            + 'overflow:hidden;min-height:calc(3em * var(--leading-normal))',
+          title: bodyText(row.body, vocabulary),
+        }, bodyParts(row.body, vocabulary)),
         el('div.replyrow-foot', [
           el('span', `used ${count(row.usedCount)}\u00d7`),
           row.lastUsed ? el('span', ['last ', time(row.lastUsed)]) : el('span', 'never used'),
@@ -268,6 +369,23 @@ page(
           canWrite && !row.mine ? el('span', `only ${row.author} can change it`) : null,
         ].filter(Boolean)),
       ].filter(Boolean));
+    }
+
+    /**
+     * THE SAME SENTENCE AS PLAIN TEXT, for the places a chip cannot go.
+     *
+     * One substitution rule written twice is one that drifts, so this is
+     * the only other reader of it and it is three lines long. It exists
+     * because the row's preview is clamped and a pointer has to be able to
+     * reach the rest — a `title` cannot hold nodes, and raw `{{first_name}}`
+     * in a tooltip would be the brace the whole screen exists to prevent
+     * anybody ever seeing.
+     */
+    function bodyText(body, vocabulary) {
+      return String(body).replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, key) => {
+        const spec = vocabulary.find((v) => v.key === key);
+        return spec ? spec.label.toLowerCase() : key;
+      });
     }
 
     /** The body with each `{{key}}` swapped for the chip that names it. */
@@ -443,8 +561,14 @@ page(
       body.oninput = paint;
 
       const node = form([
-        el('h3', { style: 'margin:18px 0 10px;font-size:15px' },
-          row ? `Change \u201c${row.title}\u201d` : 'Write a new one'),
+        /* THE SCALE, NOT A NUMBER SOMEBODY TYPED. 18px and 10px are not on
+         * the 4px space ramp and 15px was a raw size beside a token for the
+         * same thing four lines down. `--text-lg` IS 15px, so nothing moves
+         * — but the next person who changes the ramp now changes this too,
+         * which is the whole reason the ramp exists. */
+        el('h3', {
+          style: 'margin:var(--space-9) 0 var(--space-5);font-size:var(--text-lg)',
+        }, row ? `Change \u201c${row.title}\u201d` : 'Write a new one'),
         field('A name you will recognise in a list',
           input('title', {
             placeholder: 'Delivery is running late', maxlength: 80, required: true,
@@ -604,9 +728,19 @@ page(
        about to save them typing.
        ────────────────────────────────────────────────────────────────────── */
     function whereTheyAre() {
-      return card('Where these show up',
+      /* A PANEL, for the same reason the library is one: this is the page
+       * continuing, not a thing anybody would call an item. It was the
+       * second bordered box on a screen whose first one held four more. */
+      return panel('Where these show up',
         'Pick one from the composer and it arrives filled in, ready to read before you send it.',
-        el('ul.wherelist', [
+        /* ON THE MEASURE, like the sentence above it. Each of these rows is
+         * a destination and a short sentence about it — measured at 1,125px
+         * wide, with the sentence ending at about 400 and seven hundred
+         * pixels of nothing after it. The longest line here is 44
+         * characters, so the measure holds every one of them without
+         * wrapping and the four rows become a block instead of four stripes
+         * across the page. */
+        el('ul.wherelist', { style: 'max-width:var(--measure)' }, [
           ['/app/inbox.html', 'Inbox', 'Under every direct-message conversation.'],
           ['/app/mentions.html', 'Mentions', 'When you reply to a tag, on your post or theirs.'],
           ['/app/posts.html', 'Our posts', 'Under any comment on something you published.'],

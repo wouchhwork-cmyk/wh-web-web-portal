@@ -32,12 +32,12 @@ import { page, param } from '/shared/page.js';
 import { liveSection } from '/shared/live.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, panel, loading, badge, note, hours, button, toast,
+  el, mount, panel, loading, badge, note, hours, toast,
   pageState, pager, showingLine,
 } from '/shared/ui.js';
 import {
-  mediaTile, authorHead, cardFoot, cardActions, when, openDetail, detailHead, chatThread, readingBlock,
-  filterBar, handledChips, reopenNote, noteStrip, handleActions, composer, menuButton,
+  mediaTile, authorHead, cardFoot, when, openDetail, detailHead, chatThread, readingBlock,
+  filterBar, handleActions, composer, menuButton,
   bulkStrip, bulkTick, sortControl,
   starButton, storyTile, storyLeft, partnerControl, partnerTags, partnerBar,
   standingBar, showHistory, placeHere,
@@ -193,18 +193,38 @@ page(
              * work pushed below the fold to make room for the repetition.
              * The total now heads the bar; the rest were always chips.
              */
+            /*
+             * ═══════════════════════════════════════════════════════════
+             * THE HEADING WENT; THE SENTENCE UNDER IT STAYED.
+             *
+             * Measured: 455px of apparatus above the first card, of which
+             * 32 were a heading reading "Everywhere you were tagged" set
+             * 340px under a masthead reading "Story mentions — who put you
+             * on their story". Two statements of one fact, and the smaller
+             * one is the one the page can do without.
+             *
+             * THE SENTENCE IS NOT THE SAME KIND OF THING and does not go
+             * with it. It carries the one fact this screen exists for —
+             * that a story dies on Instagram in a day and does not die
+             * here — and nothing else on the page says it. P1's rule for
+             * the inbox's two notes applies: shrink, do not delete. It is
+             * now the panel's whole header, which is what `panel` draws
+             * when it is given a hint and no title, and it keeps the
+             * measure that a bare paragraph on this page would not have.
+             *
+             * An earlier note here recorded that the heading used to read
+             * "The last day" and was wrong about the expired cards under
+             * it. That fault is settled twice over now: the sentence below
+             * says what the day means, and there is no heading left to
+             * disagree with the rows.
+             * ═══════════════════════════════════════════════════════════
+             */
             panel(
-              /*
-               * NOT "THE LAST DAY". It said that, and then listed stories
-               * twenty-seven and thirty-two hours old — the expired ones we
-               * keep after Instagram has dropped them, which is the whole
-               * point of the screen and the one thing the title denied. A
-               * heading that is wrong about the rows underneath it is worse
-               * than no heading.
-               */
-              'Everywhere you were tagged',
-              `A story lives ${hours(result.windowHours)} on Instagram. The ones past that are gone `
-              + 'for everybody else and still here — filter by Where to see only one or the other.',
+              null,
+              {
+                hint: `A story lives ${hours(result.windowHours)} on Instagram. The ones past that are gone `
+                  + 'for everybody else and still here — filter by Where to see only one or the other.',
+              },
               result.items.length
                 ? el('div.grid-gallery', result.items.map(tile))
                 : note('info', view.term
@@ -317,11 +337,14 @@ page(
                * the picture. See the note in `gallery.js`. */
               cardFoot([
                 when(story.at),
-                story.expired ? badge('gone from Instagram · we kept it', 'info') : null,
+                story.expired ? badge('gone from Instagram', 'info') : null,
               ]),
-              /* The first half is their fact: it is gone from Instagram and
-               * they can still see it. How we keep the link alive is ours,
-               * and nothing they could act on. */
+              /* THE BADGE SAYS THE STATE AND THE NOTE SAYS THE REST. It read
+               * "gone from Instagram · we kept it" — a 32-character sentence
+               * set in 11px semibold, and its second half is said properly,
+               * four lines down, by the note directly beneath it. A badge is
+               * a state, and the state is that it is gone from Instagram.
+               * That it is still here is demonstrated by its being here. */
               story.expired
                 ? note('info', 'This has expired on Instagram, so nobody can see it there any more '
                     + '— including the person who posted it. You can still see it here.')
@@ -384,11 +407,24 @@ page(
                   who: { handle: story.handle, displayName: story.displayName },
                   storyFor: (m) => (m === messages.find((x) => x.direction === 'inbound') ? story : null),
                 }))
-              : el('div', { style: 'padding:16px' },
+              : el('div', { style: 'padding:var(--space-8)' },
                   note('info', 'We have the mention but not the conversation it arrived in — nothing was '
                     + 'said either way after it.')),
+            /*
+             * TONE, NOT A SECOND HAIRLINE.
+             *
+             * This row drew its own `border-top` forty-five pixels above
+             * the composer's, so the foot of the panel was two rules with
+             * one line of text between them — the exact stacking F5 names
+             * ("three nested bordered boxes look like a spreadsheet"), and
+             * in dark mode both rules measure 1.17:1 against the surface,
+             * so the thing doing the separating was invisible anyway.
+             *
+             * A tone step does the job in both modes and leaves the
+             * composer's rule as the only line in the column.
+             */
             story.conversationRefId
-              ? el('div', { style: 'padding:12px 16px;border-top:1px solid var(--line)' },
+              ? el('div', { style: 'padding:var(--space-6) var(--space-8);background:var(--surface-sunk)' },
                   el('a.btn-link', { href: `/app/inbox.html?c=${story.conversationRefId}` },
                     'Open it in the inbox →'))
               : null,
@@ -404,11 +440,11 @@ page(
              * refuse is worse than no composer.
              */
             !canReply
-              ? el('div', { style: 'padding:12px 16px' }, note('info',
+              ? el('div', { style: 'padding:var(--space-6) var(--space-8)' }, note('info',
                   'You can read this conversation but not reply in it. Somebody with the reply '
                   + 'permission has to send it.'))
               : conversation && conversation.canReply === false
-              ? el('div', { style: 'padding:12px 16px' }, note('warn',
+              ? el('div', { style: 'padding:var(--space-6) var(--space-8)' }, note('warn',
                   /* Whose clock, said plainly \u2014 and what is still true,
                      which on this panel is most of it. */
                   'This conversation has passed Instagram\u2019s 24-hour reply window, so a '
