@@ -95,34 +95,15 @@
 /* A note is prose, so it obeys the prose measure. Full-width it ran to
  * about 150 characters a line, which is twice what anybody reads back from
  * without losing their place. */
-.note { border-radius: 6px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; max-width: var(--measure); }
-.note.bad { background: var(--bad-soft); color: var(--bad-ink); }
-.note.good { background: var(--good-soft); color: var(--good-ink); }
-.note.warn { background: var(--warn-soft); color: var(--warn-ink); }
-/*
- * THE TONE THAT HAD NO RULE.
- *
- * `note('info', …)` is the most-used of the four — twenty-one call sites
- * across fourteen screens — and until now it matched nothing here. Every one
- * of them rendered as bare text with some padding: no fill, no border, no
- * colour, sitting on the page at an indent that belonged to a box that was
- * never drawn. On the Activity log, where the note sits alone above the card
- * rather than inside one, it read as a stray paragraph somebody forgot to
- * delete. It had been that way on every screen I reviewed, and I read past it
- * every time, because unstyled prose is exactly what prose looks like.
- *
- * NOT TINTED WITH THE ACCENT, though `.badge.info` is. A badge is a label on
- * one row; a note is a block, and twenty-one accent-blue blocks would be the
- * product raising its voice on every screen to say "nothing watched yet".
- * Most of these are explanations and empty states — the absence of news. They
- * get a neutral fill and recessive ink, which is what a quiet aside looks
- * like, and keeps the three status tints meaning status.
- *
- * Its own token rather than --bg, because --bg IS the page: a note tinted
- * with it would be invisible wherever one sits outside a card, which is
- * precisely where the broken one was easiest to miss.
- */
-.note.info { background: var(--info-soft); color: var(--ink-soft); }
+/* The note is defined in css/display.css — the bar, the padding, the tones
+   and the reasoning for each. This file used to define it a SECOND time,
+   and because styles.css imports at the top, its own rules won: every note
+   in the product shipped display.css's coloured bar with styles.css's
+   padding and a weaker ink than the design asked for, and `.note.info`
+   shipped an accent-tinted block while the comment beside it argued for a
+   neutral one. Only the two properties that are genuinely this file's
+   business are left. `node tools/dupes.mjs`. */
+.note { margin-bottom: 14px; max-width: var(--measure); }
 
 /* --- sign in ----------------------------------------------------------- */
 
@@ -2897,28 +2878,12 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .rule-to { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .rule-fired { text-align: right; font-size: 12px; color: var(--ink-faint); white-space: nowrap; }
 
-/* A switch that is a real checkbox underneath, so it is reachable by keyboard
-   and announced as the control it is. */
-.switch { position: relative; display: inline-block; width: 40px; height: 23px; flex: none; margin-top: 2px; }
-.switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.switch .track {
-  position: absolute; inset: 0; border-radius: 999px; background: var(--line);
-  transition: background .12s ease; pointer-events: none;
-}
-.switch .track::after {
-  content: ''; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px;
-  border-radius: 50%; background: var(--surface); transition: transform .12s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
-}
-.switch input:checked + .track { background: var(--accent); }
-.switch input:checked + .track::after { transform: translateX(17px); }
-/* The input is visually hidden, so the base sheet's ring would be drawn on
-   nothing. This is one of the two places the ring is re-declared, and the
-   reason is structural: the focused element is not the painted one. */
-.switch input:focus-visible + .track {
-  outline: var(--focus-ring) solid var(--accent);
-  outline-offset: 2px;
-}
+/* The switch lives in css/controls.css, beside the checkbox it is built the
+   same way as. A second implementation used to sit here — a label wrapping
+   a hidden input and painting a .track span — and both applied at once to
+   anything that used either markup. Neither was used by any screen, so
+   this one went and the one consistent with the rest of the controls
+   stayed. `node tools/dupes.mjs`. */
 
 /* --- saved replies -------------------------------------------------------- */
 .replies { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }

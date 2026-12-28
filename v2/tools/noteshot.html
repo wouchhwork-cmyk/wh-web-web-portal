@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>notes</title>
+<link rel="stylesheet" href="/shared/styles.css">
+<body style="padding:32px;background:var(--bg)">
+<div class="card" style="padding:24px;max-width:760px"><div id="s"></div></div>
+<script type="module">
+document.documentElement.style.colorScheme =
+  new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';
+const { note } = await import('/shared/ui.js');
+const s = document.getElementById('s');
+s.append(note(null, 'An untoned note. Instagram will not size one of these, so both figures are a floor.'));
+s.append(note('info', 'An info note. Twenty-one of these across fourteen screens, mostly saying nothing has happened yet.'));
+s.append(note('good', 'A good note. Every reply that goes out carries the name of the person who sent it.'));
+s.append(note('warn', 'A warning. Two lines on your bill are not fully switched on.'));
+s.append(note('bad', 'A failure. Eight conversations have been waiting more than 24h.'));
+</script>

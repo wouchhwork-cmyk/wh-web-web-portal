@@ -418,7 +418,30 @@ tr.clickable:focus-visible { outline-offset: -2px; }
   text-wrap: pretty;
 }
 
-.note.info { border-inline-start-color: var(--accent); background: var(--accent-bg); color: var(--accent-ink-strong); }
+/*
+ * INFO TAKES THE ACCENT ON ITS BAR AND NOWHERE ELSE.
+ *
+ * `note('info', …)` is the most-used of the four — twenty-one call sites
+ * across fourteen screens — and a tinted block at every one of them is the
+ * product raising its voice on every screen to say, mostly, "nothing
+ * watched yet". Most of these are explanations and empty states: the
+ * absence of news. I0.7 caps the accent at one element per screen region
+ * and never on a surface larger than a button; a 3px rule is smaller than a
+ * button and a filled block is very much larger.
+ *
+ * So it keeps the neutral fill the untoned note has, and spends its accent
+ * on the bar, which is enough to tell the two apart and not enough to
+ * compete with whatever the screen is actually about. The three STATUS
+ * tones keep their tint, because a status is news.
+ *
+ * There was a second copy of this in styles.css arguing for exactly this
+ * design — "a neutral fill and recessive ink, which is what a quiet aside
+ * looks like, and keeps the three status tints meaning status" — and
+ * setting `background: var(--info-soft)`, which aliases to `--accent-bg`.
+ * The comment and the token disagreed and the token won, silently, on
+ * fourteen screens. `node tools/dupes.mjs` is what found it.
+ */
+.note.info { border-inline-start-color: var(--accent); }
 .note.good { border-inline-start-color: var(--good); background: var(--good-bg); color: var(--good-ink-strong); }
 .note.warn { border-inline-start-color: var(--warn); background: var(--warn-bg); color: var(--warn-ink-strong); }
 .note.bad { border-inline-start-color: var(--bad); background: var(--bad-bg); color: var(--bad-ink-strong); }

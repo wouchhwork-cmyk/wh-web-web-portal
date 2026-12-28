@@ -517,6 +517,19 @@ input[type='radio']:checked::after {
  * does the thing immediately. Anything behind a Save button should be a
  * checkbox, however much nicer this looks.
  */
+/*
+ * THE SWITCH IS THE INPUT, not a label painting a span over a hidden one.
+ *
+ *     <input type="checkbox" class="switch" role="switch">
+ *
+ * Same construction as the checkbox above: `appearance: none` and the
+ * control draws itself. One element, so it is naturally focusable, the
+ * base sheet's focus ring reaches it without being re-declared, and there
+ * is no hidden input to keep in step with a painted one. A second
+ * implementation of this used to exist in styles.css using the hidden-input
+ * pattern; both applied at once. If you reach for `<label class="switch">`,
+ * that is the one that was deleted.
+ */
 .switch {
   appearance: none;
   position: relative;
