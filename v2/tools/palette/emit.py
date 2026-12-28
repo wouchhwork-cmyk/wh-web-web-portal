@@ -392,13 +392,24 @@ out.append('''
      difference was never a decision; it was five people reaching for a
      plausible number.
 
-     Two steps, and which one you want is a question about coverage, not
+     Three steps, and which one you want is a question about coverage, not
      taste. FULL is for something that takes the whole screen and expects
      your attention: a modal, the command bar, a post opened to be read.
      SOFT is for a panel that covers part of the screen and leaves the rest
-     legible underneath: the mobile drawer, the view-as sheet. */
+     legible underneath: the mobile drawer, the view-as sheet.
+
+     LABEL IS NOT ABOUT COVERAGE AT ALL, which is why it is darker than the
+     one that covers an entire page. It sits behind the two small pills on
+     a media tile — the format on the left, the count on the right — and
+     those sit on a photograph a customer chose. We do not get to pick that
+     backdrop, so the only safe assumption is the worst one. Measured, white
+     on FULL over a pure-white photograph is 4.36:1, which is under the
+     floor; at .70 the same worst case is 7.56:1, over a mid grey 13.6:1 and
+     over a dark photograph 20:1. Nothing else uses it: a scrim this strong
+     over a whole page would be a blackout. */
   --scrim: rgb(10 11 13 / .55);
   --scrim-soft: rgb(10 11 13 / .38);
+  --scrim-label: rgb(10 11 13 / .70);
 
   /* ═══ ELEVATION ═══
      A BORDER FIRST, A SHADOW SECOND. The modern look is a hairline that
