@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>crown</title></head>
+<body><pre id="r">running…</pre>
+<iframe id="f" style="width:1440px;height:900px;border:0"></iframe>
+<script type="module">
+const out = [];
+const say = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+
+const { makeSession } = await import('/shared/session.js');
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') throw new Error(r.outcome);
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const PAGES = [
+  ['inbox', '/app/inbox.html'],
+  ['today', '/app/today.html'],
+  ['mentions', '/app/mentions.html'],
+  ['partnerships', '/app/partnerships.html'],
+  ['dashboard', '/app/dashboard.html'],
+];
+const f = document.getElementById('f');
+for (const [name, path] of PAGES) {
+  await new Promise((done) => { f.onload = done; f.src = path; });
+  await new Promise((d) => setTimeout(d, 900));
+  const doc = f.contentDocument;
+  const st = doc.createElement('style');
+  st.textContent = '*{animation:none!important;transition:none!important}';
+  doc.head.append(st);
+  const main = doc.querySelector('.main');
+  const mast = doc.querySelector('.masthead');
+  const body = main && [...main.children].find((c) => c !== mast && c.offsetHeight > 10);
+  const top = doc.querySelector('.topbar');
+  if (!mast) { say(`${name}: NO MASTHEAD`); continue; }
+  const mr = mast.getBoundingClientRect();
+  const br = body ? body.getBoundingClientRect() : null;
+  const h1 = mast.querySelector('h1');
+  const sf = mast.querySelector('.standfirst');
+  const eb = mast.querySelector('.eyebrow, .masthead-t > :first-child');
+  say(`${name.padEnd(13)} topbar ${Math.round(top?.getBoundingClientRect().height ?? 0)
+    }  masthead ${Math.round(mr.height)}  gap-to-body ${br ? Math.round(br.top - mr.bottom) : '—'
+    }  body starts at ${br ? Math.round(br.top) : '—'}  (h1 ${Math.round(h1?.getBoundingClientRect().height ?? 0)
+    }, standfirst ${sf ? Math.round(sf.getBoundingClientRect().height) : 0}, eyebrow ${
+    eb && eb !== h1 ? Math.round(eb.getBoundingClientRect().height) : 0})`);
+  if (name === 'inbox') {
+    const q = doc.querySelector('.card, .inboxgrid, .convogrid');
+    say(`   first body element: ${body ? body.className || body.tagName : '—'}`);
+    say(`   viewport 900 → body gets ${900 - (br ? br.top : 0)}px of 900`);
+    if (q) say(`   queue element height ${Math.round(q.getBoundingClientRect().height)}`);
+  }
+}
+say('done');
+document.title = 'done';
+</script></body></html>

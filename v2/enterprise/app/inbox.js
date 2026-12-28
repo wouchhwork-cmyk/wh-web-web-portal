@@ -482,13 +482,20 @@ page({
        * missing its required owned elements, the same normative failure
        * `aria-busy` exists to cover during a swap. */
       for (const group of grid.querySelectorAll('[role="rowgroup"]')) {
+        if (!group.querySelectorAll('[role="row"][data-ref]').length) group.remove();
+      }
+      /* `sole` has to be recomputed, not remembered: a section that emptied
+       * a line ago can leave one behind, and then the picker's figure does
+       * describe the whole list again. */
+      const live = [...grid.querySelectorAll('[role="rowgroup"]')];
+      const soleNow = live.length === 1 && live[0].dataset.lane === view.lane && !view.signal;
+      for (const group of live) {
         const n = group.querySelectorAll('[role="row"][data-ref]').length;
-        if (!n) { group.remove(); continue; }
         const key = group.dataset.lane;
         const name = (LANE_COPY[key] || LANE_COPY.all).name;
         group.setAttribute('aria-label', `${name}, ${n} ${n === 1 ? 'conversation' : 'conversations'}`);
         const shown = group.querySelector('[data-count]');
-        if (shown) shown.textContent = countLine(key, n);
+        if (shown) shown.textContent = countLine(key, n, soleNow);
       }
       /* The last row of the last section loses its hairline; a rule under
        * the final row is a rule with nothing beneath it to separate. */
@@ -496,11 +503,28 @@ page({
       for (const row of rows) row.toggleAttribute('data-last', row === last);
     }
 
-    function countLine(key, shown) {
+    function countLine(key, shown, sole) {
       const lane = lanes.find((l) => l.key === key);
       const whole = lane ? lane.count : null;
-      if (view.lane === key && !view.signal && !view.term) {
-        return whole === null ? `${count(shown)} here` : `${count(whole)} in seven days`;
+      if (sole && !view.term) {
+        /*
+         * THE PICKER 90px ABOVE ALREADY SAYS IT, UNIT AND ALL.
+         *
+         * It reads "Needs you · 21 a week"; this line read "21 in seven
+         * days · 33.2k followers waiting". The number was the picker's,
+         * repeated, and the header's own fact — the reach
+         * waiting in the lane — was the half nobody had. So the header
+         * keeps that half and drops the echo, which is the same argument
+         * `sole` makes two screens up about the lane's name.
+         *
+         * Only when this section IS the list. Open Everything and the
+         * five sections under it each hold part of a different lane's
+         * week, so each says which part — including the catch-all, which
+         * used to print the whole account's 282 over whatever had fallen
+         * into it. Narrow with a search and the picker's figure stops
+         * describing the list either way, so the count comes back.
+         */
+        return whole === null ? `${count(shown)} here` : '';
       }
       return whole === null ? `${count(shown)} here` : `${count(shown)} of ${count(whole)}`;
     }
@@ -784,7 +808,20 @@ page({
           lanes.length
             ? lanes.map((lane) => ({
                 value: lane.key,
-                text: `${lane.name} · ${count(lane.count)}`,
+                /*
+                 * A BARE NUMBER AFTER A LANE'S NAME READS AS "HOW MANY ARE
+                 * IN HERE", and it is not that. It is the lane's seven-day
+                 * volume, which on this fixture is 21 above a list holding
+                 * six — the one number on the screen nobody can check being
+                 * the one that is wrong, which is the fault this file's own
+                 * `signal` block was written to avoid. The unit costs four
+                 * words in a control nobody reads twice, and it is the
+                 * difference between a figure and a claim. "a week" rather
+                 * than "in seven days" because at 1180px the longer form
+                 * ran under the select's own chevron, and because Signals
+                 * and Moments already say "a week" for the same span.
+                 */
+                text: `${lane.name} · ${count(lane.count)} a week`,
               }))
             : [{ value: view.lane, text: (LANE_COPY[view.lane] || LANE_COPY.all).name }],
           view.lane);
@@ -966,11 +1003,12 @@ page({
 
       /*
        * WHEN THERE IS ONLY ONE SECTION, ITS NAME IS ALREADY ON THE SCREEN.
-       * The lane picker says "Needs you · 21" 90px above it; repeating the
-       * words in the header leaves the facts beside them — how many, over
-       * what span, and whose reach is waiting — reading like a subtitle to
-       * a heading nobody needed. The rowgroup keeps the name in its
-       * `aria-label` either way, so nothing is lost to a screen reader.
+       * The lane picker says "Needs you · 21 a week" 90px above it;
+       * repeating the words in the header leaves the facts beside them
+       * reading like a subtitle to a heading nobody needed. The rowgroup
+       * keeps the name in its `aria-label` either way, so nothing is lost
+       * to a screen reader. The picker now carries the count and its unit
+       * too, so in this case all the header has left is the reach waiting.
        */
       const sole = keys.length === 1 && keys[0] === view.lane && !view.signal;
 
@@ -983,7 +1021,14 @@ page({
           'data-lane': key,
           'aria-label': `${copy.name}, ${rows.length} ${rows.length === 1 ? 'conversation' : 'conversations'}`,
         });
-        group.append(sectionHead(key, copy, rows.length, result, sole));
+        /*
+         * A HEADER WITH NOTHING LEFT IN IT IS NOT A HEADER. In the one
+         * lane with no reach waiting, `sole` takes the name and the picker
+         * takes the count, and what is left is an empty strip holding the
+         * gap above the first row open. Skip it.
+         */
+        const head = sectionHead(key, copy, rows.length, result, sole);
+        if (head) group.append(head);
         for (const c of rows) {
           group.append(threadRow(c, seen));
           seen += 1;
@@ -1003,16 +1048,17 @@ page({
      * lane is already being named, costing nothing.
      */
     function sectionHead(key, copy, shown, result, sole) {
+      const line = countLine(key, shown, sole);
       const node = el('div', { 'data-section': '', 'aria-hidden': 'true' }, [
         sole ? null : el('b', copy.name),
-        el('i', { 'data-count': '' }, countLine(key, shown)),
+        line ? el('i', { 'data-count': '' }, line) : null,
       ].filter(Boolean));
       if (view.lane === key && !view.signal && result.reachAtStake > 0) {
         node.append(explain(
           el('em', `${compact(result.reachAtStake)} followers waiting`),
           `The people waiting in ${copy.name} reach ${compact(result.reachAtStake)} followers between them.`));
       }
-      return explain(node, copy.line);
+      return node.childNodes.length ? explain(node, copy.line) : null;
     }
 
     /**

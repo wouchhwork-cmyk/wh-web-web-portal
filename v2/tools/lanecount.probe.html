@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>lanecount</title></head>
+<body><pre id="r">running…</pre>
+<iframe id="f" style="width:1440px;height:900px;border:0"></iframe>
+<script type="module">
+const out = []; let bad = 0, ok = 0;
+const say = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+const is = (cond, label, got) => { if (cond) { ok++; say(`ok   ${label}`); } else { bad++; say(`BAD  ${label} — got ${JSON.stringify(got)}`); } };
+
+const { makeSession } = await import('/shared/session.js');
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') throw new Error(r.outcome);
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const f = document.getElementById('f');
+async function open_(url) {
+  await new Promise((done) => { f.onload = done; f.src = url; });
+  await new Promise((d) => setTimeout(d, 1200));
+  return f.contentDocument;
+}
+
+for (const lane of ['needs_you', 'complaints', 'all']) {
+  const doc = await open_(`/app/inbox.html?lane=${lane}`);
+  const pick = doc.getElementById('lanepick');
+  if (!pick) { is(false, `${lane}: picker exists`, null); continue; }
+  const opts = [...pick.options].map((o) => o.text);
+  is(opts.every((t) => /·\s[\d.,kM]+\sa week$/.test(t)), `${lane}: every option carries the unit`, opts);
+  is(!opts.some((t) => /·\s[\d.,kM]+$/.test(t)), `${lane}: no bare number after a lane name`, opts);
+
+  const heads = [...doc.querySelectorAll('[data-section]')].map((n) => n.textContent.trim());
+  const counts = [...doc.querySelectorAll('[data-count]')].map((n) => n.textContent.trim());
+  say(`     ${lane}: picker "${pick.options[pick.selectedIndex].text}"  sections ${JSON.stringify(heads)}`);
+  if (lane === 'all') {
+    is(counts.length > 0 && counts.every((c) => /^\d+ of [\d.,kM]+$/.test(c)),
+      `all: each section says how many of the lane's week it holds`, counts);
+  } else {
+    is(!heads.some((h) => /a week|seven days/.test(h)),
+      `${lane}: the header does not repeat the picker's figure`, heads);
+    is(doc.querySelectorAll('[data-section]').length <= 1,
+      `${lane}: one section, or none`, heads);
+  }
+  const empties = [...doc.querySelectorAll('[data-section]')].filter((n) => !n.textContent.trim());
+  is(empties.length === 0, `${lane}: no empty section strip`, empties.length);
+  const pr = pick.getBoundingClientRect();
+  is(pick.scrollWidth <= Math.ceil(pr.width) + 1,
+    `${lane}: the picker's text is not clipped (${Math.round(pr.width)}px box, ${pick.scrollWidth}px text)`,
+    [Math.round(pr.width), pick.scrollWidth]);
+}
+say(`\n${ok} ok, ${bad} bad`);
+document.title = 'done';
+</script></body></html>
