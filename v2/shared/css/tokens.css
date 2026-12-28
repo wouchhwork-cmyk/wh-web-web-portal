@@ -60,84 +60,84 @@
      10 solid hover · 11 soft ink · 12 strong ink */
 
   /* neutral */
-  --neutral-1: light-dark(#f7f7f7, #111111);
-  --neutral-2: light-dark(#f3f3f4, #181819);
-  --neutral-3: light-dark(#efeff1, #202021);
-  --neutral-4: light-dark(#eaebed, #262728);
-  --neutral-5: light-dark(#e5e7e9, #2c2d2e);
-  --neutral-6: light-dark(#e0e1e4, #343537);
-  --neutral-7: light-dark(#d8dadd, #414245);
-  --neutral-8: light-dark(#c5c7cb, #535659);
+  --neutral-1: light-dark(#f7f7f7, #161717);
+  --neutral-2: light-dark(#f3f3f4, #1e1e1f);
+  --neutral-3: light-dark(#efeff1, #262627);
+  --neutral-4: light-dark(#eaebed, #2c2d2e);
+  --neutral-5: light-dark(#e5e7e9, #323334);
+  --neutral-6: light-dark(#e0e1e4, #3a3b3d);
+  --neutral-7: light-dark(#d8dadd, #47494b);
+  --neutral-8: light-dark(#c5c7cb, #5a5d60);
   --neutral-9: light-dark(#8a8e93, #6b6f74);
   --neutral-10: light-dark(#7d8186, #787c81);
   --neutral-11: light-dark(#64676a, #b1b4b8);
   --neutral-12: light-dark(#1f2021, #eceef0);
 
   /* accent */
-  --accent-1: light-dark(#f0f9fc, #0c1214);
-  --accent-2: light-dark(#e6f7fc, #0e1b1e);
-  --accent-3: light-dark(#d9f5fe, #0d242a);
-  --accent-4: light-dark(#cdf3fe, #092c34);
-  --accent-5: light-dark(#c0f0ff, #01333e);
-  --accent-6: light-dark(#b1edfe, #003c49);
-  --accent-7: light-dark(#9ce8fe, #004b5a);
-  --accent-8: light-dark(#6bd8f6, #006074);
+  --accent-1: light-dark(#f0f9fc, #11181a);
+  --accent-2: light-dark(#e6f7fc, #142124);
+  --accent-3: light-dark(#d9f5fe, #132a31);
+  --accent-4: light-dark(#cdf3fe, #10323b);
+  --accent-5: light-dark(#c0f0ff, #083945);
+  --accent-6: light-dark(#b1edfe, #004351);
+  --accent-7: light-dark(#9ce8fe, #005263);
+  --accent-8: light-dark(#6bd8f6, #00687c);
   --accent-9: light-dark(#00809a, #00809a);
   --accent-10: light-dark(#007289, #007289);
   --accent-11: light-dark(#00738a, #55c4e1);
   --accent-12: light-dark(#00242d, #d3f5ff);
 
   /* staff */
-  --staff-1: light-dark(#faf5fc, #131014);
-  --staff-2: light-dark(#f9f0fc, #1c161e);
-  --staff-3: light-dark(#f8eafd, #261c2a);
-  --staff-4: light-dark(#f7e3fd, #2f2034);
-  --staff-5: light-dark(#f6ddfe, #37243d);
-  --staff-6: light-dark(#f3d5fd, #422a4a);
-  --staff-7: light-dark(#f0cafc, #53345d);
-  --staff-8: light-dark(#e4b2f4, #6e417b);
+  --staff-1: light-dark(#faf5fc, #19151a);
+  --staff-2: light-dark(#f9f0fc, #221c24);
+  --staff-3: light-dark(#f8eafd, #2d2230);
+  --staff-4: light-dark(#f7e3fd, #35263a);
+  --staff-5: light-dark(#f6ddfe, #3e2a44);
+  --staff-6: light-dark(#f3d5fd, #493050);
+  --staff-7: light-dark(#f0cafc, #5a3a64);
+  --staff-8: light-dark(#e4b2f4, #754882);
   --staff-9: light-dark(#9e59b3, #9e59b3);
   --staff-10: light-dark(#904ca5, #904ca5);
   --staff-11: light-dark(#7f528d, #d09edf);
   --staff-12: light-dark(#2b1532, #f9e7ff);
 
   /* good */
-  --good-1: light-dark(#f3f9f4, #0e120f);
-  --good-2: light-dark(#ecf7ef, #131b15);
-  --good-3: light-dark(#e4f5e7, #17241b);
-  --good-4: light-dark(#dbf2e0, #1a2c1f);
-  --good-5: light-dark(#d3f0d9, #1c3322);
-  --good-6: light-dark(#c8ecd0, #1e3d27);
-  --good-7: light-dark(#bbe7c5, #254c31);
-  --good-8: light-dark(#9cd8ac, #2a643d);
+  --good-1: light-dark(#f3f9f4, #141815);
+  --good-2: light-dark(#ecf7ef, #19201b);
+  --good-3: light-dark(#e4f5e7, #1d2a20);
+  --good-4: light-dark(#dbf2e0, #203224);
+  --good-5: light-dark(#d3f0d9, #223928);
+  --good-6: light-dark(#c8ecd0, #25432d);
+  --good-7: light-dark(#bbe7c5, #2c5337);
+  --good-8: light-dark(#9cd8ac, #316a43);
   --good-9: light-dark(#228147, #4fa86c);
   --good-10: light-dark(#0b743a, #409a5f);
   --good-11: light-dark(#3c754d, #89c498);
   --good-12: light-dark(#0a2613, #d6f8de);
 
   /* warn */
-  --warn-1: light-dark(#fbf6f0, #14110c);
-  --warn-2: light-dark(#fbf2e8, #1d1710);
-  --warn-3: light-dark(#fceddc, #291e11);
-  --warn-4: light-dark(#fce8d0, #322411);
-  --warn-5: light-dark(#fbe2c5, #3b290f);
-  --warn-6: light-dark(#fadcb7, #472f0e);
-  --warn-7: light-dark(#f9d3a5, #5a3b0d);
-  --warn-8: light-dark(#efbd7f, #764b00);
+  --warn-1: light-dark(#fbf6f0, #1a1612);
+  --warn-2: light-dark(#fbf2e8, #231d16);
+  --warn-3: light-dark(#fceddc, #2f2417);
+  --warn-4: light-dark(#fce8d0, #392a17);
+  --warn-5: light-dark(#fbe2c5, #422f16);
+  --warn-6: light-dark(#fadcb7, #4e3615);
+  --warn-7: light-dark(#f9d3a5, #614215);
+  --warn-8: light-dark(#efbd7f, #7e520a);
   --warn-9: light-dark(#c98510, #f7af4d);
   --warn-10: light-dark(#b87800, #e7a13c);
   --warn-11: light-dark(#895c1a, #daa96c);
   --warn-12: light-dark(#2f1b00, #ffebd2);
 
   /* bad */
-  --bad-1: light-dark(#fff4f3, #160f0e);
-  --bad-2: light-dark(#ffefee, #211514);
-  --bad-3: light-dark(#ffeae8, #2f1a18);
-  --bad-4: light-dark(#ffe4e1, #3a1d1b);
-  --bad-5: light-dark(#ffdedb, #46201e);
-  --bad-6: light-dark(#ffd6d2, #542422);
-  --bad-7: light-dark(#ffccc7, #6a2d2a);
-  --bad-8: light-dark(#ffb0a8, #8c3532);
+  --bad-1: light-dark(#fff4f3, #1c1514);
+  --bad-2: light-dark(#ffefee, #271b19);
+  --bad-3: light-dark(#ffeae8, #35201e);
+  --bad-4: light-dark(#ffe4e1, #412321);
+  --bad-5: light-dark(#ffdedb, #4c2624);
+  --bad-6: light-dark(#ffd6d2, #5b2b28);
+  --bad-7: light-dark(#ffccc7, #713330);
+  --bad-8: light-dark(#ffb0a8, #943c39);
   --bad-9: light-dark(#cc4744, #cc4744);
   --bad-10: light-dark(#bd3837, #bd3837);
   --bad-11: light-dark(#a04743, #f6958d);
@@ -147,11 +147,11 @@
      Four planes, and no component invents a fifth. A page sits on --bg, the
      things on it sit on --surface, anything that floats over them sits on
      --surface-raised, and a well pressed into a card is --surface-sunk. */
-  --bg: light-dark(#f7f7f7, #111111);
-  --bg-subtle: light-dark(#f3f3f4, #111111);
-  --surface: light-dark(#ffffff, #181819);
-  --surface-raised: light-dark(#ffffff, #202021);
-  --surface-sunk: light-dark(#efeff1, #111111);
+  --bg: light-dark(#f7f7f7, #161717);
+  --bg-subtle: light-dark(#f3f3f4, #0d0e0e);
+  --surface: light-dark(#ffffff, #1e1e1f);
+  --surface-raised: light-dark(#ffffff, #262627);
+  --surface-sunk: light-dark(#efeff1, #0d0e0e);
 
   /* ═══ THE DEEP PLANE ═══
    *
@@ -172,19 +172,19 @@
    * that a plane like this one has somewhere to go. Raising the canvas is a
    * separate, measured change; naming the fault here so it is not mistaken
    * for an economy. */
-  --bg-deep: light-dark(#efeff1, #111111);
+  --bg-deep: light-dark(#efeff1, #0d0e0e);
 
   /* The quiet fills an element uses for its own states. */
-  --fill: light-dark(#efeff1, #202021);
-  --fill-hover: light-dark(#eaebed, #262728);
-  --fill-active: light-dark(#e5e7e9, #2c2d2e);
+  --fill: light-dark(#efeff1, #262627);
+  --fill-hover: light-dark(#eaebed, #2c2d2e);
+  --fill-active: light-dark(#e5e7e9, #323334);
   /* SELECTION IS IDENTITY, NOT DEPTH. This was neutral[5] — two steps
    * darker than --fill — and the rendered-page audit caught five muted
    * strings sitting on it below AA in the open Inbox conversation. The
    * accent's own tint carries every ink the product writes, cannot be
    * mistaken for the grey of hover, and says "this one" in the same
    * colour as the focus ring and the links. See tokens.py's audit. */
-  --fill-selected: light-dark(#d9f5fe, #0d242a);
+  --fill-selected: light-dark(#d9f5fe, #132a31);
 
   /* ═══ LINES ═══
      --line is a hairline between two planes and is not meant to be seen so
@@ -214,14 +214,14 @@
      information is already in visible text does not need 3:1. The one
      exception is an edge that is the ONLY thing identifying a control,
      which is what --line-control is for. */
-  --line: light-dark(#d8dadd, #414245);
-  --line-strong: light-dark(#c5c7cb, #535659);
-  --line-control: light-dark(#8b8e94, #62666a);
+  --line: light-dark(#d8dadd, #47494b);
+  --line-strong: light-dark(#c5c7cb, #5a5d60);
+  --line-control: light-dark(#8b8e94, #666a6e);
 
   /* ═══ INK ═══ */
   --ink: light-dark(#1f2021, #eceef0);
   --ink-soft: light-dark(#64676a, #b1b4b8);
-  --ink-faint: light-dark(#676d73, #83888f);
+  --ink-faint: light-dark(#676d73, #888e94);
   /* On a solid fill. White in both themes, because the solids are solved to
      carry white in both themes. */
   --ink-on-solid: #ffffff;
@@ -233,7 +233,7 @@
      "this is a button". It inverts with the theme, text and all. */
   --primary: light-dark(#1f2021, #eceef0);
   --primary-hover: light-dark(#343537, #d4d6d8);
-  --primary-ink: light-dark(#ffffff, #111111);
+  --primary-ink: light-dark(#ffffff, #161717);
 
   /* ═══ THE TOOLTIP PLANE ═══
      Inverted in light mode, RAISED in dark. A tooltip has to read as "not
@@ -242,7 +242,7 @@
      card over a dark screen — a flare at the exact moment somebody is
      reading a definition. Dark mode instead goes two steps lighter than the
      surface, which is the same message in the only direction left. */
-  --tip-bg: light-dark(#1f2021, #2c2d2e);
+  --tip-bg: light-dark(#1f2021, #323334);
   --tip-ink: light-dark(#ffffff, #eceef0);
 
   /* ═══ ACCENT — the product ═══ */
@@ -250,37 +250,37 @@
   --accent-hover: light-dark(#007289, #007289);
   --accent-ink: light-dark(#00738a, #55c4e1);
   --accent-ink-strong: light-dark(#00242d, #d3f5ff);
-  --accent-bg: light-dark(#d9f5fe, #0d242a);
-  --accent-bg-hover: light-dark(#cdf3fe, #092c34);
-  --accent-line: light-dark(#9ce8fe, #004b5a);
-  --accent-line-strong: light-dark(#6bd8f6, #006074);
+  --accent-bg: light-dark(#d9f5fe, #132a31);
+  --accent-bg-hover: light-dark(#cdf3fe, #10323b);
+  --accent-line: light-dark(#9ce8fe, #005263);
+  --accent-line-strong: light-dark(#6bd8f6, #00687c);
   /* ═══ GOOD ═══ */
   --good: light-dark(#228147, #4fa86c);
   --good-hover: light-dark(#0b743a, #409a5f);
   --good-ink: light-dark(#3c754d, #89c498);
   --good-ink-strong: light-dark(#0a2613, #d6f8de);
-  --good-bg: light-dark(#e4f5e7, #17241b);
-  --good-bg-hover: light-dark(#dbf2e0, #1a2c1f);
-  --good-line: light-dark(#bbe7c5, #254c31);
-  --good-line-strong: light-dark(#9cd8ac, #2a643d);
+  --good-bg: light-dark(#e4f5e7, #1d2a20);
+  --good-bg-hover: light-dark(#dbf2e0, #203224);
+  --good-line: light-dark(#bbe7c5, #2c5337);
+  --good-line-strong: light-dark(#9cd8ac, #316a43);
   /* ═══ WARN ═══ */
   --warn: light-dark(#c98510, #f7af4d);
   --warn-hover: light-dark(#b87800, #e7a13c);
   --warn-ink: light-dark(#895c1a, #daa96c);
   --warn-ink-strong: light-dark(#2f1b00, #ffebd2);
-  --warn-bg: light-dark(#fceddc, #291e11);
-  --warn-bg-hover: light-dark(#fce8d0, #322411);
-  --warn-line: light-dark(#f9d3a5, #5a3b0d);
-  --warn-line-strong: light-dark(#efbd7f, #764b00);
+  --warn-bg: light-dark(#fceddc, #2f2417);
+  --warn-bg-hover: light-dark(#fce8d0, #392a17);
+  --warn-line: light-dark(#f9d3a5, #614215);
+  --warn-line-strong: light-dark(#efbd7f, #7e520a);
   /* ═══ BAD ═══ */
   --bad: light-dark(#cc4744, #cc4744);
   --bad-hover: light-dark(#bd3837, #bd3837);
   --bad-ink: light-dark(#a04743, #f6958d);
   --bad-ink-strong: light-dark(#3a0f0e, #ffe8e6);
-  --bad-bg: light-dark(#ffeae8, #2f1a18);
-  --bad-bg-hover: light-dark(#ffe4e1, #3a1d1b);
-  --bad-line: light-dark(#ffccc7, #6a2d2a);
-  --bad-line-strong: light-dark(#ffb0a8, #8c3532);
+  --bad-bg: light-dark(#ffeae8, #35201e);
+  --bad-bg-hover: light-dark(#ffe4e1, #412321);
+  --bad-line: light-dark(#ffccc7, #713330);
+  --bad-line-strong: light-dark(#ffb0a8, #943c39);
 
   /* ═══ TYPE ═══
      ONE FAMILY, AND THE PLATFORM'S OWN. A webfont is a request that can be
@@ -675,8 +675,24 @@
 
   /* The unfilled part of a bar: a workload lane's remainder, a gauge's
      track, the lighter stripe of the "could not tell" texture. Dark enough
-     to read as a track, light enough never to compete with the fill. */
-  --track: light-dark(#dcdee4, #2f3237);
+     to read as a track, light enough never to compete with the fill.
+
+     ON THE RAMP, NOT BESIDE IT. These were two hand-written hexes at hue
+     271 and 261 — close enough to the family's 255 to pass a glance, far
+     enough to be the only blue-cast greys in a palette whose first
+     principle is that the greys stay grey. The dark one was also tuned
+     against a page that has since moved: at okL 0.316 on the old canvas it
+     read 1.32:1, and on the raised one it would have flattened to 1.26.
+     Steps 5 and 4 put it back at 1.31 light / 1.32 dark — a track that
+     recedes by the same amount in both themes, which the hand-written pair
+     never quite did.
+
+     IT DOES NOT NEED 3:1 AGAINST THE FILL. 1.4.11 asks that of a boundary
+     carrying information on its own, and none of these three do: the gauge
+     prints "N left · P%" beside it, the wait clock has "2h waiting" either
+     side, and the lane bar separates its segments with a 1px inset rule in
+     the card colour. The bar is the second telling, never the only one. */
+  --track: light-dark(#e0e1e4, #323334);
 }
 
 /*

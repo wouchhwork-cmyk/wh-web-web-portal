@@ -2,7 +2,7 @@
 import io
 import os
 import sys
-from tokens import (LIGHT, DARK, FAINT, CTRL, SURFACE, RAISED, APP,
+from tokens import (LIGHT, DARK, FAINT, CTRL, SURFACE, RAISED, APP, SUNK,
                     PRIMARY, PRIMARY_HOVER, PRIMARY_INK, audit)
 
 lines, fails = audit()
@@ -106,10 +106,10 @@ out.append(f'''
      things on it sit on --surface, anything that floats over them sits on
      --surface-raised, and a well pressed into a card is --surface-sunk. */
   --bg: {ld(APP['light'], APP['dark'])};
-  --bg-subtle: {ld(LIGHT['neutral'][1], DARK['neutral'][0])};
+  --bg-subtle: {ld(LIGHT['neutral'][1], SUNK['dark'])};
   --surface: {ld(SURFACE['light'], SURFACE['dark'])};
   --surface-raised: {ld(RAISED['light'], RAISED['dark'])};
-  --surface-sunk: {ld(LIGHT['neutral'][2], DARK['neutral'][0])};
+  --surface-sunk: {ld(SUNK['light'], SUNK['dark'])};
 
   /* ═══ THE DEEP PLANE ═══
    *
@@ -130,7 +130,7 @@ out.append(f'''
    * that a plane like this one has somewhere to go. Raising the canvas is a
    * separate, measured change; naming the fault here so it is not mistaken
    * for an economy. */
-  --bg-deep: {ld(LIGHT['neutral'][2], DARK['neutral'][0])};
+  --bg-deep: {ld(SUNK['light'], SUNK['dark'])};
 
   /* The quiet fills an element uses for its own states. */
   --fill: {ld(LIGHT['neutral'][2], DARK['neutral'][2])};
@@ -607,9 +607,29 @@ out.append("""  --accent: var(--staff-9);
 
   /* The unfilled part of a bar: a workload lane's remainder, a gauge's
      track, the lighter stripe of the "could not tell" texture. Dark enough
-     to read as a track, light enough never to compete with the fill. */
-  --track: light-dark(#dcdee4, #2f3237);
-}
+     to read as a track, light enough never to compete with the fill.
+
+     ON THE RAMP, NOT BESIDE IT. These were two hand-written hexes at hue
+     271 and 261 — close enough to the family's 255 to pass a glance, far
+     enough to be the only blue-cast greys in a palette whose first
+     principle is that the greys stay grey. The dark one was also tuned
+     against a page that has since moved: at okL 0.316 on the old canvas it
+     read 1.32:1, and on the raised one it would have flattened to 1.26.
+     Steps 5 and 4 put it back at 1.31 light / 1.32 dark — a track that
+     recedes by the same amount in both themes, which the hand-written pair
+     never quite did.
+
+     IT DOES NOT NEED 3:1 AGAINST THE FILL. 1.4.11 asks that of a boundary
+     carrying information on its own, and none of these three do: the gauge
+     prints "N left · P%" beside it, the wait clock has "2h waiting" either
+     side, and the lane bar separates its segments with a 1px inset rule in
+     the card colour. The bar is the second telling, never the only one. */
+""")
+
+# Not in the literal above, which is a plain string: this one is computed.
+out.append(f"  --track: {ld(LIGHT['neutral'][5], DARK['neutral'][4])};\n")
+
+out.append("""}
 
 /*
  * ═══ NAMES THE OLD STYLESHEET STILL USES ═════════════════════════════════

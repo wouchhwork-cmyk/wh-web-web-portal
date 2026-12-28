@@ -5,8 +5,32 @@ from color import oklch, contrast, row, de, simulate
 # ── lightness curves ──────────────────────────────────────────────────────
 L_LIGHT = [0.9760, 0.9650, 0.9530, 0.9400, 0.9270, 0.9100, 0.8880, 0.8300,
            None, None, 0.5120, 0.2420]
-L_DARK = [0.1780, 0.2110, 0.2450, 0.2720, 0.2960, 0.3280, 0.3800, 0.4520,
+# THE DARK CANVAS HAD NOWHERE TO GO UNDER IT.
+#
+# The ramp used to start at 0.1780, and --bg, --bg-subtle, --surface-sunk and
+# --bg-deep all resolved to that same step, because there was no step below it
+# to resolve to. Measured, --surface-sunk against --bg in dark mode was 1.000:1
+# — a well with no floor, an inset area that is only an inset area in light
+# mode. Every recessed surface in the product silently flattened at night.
+#
+# The whole ladder moves up 0.025 so a floor fits underneath at 0.1620. That
+# puts the dark page at okL 20.3, inside the band shipped bases actually sit in
+# — 17.6 (Primer), 17.9 (Radix), 21.8 (Polaris), 24.0 (Atlassian) — and those
+# numbers are not a coincidence of taste. They are what it costs to have a
+# plane below the page.
+#
+# It is not free: lifting the page lowers every contrast measured against it.
+# --ink-faint is solved against the ramp, so it re-solves on its own; the audit
+# below is what confirms the rest still clears. One thing it bought for nothing:
+# dark --warn against --surface was 9.46:1, louder than body text on the same
+# surface, and is now 8.88 against --ink-soft's 8.00 — a caution that no longer
+# outshouts the sentence next to it.
+L_DARK = [0.2030, 0.2360, 0.2700, 0.2960, 0.3200, 0.3520, 0.4040, 0.4760,
           None, None, 0.7680, 0.9490]
+
+# The floor. Only dark has one: in light mode the page is near-white and a
+# recess is simply a darker grey off the same ramp (neutral[2]).
+L_DARK_SUNK = 0.1620
 
 C_SHAPE = [0.07, 0.12, 0.20, 0.27, 0.34, 0.42, 0.52, 0.70,
            1.00, 1.00, 0.70, 0.40]
@@ -170,6 +194,7 @@ CTRL = {
 SURFACE = {'light': '#ffffff', 'dark': DARK['neutral'][1]}
 RAISED = {'light': '#ffffff', 'dark': DARK['neutral'][2]}
 APP = {'light': LIGHT['neutral'][0], 'dark': DARK['neutral'][0]}
+SUNK = {'light': LIGHT['neutral'][2], 'dark': oklch(L_DARK_SUNK, NC * C_SHAPE[0], NH)}
 
 
 def ld(light, dark):
@@ -243,6 +268,9 @@ def audit():
             ('line-control on surface', CTRL[mode], s, 3.0),
             ('line-control on app', CTRL[mode], bg, 3.0),
             ('surface vs app', s, bg, 1.0),
+            # 1.05, not 1.0, because 1.0 is what the broken palette scored.
+            # A recess has to be visibly a recess, or it is not one.
+            ('sunk vs app', SUNK[mode], bg, 1.05),
             ('primary ink on primary', PRIMARY_INK[mode], PRIMARY[mode], 4.5),
             ('primary ink on primary hover', PRIMARY_INK[mode], PRIMARY_HOVER[mode], 4.5),
             ('primary vs surface', PRIMARY[mode], s, 3.0),
