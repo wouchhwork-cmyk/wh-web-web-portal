@@ -309,6 +309,23 @@ th:last-child, td:last-child { padding-inline-end: var(--space-8); }
 /* A figure column is right-aligned and tabular, so the digits stack. */
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
+/*
+ * A COLUMN THAT SHOULD TAKE ONLY THE ROOM ITS CONTENT NEEDS.
+ *
+ * Eleven call sites across the staff console pass `class: 'tight'` on a
+ * status, state or action column, and there was no rule — `.row.tight` and
+ * `.stack.tight` exist and are different components entirely, which is
+ * exactly why nobody noticed. Every one of those columns has been taking an
+ * equal share of the table and pushing the one column anybody reads into a
+ * narrower space than it needs.
+ *
+ * `width: 1%` is the old trick and still the right one: in an auto-layout
+ * table a percentage width is a request, and asking for 1% means "give me
+ * my content and nothing more", with the slack going to the columns that
+ * did not ask.
+ */
+td.tight, th.tight { width: 1%; white-space: nowrap; }
+
 /* Identifiers, hashes, payloads — anything where the shape of the string
  * is part of what it says. Ligatures off: `->` in an id is two characters. */
 .mono {

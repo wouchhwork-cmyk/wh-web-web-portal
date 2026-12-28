@@ -1633,7 +1633,10 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .driver-reach { text-align: right; font-variant-numeric: tabular-nums; }
 .driver-reach strong { display: block; font-size: var(--text-lg); }
 .driver-reach span { font-size: var(--text-xs); color: var(--ink-faint); }
-.driver-posts { font-size: var(--text-md); color: var(--ink-faint); width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+/* `min-width`, not `width`. At a fixed 34px this column is exactly as wide
+   as "6 posts" and not one pixel wider, so it has been one character from
+   wrapping since it was written; "12 posts" wraps today. */
+.driver-posts { font-size: var(--text-md); color: var(--ink-faint); min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
 
 .quotes { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .quote { border-left: 2px solid var(--line); padding-left: 12px; }
@@ -1769,8 +1772,10 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .listcontrols .listfind { flex: 1 1 100%; width: auto; }
 /* The library's own one sits over the list, full width of the card: there
    is nothing beside it to share the line with. */
-.replyfind { margin-bottom: var(--space-5); }
-.replyfind .searchbox { flex: 1 1 auto; max-width: none; }
+/* `.replyfind` was a full-width row that held a search box and overrode its
+   max-width to none, so the saved-replies search ran 1,083px wide. The box
+   moved into the panel header, where `.panel-h .searchbox` already caps it
+   at 15rem, and nothing writes the class any more. */
 
 .threadlist { list-style: none; margin: 0; padding: 0; }
 .thread {

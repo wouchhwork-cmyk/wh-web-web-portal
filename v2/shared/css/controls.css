@@ -405,10 +405,15 @@ input.auto, select.auto { width: auto; }
   line-height: var(--leading-snug);
 }
 
+/* The measure a help line gets is narrower than the control above it — 56ch
+   at 12px is about 420px against a 480px field — so it wraps, and without
+   this it wraps onto a three-word orphan. `.card > .hint` has had this for
+   a while; the two are the same kind of sentence. */
 .field > .help {
   font-size: var(--text-sm);
   color: var(--ink-faint);
   line-height: var(--leading-snug);
+  text-wrap: pretty;
 }
 
 .field > .help.bad { color: var(--bad-ink); }

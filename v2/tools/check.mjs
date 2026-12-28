@@ -44,7 +44,12 @@ for (const file of files.filter((f) => f.endsWith('.html'))) {
   const text = await readFile(file, 'utf8');
   for (const m of text.matchAll(/(?:src|href)="([^"]+)"/g)) {
     const ref = m[1];
-    if (ref.startsWith('http') || ref.startsWith('#')) continue;
+    /* A scheme that does not name a file in this checkout: nothing here can
+       resolve it and its absence is not a fault. `mailto:` cost us fourteen
+       false failures and a page shipped a plain-text address where a link
+       belonged, because the only way past the checker was to not write the
+       link. */
+    if (/^(https?:|#|mailto:|tel:|data:)/.test(ref)) continue;
     if (!(await exists(target(file, ref.split('?')[0])))) problems.push(`${relative(ROOT, file)}: ref '${ref}' does not resolve`);
   }
 }

@@ -386,6 +386,18 @@
    * setting, which is where it already was for anybody who never opened it. */
   .side .foot .themeseg-group { display: none; }
   .main { padding-inline: var(--space-9); }
+  /*
+   * AND THE BAR THAT BLEEDS TO THE EDGE HAS TO BLEED BY THE RIGHT AMOUNT.
+   *
+   * `.reach` cancels the main column's padding with a negative margin so it
+   * runs edge to edge. The padding changes twice on the way down — 32px,
+   * then 20px here, then 16px at 860 — and only the 860 step remembered to
+   * change the margin with it. So between 861 and 1180 the bar reached
+   * 12px further than there was room for and every screen in both portals
+   * scrolled sideways by a pixel. Measured at 900, 1000 and 1180: 12px
+   * over before, 0 after.
+   */
+  .reach { margin-inline: calc(var(--space-9) * -1); }
 }
 
 @media (max-width: 860px) {
