@@ -27,6 +27,7 @@ import {
   mediaTile, readingBlock, handledChips, noteStrip, cardFoot, cardActions, when, noteBox,
   historyTrail, chatThread, handleActions, menuButton,
   atBottom, replyBox, resolveAction, handAction,
+  starButton, partnerControl, partnerTags, canPartner, showThreadHistory,
 } from '/shared/gallery.js';
 
 const MOOD_TONE = { happy: 'good', unhappy: 'bad', neutral: 'flat', unclear: 'unknown' };
@@ -91,9 +92,24 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
    * by name and closes it with the account's own vocabulary, and neither is
    * derivable from the person being looked at.
    */
-  const [people, filterSet] = await Promise.all([
+  /*
+   * AND THE THREE THINGS THE INBOX ASKS FOR ONCE A PAGE.
+   *
+   * This pane IS the inbox's conversation pane — same `chatThread`, same
+   * `replyBox`, same two verbs — and it carried two of the inbox's six
+   * controls. Somebody reading a person's whole history is in the best
+   * place in the product to star a conversation or recognise a
+   * partnership in it, and had to go to another screen to do either.
+   *
+   * One call each for the page, read by every marker, exactly as the
+   * inbox does it — not one per conversation.
+   */
+  const [people, filterSet, starKeys, partners] = await Promise.all([
     data.team.employees({}), data.interactions.filters(),
+    data.starred.keys(), partnerTags(me),
   ]);
+  const starred = new Set(starKeys);
+  const canPartnerHere = canPartner(me);
 
   /*
    * REDRAW WITHOUT THROWING THE READER TO THE TOP.
@@ -563,7 +579,7 @@ page({ portal: 'enterprise', title: 'A person', subtitle: null }, async ({ host,
       donePanel(person, more),
        ].filter(Boolean)),
 
-       messagePane(person, { canAssign, onChanged: redraw, me }),
+       messagePane(person, { canAssign, onChanged: redraw, me, starred, partners, canPartnerHere }),
       ]),
     ].filter(Boolean));
   });
@@ -965,7 +981,8 @@ function mark(marks, conversation, children) {
   return node;
 }
 
-function messagePane(person, { canAssign, onChanged, me }) {
+function messagePane(person,
+  { canAssign, onChanged, me, starred = new Set(), partners = null, canPartnerHere = false }) {
   const threads = [...(person.conversations || [])]
     .sort((a, b) => new Date(a.lastMessageAt) - new Date(b.lastMessageAt));
 
@@ -1077,7 +1094,20 @@ function messagePane(person, { canAssign, onChanged, me }) {
               ? el('span.hint', c.assignedTo.name)
               : el('span.hint.unassigned', 'nobody has it'),
           ]),
+          /*
+           * THE INBOX'S OWN ROW OF CONTROLS, IN THE INBOX'S OWN ORDER.
+           *
+           * Star, handshake, history, then the two verbs — the same
+           * sequence as the conversation header on Inbox, because a
+           * reader who has learned where the star is should not have to
+           * learn it twice. Same functions, not copies of them.
+           */
           el('div.dmmark-acts', [
+            starButton(c.refId, { starred: starred.has(c.refId) }),
+            canPartnerHere
+              ? partnerControl(c.refId, { tags: partners, me, after: onChanged })
+              : null,
+            button('History', () => showThreadHistory(c.refId), 'quiet'),
             resolveAction(c, { onChanged }),
             handAction(c, { canAssign, onChanged }),
           ].filter(Boolean)),

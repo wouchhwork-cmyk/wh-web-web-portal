@@ -294,6 +294,38 @@ const cut=await mod3.data.people.profile({ handle:'@slowbrewdaily', show:{ touch
 say(cut.interactions.total===whole.interactions.total,
   'narrowing what is carried does not shrink the headline',cut.interactions.total+' vs '+whole.interactions.total);
 
+/* ════════════════════════════════════════════════════════════════════════
+   THE PANE IS THE INBOX'S PANE, SO IT CARRIES THE INBOX'S CONTROLS.
+
+   This page mounts the same chatThread, the same replyBox and the same two
+   verbs as the conversation pane on Inbox — and carried two of its six
+   controls. Somebody reading one person's whole history is in the best
+   position in the product to star a conversation or recognise a
+   partnership in it, and had to leave for another screen to do either.
+
+   Asserted as a SET and an ORDER, because the order is the point: a reader
+   who has learned where the star sits should not learn it twice.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/person.html?h=%40cliftonlarder','.dmmark-acts');
+const acts=D().querySelector('.dmmark-acts');
+say(!!acts,'a conversation on the person page carries a row of controls');
+if(acts){
+  const kids=[...acts.children];
+  const what=(n)=>n.classList.contains('star') ? 'star'
+    : n.classList.contains('partner') ? 'handshake'
+    : (n.textContent||'').trim().toLowerCase();
+  const order=kids.map(what);
+  say(order.includes('star'),'the star is on it',order.join(' | '));
+  say(order.includes('handshake'),'so is the partnership handshake');
+  say(order.includes('history'),'so is the way back through what happened');
+  say(/mark resolved|resolved/.test(order.join(' ')),'and the two verbs it already had');
+  say(order.indexOf('star')===0 && order.indexOf('handshake')===1,
+    'in the Inbox\u2019s order \u2014 star, handshake, then the rest',order.join(' | '));
+  const hs=acts.querySelector('button.partner');
+  say(!hs||(hs.getAttribute('aria-label')||'').length>8,
+    'and the handshake says in words what it does',hs?hs.getAttribute('aria-label'):'none');
+}
+
 document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
 out.textContent += '\nDONE — '+(window.__f||0)+' failure(s)\n';
 </script></body></html>
