@@ -8,8 +8,9 @@
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
-import { el, mount, card, loading, note, stamp, label } from '/shared/ui.js';
+import { el, mount, card, panel, count, loading, note, stamp, label } from '/shared/ui.js';
 import { facts } from '/shared/shell.js';
+import { measured } from './console.js';
 
 page({ portal: 'staff', title: 'Assistant defaults', subtitle: 'The platform-wide model and key.' }, async ({ host }) => {
   await loading(host, async () => {
@@ -25,31 +26,54 @@ page({ portal: 'staff', title: 'Assistant defaults', subtitle: 'The platform-wid
 
     mount(host, [
       note('warn', 'Every business without its own key uses this, and every business whose key fails falls back to it. A change here is a change for all of them.'),
-      card('Current', null, facts([
+      /*
+       * A PANEL HEADING, NOT A CARD HEADING. "Current" is the name of this
+       * section of the page, not the name of an object sitting on it, and
+       * at 15px inside the box it was the same size as the labels in the
+       * list underneath. The facts keep the card; the heading comes out of
+       * it and the count of what can be changed here — nothing — rides with
+       * it, which is the fact the page is most often opened to check.
+       */
+      panel('Current', {
+        note: 'read-only',
+        /*
+         * THE SENTENCE MOVED UP INTO THE SECTION IT IS ABOUT.
+         *
+         * It was a `note('info')` after the facts — a third slab on a page
+         * of six rows, and the comment below already records what two of
+         * them did to each other. It says where this is changed, which is
+         * not a hazard and is not news; it is what this section IS. So it
+         * is the section's own line now, with "read-only" beside the
+         * heading saying the same thing in two words for anybody who does
+         * not read it.
+         */
+        hint: 'Read here and changed by the platform team on deploy. Nothing on this screen writes to it.',
+      }, measured(card(null, null, facts([
         ['Provider', providerName(chat.provider)],
         ['Model', el('span.mono', chat.model)],
         ['Key', el('span.mono', `…${chat.keyHint}`)],
         ['Temperature', String(chat.temperature)],
-        ['Max output tokens', String(chat.maxOutputTokens)],
+        ['Max output tokens', count(chat.maxOutputTokens)],
         ['Last changed', stamp(chat.updatedAt)],
-      ])),
+      ])))),
       /*
-       * NOT WRAPPED IN A CARD. It was `card(null, null, note(…))` — a bordered
-       * white box whose entire contents were a second bordered box, so the
-       * screen ended on a frame around a frame.
+       * WHAT THE SECOND NOTE USED TO SAY, AND WHERE IT WENT.
        *
-       * And not amber either. The warning above it is a real one: changing
-       * this moves every business at once. This says where the change is
-       * made, which is not a hazard and should not wear the same colour as
-       * one — two ambers on a six-row page taught the eye to discount both.
+       * It was `card(null, null, note(…))` — a bordered box whose entire
+       * contents were a second bordered box — then a bare `note('info')`
+       * after the facts, and now the section's own hint above them. Each
+       * move was the same argument one step further: a sentence saying what
+       * this section IS belongs to the section, not in a slab beside it.
+       * Two slabs on a six-row page taught the eye to discount both; the
+       * one left is the warning, which is a real one.
        *
-       * IT ALSO USED TO SAY "not wired in the prototype", which is a sentence
-       * about us, on a screen somebody is reading to find out about the
-       * platform. Nothing in this product tells the person in front of it how
-       * far the build has got; a read-only screen says what it reads and who
-       * changes it, and that is true whether or not the form exists yet.
+       * IT ALSO USED TO SAY "not wired in the prototype", which is a
+       * sentence about us, on a screen somebody is reading to find out
+       * about the platform. Nothing in this product tells the person in
+       * front of it how far the build has got; a read-only screen says what
+       * it reads and who changes it, and that is true whether or not the
+       * form exists yet.
        */
-      note('info', 'This is read here and changed by the platform team on deploy. Nothing on this screen writes to it.'),
     ]);
   });
 });
