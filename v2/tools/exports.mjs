@@ -64,7 +64,7 @@ for (const file of files) {
  */
 const shared = new Map();
 for (const [file, names] of exportsOf) {
-  if (/\/shared\/(ui|gallery)\.js$/.test(file)) for (const n of names) shared.set(n, file);
+  if (/\/shared\/[A-Za-z0-9_-]+\.js$/.test(file)) for (const n of names) shared.set(n, file);
 }
 
 for (const file of files) {
@@ -90,6 +90,20 @@ for (const file of files) {
   }
   const declared = new Set();
   for (const m of code.matchAll(/(?:^|\s)(?:function|const|let|var|class)\s+([A-Za-z0-9_$]+)/g)) declared.add(m[1]);
+
+  /*
+   * A PARAMETER IS A DECLARATION. `pager(pagination, state, go)` takes a
+   * `go` callback and page.js exports a `go()`; without this the parameter
+   * is reported as a missing import. Found the moment the scan was widened
+   * past ui.js and gallery.js — which is also why it was never hit before.
+   */
+  for (const m of code.matchAll(/(?:function\s*[A-Za-z0-9_$]*\s*|=>\s*|\b)\(([^()]*)\)\s*(?:=>|\{)/g)) {
+    for (const part of m[1].split(',')) {
+      const name = part.replace(/[{}[\]]/g, ' ').trim()
+        .replace(/^\.\.\./, '').split(/[=:]/)[0].trim();
+      if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) declared.add(name);
+    }
+  }
 
   /* A method DEFINITION is not a call. `async note(refId) {` inside an
    * object literal matched the call pattern and reported the repository for
