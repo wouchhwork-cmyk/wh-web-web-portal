@@ -517,6 +517,16 @@ tr.clickable:focus-visible { outline-offset: -2px; }
 .expiry.warn { color: var(--warn-ink); font-weight: var(--weight-semi); }
 .expiry.bad { color: var(--bad-ink); font-weight: var(--weight-semi); }
 
+/* The line under a state badge that says what the state means, where the
+   word alone would be read as a fault: "disconnecting" with the date it
+   still works until, "paused" with what has and has not stopped. It was two
+   inline styles on one screen; the second one made it a rule. */
+.statewhy {
+  margin-top: 3px;
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+}
+
 /* ═══ EMPTY STATE ═══════════════════════════════════════════════════════ */
 
 /*

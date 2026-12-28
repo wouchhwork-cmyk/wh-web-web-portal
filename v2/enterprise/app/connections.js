@@ -74,8 +74,14 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
    * A CHANNEL ON ITS WAY OUT IS NOT ONE TO RENEW. It was in the expiring
    * count, so a business that had asked to disconnect an account was warned
    * that the account it is deliberately losing is about to lapse.
+   *
+   * A PAUSED ONE IS. Pausing stops us pulling and replying; it does nothing
+   * to `tokenExpiresAt`, which belongs to Meta. A business that paused an
+   * account for a fortnight and came back to find the permission gone would
+   * have been told nothing, by the one screen whose job it is to tell them.
    */
-  const expiringSoon = (c) => c.status === 'connected'
+  const live = (c) => c.status === 'connected' || c.status === 'paused';
+  const expiringSoon = (c) => live(c)
     && !c.offboardsAt
     && c.tokenExpiresAt
     && daysLeft(c.tokenExpiresAt) <= warnDays;
@@ -218,41 +224,67 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
   /* A channel on its way out is still connected, and the screen has to say
    * both things at once — "Disconnecting" alone reads as already broken. */
   function stateCell(channel) {
-    if (!channel.offboardsAt) return badge(channel.status);
-    return el('div', [
-      badge('disconnecting', 'warn'),
-      el('div', { text: `Works until ${stamp(channel.offboardsAt)}`, style: 'font-size:12px;color:var(--ink-faint);margin-top:3px' }),
-    ]);
+    if (channel.offboardsAt) {
+      return el('div', [
+        badge('disconnecting', 'warn'),
+        el('div.statewhy', `Works until ${stamp(channel.offboardsAt)}`),
+      ]);
+    }
+    /*
+     * PAUSED IS NOT BROKEN, AND THE WORD ALONE DOES NOT SAY WHICH.
+     *
+     * "Paused" beside an account that people are still messaging reads as
+     * "something is wrong here" unless the row says what is actually
+     * happening — which is that nothing is lost, it is just not being
+     * fetched. One line, under the badge, in the same slot the disconnect
+     * countdown uses.
+     */
+    if (channel.status === 'paused') {
+      return el('div', [
+        badge('paused', 'warn'),
+        el('div.statewhy', 'Nothing is being fetched or sent. Nothing is lost.'),
+      ]);
+    }
+    return badge(channel.status);
   }
 
   /*
    * ──────────────────────────────────────────────────────────────────────
-   * THE REVERSIBLE SIBLING THIS ROW IS STILL MISSING, recorded here rather
-   * than faked.
+   * THE REVERSIBLE SIBLING, AND WHY A ROW NEEDS ONE.
    *
    * Every irreversible act in the product is supposed to stand beside a
-   * reversible one that reaches the same goal — the watch list already does
-   * it exactly right (`watching ─pause→ paused ─resume→ watching`, and the
-   * one that destroys anything is only reachable from `paused`). This row
-   * ships the irreversible half alone: Disconnect surrenders the Meta
-   * permission, and getting it back means somebody with the Instagram login
-   * going through OAuth again.
+   * reversible one that reaches the same goal — the watch list has done it
+   * right from the start (`watching -pause-> paused -resume-> watching`).
+   * This row shipped the irreversible half alone: Disconnect surrenders the
+   * Meta permission, and getting it back means somebody with the Instagram
+   * login going through OAuth again, which is not a path this portal can
+   * offer. So the only way to stop a channel was the way that cannot be
+   * undone from here.
    *
-   * PAUSE IS THAT SIBLING — we stop pulling and replying on the account,
-   * the permission stays valid, Resume is one press — and it is not here
-   * because the data layer has no way to say it: `shared/data/fixtures.js`
-   * has no `paused` channel status and `data.enterprise` has no
-   * `pauseChannel`/`resumeChannel`. Both are shared files no screen agent
-   * may edit, and `tools/check.mjs` rightly fails any page that calls a
-   * data method the fixture source does not have.
+   * Pause is the same goal reached a way back: we stop pulling and replying,
+   * the permission stays valid, Resume is one press. It is a real state in
+   * the data layer (`pauseChannel`/`resumeChannel`), not a local flag — the
+   * one thing a business must be able to trust about this screen is that
+   * what it says about a channel is what the channel is doing.
    *
-   * A Pause button wired to local state would be worse than no Pause at
-   * all: the one thing a business must be able to trust about this screen
-   * is that what it says about a channel is what the channel is doing.
+   * ORDER: Pause before Disconnect, and both quiet. Weight is a
+   * recommendation and we are not recommending either; what the order says
+   * is that the reversible one is the one to reach for first.
    * ──────────────────────────────────────────────────────────────────────
    */
   function actionCell(channel) {
     if (channel.offboardsAt) return button('Call it off', () => cancel(channel), 'quiet');
+    /*
+     * RESUME IS THE SOLID ONE. A paused channel is a channel somebody
+     * stopped on purpose and means to start again; it is the only row state
+     * where this screen has a recommendation to make.
+     */
+    if (channel.status === 'paused') {
+      return el('div.row.tight', [
+        el('button', { type: 'button', text: 'Resume', onclick: () => resume(channel) }),
+        button('Disconnect', () => requestDisconnect(channel), 'quiet'),
+      ]);
+    }
     if (channel.status !== 'connected') {
       return button('Reconnect', () => toast(OAUTH_PENDING, 'warn'), 'quiet');
     }
@@ -269,6 +301,7 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
           text: 'Renew permission',
           onclick: () => toast(OAUTH_PENDING, 'warn'),
         }),
+        button('Pause', () => pause(channel), 'quiet'),
         button('Disconnect', () => requestDisconnect(channel), 'quiet'),
       ]);
     }
@@ -279,7 +312,10 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
      * recommendation, and we were recommending it. The confirm dialog below
      * is where the gravity belongs.
      */
-    return button('Disconnect', () => requestDisconnect(channel), 'quiet');
+    return el('div.row.tight', [
+      button('Pause', () => pause(channel), 'quiet'),
+      button('Disconnect', () => requestDisconnect(channel), 'quiet'),
+    ]);
   }
 
   /**
@@ -319,6 +355,48 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
     try {
       const updated = await data.enterprise.requestDisconnect(channel.refId);
       toast(`Request submitted. ${channel.handle} is disconnected on ${stamp(updated.offboardsAt)}.`);
+      void draw();
+    } catch (error) {
+      toast(error.message || 'That did not go through.', 'bad');
+    }
+  }
+
+  /*
+   * PAUSE ASKS, AND RESUME DOES NOT.
+   *
+   * Pausing is reversible in one press, so a dialog would be the kind of
+   * confirmation that stops being read — but the consequence lands on people
+   * who did not choose it, and silently: somebody messages the account and
+   * nothing comes back and nothing anywhere says why. So the dialog's job is
+   * not "are you sure", it is to say what goes quiet. Resuming takes nothing
+   * away from anybody and asks nothing.
+   */
+  async function pause(channel) {
+    const ok = await confirmDialog({
+      title: `Pause ${channel.handle}?`,
+      body: [
+        'Messages and comments stop being fetched, and nothing can be sent from here, until somebody resumes it.',
+        'Nothing is lost: everything already here stays, and what arrives while it is paused is waiting when it comes back.',
+        'The permission is not given up, so this is not a reconnection — but it does still run out on its own clock, and this screen keeps warning about that.',
+      ],
+      confirmText: 'Pause it',
+      cancelText: 'Leave it running',
+      tone: '',
+    });
+    if (!ok) return;
+    try {
+      await data.enterprise.pauseChannel(channel.refId);
+      toast(`${channel.handle} is paused. Nothing is being fetched or sent.`);
+      void draw();
+    } catch (error) {
+      toast(error.message || 'That did not go through.', 'bad');
+    }
+  }
+
+  async function resume(channel) {
+    try {
+      await data.enterprise.resumeChannel(channel.refId);
+      toast(`${channel.handle} is running again.`);
       void draw();
     } catch (error) {
       toast(error.message || 'That did not go through.', 'bad');

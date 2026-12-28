@@ -783,7 +783,7 @@ export const CHANNELS = [
    * an expiry is the rare alert that is genuinely urgent and genuinely
    * theirs to fix. Nothing here is our own limitation wearing a red badge.
    */
-  { refId: 'chn-0001', platform: 'instagram', handle: '@brewandbloom', status: 'connected', connectedAt: ago(20000), tokenExpiresAt: ago(-60 * 24 * 10), scopes: ['instagram_manage_messages', 'instagram_manage_comments'], disconnectRequestedAt: null, offboardsAt: null },
+  { refId: 'chn-0001', platform: 'instagram', handle: '@brewandbloom', status: 'connected', connectedAt: ago(20000), tokenExpiresAt: ago(-60 * 24 * 10), scopes: ['instagram_manage_messages', 'instagram_manage_comments'], disconnectRequestedAt: null, offboardsAt: null, pausedAt: null },
 ];
 
 /* --- the platform console ------------------------------------------------- */

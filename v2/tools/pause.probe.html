@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>pause</title></head>
+<body><pre id="r">running…</pre>
+<script type="module">
+/*
+ * PAUSE AND RESUME, DRIVEN THE WAY A PERSON DRIVES THEM.
+ *
+ * The reversible sibling to Disconnect is only worth having if the state it
+ * writes is real: a flag the page keeps to itself would look identical on
+ * screen and lie to the next reader. This presses the buttons, reads the row
+ * back, and then asks the data layer directly — so a pause that only existed
+ * in the view would fail here.
+ */
+import { makeSession } from '/shared/session.js';
+const out = [];
+const say = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+let bad = 0;
+const is = (what, got, want) => {
+  const ok = String(got) === String(want);
+  if (!ok) bad++;
+  say(`${ok ? 'ok  ' : 'FAIL'} ${what.padEnd(46)} ${ok ? got : `${got}  (wanted ${want})`}`);
+};
+
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { say('sign-in: ' + r.outcome); throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const frame = document.createElement('iframe');
+frame.width = 1440; frame.height = 1200;
+frame.style.cssText = 'position:fixed;left:-9999px;top:0;border:0';
+document.body.appendChild(frame);
+const settle = (ms = 700) => new Promise((done) => setTimeout(done, ms));
+await new Promise((done) => { frame.onload = () => setTimeout(done, 900); frame.src = '/app/connections.html'; });
+const d = () => frame.contentDocument;
+
+/*
+ * THE FRAME'S DATA LAYER, NOT THIS PAGE'S.
+ *
+ * An iframe is its own realm, so `import('/shared/data/index.js')` here and
+ * the same import inside the frame produce two module instances with two
+ * separate `state` objects. The first version of this probe asked its own
+ * copy whether the channel was paused, got "connected", and would have
+ * reported a working feature broken. Everything that checks what the page
+ * actually wrote has to go through the frame.
+ */
+const theirs = await frame.contentWindow.eval("import('/shared/data/index.js')");
+
+const row = () => [...d().querySelectorAll('tbody tr')].find((tr) => tr.textContent.includes('@brewandbloom'));
+const press = (text, scope) => {
+  const b = [...(scope || d()).querySelectorAll('button')].find((x) => x.textContent.trim() === text);
+  if (!b) throw new Error(`no "${text}" button`);
+  b.click();
+};
+
+say('── before ──');
+is('row says connected', /Connected/i.test(row().textContent), 'true');
+is('Pause is on the row', !!([...row().querySelectorAll('button')].some((b) => b.textContent.trim() === 'Pause')), 'true');
+is('Pause comes before Disconnect',
+  [...row().querySelectorAll('button')].map((b) => b.textContent.trim()).filter((t) => t === 'Pause' || t === 'Disconnect').join(','),
+  'Pause,Disconnect');
+
+say('\n── pause ──');
+press('Pause', row());
+await settle(400);
+const dialog = d().querySelector('dialog[open], .dialog');
+is('a dialog opened', !!dialog, 'true');
+is('it says what goes quiet', /stop being fetched/i.test(dialog.textContent), 'true');
+is('it says nothing is lost', /Nothing is lost/i.test(dialog.textContent), 'true');
+is('it says the permission still runs out', /run out on its own clock/i.test(dialog.textContent), 'true');
+press('Pause it', dialog);
+await settle(1200);
+
+is('row says paused', /paused/i.test(row().textContent), 'true');
+is('row says what paused means', /Nothing is being fetched or sent/i.test(row().textContent), 'true');
+is('Resume is on the row', [...row().querySelectorAll('button')].some((b) => b.textContent.trim() === 'Resume'), 'true');
+is('Pause is gone', [...row().querySelectorAll('button')].some((b) => b.textContent.trim() === 'Pause'), 'false');
+is('Disconnect is still reachable', [...row().querySelectorAll('button')].some((b) => b.textContent.trim() === 'Disconnect'), 'true');
+
+const live = await theirs.data.enterprise.channels();
+is('the data layer agrees', live[0].status, 'paused');
+is('and stamped when', typeof live[0].pausedAt === 'string', 'true');
+is('the permission clock is untouched', /days|Tomorrow|Lapsed/i.test(row().textContent), 'true');
+const banner = d().querySelector('.note.warn');
+is('the expiry warning still fires', /goes in \d+ days/.test(banner?.textContent || ''), 'true');
+
+say('\n── pause again, same answer ──');
+const twice = await theirs.data.enterprise.pauseChannel(live[0].refId);
+is('pausing a paused channel is not an error', twice.status, 'paused');
+
+say('\n── resume ──');
+press('Resume', row());
+await settle(1200);
+is('row says connected again', /Connected/i.test(row().textContent), 'true');
+is('Pause is back', [...row().querySelectorAll('button')].some((b) => b.textContent.trim() === 'Pause'), 'true');
+const after = await theirs.data.enterprise.channels();
+is('the data layer agrees', after[0].status, 'connected');
+is('and the stamp is cleared', after[0].pausedAt, 'null');
+
+say('\n── a channel on its way out cannot also be paused ──');
+await theirs.data.enterprise.requestDisconnect(after[0].refId);
+try {
+  await theirs.data.enterprise.pauseChannel(after[0].refId);
+  is('refused', 'no', 'a refusal');
+} catch (e) {
+  is('refused, and says what to do first', /Call that off first/.test(e.message), 'true');
+}
+await theirs.data.enterprise.cancelDisconnect(after[0].refId);
+
+say(`\n${bad} failing of ${out.filter((l) => l.startsWith('ok  ') || l.startsWith('FAIL')).length}`);
+say('DONE');
+document.title = 'done';
+</script>
+</body></html>

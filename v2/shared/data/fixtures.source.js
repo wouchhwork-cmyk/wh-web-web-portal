@@ -7530,6 +7530,61 @@ export const source = {
       return clone(channel);
     },
 
+    /**
+     * ──────────────────────────────────────────────────────────────────────
+     * THE REVERSIBLE WAY TO STOP A CHANNEL, which is the sibling the row
+     * above was shipping without.
+     *
+     * Disconnect surrenders the Meta permission: it is reversible only
+     * through somebody with the Instagram login and Meta's OAuth page, which
+     * is not a path this portal can offer. Pause is the same goal reached a
+     * way back — we stop pulling and replying, the permission stays valid,
+     * and Resume is one press by the person who paused it.
+     *
+     * THE CLOCK KEEPS RUNNING WHILE IT IS PAUSED, and that is deliberate
+     * rather than an oversight: `tokenExpiresAt` belongs to Meta and nothing
+     * we do on this side extends it. A paused channel whose permission
+     * lapses is still a channel that has to be renewed, so Connected
+     * accounts keeps warning about it.
+     *
+     * Idempotent, because this is a button somebody double-clicks: pausing a
+     * paused channel is not an error, it is the state they asked for.
+     * ──────────────────────────────────────────────────────────────────────
+     */
+    async pauseChannel(refId) {
+      await wait();
+      const channel = state.channels.find((c) => c.refId === refId);
+      if (!channel) throw notFound('CHANNEL');
+      if (channel.status === 'paused') return clone(channel);
+      if (channel.status !== 'connected') {
+        throw new FixtureError('CHANNEL_NOT_CONNECTED', 'That channel is not connected.', 409);
+      }
+      /* A channel already on its way out has a 24-hour clock of its own, and
+       * two countdowns on one row is a state nobody can reason about. Call
+       * the disconnection off first, then pause it. */
+      if (channel.disconnectRequestedAt) {
+        throw new FixtureError('CHANNEL_DISCONNECTING',
+          'That channel is already scheduled to be disconnected. Call that off first.', 409);
+      }
+      channel.pausedAt = new Date().toISOString();
+      channel.status = 'paused';
+      return clone(channel);
+    },
+
+    /** And back. Idempotent for the same reason. */
+    async resumeChannel(refId) {
+      await wait();
+      const channel = state.channels.find((c) => c.refId === refId);
+      if (!channel) throw notFound('CHANNEL');
+      if (channel.status === 'connected') return clone(channel);
+      if (channel.status !== 'paused') {
+        throw new FixtureError('CHANNEL_NOT_PAUSED', 'That channel is not paused.', 409);
+      }
+      channel.pausedAt = null;
+      channel.status = 'connected';
+      return clone(channel);
+    },
+
     /** The point of the window. */
     async cancelDisconnect(refId) {
       await wait();
