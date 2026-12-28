@@ -17,9 +17,42 @@
  * Charts follow the house rules: a single series gets no legend because the
  * card's title names it, a stack always gets one because identity would
  * otherwise be colour alone, and every axis starts at zero.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * THE DELTA COLOUR ON THIS SCREEN ENCODES SENTIMENT, NOT DIRECTION.
+ * IT IS DELIBERATE. DO NOT "FIX" IT.
+ *
+ * "Refunds ▼ −10%" is printed in GREEN and "Delivery and tracking ▲ +221%"
+ * in RED, and both of those look wrong for about a second to anybody who
+ * has read a stock ticker. They are right, and the reason is what this
+ * screen is for: it ranks topics by how far they are from this business's
+ * own normal, so the only useful question about a movement is WHETHER IT IS
+ * GOOD NEWS — and for a topic that is mostly angry, fewer is good news.
+ *
+ * A direction-coloured delta would paint every rise the same colour,
+ * which would make the screen say that more complaints and more praise are
+ * the same event. They are not, and the ranking that puts them next to each
+ * other is precisely what makes the difference worth drawing.
+ *
+ * Three guards keep it honest, and all three have to stay:
+ *
+ *   1. THE VERDICT COMES FROM THE MOOD, NOT FROM A CONSTANT. `signalRow`
+ *      derives it from the mood that dominates the topic, which is the same
+ *      thing the row's bar is coloured by — so the number and the bar beside
+ *      it can never disagree. (The Dashboard prints the same five topics and
+ *      had this wired to a flat `goodWhen: 'down'`, so "The Bristol opening,
+ *      up 850%" was drawn in the colour of a fire. Same rule, both screens.)
+ *   2. A TOPIC WITH NO DOMINANT MOOD GETS NO VERDICT. `goodWhen: null`
+ *      prints the movement in the plain ink: it still says which way, it
+ *      just stops claiming the direction is news.
+ *   3. THE WORD IS ALWAYS THERE. `delta()` prints a signed percentage and an
+ *      arrow, the mood chips under the title print the counts by name, and
+ *      the section hint says the colour code out loud. A reader who sees no
+ *      colour at all loses nothing but the glance.
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
+import { MOODS, moodTone } from '/shared/mood.js';
 import {
   el, mount, panel, count, delta, columns, loading, button, badge,
   form, input, toast, note, confirmDialog, dayLabel, time,
@@ -56,12 +89,6 @@ function matchLine(match, words) {
   return `${words.map(q).join(' or ')} — whichever of them turns up.`;
 }
 
-const MOODS = [
-  { key: 'happy', label: 'Happy', tone: 'good' },
-  { key: 'neutral', label: 'Neutral', tone: 'flat' },
-  { key: 'unhappy', label: 'Unhappy', tone: 'bad' },
-  { key: 'unclear', label: 'Could not tell', tone: 'unknown' },
-];
 
 page(
   {
@@ -88,16 +115,24 @@ page(
             'Rising and falling',
             {
               note: `${signals.topics.length} ${signals.topics.length === 1 ? 'topic' : 'topics'}`,
+              /* THE COLOUR CODE, SAID ON THE SCREEN RATHER THAN LEARNED.
+               * The last sentence is the one that stops somebody "fixing"
+               * a green fall: see the note at the head of this file. */
               hint: `Ordered by distance from normal rather than by size. `
                 + `Every row runs ${dayLabel(signals.days[0])} to ${dayLabel(signals.days.at(-1))}, left to right, `
-                + `coloured by the mood that dominates it and grey where none does.`,
+                + `coloured by the mood that dominates it and grey where none does. `
+                + `The change is coloured by whether it is good news, not by which way it points — `
+                + `fewer refunds is green.`,
             },
             el('ul.signals', signals.topics.map((topic) => signalRow(topic, signals.days))),
           ),
 
           panel(
             'Moments',
-            { hint: 'A spike with the explanation attached. An alarm with no cause is just a worse mood.' },
+            {
+              hint: 'A spike with the explanation attached. An alarm with no cause is just a worse mood. '
+                + 'The colour says whether it is good news or bad; the word says which way it is going.',
+            },
             signals.moments.length
               ? el('ul.moments', signals.moments.map(momentRow))
               : el('p.hint', { style: 'margin:0' }, 'Nothing has spiked this week.'),
@@ -151,22 +186,11 @@ page(
        * against 19 happy — as a delight. Blue is the honest answer for a
        * topic people simply talk about.
        */
-      const total = topic.mood ? Math.max(sum(topic.mood), 1) : 1;
-      const unhappy = topic.mood ? topic.mood.unhappy / total : 0;
-      const happy = topic.mood ? topic.mood.happy / total : 0;
-      /*
-       * THE BAR TAKES THE COLOUR OF THE MOOD THAT DOMINATES IT, and where
-       * none does it is neutral — not accent.
-       *
-       * It used to fall back to the accent blue, which put a FOURTH hue on
-       * a chart whose legend sits two inches below it listing three. Blue
-       * means "you can press this" everywhere else in the product and means
-       * nothing at all in a mood legend, so a row like Oat milk — 19 happy,
-       * 20 neutral, 3 unhappy — was drawn in a colour the key could not
-       * explain. Neutral grey is in the key, and is what a mix with no
-       * majority actually is.
-       */
-      const tone = unhappy > 0.5 ? 'bad' : happy > 0.5 ? 'good' : 'flat';
+      /* The bar takes the colour of the mood that dominates it, and where
+         none does it is neutral rather than accent. Both halves of that,
+         and why, are in `shared/mood.js` — the dashboard prints these same
+         five topics and has to reach the same verdict. */
+      const tone = moodTone(topic.mood);
 
       return el('li.signal', [
         el('div.signal-main', [
@@ -187,8 +211,24 @@ page(
                 el('span.moodchip', [el(`span.meter-dot.${m.tone}`), `${m.label} ${topic.mood[m.key]}`])))
             : null,
         ].filter(Boolean)),
-        /* No per-row axis: the card header states the week once. */
-        el('div.signal-chart', columns(topic.spark, { days, tone, unit: 'mentions', axis: false })),
+        /*
+         * No per-row axis: the card header states the week once.
+         *
+         * AND THE WEEK SITS NEXT TO THE SENTENCE IT DESCRIBES.
+         *
+         * `.signal-chart` is `justify-self: end`, which pinned 200px of bars
+         * to the far end of a flexible track. Measured at 1440px: the row's
+         * text ran out at x=620 and the week it describes started at x=1092 —
+         * four hundred and seventy pixels of nothing between two things that
+         * can only be read together. The leftover width is better spent
+         * before the links at the end of the row, where there is nothing to
+         * bridge, than in the middle of one.
+         *
+         * `start` is also what the stacked layout under 1100px already asks
+         * for, so this agrees with the narrow case rather than fighting it.
+         */
+        el('div.signal-chart', { style: 'justify-self:start' },
+          columns(topic.spark, { days, tone, unit: 'mentions', axis: false })),
         el('div.signal-go', [
           topic.momentRefId
             ? el('a.btn-link', { href: `/app/moment.html?m=${topic.momentRefId}` }, 'Why →')
@@ -198,11 +238,30 @@ page(
       ]);
     }
 
+    /**
+     * One moment, as a card.
+     *
+     * TWO FACTS, AND ONLY ONE OF THEM HAD A WORD.
+     *
+     * A moment carries a NATURE — is this good news or bad — and a
+     * DIRECTION — rising, cooling, settled. The card drew the nature as a
+     * 3px coloured edge and the direction as a worded badge, and then toned
+     * the badge only when the status happened to be `rising`. So a cooling
+     * bad-news moment came out as a red edge beside a colourless chip: the
+     * one piece of colour on the card had no word anywhere near it, which is
+     * the exact failure the house rule exists to stop.
+     *
+     * The badge now takes the moment's nature in every state, so every mark
+     * of colour on this card sits beside a word, and the edge and the chip
+     * can no longer say different things. The card's hint names the
+     * convention out loud: the colour is whether it is good news, the word
+     * is which way it is going.
+     */
     function momentRow(moment) {
       return el('li', el(`a.moment.${moment.tone}`, { href: `/app/moment.html?m=${moment.refId}` }, [
         el('div.moment-head', [
           badge(moment.status === 'rising' ? 'Rising' : moment.status === 'cooling' ? 'Cooling' : 'Settled',
-            moment.status === 'rising' ? (moment.tone === 'good' ? 'good' : 'bad') : null),
+            moment.tone === 'good' ? 'good' : moment.tone === 'bad' ? 'bad' : null),
           el('strong', moment.title),
         ]),
         el('p', moment.line),
@@ -465,4 +524,3 @@ page(
   },
 );
 
-const sum = (moods) => Object.values(moods).reduce((total, n) => total + n, 0);

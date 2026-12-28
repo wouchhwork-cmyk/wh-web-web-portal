@@ -37,18 +37,13 @@
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
+import { MOODS } from '/shared/mood.js';
 import { liveSection } from '/shared/live.js';
 import {
-  el, mount, panel, count, compact, delta, meter, loading, badge, note,
+  el, mount, panel, count, compact, delta, meter, loading, badge, note, button,
   money, hours, pct, fig, figures, lede, well,
 } from '/shared/ui.js';
 
-const MOODS = [
-  { key: 'happy', label: 'Happy', tone: 'good' },
-  { key: 'neutral', label: 'Neutral', tone: 'flat' },
-  { key: 'unhappy', label: 'Unhappy', tone: 'bad' },
-  { key: 'unclear', label: 'Could not tell', tone: 'unknown' },
-];
 
 const VERDICT = {
   worked: { label: 'It worked', tone: 'good' },
@@ -142,13 +137,42 @@ page(
             h.waiting.reach === 1
               ? 'follower behind the people waiting'
               : 'followers behind the people waiting',
+            /*
+             * ──────────────────────────────────────────────────────────────
+             * THE RULE ACROSS THE TOP OF THIS TILE, AND WHAT IT COSTS.
+             *
+             * `fig({ tone })` draws a 2px rule along the top of the column
+             * — the only mark on this screen that says "this one is the
+             * problem" without using a word (`.fig.warn::before` /
+             * `.fig.bad::before`, css/editorial.css). The rule that system
+             * rests on, written at that CSS: "the word under it settles
+             * what it means; this is the redundant third signal."
+             *
+             * THE WORD WAS NOT THERE. The tone was set from
+             * `overdueCount` and nothing in the tile's own three lines ever
+             * mentioned overdue — the only sentence that did was a separate
+             * red note four hundred pixels down the page, in a DIFFERENT
+             * tone. One fact, two marks, two colours, neither explaining
+             * the other.
+             *
+             * So the sentence names it, in the tile, and the tone matches
+             * the severity of what it says. `bad` rather than `warn`
+             * because this is not something that might go wrong: it is a
+             * day of silence that has already happened. The separate note
+             * is gone — it was the same fact a second time.
+             * ──────────────────────────────────────────────────────────────
+             */
             h.waiting.count
               ? `${count(h.waiting.count)} ${h.waiting.count === 1 ? 'conversation' : 'conversations'}, the oldest waiting ${hours(h.waiting.longestHours)}. `
-                + `About ${pct(h.waiting.expectWithinHour)} of people expect an answer inside the hour, `
-                + 'and most of the rest do not ask twice.'
+                + (h.waiting.overdueCount
+                  ? `${count(h.waiting.overdueCount)} of them ${h.waiting.overdueCount === 1 ? 'has' : 'have'} been waiting more than `
+                    + `${hours(h.waiting.overdueHours)}, reaching ${compact(h.waiting.overdueReach)} people between them `
+                    + '\u2014 the point most people stop expecting an answer at all.'
+                  : `About ${pct(h.waiting.expectWithinHour)} of people expect an answer inside the hour, `
+                    + 'and most of the rest do not ask twice.')
               : 'Nobody is waiting on you. Everything that arrived has been answered.',
             '/app/inbox.html?lane=all&sort=waiting',
-            h.waiting.overdueCount ? 'warn' : null,
+            h.waiting.overdueCount ? 'bad' : null,
           ),
 
           /* UNOWNED, NOT UNANSWERED. A thread somebody is working on is fine;
@@ -197,6 +221,36 @@ page(
         ]),
 
         /*
+         * THE TEACHING, ONCE, AND THEN NEVER AGAIN.
+         *
+         * "Read top to bottom. They are in the order they matter." was the
+         * subtitle of the findings section and it was printed every time
+         * this screen was opened — which, for the person this screen is
+         * written for, is six times a day for as long as they are a
+         * customer. An instruction is read once and is furniture after
+         * that, and furniture on a briefing is the thing the briefing is
+         * competing with.
+         *
+         * So it is said once, properly, with everything somebody needs to
+         * be told about how this screen is arranged — and then it is gone,
+         * by their hand, for good.
+         *
+         * DIRECTLY UNDER WHAT IT IS ABOUT, and not further down. It was
+         * below the well for one draft and read as a third caveat about the
+         * figures in the sentence above it: a well and an info note are the
+         * same slab in two rule colours, deliberately, and stacking them
+         * made one object out of two unrelated ones. Up here it sits under
+         * the four numbers it names, and the well stays next to the
+         * sentence it qualifies.
+         */
+        firstRun('arrangement',
+          'The four numbers above are the decisions, in the order they matter: who is '
+          + 'waiting, what has nobody\u2019s name on it, what money is sitting still, and what '
+          + 'is being asked over and over. They stay in those four places on a quiet week '
+          + 'too, so a nought there means nought rather than nothing to report. Everything '
+          + 'below them is in the order it matters as well, and every line of it is a door.'),
+
+        /*
          * WHO, NOT HOW MUCH — and it belongs under the tiles rather than in
          * them, because it reframes all four rather than adding a fifth.
          *
@@ -239,22 +293,22 @@ page(
           : null,
 
         /*
-         * The loss, stated plainly rather than hidden — and stated as a
-         * SERVICE loss, not a technical one.
+         * THE OVERDUE NOTE WAS DELETED, AND IT IS WORTH SAYING WHY.
          *
-         * This line used to say those followers could "no longer be
-         * messaged", which was false: the account can still answer them in
-         * the Instagram app. What is actually true and actually bad is that
-         * they have been waiting a day, which is where most people stop
-         * expecting anything.
+         * It carried a true and important sentence — those people have been
+         * waiting past the point most of them stop expecting anything — and
+         * it carried it a second time. The lead figure above already had a
+         * coloured rule drawn across it for exactly this fact and no words
+         * to go with it; a note four hundred pixels lower, in a different
+         * tone, was not a second reader's chance to see it, it was the same
+         * alarm ringing in two places and disagreeing with itself about how
+         * bad it was. The sentence now lives under the number it is about.
+         *
+         * Nothing was lost in the move: the count, the threshold, the reach
+         * and the consequence are all in the tile's own detail line.
          */
-        h.waiting.overdueCount
-          ? note('bad', `${h.waiting.overdueCount} ${h.waiting.overdueCount === 1 ? 'conversation has' : 'conversations have'} been waiting `
-              + `more than ${hours(h.waiting.overdueHours)}, between them reaching ${compact(h.waiting.overdueReach)} people. `
-              + 'That is the point most people stop expecting an answer at all.')
-          : null,
 
-        panel('What we found', { hint: 'Read top to bottom. They are in the order they matter.' },
+        panel('What we found', null,
           el('ul.findings', brief.findings.map(finding))),
 
         /* THE LOOP, ON THE FIRST SCREEN. The published post-mortems on this
@@ -309,6 +363,55 @@ page(
  */
 function hero(value, unit, why, href, tone) {
   return fig({ n: value, k: unit, d: why, href, tone });
+}
+
+/**
+ * ══════════════════════════════════════════════════════════════════════════
+ * SOMETHING SAID ONCE, TO A PERSON WHO HAS NOT SEEN THIS SCREEN BEFORE.
+ *
+ * NOT A NOTICE AND NOT A TOAST. The notice bar above is the API's business —
+ * a permission lapsing, work with nobody on it — and those rows come and go
+ * with the account's actual state. This is about the SCREEN, it is true on
+ * the quietest week of the year, and it stops being worth reading the moment
+ * it has been read once.
+ *
+ * LOCAL, NOT SESSION, AND THAT IS THE ONE REAL DECISION HERE. The notice bar
+ * keeps its dismissals in `sessionStorage` on purpose, because an API will
+ * eventually own which notices a person has dealt with and a prototype must
+ * not pretend to have settled that. Nothing will ever own this one: it is a
+ * preference belonging to a browser and a person, there is nothing on a
+ * server to reconcile it with, and a teaching note that comes back every
+ * time a tab is closed is a teaching note that has not been dismissed. So it
+ * is `localStorage`, under a versioned key, and the version is how the copy
+ * gets to change its mind later without re-teaching everybody.
+ *
+ * IT RETURNS `null` RATHER THAN AN EMPTY BOX once it has been seen, so the
+ * surrounding `.filter(Boolean)` drops it and the page closes up with no gap
+ * where it was.
+ * ══════════════════════════════════════════════════════════════════════════
+ */
+const TAUGHT = 'v2.today.taught.1.';
+
+function firstRun(key, text) {
+  /*
+   * A BROWSER THAT REFUSES STORAGE MUST NOT TAKE THE SCREEN WITH IT.
+   * `localStorage` throws rather than returning null in a locked-down or
+   * private context, and this is called while the briefing is being built.
+   * Swallowed deliberately: the worst case is a teaching note that cannot
+   * remember it was dismissed, which is the state it is in today anyway.
+   */
+  const read = () => { try { return localStorage.getItem(TAUGHT + key); } catch { return null; } };
+  if (read() === '1') return null;
+
+  const box = note('info', '');
+  const dismiss = button('Got it', () => {
+    try { localStorage.setItem(TAUGHT + key, '1'); } catch { /* see above */ }
+    box.remove();
+  }, 'quiet.sm');
+  /* Named for somebody who cannot see which box the button belongs to. */
+  dismiss.setAttribute('aria-label', 'Got it \u2014 do not show this again');
+  mount(box, [el('p', { style: 'margin:0 0 8px' }, text), dismiss]);
+  return box;
 }
 
 /**

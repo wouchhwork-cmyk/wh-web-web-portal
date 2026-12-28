@@ -48,7 +48,7 @@ import { data } from '/shared/data/index.js';
 import { MOOD_TONE } from '/shared/gallery.js';
 import {
   el, mount, card, panel, count, loading, badge, hours, pct, table, button,
-  select, time, toast, confirmDialog, explain,
+  select, time, toast, confirmDialog, explain, blockWhen,
   fig, figures,
 } from '/shared/ui.js';
 
@@ -67,6 +67,44 @@ const PERIODS = [
  * for "you can press this" and for nothing else.
  */
 const laneTone = (lane) => lane.tone || 'flat';
+
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ *  THE THREE THRESHOLDS THIS SCREEN JUDGES PEOPLE'S QUEUES BY
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * They were three bare numbers inside three cells — 25, 20 and 48 — and
+ * between them they decide what colour a person's row comes out. A judgement
+ * a manager will act on should not be a literal halfway down a table
+ * definition, and it certainly should not be three of them in three places.
+ *
+ * AND EACH ONE NOW HAS A WORD. Every one of these thresholds was drawn as a
+ * colour and nothing else: a reader who cannot separate our amber from our
+ * red — and on the shipped tokens that pair is ΔE 10.0 to a deuteranope —
+ * had no way to tell a heavy queue from a stranded one, because the only
+ * difference between those two rows was the hue of a 92×8px bar.
+ */
+/** What a full bar means. Above this the bar is simply full. */
+const QUEUE_FULL = 25;
+/** Past this many open chats a queue is worth a second look. */
+const QUEUE_HEAVY = 20;
+/** Past this many hours the oldest thread is the customer who has given up. */
+const STALE_HOURS = 48;
+
+/**
+ * How a person's open queue reads: the tone of the bar, and the word for it.
+ *
+ * The quiet case gets NO word on purpose. A word here only ever means "this
+ * one is not ordinary", so printing "fine" on the three rows that are fine
+ * would be three more things to read down a ten-column table — and it would
+ * make the exception harder to spot, not easier. Absence is unambiguous
+ * because the word is the only thing that ever varies.
+ */
+function queueLoad(person) {
+  if (person.status !== 'active' && person.open) return { tone: 'bad', word: 'stranded' };
+  if (person.open > QUEUE_HEAVY) return { tone: 'warn', word: 'heavy' };
+  return { tone: '', word: null };
+}
 
 page(
   { portal: 'enterprise', title: 'Workload', subtitle: 'What each person is carrying, and what came of it.' },
@@ -234,23 +272,54 @@ page(
            * next door, never summed.
            */
           head: 'Direct chats',
-          cell: (p) => el('span', { style: 'display:flex;align-items:center;gap:8px' }, [
-            el('span.bar', el('span', {
-              style: `width:${Math.min(p.open / 25, 1) * 100}%`,
-              class: p.status !== 'active' && p.open ? 'bad' : p.open > 20 ? 'warn' : '',
-            })),
-            el('span', { style: 'font-variant-numeric:tabular-nums;white-space:nowrap' },
-              p.open ? `${p.open} open` : '—'),
-          ]),
+          cell: (p) => {
+            const load = queueLoad(p);
+            return el('span', { style: 'display:flex;align-items:center;gap:8px' }, [
+              el('span.bar', el('span', {
+                style: `width:${Math.min(p.open / QUEUE_FULL, 1) * 100}%`,
+                class: load.tone,
+              })),
+              el('span', { style: 'font-variant-numeric:tabular-nums;white-space:nowrap' },
+                p.open ? `${p.open} open` : '—'),
+              load.word ? el('span.hint', load.word) : null,
+            ].filter(Boolean));
+          },
         },
         {
           head: 'Oldest',
-          /* The number that actually matters on this screen. A big pile
+          /*
+           * The number that actually matters on this screen. A big pile
            * moving steadily is fine; one thread sitting for seventeen days
-           * is the customer who has given up. */
-          cell: (p) => (p.open
-            ? el('span', { class: p.oldestOpenHours > 48 ? 'bad' : '' }, hours(p.oldestOpenHours))
-            : el('span.hint', '—')),
+           * is the customer who has given up.
+           *
+           * AND IT WAS NEVER DRAWN. The cell asked for `class: 'bad'`, and
+           * there is no bare `.bad` rule in any stylesheet in this product —
+           * `.bad` only ever exists compounded onto something (`.note.bad`,
+           * `.delta.bad`, `.chart-col.bad`). So the one signal on this
+           * column rendered in the ordinary ink: "17 days" and "5h" came out
+           * identical, and no checker caught it, because `.bad` is a string
+           * that appears in the stylesheets dozens of times.
+           *
+           * `.expiry` is the product's own component for exactly this — "a
+           * value in a table cell whose urgency is part of the value" — and
+           * it brings tabular figures, the bad ink and a WEIGHT step, which
+           * is a channel that survives greyscale and colour blindness both.
+           *
+           * NO EXTRA WORD HERE, AND THAT IS THE DIFFERENCE FROM THE COLUMN
+           * BESIDE IT. "23 open" does not tell anybody the queue is heavy —
+           * the threshold is the whole claim, so that cell says "heavy" out
+           * loud. "17 days" under a header reading "Oldest" needs nothing
+           * added: the value IS the word, which is exactly the case
+           * `.expiry` was written for ("Lapsed", "Tomorrow"). Printing
+           * "17 days waiting" was tried and measured: it is ~100px against
+           * the column's natural ~55px, and the table paid for it by
+           * wrapping "Sam Okafor" and "3 tags · 2 stories" two columns away.
+           */
+          cell: (p) => {
+            if (!p.open) return el('span.hint', '—');
+            return el(`span.expiry${p.oldestOpenHours > STALE_HOURS ? '.bad' : ''}`,
+              hours(p.oldestOpenHours));
+          },
         },
         {
           /*
@@ -511,11 +580,21 @@ page(
       const moveAll = button(`Move everything open (${person.open})`, () => run(null), 'quiet');
 
       /* The primary button counts what is ticked, so the press and the thing
-       * it does are described by the same number. */
+       * it does are described by the same number.
+       *
+       * BLOCKED BY A PRECONDITION, NOT DISABLED. Nothing is in flight here —
+       * the button is waiting for the person to tick something, which is a
+       * thing they can do. `disabled` took it out of the tab order and left
+       * it unable to say why, so a keyboard operator tabbing through the
+       * panel never met the button and was never told what it wanted.
+       * `blockWhen` keeps it focusable, keeps it hoverable and answers on
+       * the press. (A button disabled while its own request is out stays
+       * `disabled`; that is a different state and it is handled by
+       * `button()` itself.) */
       function sync() {
         const n = picked.size;
         movePicked.textContent = n ? `Move the ${n} picked` : 'Move the picked';
-        movePicked.disabled = n === 0;
+        blockWhen(movePicked, n === 0 ? 'Tick at least one conversation to move.' : null);
         everything.checked = n === rows.length && n > 0;
         everything.indeterminate = n > 0 && n < rows.length;
       }
@@ -599,8 +678,29 @@ page(
       ].filter(Boolean));
     }
 
-    /* A DECLARATION, NOT A CONST — it is called above this line in the
-     * same synchronous render, where a `const` arrow is a TDZ error. */
+    /**
+     * One of the three figures at the top.
+     *
+     * THE GOLD RULE ACROSS THE TOP OF A FIGURE IS A REAL SYSTEM, NOT A
+     * DECORATION, and this is the second screen that uses it (Today is the
+     * other), so it is worth naming here rather than leaving somebody to
+     * infer it from one tile. `tone` draws a 2px rule in the warning or
+     * danger colour along the top of that figure's column and changes
+     * nothing else — see `.fig.warn::before` in shared/css/editorial.css,
+     * which carries the reasoning: a coloured RULE rather than a coloured
+     * NUMBER, so the figure stays readable as a figure and the colour sits
+     * on a mark beside it.
+     *
+     * It is the third signal and never the first. The word under the number
+     * — "of them on people who cannot sign in" — is what settles it, and the
+     * sentence under that says how many people and why nothing else in the
+     * product will ever mention it. Pass a tone only where the FIGURE ITSELF
+     * is the problem; a tile that is merely interesting does not get one,
+     * which is why this row has exactly one.
+     *
+     * A DECLARATION, NOT A CONST — it is called above this line in the
+     * same synchronous render, where a `const` arrow is a TDZ error.
+     */
     function hero(value, unit, why, tone) { return fig({ n: value, k: unit, d: why, tone }); }
   },
 );
