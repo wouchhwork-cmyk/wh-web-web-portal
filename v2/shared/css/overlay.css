@@ -650,7 +650,10 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
   display: flex;
   gap: var(--space-7);
   padding: var(--space-3) var(--space-6);
-  border-top: 1px solid var(--line);
+  /* Tone, not tone AND a line. This strip already steps to --bg-subtle,
+     which is the separation; the rule on top of it was the belt beside the
+     braces. Polaris: separate a surface that is not a data table with a
+     different surface colour. */
   background: var(--bg-subtle);
   font-size: var(--text-xs);
   color: var(--ink-faint);

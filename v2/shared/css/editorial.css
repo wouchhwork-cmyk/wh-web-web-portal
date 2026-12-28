@@ -88,8 +88,24 @@
   align-items: end;
   gap: var(--space-8);
   flex-wrap: wrap;
-  padding-bottom: var(--space-7);
-  border-bottom: 1px solid var(--line-strong);
+  /* NO RULE UNDER THE PAGE HEAD.
+   *
+   * There was one, and it was the most-repeated line in the product: every
+   * screen opened with a title, a sentence and a hairline drawn the full
+   * width of the content. It separated nothing — the title is 24px bold
+   * above a 15px sentence above a panel, and the hierarchy was already
+   * unmistakable without it.
+   *
+   * Polaris states the rule outright and twice: divider lines are reserved
+   * for data and index tables, and a surface that is not one of those
+   * separates with tone or with space. Linear reached it from the other
+   * side, pruning dividers that had "quietly proliferated across the
+   * platform" as a headline change, on the principle that structure should
+   * be felt and not seen.
+   *
+   * The space does the work instead, and it has to be more space than the
+   * line was using, or removing the rule just reads as a missing rule. */
+  padding-bottom: var(--space-10);
 }
 
 .masthead-t { min-width: 0; flex: 1 1 22rem; }
@@ -317,9 +333,12 @@ a.fig:focus-visible { outline-offset: -3px; }
   display: flex;
   align-items: baseline;
   gap: var(--space-7);
-  padding-bottom: var(--space-5);
-  margin-bottom: var(--space-8);
-  border-bottom: 1px solid var(--line);
+  /* The same argument as the masthead above, and it mattered more here:
+   * a panel already has an edge of its own, so a rule under its heading put
+   * two lines within 40px of each other and made every card on a screen
+   * read as a small table. */
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-9);
 }
 
 .panel > .panel-h .spacer { flex: 1; min-width: var(--space-8); }

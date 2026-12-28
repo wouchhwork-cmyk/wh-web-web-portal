@@ -484,8 +484,7 @@
    them and leave a gap. The footer keeps the auto; the action row sits
    directly under it. */
 .gtile-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-  margin-top: auto; padding: 10px 12px 12px;
-  border-top: 1px solid var(--line); }
+  margin-top: auto; padding: 14px 12px 12px; }
 .gtile-foot:has(+ .gtile-acts) { padding-bottom: 8px; }
 .gtile-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   padding: 8px 12px 0; font-size: 12px; }
@@ -697,8 +696,8 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * not about the list at all. Boxed here so they read as a block of findings
  * rather than as two more lines of the caption's small print.
  */
-.postwhat { margin: 12px 0 0; padding: 4px 0 2px;
-  border-top: 1px solid var(--line); }
+.postwhat { margin: 12px 0 0; padding: 8px 10px;
+  background: var(--bg-subtle); border-radius: var(--radius-md); }
 .postwhat .tallies { padding-left: 0; padding-right: 0; }
 /* Side by side, because they are two answers to one question and stacking
    them was what made them read as a header. */
@@ -1000,7 +999,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   gap: 9px;
   padding: 9px 12px;
   font-size: 13px;
-  border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
 .notices-head .spacer { flex: 1; }
