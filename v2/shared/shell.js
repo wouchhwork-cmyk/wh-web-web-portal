@@ -682,25 +682,36 @@ export function requireSignIn(session) {
  * has to travel the width of a paragraph to find out what it is reading, and
  * on the rows where the value is short it lands in whitespace first.
  *
- * `width: 1%` with `nowrap` is the table-layout idiom for shrink-to-fit: the
- * column ends up exactly as wide as its longest key, so the keys share a
- * right edge, the values share a left one, and the gap between them is the
- * padding rather than an arbitrary fraction of however wide the card is.
+ * AND IT IS A <dl>, AFTER SPENDING A WHILE AS A <table> THAT WAS STYLED AS
+ * A GRID. The sheet said `.facts { display: grid; grid-template-columns:
+ * minmax(120px, auto) minmax(0, 1fr) }`, which never once applied to what
+ * this function built: the grid's only child was the `<tbody>`, so the two
+ * columns it describes had nothing to put in them, and `.facts .facts-v`
+ * named a class the function has never written.
+ *
+ * What people actually saw was neither design. With the grid inert, the
+ * rows fell back on the sheet's own table furniture — `tbody td` gives
+ * every cell a 40px height and a hairline underneath — so six facts about
+ * a business rendered as a six-row data table, ruled off like a report.
+ * A list of facts is not a table of data, and the rules said it was.
+ *
+ * A description list says the same thing with no furniture in it, and the
+ * product already had one working this way: `.parfacts` on the partnership
+ * panel is a `<dl>` over `grid-template-columns: auto 1fr`. This is that,
+ * so there is one shape for a key/value block and not two. The keys share
+ * a right edge and the values a left one because the column is `auto`, so
+ * it comes out exactly as wide as the longest key — the thing `width: 1%`
+ * was the table-layout idiom for.
  */
 export function facts(pairs) {
   return el(
-    'table.facts',
-    el(
-      'tbody',
-      pairs
-        .filter(Boolean)
-        .map(([key, value]) =>
-          el('tr', [
-            el('td.facts-k', { text: key }),
-            el('td', value instanceof Node ? [value] : String(value ?? '—')),
-          ]),
-        ),
-    ),
+    'dl.facts',
+    pairs
+      .filter(Boolean)
+      .flatMap(([key, value]) => [
+        el('dt.facts-k', { text: key }),
+        el('dd', value instanceof Node ? [value] : String(value ?? '—')),
+      ]),
   );
 }
 

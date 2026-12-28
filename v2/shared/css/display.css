@@ -598,9 +598,37 @@ tr.clickable:focus-visible { outline-offset: -2px; }
  * sit in a fixed column so the values form an edge the eye can run down —
  * which is the whole reason to use this instead of sentences.
  */
-.facts { display: grid; grid-template-columns: minmax(120px, auto) minmax(0, 1fr); gap: var(--space-4) var(--space-8); }
+.facts {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) minmax(0, 1fr);
+  gap: var(--space-4) var(--space-8);
+  margin: 0;
+}
 .facts .facts-k { color: var(--ink-faint); font-size: var(--text-md); }
-.facts .facts-v { font-size: var(--text-md); min-width: 0; }
+/* WHATEVER COMES AFTER THE LIST NEEDS TELLING THAT THE LIST ENDED. Measured
+   on Billing: the "Change these details" button began 0.0px below the last
+   value, touching it. It was not visible before only because the table this
+   used to be gave every cell a 40px height, so the furniture that was wrong
+   about what this block is was also the thing holding the next control off
+   it. Taking the furniture away took that with it. Only when something does
+   follow — a list that ends a card leaves no trailing space. */
+.facts + * { margin-top: var(--space-8); }
+
+/* The value side. It was `.facts-v` for a long time, which is a class the
+   markup has never carried — the grid it belonged to was not applying
+   either, so nothing about the pair looked wrong.
+
+   `max-width: none` because a `<dd>` inside a card is prose as far as the
+   measure rule is concerned, and a fact is not prose: it is the right-hand
+   half of a pair, and it takes the column it is given. That rule names this
+   exact case as its opt-out and wraps itself in `:where()` so saying so
+   costs nothing. */
+.facts dd {
+  margin: 0;
+  max-width: none;
+  min-width: 0;
+  font-size: var(--text-md);
+}
 
 /* ═══ LAYOUT ════════════════════════════════════════════════════════════ */
 
