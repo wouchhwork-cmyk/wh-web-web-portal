@@ -1820,15 +1820,43 @@ export function windowChip(w) {
  */
 export function lineChart(series, { days = [], unit = '', gap = null } = {}) {
   const W = 840;
-  const H = 200;
+  /*
+   * THE BOX IS 3.4:1, NOT 4.8:1. The plot used to be 784x162 — wide enough
+   * that a real day-to-day swing arrived at the eye as a nearly flat line,
+   * and the only way to see the shape was to read the numbers, which is the
+   * chart admitting it is decoration. Slope is the whole message of a trend,
+   * and slope is a function of the box: the flatter the box, the smaller
+   * every angle in it. 232 gives the same data a readable gradient without
+   * tipping into the other failure, a tall box that makes noise look like
+   * news.
+   *
+   * Everything else here is derived from H and PAD, so this is the only
+   * number that moves.
+   */
+  const H = 270;
   const PAD = { top: 12, right: 12, bottom: 26, left: 44 };
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
   const n = Math.max(...series.map((s) => s.values.length), 1);
   const max = Math.max(1, ...series.flatMap((s) => s.values));
-  /* A round ceiling, so the top gridline is a number somebody would say. */
-  const step = Math.pow(10, Math.floor(Math.log10(max)));
-  const top = Math.ceil(max / step) * step;
+  /*
+   * A ROUND CEILING, AND A ROUND ONE HALFWAY UP TOO.
+   *
+   * Rounding to the next whole power of ten overshoots hardest just above a
+   * decade: a peak of 11 was given a ceiling of 20 and spent 45% of the plot
+   * on empty air, which reads as "nothing is happening" on a chart whose
+   * subject is that something is. And since the gridlines are drawn at 0,
+   * half and full, a ceiling has to HALVE to a whole number as well —
+   * a peak of 7 took a ceiling of 7, and the middle line said "4" while
+   * sitting at 3.5.
+   *
+   * So the ceiling is the smallest of these steps that covers the peak and
+   * is still even. They are the numbers a person says out loud.
+   */
+  const decade = Math.pow(10, Math.floor(Math.log10(max)));
+  const NICE = [1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 7, 8, 9, 10];
+  const sayable = (v) => Number.isInteger(v / 2);
+  const top = Math.max(2, decade * (NICE.find((m) => decade * m >= max && sayable(decade * m)) ?? 10));
 
   const x = (i) => PAD.left + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
   const y = (v) => PAD.top + plotH - (v / top) * plotH;

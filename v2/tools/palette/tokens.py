@@ -196,6 +196,12 @@ RAISED = {'light': '#ffffff', 'dark': DARK['neutral'][2]}
 APP = {'light': LIGHT['neutral'][0], 'dark': DARK['neutral'][0]}
 SUNK = {'light': LIGHT['neutral'][2], 'dark': oklch(L_DARK_SUNK, NC * C_SHAPE[0], NH)}
 
+# The one categorical colour, for a chart line that is neither a status nor a
+# button. Literals, not a ramp: it is a borrowed, published value and pinning
+# it is the point. emit.py carries the measurements and the reason there is
+# only one of it.
+SERIES_1 = {'light': '#164e81', 'dark': '#6da3da'}
+
 
 def ld(light, dark):
     return f'light-dark({light}, {dark})'
@@ -274,6 +280,7 @@ def audit():
             ('primary ink on primary', PRIMARY_INK[mode], PRIMARY[mode], 4.5),
             ('primary ink on primary hover', PRIMARY_INK[mode], PRIMARY_HOVER[mode], 4.5),
             ('primary vs surface', PRIMARY[mode], s, 3.0),
+            ('series-1 vs surface', SERIES_1[mode], s, 3.0),
         ]
         for fam in ('accent', 'staff', 'good', 'warn', 'bad'):
             F = R[fam]
@@ -310,6 +317,28 @@ def audit():
         # chart is the case with no word in it, which is why there is a
         # floor here at all rather than a note saying it does not matter.
         out.append('')
+        # A CHART LINE HAS NO WORD ON IT. Everywhere else the word carries
+        # the meaning and the colour is the third, redundant signal; a line
+        # on a chart is the one place colour is alone, so --series-1 has to
+        # clear both the statuses it sits beside and the neutral series it
+        # is measured against.
+        for fam in ('good', 'warn', 'bad', 'accent', 'staff'):
+            for kind in ('deutan', 'protan'):
+                d = de(simulate(SERIES_1[mode], kind), simulate(R[fam][8], kind))
+                label = f'series-1 vs {fam}, {kind}opia'
+                if d < 6.0:
+                    fails.append(f'{mode}: {label}')
+                out.append(f'  {"ok  " if d >= 6.0 else "FAIL"} {label:36s} '
+                           f'{SERIES_1[mode]} / {R[fam][8]}  dE {d:5.1f}  (need 6.0)')
+        for kind in ('deutan', 'protan'):
+            d = de(simulate(SERIES_1[mode], kind), simulate(FAINT[mode], kind))
+            label = f'series-1 vs ink-faint, {kind}opia'
+            if d < 6.0:
+                fails.append(f'{mode}: {label}')
+            out.append(f'  {"ok  " if d >= 6.0 else "FAIL"} {label:36s} '
+                       f'{SERIES_1[mode]} / {FAINT[mode]}  dE {d:5.1f}  (need 6.0)')
+        out.append('')
+
         for a, b in (('good', 'warn'), ('warn', 'bad'), ('good', 'bad')):
             x, y = R[a][8], R[b][8]
             for kind in ('deutan', 'protan'):

@@ -605,6 +605,47 @@ out.append("""  --accent: var(--staff-9);
   --mood-neutral: light-dark(#5d5d5d, #8f9299);
   --mood-unhappy: light-dark(#e24135, #c34f4b);
 
+  /* ── A CHART LINE THAT IS NOT A STATUS AND NOT A BUTTON ──────────────
+
+     Both trend charts drew their subject line in --accent. The accent
+     means "you can press this" everywhere else here, so spending it on a
+     chart line costs twice: the line claims an affordance it has not got,
+     and it competes with the status marks beside it for the same
+     pre-attentive channel. So the subject takes a CATEGORICAL colour — a
+     hue that means nothing in this product — and the series it is read
+     against stays neutral ink, because neither is its peer: "Arrived" is
+     the whole "Answered" is part of, and "Industry" is a published
+     reference, not a reading we took.
+
+     Measured as OKLab dE x100 under Vienot-Brettel-Mollon
+     (normal / deuteranopia / protanopia):
+
+              was: --accent vs --ink-faint   now: --series-1 vs --ink-faint
+       light        9.3 /  6.3 /  6.7             14.7 / 14.7 / 12.7
+       dark        11.5 /  9.3 /  5.5             11.5 / 11.5 / 12.1
+
+     The light value is the published slot 1 of the dual-mode sequence in
+     the colour research. The dark one is that hue (OKLCH 250) lifted to
+     L 70 rather than the published L 62: that value was verified against
+     a #101113 canvas and ours is #1e1e1f, and our dark --ink-faint sits
+     at okL 62.5, so at the published lightness the two lines separate by
+     only dE 6.7 to a protanope — worse than the accent being replaced.
+     Lightness is the only discriminator CVD leaves, so lightness moved.
+
+     THERE IS NO --series-2, AND THAT IS THE MEASUREMENT TALKING. The same
+     research publishes six slots, and all six were checked against THIS
+     palette rather than against the white page they were solved on. Light
+     slot 4 is dE 0.8 from --warn to a dichromat and slot 2 is 2.5 from
+     --bad: a yellow series line and a caution, a red series line and a
+     danger, the same colour to the people the split was built for. In
+     dark, slot 2 lands 3.1 from --ink-faint — the exact collision slot 1
+     was lifted to escape — and the worst of the fifteen pairs falls to
+     4.7, under the floor. A categorical scale minted for charts that do
+     not exist yet is six decisions taken blind; this is one decision
+     taken with a chart in front of it. The next slot gets solved when
+     something needs to draw it, against the palette as it stands then. */
+  --series-1: light-dark(#164e81, #6da3da);
+
   /* The unfilled part of a bar: a workload lane's remainder, a gauge's
      track, the lighter stripe of the "could not tell" texture. Dark enough
      to read as a track, light enough never to compete with the fill.

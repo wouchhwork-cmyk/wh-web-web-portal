@@ -2548,6 +2548,10 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .lc-ylab, .lc-xlab { fill: var(--ink-faint); font-size: var(--text-xs); font-family: var(--font); font-variant-numeric: tabular-nums; }
 .lc-line { stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .lc-line.accent { stroke: var(--accent); }
+/* The subject line of a trend. A categorical hue, not the accent: see
+   --series-1 in tokens.css for why a chart line must not wear the colour
+   that means "you can press this" everywhere else. */
+.lc-line.s1     { stroke: var(--series-1); }
 .lc-line.flat   { stroke: var(--ink-faint); }
 .lc-line.good   { stroke: var(--good); }
 .lc-line.bad    { stroke: var(--bad); }
@@ -2563,6 +2567,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .lc-gaplab { fill: var(--ink-soft); font-size: var(--text-sm); font-weight: var(--weight-semi); font-family: var(--font); }
 .lc-dot { stroke: var(--surface); stroke-width: 2; }
 .lc-dot.accent { fill: var(--accent); }
+.lc-dot.s1     { fill: var(--series-1); }
 .lc-dot.flat   { fill: var(--ink-faint); }
 .lc-dot.good   { fill: var(--good); }
 .lc-dot.bad    { fill: var(--bad); }
@@ -2572,6 +2577,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .legend-item strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 .legend-swatch { width: 12px; height: 3px; border-radius: 2px; background: var(--ink-faint); flex: none; }
 .legend-swatch.accent { background: var(--accent); }
+.legend-swatch.s1 { background: var(--series-1); }
 .legend-swatch.good { background: var(--mood-happy); }
 .legend-swatch.bad { background: var(--mood-unhappy); }
 .legend-swatch.warn { background: var(--warn); }

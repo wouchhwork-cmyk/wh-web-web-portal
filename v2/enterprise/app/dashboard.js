@@ -43,6 +43,100 @@ const MOODS = [
   { key: 'unclear', label: 'Could not tell', tone: 'unknown' },
 ];
 
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ *  THE CHART RULES THIS SCREEN KEEPS, WRITTEN DOWN SO NOBODY "FIXES" THEM
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * NEVER A DUAL AXIS. Two measures of different scale become two charts — see
+ * the long note above "The share that got an answer", which is this rule
+ * already paid for once.
+ *
+ * EVERY AXIS STARTS AT ZERO, and the ceiling is rounded up to a number
+ * somebody would say.
+ *
+ * A LEGEND WHENEVER THERE ARE TWO SERIES OR MORE, carrying the value; one
+ * series needs none, because the card's title names it.
+ *
+ * NEVER A NUMBER ON EVERY POINT. One marker at the end of each line, one
+ * figure inside the band, and the readout for everything else.
+ *
+ * COLOUR FOLLOWS THE ENTITY, NEVER ITS RANK. The tone is written against the
+ * series by name here, so a chart that loses a series never repaints the
+ * ones that survive.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * AND THE ACCENT IS NOT A SERIES COLOUR. The subject line of each trend is
+ * drawn in `s1`, a categorical hue that means nothing in this product, and
+ * the series it is read against stays in the neutral ink. The accent means
+ * "you can press this" everywhere else here and a chart line cannot claim
+ * that. The value, the measurements behind it and the reason there is no
+ * `s2` live with --series-1 in tools/palette/emit.py.
+ */
+
+/*
+ * THE CHART IS DRAWN AT THE SIZE IT WAS DESIGNED AT.
+ *
+ * `lineChart` is an 840×200 viewBox, and its axis labels are set at 11px and
+ * its lines stroked at 2 — in VIEWBOX UNITS. Stretched across the 1,125px
+ * content column those became 14.7px type and a 2.7px stroke: the chart was
+ * quietly running its own type scale, one step and a third above the token
+ * it was written with. Capping the box at the design width puts every number
+ * on it back at 11px and every line back at 2px.
+ *
+ * It also takes the chart's right edge from x=1397 to x=1112, which is what
+ * stops the fixed "Dummy data" pill sitting on top of the last date label.
+ */
+const CHART_W = 840;
+
+/**
+ * One trend chart, at its design size. The colour is `s1`, threaded through
+ * by `lineChart` to the line, the end marker, the legend swatch and the
+ * swatches the readout builds on hover — all four resolve --series-1 from
+ * their own rules now, so there is nothing to override here.
+ */
+function trend(series, options) {
+  const node = lineChart(series, options);
+  node.style.maxWidth = `${CHART_W}px`;
+  return node;
+}
+
+/**
+ * The mood that dominates a topic, as a tone — or `flat` where none does.
+ *
+ * A SECOND COPY OF `signalRow`'s RULE IN signals.js, and deliberately the
+ * same rule: the two screens print the same five topics, and a verdict that
+ * disagreed between them would be the product contradicting itself one click
+ * apart. It is four lines rather than an import because both files are page
+ * entry modules — importing one into the other would run its `page()`.
+ */
+function moodTone(mood) {
+  if (!mood) return 'flat';
+  const total = Math.max(Object.values(mood).reduce((sum, n) => sum + n, 0), 1);
+  if (mood.unhappy / total > 0.5) return 'bad';
+  if (mood.happy / total > 0.5) return 'good';
+  return 'flat';
+}
+
+/*
+ * WHAT A SHARE OF "WITHIN TARGET" MEANS, SAID IN WORDS.
+ *
+ * The bar in that column is drawn green, amber or red at 80% and 60%, and
+ * those two thresholds were a judgement this product made and then never
+ * stated anywhere. A reader who cannot separate the amber from the red — and
+ * on our own shipped tokens that pair is ΔE 10.0 to a deuteranope, which is
+ * better than most shipped systems and still not a lot — had no way at all
+ * to tell "watch this" from "this lane is failing".
+ *
+ * Highest threshold first, so the lookup reads as the scale it is.
+ */
+const WITHIN_TARGET = [
+  { from: 0.8, word: 'on target', tone: '' },
+  { from: 0.6, word: 'behind', tone: 'warn' },
+  { from: 0, word: 'well behind', tone: 'bad' },
+];
+const withinTarget = (share) => WITHIN_TARGET.find((step) => share >= step.from) ?? WITHIN_TARGET.at(-1);
+
 const VERDICT = {
   worked: { label: 'It worked', tone: 'good' },
   moving: { label: 'Moving', tone: 'accent' },
@@ -119,9 +213,14 @@ page(
           panel('What arrived, and what got an answer',
             'Both lines on one axis, starting at zero. The gap is the thing this product exists to close.',
             el('div', [
-              lineChart([
+              /* Arrived is the whole and Answered is the part of it we did,
+               * so the whole is drawn in the neutral ink and the part takes
+               * the one categorical colour on the screen. Two peer hues here
+               * would say they are two independent quantities, which is the
+               * one thing this chart is about them not being. */
+              trend([
                 { label: 'Arrived', values: t.series.received, tone: 'flat' },
-                { label: 'Answered', values: t.series.answered, tone: 'accent' },
+                { label: 'Answered', values: t.series.answered, tone: 's1' },
               ], {
                 days: t.dates,
                 unit: 'messages',
@@ -160,19 +259,28 @@ page(
           panel('The share that got an answer',
             'The same two lines as a ratio, against what the industry manages. This is the one that moves.',
             el('div', [
-              lineChart([
-                { label: 'You', values: replyRateSeries(t.series), tone: 'accent', summary: 'last' },
+              trend([
+                { label: 'You', values: replyRateSeries(t.series), tone: 's1', summary: 'last' },
                 /* A reference line, not a series of readings — so `last`, or
-                 * the legend adds seven identical sevens into "49". */
+                 * the legend adds seven identical sevens into "49". And
+                 * neutral, for the same reason: a published benchmark is the
+                 * ground this account is measured against, not a second
+                 * thing being measured. */
                 { label: 'Industry', values: t.series.received.map(() => benchmarkPoints), tone: 'flat', summary: 'last' },
               ], {
                 days: t.dates,
                 unit: 'per cent answered',
                 /* Shaded rather than flooded: the old fill was the upper
                  * series washed down to zero, which painted over the very
-                 * reference line it was being measured against. */
+                 * reference line it was being measured against.
+                 *
+                 * AND THE BAND IS NEUTRAL, NOT ACCENT. It was an accent wash
+                 * roughly 800×90px — an accented surface many times the size
+                 * of a button, which is the one thing the accent budget
+                 * forbids outright. The band's meaning is carried by the
+                 * words printed inside it. */
                 gap: {
-                  tone: 'accent',
+                  tone: 'flat',
                   label: (you, industry) => {
                     const points = Math.round(you - industry);
                     if (points === 0) return 'level with industry';
@@ -215,13 +323,24 @@ page(
                 { head: 'Median', cell: (l) => hours(l.sla.median / 60) },
                 {
                   head: 'Within target',
-                  cell: (l) => el('span', { style: 'display:flex;align-items:center;gap:8px' }, [
-                    el('span.bar', el('span', {
-                      style: `width:${Math.round(l.sla.within * 100)}%`,
-                      class: l.sla.within >= 0.8 ? '' : l.sla.within >= 0.6 ? 'warn' : 'bad',
-                    })),
-                    el('span', { style: 'font-variant-numeric:tabular-nums' }, pct(l.sla.within)),
-                  ]),
+                  /* BAR, FIGURE, WORD — in that order, and the word is what
+                   * settles it. The bar carries the magnitude, the figure
+                   * carries the exact value, and the verdict the colour was
+                   * making silently is now printed. Every lane says its
+                   * verdict, including the ones doing well: this table is
+                   * read in a meeting, and a lane that is on target is
+                   * making a claim worth reading rather than an absence. */
+                  cell: (l) => {
+                    const verdict = withinTarget(l.sla.within);
+                    return el('span', { style: 'display:flex;align-items:center;gap:8px' }, [
+                      el('span.bar', el('span', {
+                        style: `width:${Math.round(l.sla.within * 100)}%`,
+                        class: verdict.tone,
+                      })),
+                      el('span', { style: 'font-variant-numeric:tabular-nums' }, pct(l.sla.within)),
+                      el('span.hint', verdict.word),
+                    ]);
+                  },
                 },
                 { head: 'Missed', class: 'num', cell: (l) => String(l.sla.breaches) },
               ],
@@ -327,12 +446,30 @@ function questionRow(q) {
   ]);
 }
 
+/**
+ * One of the five topics furthest from normal.
+ *
+ * THE DIRECTION IS NOT THE VERDICT, AND THIS ROW USED TO SAY IT WAS.
+ *
+ * `goodWhen: 'down'` was written against every topic on this list, so every
+ * rise was painted in the alarm red — and the list's own first row is "The
+ * Bristol opening, up 850%", which is a shop opening going well drawn in the
+ * colour of a fire. Signals fixed exactly this and this screen kept the bug,
+ * which is worse than either: the same five topics, one click apart, with
+ * different verdicts on them.
+ *
+ * The mood that dominates the topic decides, and where none does the number
+ * moves without claiming anything about it.
+ */
 function signalRow(topic) {
+  const tone = moodTone(topic.mood);
   return el('li.signal', [
     el('div.signal-main', [
       el('div.signal-head', [
         el('strong', topic.label),
-        delta(topic.count, topic.previous, { goodWhen: 'down' }),
+        delta(topic.count, topic.previous, {
+          goodWhen: tone === 'good' ? 'up' : tone === 'bad' ? 'down' : null,
+        }),
       ]),
       el('div.signal-sub', `${count(topic.count)} this period · ${count(topic.previous)} the one before`),
     ]),
