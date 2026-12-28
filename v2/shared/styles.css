@@ -306,6 +306,32 @@
  */
 .gtile-words .said, .gtile-words .gsubject { padding: 2px 12px 12px; }
 .gtile-words .gtile-head { padding-bottom: 6px; }
+/*
+ * AND IT IS ALLOWED TO BE SHORT — but only where it shares a row with a
+ * card that is not the same kind of thing.
+ *
+ * `.grid-gallery` stretches every cell to the tallest in its row, and
+ * `.gtile-acts` carries `margin-top: auto`, so a card with no 133px plate
+ * in it gets that height back as a void between its last fact and its own
+ * buttons. On the person page, measured: a 287px word card stretched to
+ * 505px beside a media card, and 218px of that was nothing at all. A gap
+ * inside a card, above its own buttons, reads as content that failed to
+ * load; a shorter card in a row just reads as a shorter card.
+ *
+ * THE RULE THIS REPLACES WAS `.grid-gallery { align-items: start }`, and it
+ * was asked for twice — by the note this moved out of person.js and again
+ * in a review. It is wrong, and the measurement is the whole argument:
+ * applied to the grid it takes mentions from 0px of in-row spread to 174px
+ * and story mentions from 0px to 229px, because those grids are entirely
+ * media cards whose equal heights come FROM the stretch. It would ragged
+ * four grids to settle one.
+ *
+ * So it hangs off the card instead of the grid. Person is the only mixed
+ * grid in the product — measured across eight screens, every other gallery
+ * is all media or all words — and on an all-words grid this changes
+ * nothing, because cards of one kind come out the same height anyway.
+ */
+.grid-gallery > .gtile-words { align-self: start; }
 /* WHICHEVER BLOCK IS LAST TAKES THE SLACK, and only one of them does. The
    `margin-top: auto` lived on the footer, so once the mention card dropped
    its footer for an action row nothing pushed the buttons down and every
