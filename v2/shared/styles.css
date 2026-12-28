@@ -39,6 +39,8 @@
 @import url('./css/editorial.css');
 @import url('./css/voices.css');
 @import url('./css/overlay.css');
+/* Last, because it overrides durations the sheets above set on themselves. */
+@import url('./css/motion.css');
 
 /*
  * `hidden` MEANS HIDDEN, AND IT HAD LOST THIS ARGUMENT THREE TIMES.

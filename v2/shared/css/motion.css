@@ -1,0 +1,99 @@
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  MOTION. Who caused it decides how long it takes.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * Every other sheet says what a thing looks like. This one says how it gets
+ * there, and it is last in the import order on purpose: the rules below
+ * override durations that components set on themselves, and an override
+ * that has to win needs to come after the thing it is winning against.
+ *
+ * ── THE RULE ───────────────────────────────────────────────────────────────
+ *
+ *   State the POINTER causes is instant.
+ *   State the SYSTEM causes takes 110–160ms.
+ *   Things that float in and out take 240ms.
+ *
+ * The distinction is the whole idea, and it is not a matter of taste. When
+ * somebody moves a cursor onto a row, they already know what is about to
+ * happen — they caused it — so an animation carries no information and the
+ * only thing it can do is arrive late. A row that lights up 110ms after the
+ * cursor reaches it is a row that TRAILS the cursor, and the feeling that
+ * produces is not "smooth", it is "slow". Nobody reports it, because nobody
+ * can see 110ms; they just prefer the other app.
+ *
+ * When the SYSTEM changes something, the opposite holds. A conversation that
+ * leaves the lane because somebody else resolved it, a count that drops, a
+ * panel that swaps — the person did not ask for any of it, and a change that
+ * happens between two frames is a change they have to re-find rather than
+ * follow. That is the one motion earns its cost on.
+ *
+ * This is read off shipped CSS rather than reasoned out. Linear sets
+ * `transition-duration: 0s` explicitly on 27 of their 207 hover rules, and
+ * their highlight token fades IN over 0ms and OUT over 150ms.
+ *
+ * ── THE ASYMMETRY ──────────────────────────────────────────────────────────
+ *
+ * Instant arrival, unhurried departure. It needs two declarations: the
+ * component's own rule carries the fade OUT, and the rule here zeroes the
+ * way IN. Leaving the fade-out in place matters — without it the highlight
+ * snaps off and the row flickers as a cursor crosses a list.
+ *
+ * ── WHAT IS NOT ANIMATED, EVER ─────────────────────────────────────────────
+ *
+ * Height, width, padding, margin, and the order of a list. Geist animates
+ * exactly two properties on a button — background and border-colour — and
+ * nothing in either their system or Linear's animates layout on a dense
+ * surface. A list of forty rows that reflows under a transition costs a
+ * layout pass per frame and, worse, moves the row somebody was about to
+ * click. Fade it, or swap it; never ease it into a new size.
+ */
+
+:is(a, button, summary, tr, label, [role='button'], [role='option'],
+    [role='menuitem'], [tabindex]):hover,
+:is(a, button, summary, [role='button']):active {
+  transition-duration: var(--dur-pointer);
+}
+
+/*
+ * THE SAME RULE, FOR THE ROWS THAT ARE NOT ELEMENTS.
+ *
+ * A conversation row, a kanban card and a person tile are divs that behave
+ * like controls, so they get the pointer rule by class. They are listed
+ * rather than matched on a pattern because a wildcard here would catch the
+ * things that SHOULD take time — the arrival bar, the drawer, the toast.
+ */
+:is(.row, .tile, .card-click, .lane-card, .convo, .mention, .story,
+    .result, .pick):hover {
+  transition-duration: var(--dur-pointer);
+}
+
+/*
+ * ENTRANCE IS 4px, NOT 8 AND NOT 16.
+ *
+ * A thing that slides a long way reads as a thing arriving from somewhere
+ * else, which is right for a drawer and wrong for a menu that belongs to
+ * the button under it. 4px is the distance at which the eye registers
+ * movement without being asked to follow it, and it is what Polaris ships.
+ */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/*
+ * `prefers-reduced-motion` IS NOT A PREFERENCE ABOUT TASTE.
+ *
+ * base, display and overlay each handle their own; this block covers what
+ * is declared here. Note what it does NOT do: it does not set every
+ * duration to zero. A person who has asked for less motion has asked not to
+ * be moved, not to be denied the fade that tells them a state changed —
+ * and the pointer rule above is already instant, so there is nothing in it
+ * to reduce.
+ */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes rise {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+}

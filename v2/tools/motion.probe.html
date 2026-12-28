@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><title>motion</title>
+<link rel=stylesheet href="/shared/styles.css">
+<pre id=r>running…</pre>
+<script type=module>
+const out=[];
+const mk=(tag,cls)=>{const n=document.createElement(tag); if(cls)n.className=cls;
+  n.textContent='x'; document.body.appendChild(n); return n;};
+const cases=[['a','navlink'],['button','btn'],['button',''],['div','row'],['div','tile'],['tr','']];
+for(const [tag,cls] of cases){
+  const n = tag==='tr' ? (()=>{const t=document.createElement('table');const b=document.createElement('tbody');
+      const r=document.createElement('tr');const d=document.createElement('td');d.textContent='x';
+      r.appendChild(d);b.appendChild(r);t.appendChild(b);document.body.appendChild(t);return r;})() : mk(tag,cls);
+  const rest = getComputedStyle(n).transitionDuration;
+  out.push(`${(tag+'.'+cls).padEnd(14)} rest: ${rest}`);
+}
+const tok = getComputedStyle(document.documentElement).getPropertyValue('--dur-pointer').trim();
+out.unshift('--dur-pointer = '+(tok||'MISSING'));
+document.getElementById('r').textContent = out.join('\n');
+</script>

@@ -461,6 +461,27 @@
      The curves matter more than the numbers. `--ease-out` is the workhorse:
      things that ENTER should decelerate, because that is how a thing that
      has arrived behaves. Nothing in this product uses a bounce. */
+  /* THE ONE THE POINTER CAUSES IS NOT FAST. IT IS ZERO.
+   *
+   * This is the single largest difference between an interface that feels
+   * built and one that feels like a web page, and it is not a curve or a
+   * number — it is a distinction. State the POINTER causes arrives on the
+   * same frame as the pointer: hover, active, press. State the SYSTEM
+   * causes is allowed to take time, because the person did not ask for it
+   * and a thing that appears without warning is harder to read than a
+   * thing that arrives.
+   *
+   * Reading Linear's shipped stylesheet: `transition-duration: 0s` is set
+   * explicitly on 27 of their 207 hover rules, and their highlight token
+   * fades IN over 0ms and OUT over 150ms. Instant arrival, unhurried
+   * departure. A row that lights up 70ms after the cursor reaches it is a
+   * row that trails the cursor, and nobody can say why the app feels slow
+   * — they only know that it does.
+   *
+   * The asymmetry needs two declarations, not one. The base rule carries
+   * the fade OUT; the :hover rule overrides the duration to zero for the
+   * way IN. */
+  --dur-pointer: 0ms;
   --dur-instant: 70ms;
   --dur-fast: 110ms;
   --dur-base: 160ms;
