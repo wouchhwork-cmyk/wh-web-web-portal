@@ -92,6 +92,175 @@ function meRefName() {
   return F.ME.enterprise.person.name;
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   THE WATCHLIST CHART — ranges, windows, and a curve that does not reshuffle
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* The ranges the screen offers, in days. `custom` is not here because its
+   span comes from the two dates rather than from a name. */
+const WATCH_RANGES = {
+  week: { days: 7, label: 'Week' },
+  month: { days: 30, label: 'Month' },
+  year: { days: 365, label: 'Year' },
+};
+/* A ceiling on a custom range, so a typo in a year field cannot ask for
+   forty thousand buckets and hang the screen drawing them. */
+const MAX_RANGE_DAYS = 1100;
+
+/*
+ * ONE TIMEZONE, ALL THE WAY THROUGH, AND IT IS THE READER'S.
+ *
+ * `new Date('2026-11-01')` is parsed as UTC midnight and `toISOString()`
+ * prints UTC, while `setHours(0,0,0,0)` and `getDate()` are local. Mixing
+ * them moves a date by a day in every timezone west of Greenwich — and it
+ * does it silently, so the chart asked for November and drew from the 31st
+ * of October, every bucket landed one day off the window it was supposed to
+ * be inside, and a week that should have summed to 140 summed to 111.
+ *
+ * So a day here is a LOCAL day from end to end: parsed local, formatted
+ * local. A business reads "this week" as its own week.
+ */
+const startOfDay = (at) => {
+  const d = typeof at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(at)
+    ? new Date(Number(at.slice(0, 4)), Number(at.slice(5, 7)) - 1, Number(at.slice(8, 10)))
+    : new Date(at);
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+const addDays = (at, n) => {
+  const d = startOfDay(at);
+  d.setDate(d.getDate() + n);
+  return d;
+};
+const iso = (at) => {
+  const d = startOfDay(at);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+/**
+ * WHEN A WORD WAS ACTUALLY BEING COUNTED.
+ *
+ * `from` is when it was added; `to` is null while it is still running and
+ * the moment it stopped otherwise. A word that came back from the paused
+ * list has had its `pausedAt` cleared by `restart`, which is correct for the
+ * row and means this cannot see the gap — the fixture draws one unbroken
+ * stretch where a real backend would draw two. The history dialog is where
+ * the gap is honest, and it says so there.
+ */
+function liveWindow(row) {
+  const stopped = row.state === 'paused' ? row.pausedAt
+    : row.state === 'removed' ? (row.removedAt ?? row.pausedAt)
+    : null;
+  return { from: startOfDay(row.addedAt), to: stopped ? startOfDay(stopped) : null };
+}
+
+/**
+ * A SMALL DETERMINISTIC HASH, so a term draws the same curve forever.
+ *
+ * `Math.random` would reshuffle every line on every reload, which teaches
+ * somebody that the shape carries no information — and the shape is the only
+ * reason to draw a chart rather than print the totals.
+ */
+function wiggle(seed) {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  /* 0..1, and the shift keeps the sign bit out of it. */
+  return ((h >>> 0) % 10000) / 10000;
+}
+
+/**
+ * SEVEN DAYS THAT SUM TO THE WEEK, WITHOUT A SPIKE ON THE LAST ONE.
+ *
+ * The first cut gave six days their share and handed the seventh whatever
+ * rounding was left. It summed correctly and drew a lie: the leftover is
+ * biggest on the biggest term, so every line on the chart jumped on its
+ * most recent day and the screen said everything was rising today.
+ *
+ * So the shares are scaled to the total and the leftover UNITS are handed
+ * out by largest fractional part — the standard apportionment, which puts
+ * each spare mention on the day that came closest to earning it. The sum is
+ * still exact to the unit; nothing lands anywhere the shape did not already
+ * point.
+ *
+ * DAYS THE WORD WAS NOT BEING COUNTED ARE NOT IN THE DIVISION. A term added
+ * on Thursday reached its number across four days, not seven, so its four
+ * days carry all of it. Spreading it over seven would draw three days of
+ * counting that never happened, and leave the chart summing to less than
+ * the row prints — which is the chart and the list disagreeing in public.
+ */
+function weekShape(row, back, weekly, anchorAt, live) {
+  const out = new Array(7).fill(null);
+  const raw = [];
+  for (let i = 0; i < 7; i += 1) {
+    const day = addDays(anchorAt, -i);
+    if (day < live.from) continue;
+    if (live.to && day > live.to) continue;
+    raw.push([i, 0.6 + wiggle(`${row.key}:${back}:${i}`) * 0.8]);
+  }
+  if (!raw.length) return out;
+  const weight = raw.reduce((sum, [, k]) => sum + k, 0);
+  let given = 0;
+  const parts = raw.map(([i, k]) => {
+    const exact = (weekly * k) / weight;
+    const whole = Math.floor(exact);
+    given += whole;
+    out[i] = whole;
+    return { i, frac: exact - whole };
+  });
+  /* The leftover units, to the days that came closest to earning them. A
+     stable tiebreak on the index keeps the curve identical across reloads. */
+  parts.sort((a, b) => b.frac - a.frac || a.i - b.i);
+  for (let n = 0; n < weekly - given; n += 1) out[parts[n % parts.length].i] += 1;
+  return out;
+}
+
+/**
+ * ONE BUCKET OF ONE TERM.
+ *
+ * The two windows the list already prints are exact and everything older is
+ * a drift around the term's own rate — see `watchSeries` for why that split
+ * is the whole design rather than a shortcut.
+ */
+function bucketCount(row, bucket, live, grain) {
+  const at = startOfDay(bucket.at);
+  const until = startOfDay(bucket.to);
+  /* Not being counted yet, or not any more. A bucket that straddles the
+     start or the stop still counts: a word running three days of a week was
+     running that week. */
+  if (until < live.from) return null;
+  if (live.to && at > live.to) return null;
+
+  const today = startOfDay(new Date());
+  const anchorAt = live.to ?? today;
+  /* Which seven-day window back from the last counted day this bucket falls
+     in: 0 is "the week the row's `count` is about", 1 is `previous`. */
+  const back = Math.floor((anchorAt - until) / 86400000 / 7);
+  const thisWeek = row.count ?? row.lastCount;
+  const weekly = back === 0 ? thisWeek
+    : back === 1 ? (row.previous ?? thisWeek)
+    : null;
+
+  const days = grain === 'week'
+    ? Math.round((until - at) / 86400000) + 1
+    : 1;
+
+  if (weekly !== null && weekly !== undefined) {
+    if (grain === 'week') return weekly;
+    const offset = Math.round((anchorAt - until) / 86400000) % 7;
+    return weekShape(row, back, weekly, anchorAt, live)[offset];
+  }
+
+  /* Older than both recorded windows: a drift around the term's rate, which
+     is shape and not record. */
+  const base = (thisWeek ?? 7) / 7;
+  const drift = 0.45 + wiggle(`${row.key}:${bucket.at}`) * 1.1;
+  return Math.max(0, Math.round(base * drift * days));
+}
+
 /**
  * WHAT WAS DONE TO THE WATCHLIST, AND BY WHOM.
  *
@@ -112,12 +281,17 @@ function seedWatchHistory(rows) {
   const trail = [];
   for (const row of rows) {
     const on = `\u201c${row.term}\u201d`;
+    /* THE KEY, NOT THE WORD, because the word is what people change. An
+       entry found by matching its printed `on` would come apart the first
+       time a term is retyped with different punctuation, and quietly: the
+       trail would simply be short. */
+    const key = row.key;
     trail.push({
-      at: row.addedAt, by: row.addedBy, what: 'watched', on,
+      at: row.addedAt, by: row.addedBy, what: 'watched', on, key,
       to: MATCH_WORD[row.match] ?? row.match,
     });
-    if (row.pausedAt) trail.push({ at: row.pausedAt, by: row.pausedBy ?? 'somebody', what: 'paused', on });
-    if (row.removedAt) trail.push({ at: row.removedAt, by: row.removedBy ?? 'somebody', what: 'shelved', on });
+    if (row.pausedAt) trail.push({ at: row.pausedAt, by: row.pausedBy ?? 'somebody', what: 'paused', on, key });
+    if (row.removedAt) trail.push({ at: row.removedAt, by: row.removedBy ?? 'somebody', what: 'shelved', on, key });
   }
   return trail.sort((a, b) => new Date(a.at) - new Date(b.at));
 }
@@ -137,6 +311,7 @@ function rememberWatch(row, what, extra = {}) {
     by: meRefName(),
     what,
     on: `\u201c${row.term}\u201d`,
+    key: row.key,
     ...extra,
   });
 }
@@ -3988,6 +4163,124 @@ export const source = {
     },
 
     /**
+     * EVERY WATCHED WORD, DAY BY DAY, ACROSS A RANGE THE PERSON CHOOSES.
+     *
+     * ─── WHAT IS REAL HERE AND WHAT IS SHAPE ──────────────────────────────
+     *
+     * The list rows carry two true numbers each: what a word reached in the
+     * last counted week and what it reached the week before. Nothing in this
+     * product has ever stored a per-day count per term, so a year of daily
+     * points cannot be looked up — it has to be produced.
+     *
+     * So it is produced under two rules, and both matter.
+     *
+     * FIRST: THE WINDOWS THE LIST ALREADY PRINTS ARE EXACT. The last seven
+     * buckets sum to `count` and the seven before them to `previous`, to the
+     * unit. A chart that drew "about 140" over a row that says 140 is two
+     * surfaces disagreeing about one fact, and the reader has no way to tell
+     * which one to believe.
+     *
+     * SECOND: IT IS DETERMINISTIC, seeded on the term and the date, so the
+     * same word draws the same curve on every reload, on every machine and
+     * in every screenshot. A chart that reshuffles on refresh teaches people
+     * that its shape means nothing.
+     *
+     * Everything outside those two windows is SHAPE, not record: a drift
+     * around the term's own rate. It is there so the range control has
+     * something to range over, and a real backend replaces it with the
+     * counts it actually kept.
+     *
+     * ─── A WORD IS ONLY ON THE CHART WHERE IT WAS BEING COUNTED ───────────
+     *
+     * A term added in October has no line in September, and a term paused in
+     * March stops in March rather than running flat to today. Those are
+     * `null` points, which the chart breaks the line on. Drawing zero there
+     * would say "nobody said this that week", and the truth is "nobody was
+     * listening" — the two look identical on a chart and mean opposite
+     * things. It is also what lets a paused or retired word appear at all:
+     * the request is for everything that was live during the range, not for
+     * everything that is live now.
+     */
+    async watchSeries({ from = null, to = null, range = 'week' } = {}) {
+      await wait();
+      const span = WATCH_RANGES[range];
+      if (!span && range !== 'custom') {
+        throw new FixtureError('VALIDATION_FAILED', 'Pick a range this screen offers.', 422);
+      }
+      const end = startOfDay(to ?? new Date());
+      const start = range === 'custom'
+        ? startOfDay(from ?? addDays(end, -29))
+        : addDays(end, -(span.days - 1));
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a date range.', 422);
+      }
+      if (start > end) {
+        throw new FixtureError('VALIDATION_FAILED', 'The range starts after it ends.', 422);
+      }
+      const dayCount = Math.round((end - start) / 86400000) + 1;
+      if (dayCount > MAX_RANGE_DAYS) {
+        throw new FixtureError('VALIDATION_FAILED',
+          `A range can be at most ${MAX_RANGE_DAYS} days.`, 422);
+      }
+
+      /*
+       * THE BUCKET FOLLOWS THE RANGE, because 365 points across 900px is
+       * four pixels a point and eight lines of noise. A year is read in
+       * weeks and a week is read in days, and the axis says which.
+       */
+      const grain = dayCount > 92 ? 'week' : 'day';
+      const buckets = [];
+      for (let at = new Date(start); at <= end; at = addDays(at, grain === 'week' ? 7 : 1)) {
+        const last = grain === 'week' ? addDays(at, 6) : at;
+        buckets.push({ at: iso(at), to: iso(last > end ? end : last) });
+      }
+
+      const series = state.watchlist.map((row, at) => {
+        const live = liveWindow(row);
+        const points = buckets.map((bucket) => bucketCount(row, bucket, live, grain));
+        const counted = points.filter((n) => n !== null);
+        return {
+          key: row.key,
+          term: row.term,
+          match: row.match,
+          state: row.state,
+          /*
+           * THE WORD'S OWN MARK, AND IT COMES FROM THE LIST, NOT THE CHART.
+           *
+           * COLOUR FOLLOWS THE ENTITY, NEVER ITS RANK. The lines below are
+           * sorted biggest-first so the legend reads in the order they
+           * finish, and if the mark came from that position then changing
+           * the range — or one quiet week — would repaint every surviving
+           * word and tell somebody a change happened that did not. The slot
+           * is this word's place in the watchlist, which only moves when
+           * the watchlist does.
+           */
+          slot: at,
+          /* So the legend can say why a line stops halfway across. */
+          startedAt: row.addedAt,
+          stoppedAt: live.to ? iso(live.to) : null,
+          points,
+          total: counted.reduce((sum, n) => sum + n, 0),
+          days: counted.length,
+        };
+      })
+        /* Live during the range, whatever it is now. */
+        .filter((line) => line.days > 0)
+        /* Biggest first, so the legend's order is the order of the lines at
+           the right-hand edge and the eye does not have to match them up. */
+        .sort((a, b) => b.total - a.total || a.term.localeCompare(b.term));
+
+      return clone({
+        range,
+        grain,
+        from: iso(start),
+        to: iso(end),
+        buckets: buckets.map((b) => b.at),
+        series,
+      });
+    },
+
+    /**
      * EVERY CHANGE TO THE LIST, LATEST FIRST.
      *
      * The first cut of this sorted the other way, on the argument that a
@@ -3998,10 +4291,20 @@ export const source = {
      * screen in this product; `historyTrail` enforces it for the renderer
      * and this agrees with it so the two never claim different orders.
      */
-    async history() {
+    /**
+     * What was done to the watchlist — the whole list, or one word of it.
+     *
+     * Newest first, which is the house rule for every trail in the portal:
+     * the thing somebody is looking for is nearly always the last thing
+     * that happened.
+     */
+    async history({ key = null } = {}) {
       await wait();
+      const items = key === null
+        ? [...state.watchHistory]
+        : state.watchHistory.filter((entry) => entry.key === key);
       return clone({
-        items: [...state.watchHistory].sort((a, b) => new Date(b.at) - new Date(a.at)),
+        items: items.sort((a, b) => new Date(b.at) - new Date(a.at)),
       });
     },
 

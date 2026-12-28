@@ -3032,19 +3032,47 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .wlbar > strong { font-size: var(--text-lg); }
 
 .wlwrap { display: flex; flex-direction: column; gap: var(--space-12); }
-.wlintro > h2 { margin: 0 0 var(--space-4); font-size: var(--text-2xl); letter-spacing: var(--track-tight); }
+/* The heading and the one control that belongs to it, on one line with the
+   page between them: the title says what the list is, the button at the far
+   end says you can read what has happened to it. */
+.wlintro-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin-bottom: var(--space-4);
+}
+.wlintro-h > h2 { margin: 0; font-size: var(--text-2xl); letter-spacing: var(--track-tight); }
 .wlintro > .hint { margin: 0; max-width: var(--measure); }
 /* THE WAY IN IS AT THE TOP, so it sits with the heading rather than under
    the thing somebody has to scroll past to find it. */
 .wlacts { display: flex; flex-wrap: wrap; gap: var(--space-5); margin-top: var(--space-8); }
 .wladd:not(:empty) { margin-top: calc(var(--space-12) * -1 + var(--space-7)); }
+/* AND NOTHING AT ALL WHEN IT IS CLOSED. A flex child with no content is
+   still a flex child: shut, the form was contributing a second column gap
+   and left 80px of nothing between "Add a word" and the list. */
+.wladd:empty { display: none; }
 
-.wlsec-h { display: flex; align-items: baseline; gap: var(--space-5); margin-bottom: var(--space-5); }
-.wlsec-h > h3 { margin: 0; font-size: var(--text-lg); letter-spacing: var(--track-snug); }
-.wlsec-n {
-  font-size: var(--text-md); color: var(--ink-faint);
+/*
+ * ONE OF THE THREE AT A TIME, chosen with the same group the chart above the
+ * drawer uses. They were three headed sections stacked down the column, so
+ * two of the three states were below the fold and were found by accident.
+ */
+.wltabs { margin-bottom: var(--space-9); }
+/* THE COUNT RIDES ON THE BUTTON. A tab somebody has to press to find out it
+   is empty has told them nothing; this way the three numbers are readable
+   without choosing anything. Quieter than the label, because it is the
+   label that is being chosen. */
+.wltab-n {
+  margin-left: var(--space-5);
+  color: var(--ink-faint);
+  font-weight: var(--weight-normal);
   font-variant-numeric: tabular-nums;
 }
+.periods button.on .wltab-n { color: var(--ink-soft); }
+/* Tall enough that switching to an empty state does not collapse the drawer
+   and shuffle everything above it up the screen. */
+.wltabbody { min-height: 220px; }
 .wlsec-why { margin: 0 0 var(--space-6); max-width: var(--measure); }
 .wlsec-empty { margin: 0; }
 
@@ -3062,8 +3090,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .wlsec .watchrow > button,
 .watchacts { grid-column: 1 / -1; justify-self: start; display: flex; gap: var(--space-5); }
 
-/* On the page it is a reading: a word and a number, nothing to press. */
-.watchrow-read { grid-template-columns: minmax(0, 1fr) auto; }
 /* A stopped word: its last count is a date, not a figure, so it carries
    the quieter ink the archives used to give it inside their fold. */
 .watchrow-off .watchn { font-size: var(--text-md); }
@@ -3213,6 +3239,20 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    --series-1 in tokens.css for why a chart line must not wear the colour
    that means "you can press this" everywhere else. */
 .lc-line.s1     { stroke: var(--series-1); }
+.lc-line.s2     { stroke: var(--series-2); }
+.lc-line.s3     { stroke: var(--series-3); }
+.lc-line.s4     { stroke: var(--series-4); }
+/*
+ * THE SECOND CHANNEL, FOR THE FIFTH WORD ONWARDS.
+ *
+ * There are four hues that can honestly be told apart in both themes and a
+ * year of this chart draws eight lines. A fifth hue would be a lie about
+ * how distinguishable it is, so the fifth word takes the FIRST hue again
+ * with a dashed stroke — which survives colour blindness, greyscale print
+ * and forced-colours, none of which a fifth hue would have. 7 on 5 reads as
+ * a dash at every width this chart is drawn at; finer and it turns to grey.
+ */
+.lc-line.dash { stroke-dasharray: 7 5; }
 .lc-line.flat   { stroke: var(--ink-faint); }
 .lc-line.good   { stroke: var(--good); }
 .lc-line.bad    { stroke: var(--bad); }
@@ -3247,6 +3287,12 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .lc-dot { stroke: var(--surface); stroke-width: 2; }
 .lc-dot.accent { fill: var(--accent); }
 .lc-dot.s1     { fill: var(--series-1); }
+.lc-dot.s2     { fill: var(--series-2); }
+.lc-dot.s3     { fill: var(--series-3); }
+.lc-dot.s4     { fill: var(--series-4); }
+/* The end marker is a disc, so the dash has to say itself some other way:
+   a ring of surface inside it, which is the same mark at dot scale. */
+.lc-dot.dash { stroke: var(--surface); stroke-width: 3; }
 .lc-dot.flat   { fill: var(--ink-faint); }
 .lc-dot.good   { fill: var(--good); }
 .lc-dot.bad    { fill: var(--bad); }
@@ -3257,9 +3303,203 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .legend-swatch { width: 12px; height: 3px; border-radius: 2px; background: var(--ink-faint); flex: none; }
 .legend-swatch.accent { background: var(--accent); }
 .legend-swatch.s1 { background: var(--series-1); }
+.legend-swatch.s2 { background: var(--series-2); }
+.legend-swatch.s3 { background: var(--series-3); }
+.legend-swatch.s4 { background: var(--series-4); }
+/* THE KEY WEARS THE DASH TOO, or it has stopped being a key. A 12px swatch
+   is too short for 7-on-5, so it is the same idea at swatch scale: the
+   stripe, broken once. */
+.legend-swatch.dash {
+  background-image: linear-gradient(90deg,
+    var(--surface) 0 1px, transparent 1px 4px,
+    var(--surface) 4px 6px, transparent 6px 9px,
+    var(--surface) 9px 11px, transparent 11px);
+}
 .legend-swatch.good { background: var(--mood-happy); }
 .legend-swatch.bad { background: var(--mood-unhappy); }
 .legend-swatch.warn { background: var(--warn); }
+
+/* --- one line at a time, out of many ------------------------------------- */
+/*
+ * EIGHT LINES DO NOT GET EIGHT COLOURS, BECAUSE THIS PALETTE HAS NOT GOT
+ * EIGHT COLOURS AND NEITHER HAS ANYBODY ELSE'S.
+ *
+ * The watchlist chart draws every term that was being counted in the
+ * period — four in a week, eight across a year — and the brief asked for a
+ * colour each. So it was solved rather than argued about. Searching this
+ * palette's own gamut for hues that clear every floor in BOTH themes, with
+ * the same hue either side of the theme flip, against the statuses and
+ * --ink-faint, at a lightness that makes them read as one family:
+ *
+ *     three hues clear the dataviz target (CVD dE >= 8)
+ *     four clear the floor (CVD dE >= 6, legal only with a second channel)
+ *     the fourth pair measures 6.6 in dark — a hair over the floor
+ *
+ * A fifth exists only by letting one line be near-black and another sit a
+ * shade off the surface, which is not a palette, it is a loophole. Eight
+ * was never on the table. Cycling four hues twice would make two different
+ * words the same colour, which is worse than no colour at all because it
+ * reads as a claim.
+ *
+ * SO COLOUR STOPPED BEING IDENTITY HERE AND BECAME FOCUS. Every line is
+ * drawn in the same ink; the one being pointed at — on the curve, in the
+ * legend, or under the arrow keys — takes --series-1 and the rest drop
+ * back. Identity lives in the legend, where it is a word, and in the
+ * readout, where it is a word and a number. The colour is the third,
+ * redundant signal, exactly as everywhere else in this product.
+ *
+ * This is also why there is still no --series-2 in tokens.css. Nothing
+ * draws one. The deferral recorded there stands, now with a measurement
+ * under it rather than a shrug.
+ */
+.lc-grab { stroke-width: 16; stroke: transparent; fill: none; cursor: pointer; }
+
+/* THE REST GO BACK, THEY DO NOT GO AWAY. The lifted line is read AGAINST
+   the others — that is the only reason they share an axis — so dimming is
+   the whole move. 0.38 keeps a dropped line visible as a shape while
+   putting a clear step between it and the one in front. */
+.lc-lines[data-lit] .lc-line:not(.lit),
+.lc-lines[data-lit] .lc-dot:not(.lit) { opacity: .38; }
+/* The lifted line keeps ITS OWN COLOUR and gains weight. It used to take
+   --series-1, from the cut of this chart where every line was one ink and
+   colour meant focus — which, now that the colour means WHICH WORD, would
+   repaint the line somebody is pointing at as a different word's line. */
+.lc-line.lit { stroke-width: 3; }
+
+/*
+ * THE LEGEND ENTRY IS A BUTTON AND HAS TO STOP LOOKING LIKE ONE. It is
+ * the keyboard's only route to a line (the hit target on the curve is a
+ * `<path>`), so it must be focusable and pressable — and it sits in a row
+ * of eight, where eight bordered buttons would be a toolbar under a chart.
+ * So: the control is real, the chrome is not, and the focus ring is the
+ * standard one because that is the part nobody may quietly remove.
+ */
+.legend-pick {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  /* THE WHOLE BASE BUTTON HAS TO COME OFF, not just its border. A pressable
+     legend entry inherits the house button: a 32px control height in a 28px
+     row, and an inset highlight over a drop shadow that drew a visible box
+     round every name under the chart. Three of these are invisible in the
+     source and only one of them is obvious in a render. */
+  box-shadow: none;
+  height: auto;
+  min-width: 0;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-align: left;
+}
+.legend-pick:active { transform: none; }
+.legend-pick:hover { color: var(--ink); background: var(--fill); }
+.legend-pick.lit { color: var(--ink); }
+.legend-pick.lit .legend-swatch { background: var(--series-1); }
+
+/* --- the watchlist chart, and the stretch it covers ----------------------- */
+/*
+ * THE RANGE CONTROL IS IN THE PANEL HEAD, NOT OVER THE PLOT. It changes what
+ * this one panel shows and nothing else on the screen, so it belongs to the
+ * panel's own title bar — the masthead is for things that change the page.
+ * `.periods` is the house group; this only has to say where it sits.
+ */
+.wlchart { min-height: 300px; }
+
+/*
+ * THE CALENDAR HANGS OFF THE GROUP THAT OPENED IT.
+ *
+ * Anchored rather than modal: a scrim to pick a date would put the chart
+ * the date is for behind a grey sheet. It is positioned from the group's
+ * right edge, because the group is itself at the right edge of the panel
+ * head and a left-anchored panel would run off the screen.
+ */
+.rangeset { position: relative; }
+.rangepop {
+  position: absolute;
+  z-index: var(--z-dropdown);
+  top: calc(100% + var(--space-5));
+  right: 0;
+  padding: var(--space-9);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+.rangepop[hidden] { display: none; }
+.rangepop-hint { margin: var(--space-7) 0 0; }
+
+/* --- two months, side by side -------------------------------------------- */
+/* The calendar is its own component and brings no chrome: the popover around
+   it draws the box, and a dialog that wanted it inline could too. */
+.cal { display: block; }
+.calmonths { display: flex; gap: var(--space-11); }
+.calmonth { width: 224px; }
+.calhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-bottom: var(--space-7);
+}
+.calhead > strong { font-size: var(--text-base); letter-spacing: var(--track-snug); }
+/* The arrows live on the OUTER edge of each month — back on the left of the
+   left month, forward on the right of the right one — so the pair reads as
+   one window sliding rather than two months with their own controls. */
+.calnav {
+  width: 26px; height: 26px; min-width: 0; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: 1px solid transparent; box-shadow: none;
+  color: var(--ink-soft); font-size: var(--text-lg); border-radius: var(--radius-sm);
+}
+.calnav:hover { background: var(--fill); color: var(--ink); }
+.calnav:active { transform: none; }
+.calnav-gap { width: 26px; height: 26px; }
+
+.calgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.calwk {
+  height: 24px;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+.calday {
+  height: 30px; min-width: 0; padding: 0;
+  display: grid; place-items: center;
+  background: transparent; border: 1px solid transparent; box-shadow: none;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md); font-weight: var(--weight-normal);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.calday:hover:not(:disabled) { background: var(--fill); }
+.calday:active { transform: none; }
+/* A day past the end of the data is not a choice, and saying so by
+   disabling it is kinder than accepting it and returning nothing. */
+.calday:disabled { color: var(--ink-faint); opacity: .5; cursor: default; }
+.calday-gap { height: 30px; }
+/* THE TWO ENDS ARE SOLID AND THE DAYS BETWEEN ARE A WASH. The ends are what
+   was chosen; the middle is what that choice implies, and drawing them the
+   same would make a thirty-day range look like thirty decisions. */
+.calday.in { background: var(--fill-selected); border-radius: 0; }
+.calday.on {
+  background: var(--primary);
+  color: var(--primary-ink);
+  font-weight: var(--weight-semi);
+}
+
+/* The opened word, at the head of its own column: the same quoted term the
+   list draws, at the size a title is, with the reading still attached. */
+.deepterm {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-xl);
+  letter-spacing: var(--track-tight);
+}
 
 /* --- the unanswered-questions list ---------------------------------------- */
 /*

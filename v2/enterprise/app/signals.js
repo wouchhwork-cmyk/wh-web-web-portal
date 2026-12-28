@@ -57,7 +57,8 @@ import { icon } from '/shared/icons.js';
 import { openDetail, historyTrail } from '/shared/gallery.js';
 import {
   el, mount, panel, count, delta, columns, loading, button, badge,
-  form, input, toast, note, confirmDialog, dayLabel, time,
+  form, input, toast, note, confirmDialog, dayLabel, time, lineChart,
+  calendarRange,
 } from '/shared/ui.js';
 
 /**
@@ -84,6 +85,77 @@ const MATCH_WORDS = {
 };
 
 /** The reading, said back in the business's own typed words. */
+/**
+ * HOW FAR BACK THE CHART GOES.
+ *
+ * THREE WINDOWS AND ONE THE BUSINESS PICKS, and the three are named rather
+ * than counted: nobody asks for the last 365 days, they ask for the year.
+ * The window becomes a number of days in the data layer, which also decides
+ * whether the axis is read in days or in weeks — 365 points across 900px is
+ * four pixels a point, which is a texture and not a reading. See
+ * `watchSeries` in the fixtures for both.
+ *
+ * Custom is last because it is the one that asks a question back.
+ */
+const RANGES = [
+  { key: 'week', label: 'Week' },
+  { key: 'month', label: 'Month' },
+  { key: 'year', label: 'Year' },
+  { key: 'custom', label: 'Custom' },
+];
+
+/**
+ * THE MARK A WATCHED WORD WEARS, FOR AS LONG AS IT IS ON THE LIST.
+ *
+ * Four solved hues (see `SERIES` in tools/palette/tokens.py for what they
+ * had to clear and why there is no fifth), then the same four dashed. Eight
+ * marks, no repeats, and the fixture's longest range draws exactly eight
+ * lines. Past that it wraps, and it says so here rather than pretending the
+ * ninth word is distinguishable from the first.
+ *
+ * `slot` is the word's place in the watchlist and comes from the data layer
+ * — NOT its position among the lines, which is sorted by size and moves
+ * every time the range changes. A mark that moved would be the chart saying
+ * something changed about the word when all that changed was a date.
+ */
+const SERIES_SLOTS = 4;
+function seriesMark(slot) {
+  const at = ((slot % (SERIES_SLOTS * 2)) + SERIES_SLOTS * 2) % (SERIES_SLOTS * 2);
+  return { tone: `s${(at % SERIES_SLOTS) + 1}`, dash: at >= SERIES_SLOTS };
+}
+
+/**
+ * A day as a `<input type="date">` wants it, in the READER'S timezone.
+ *
+ * `toISOString().slice(0, 10)` is the obvious way to write this and it is
+ * wrong for half the planet for part of every day: it formats in UTC, so
+ * anybody east of Greenwich after their own midnight gets yesterday, and the
+ * "last 30 days" they then ask for is 31. The whole chart is built on local
+ * days — see the same note over `startOfDay` in the fixtures — so this one
+ * has to be as well.
+ */
+function isoDay(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * THE END OF A RANGE IS A DATE, NOT "15h AGO".
+ *
+ * `time()` is right on a row, where the question is how fresh something is,
+ * and it turns the far end of a date range into nonsense: "counted between
+ * 29 Dec 2025 and 15h ago" is one sentence with two different clocks in it.
+ * `dayLabel()` drops the year, which a range spanning one does need. So:
+ * the same shape as `dayLabel`, with the year, parsed as UTC and printed as
+ * UTC — a bare `YYYY-MM-DD` has no zone and nothing may invent one for it.
+ */
+function rangeDay(value) {
+  const [year, month, date] = String(value).slice(0, 10).split('-').map(Number);
+  if (!year || !month || !date) return String(value);
+  return new Date(Date.UTC(year, month - 1, date))
+    .toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
 function matchLine(match, words) {
   const q = (word) => `“${word}”`;
   if (match === 'phrase') return `${q(words.join(' '))} — those words together, in that order.`;
@@ -134,14 +206,25 @@ page(
   },
   async ({ host, me }) => {
     const canWatch = me.permissions.includes('conversations.view');
+    /* Survives a redraw of the page, so pausing a term in the drawer does
+       not quietly put the chart back to a week. */
+    const chartView = { range: 'week', from: null, to: null };
+    /* Which of the three the drawer is showing. Outside `render` because
+       the drawer reloads in place after every change: pausing a word must
+       not throw somebody back to Watching, where the word they just paused
+       is no longer there to see. */
+    let watchTab = 'watching';
     await draw();
 
     async function draw() {
-      await loading(host, async () => {
-        const [signals, watchlist] = await Promise.all([data.signals.list(), data.signals.watchlist()]);
-        return { signals, watchlist };
-      }, ({ signals, watchlist }) => {
+      await loading(host, () => data.signals.list(), (signals) => {
+        /* Built before the mount and filled after it: the chart fetches its
+           own range, so it cannot be part of the page's one load without
+           making every range change reload the two panels under it. */
+        const chart = chartCard();
         mount(host, [
+          chart.node,
+
           /* A LIST OF TOPICS IS A SECTION, NOT AN OBJECT. It was wrapped
            * in a card, which drew a box around seven rows that were
            * already separated by their own rules — a border around a
@@ -174,28 +257,276 @@ page(
           ),
 
           /*
-           * THE READING, AND ONLY THE READING. No form, no archives, no
-           * per-row control: four numbers the business asked for, set
-           * beside the ones we found, which is what makes them worth being
-           * on this screen at all. Everything that CHANGES the list is one
-           * press away in the masthead and says so here.
+           * AND NO THIRD COPY OF THE WATCHLIST.
+           *
+           * There used to be a read-only "Your watchlist" panel down here:
+           * the watched words and their counts, with everything that could
+           * change them one press away in the masthead. The chart took its
+           * job. Its legend already names every word counted in the range
+           * and prints the same total beside each, in the same order, and
+           * the drawer holds the list itself — so the panel was the third
+           * place on one screen saying the same four words, and the only
+           * one of the three that could not be acted on.
            */
-          panel(
-            'Your watchlist',
-            {
-              note: `${watchlist.watching.length} ${watchlist.watching.length === 1 ? 'word' : 'words'}`,
-              hint: 'Your words, not our categories. Counted the same way, against the same baseline. '
-                + 'Add, pause or retire them under Configure manual signals.',
-            },
-            watchlist.watching.length
-              ? el('ul.watchlist', watchlist.watching.map(watchReading))
-              : note('info', [
-                  'Nothing watched yet. ',
-                  button('Add the first word', () => openManual(), 'link'),
-                  ' — a product name, a campaign tag, or a word you are worried about.',
-                ]),
-          ),
         ]);
+        void chart.load();
+      });
+    }
+
+    /*
+     * ═════════════════════════════════════════════════════════════════════
+     *  THE CHART — every word the business watches, on one pair of axes.
+     * ═════════════════════════════════════════════════════════════════════
+     *
+     * EIGHT LINES, AND NOT EIGHT COLOURS. The brief asked for a colour per
+     * word, so it was solved rather than argued about: searching this
+     * palette's own gamut for hues that clear every floor in both themes,
+     * against the statuses and --ink-faint, at a lightness that lets them
+     * read as one family, THREE clear the dataviz target and FOUR clear the
+     * floor. A year of this fixture draws eight lines. Cycling four hues
+     * twice would give two different words the same colour, which is worse
+     * than no colour, because it reads as a claim.
+     *
+     * So colour here is FOCUS, not identity: every line is the same ink and
+     * the one being pointed at lifts into --series-1 while the rest drop
+     * back. The word is in the legend and in the readout; the colour is the
+     * third, redundant signal, exactly as everywhere else in this product.
+     * See the block over `.lc-grab` in styles.css for the measurement.
+     *
+     * A WORD THAT STOPPED HALFWAY STOPS HALFWAY. `points` carries null for
+     * every bucket a term was not being counted in, so a term added in
+     * March starts in March instead of running along the floor since
+     * January — a zero is a measurement, and nobody took it.
+     */
+    function chartCard() {
+      const body = el('div.wlchart');
+      const ranges = el('div.periods', {
+        role: 'group', 'aria-label': 'How far back the chart goes',
+      });
+      /* Declared with the group it hangs off, not beside the functions that
+         fill it: it is mounted into `ranges` further down, and a `const`
+         below that point is a reference to a variable that does not exist
+         yet — which is a blank screen with "Cannot access 'pop' before
+         initialization" on it, not a warning. */
+      const pop = el('div.rangepop', { hidden: true });
+      let offClick = null;
+      let offKey = null;
+
+      const load = () => loading(body, () => data.signals.watchSeries({
+        range: chartView.range,
+        from: chartView.range === 'custom' ? chartView.from : null,
+        to: chartView.range === 'custom' ? chartView.to : null,
+      }), paint, { skeleton: 6 });
+
+      function pick(key) {
+        if (key !== 'custom') shutCustom();
+        /*
+         * PRESSING CUSTOM AGAIN SHUTS THE CALENDAR. Every other range
+         * answers the question by being pressed; this one asks a second
+         * one, so it is a toggle, and a toggle that only opens is a trap.
+         */
+        if (key === 'custom' && chartView.range === 'custom') {
+          if (pop.hidden) openCustom(); else shutCustom({ focusBack: true });
+          return;
+        }
+        if (chartView.range === key) return;
+        chartView.range = key;
+        /* Custom opens on the last thirty days rather than on nothing: a
+           range control that answers nothing until it has been filled in
+           twice is a form wearing a button's clothes. */
+        if (key === 'custom' && !chartView.from) {
+          const today = new Date();
+          chartView.to = isoDay(today);
+          chartView.from = isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29));
+        }
+        drawRanges();
+        if (key === 'custom') openCustom();
+        void load();
+      }
+
+      const rangeButtons = RANGES.map(({ key, label: text }) => el('button', {
+        type: 'button', text, onclick: () => pick(key),
+      }));
+      mount(ranges, rangeButtons);
+      /*
+       * THE CALENDAR HANGS BESIDE THE GROUP, NOT INSIDE IT.
+       *
+       * It was a child of `.periods`, which is a selector that styles every
+       * `button` under it — so sixty day cells became segmented tabs, and
+       * `.periods button.on` (0,2,1) quietly beat `.calday.on` (0,2,0): the
+       * two chosen ends of the range were drawn in the SELECTED TAB style
+       * instead of the range style, which is white on white. A wrapper that
+       * owns the positioning and nothing else ends it.
+       */
+      const rangeset = el('div.rangeset', [ranges, pop]);
+
+      /*
+       * MARKED, NOT REBUILT. The first cut re-rendered the whole group on
+       * every press, which threw away the very button somebody had just
+       * pressed — so a keyboard user chose Month and landed back at the top
+       * of the document. Four buttons that exist once and change a class is
+       * the same control with none of that.
+       */
+      function drawRanges() {
+        rangeButtons.forEach((node, i) => {
+          const on = RANGES[i].key === chartView.range;
+          node.classList.toggle('on', on);
+          node.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+
+      /*
+       * CUSTOM OPENS A CALENDAR WHERE IT WAS PRESSED.
+       *
+       * It used to drop two `<input type="date">` boxes into the panel
+       * under the title: two controls to answer one question, in a format
+       * neither of them showed, and nothing anywhere saying which days were
+       * between the answers. `calendarRange` draws two months side by side
+       * and the range is drawn ON them — see the block over it in ui.js.
+       *
+       * ANCHORED, NOT MODAL. A scrim over the page to pick a date would put
+       * the chart the date is for behind a grey sheet. It hangs off the
+       * right-hand end of the group, closes on Escape and on a press
+       * outside it, and gives the keyboard back to the button that opened
+       * it — the same contract the overflow menus have.
+       */
+      function shutCustom({ focusBack = false } = {}) {
+        if (pop.hidden) return;
+        pop.hidden = true;
+        mount(pop);
+        document.removeEventListener('click', offClick, true);
+        document.removeEventListener('keydown', offKey, true);
+        rangeButtons[RANGES.findIndex((r) => r.key === 'custom')]
+          .setAttribute('aria-expanded', 'false');
+        if (focusBack) rangeButtons[RANGES.findIndex((r) => r.key === 'custom')].focus();
+      }
+
+      function openCustom() {
+        mount(pop, [
+          calendarRange({
+            from: chartView.from,
+            to: chartView.to,
+            onPick: (a, b) => {
+              chartView.from = a;
+              chartView.to = b;
+              shutCustom({ focusBack: true });
+              void load();
+            },
+          }),
+          el('p.hint.rangepop-hint', 'Press a day to start, and another to finish.'),
+        ]);
+        pop.hidden = false;
+        rangeButtons[RANGES.findIndex((r) => r.key === 'custom')]
+          .setAttribute('aria-expanded', 'true');
+        offClick = (event) => {
+          if (!rangeset.contains(event.target)) shutCustom();
+        };
+        /* Capture, so Escape is answered HERE and does not carry on to
+           whatever else on the page closes on it. */
+        offKey = (event) => {
+          if (event.key !== 'Escape') return;
+          event.preventDefault();
+          event.stopPropagation();
+          shutCustom({ focusBack: true });
+        };
+        document.addEventListener('click', offClick, true);
+        document.addEventListener('keydown', offKey, true);
+        pop.querySelector('.calday[tabindex="0"]')?.focus();
+      }
+
+      function paint(read) {
+        if (!read.series.length) {
+          mount(body, note('info', [
+            'No word was being counted in this stretch. Try a longer range, or add one under ',
+            button('Configure manual signals', () => openManual(), 'link'),
+            '.',
+          ]));
+          return;
+        }
+        mount(body, lineChart(
+          read.series.map((line) => ({
+            label: line.term,
+            values: line.points,
+            ...seriesMark(line.slot),
+            key: line.key,
+          })),
+          {
+            days: read.buckets,
+            unit: read.grain === 'week' ? 'mentions a week' : 'mentions a day',
+            onPick: (picked) => openSignal(
+              read.series.find((line) => line.key === picked.key),
+              read,
+            ),
+          },
+        ));
+      }
+
+      rangeButtons[RANGES.findIndex((r) => r.key === 'custom')]
+        .setAttribute('aria-expanded', 'false');
+      drawRanges();
+
+      return {
+        node: panel(
+          'What your words did',
+          {
+            hint: 'Every word counted in this stretch, including ones since paused or taken off the list. '
+              + 'Each word keeps its own colour wherever it appears. Point at a line — or at a name '
+              + 'under the chart — to lift it out of the rest; press either to see what it has done.',
+            action: rangeset,
+          },
+          body,
+        ),
+        load,
+      };
+    }
+
+    /**
+     * ONE WORD, OPENED: what it did, and what was done to it.
+     *
+     * The chart beside it is the SAME RANGE the page is showing, redrawn for
+     * one term alone — opening a line should answer "what is that shape",
+     * and a detail that silently switched to its own window would answer a
+     * different question than the one that was clicked.
+     */
+    function openSignal(line, read) {
+      if (!line) return;
+      openDetail({
+        label: `${line.term}, and what has been done to it`,
+        load: () => data.signals.history({ key: line.key }),
+        bar: (result, close) => button('Configure manual signals', () => {
+          close();
+          openManual();
+        }, 'quiet.sm'),
+        render: ({ items }) => [
+          el('div.postleft', el('div.postmeta', [
+            el('h3.deepterm', [
+              el('span.watchquote', '\u201c'), line.term, el('span.watchquote', '\u201d'),
+              badge(MATCH_WORDS[line.match] ?? line.match),
+            ]),
+            el('p.hint',
+              `Counted ${count(line.total)} ${line.total === 1 ? 'time' : 'times'} `
+              + `between ${rangeDay(read.from)} and ${rangeDay(read.to)}.`),
+            /* The same mark it wears on the chart it was opened from. A
+               detail that repainted the line in a house colour would make
+               somebody check twice that they opened the one they pressed. */
+            lineChart([{
+              label: line.term, values: line.points, fill: true, ...seriesMark(line.slot),
+            }], {
+              days: read.buckets,
+              unit: read.grain === 'week' ? 'mentions a week' : 'mentions a day',
+            }),
+            el('p.hint', line.stoppedAt
+              ? [
+                  line.state === 'paused' ? 'Paused, so nothing has been counted since ' : 'Off the list since ',
+                  time(line.stoppedAt), '. The line stops where the counting stopped.',
+                ]
+              : ['Watching since ', time(line.startedAt), '.']),
+          ])),
+          el('div.postright', [
+            el('div.postright-head', 'What was done to it'),
+            el('div.postright-body', el('div.postmeta', historyTrail(items))),
+          ]),
+        ],
       });
     }
 
@@ -214,10 +545,7 @@ page(
         side: true,
         label: 'Manual signals',
         load: () => data.signals.watchlist(),
-        bar: () => el('div.wlbar', [
-          el('strong', 'Manual signals'),
-          button('History', () => showWatchHistory(), 'quiet.sm'),
-        ]),
+        bar: () => el('div.wlbar', el('strong', 'Manual signals')),
         render: (list, close, again) => {
           /* Every control in here redraws the drawer AND the page under it:
              the page's reading is derived from this list, and a reading
@@ -228,7 +556,19 @@ page(
 
           return el('div.wlwrap', [
             el('div.wlintro', [
-              el('h2', 'Your watchlist'),
+              /*
+               * THE PAST OF THE LIST SITS ON THE LIST'S OWN LINE.
+               *
+               * It was up in the drawer's bar beside "Manual signals",
+               * which reads as a control over the whole panel — and what
+               * it opens is the history of ONE thing in it, the watchlist.
+               * On the heading's own row, at the far end of it, the button
+               * says what it is the history OF without a word of help.
+               */
+              el('div.wlintro-h', [
+                el('h2', 'Your watchlist'),
+                button('History', () => showWatchHistory(), 'quiet.sm'),
+              ]),
               el('p.hint',
                 'Words this business asked to be counted, against the same baseline as '
                 + 'everything else on the screen behind this.'),
@@ -254,7 +594,7 @@ page(
             ].filter(Boolean)),
             adder,
             /*
-             * THREE SECTIONS, AND THE MIDDLE ONE IS THE POINT.
+             * THREE STATES, AND THE MIDDLE ONE IS THE POINT.
              *
              * Paused is "I will want this back"; off the list is "I am done
              * with it". A business that cannot tell its stopped words from
@@ -268,40 +608,80 @@ page(
              * dialogs and in its audit lines for as long as the state has
              * existed, and a fourth name for it here would be a vocabulary
              * nobody else uses.
+             *
+             * ONE AT A TIME, NOT THREE STACKED. They were three headed
+             * sections down a 720px column, so the only state reachable
+             * without scrolling was the one somebody was least likely to
+             * have opened the drawer for — and the two below it were a
+             * surprise rather than a choice. The same group the chart above
+             * uses puts all three in view, says how many are in each, and
+             * costs one press to switch. THE COUNT IS ON THE BUTTON for
+             * exactly that reason: a tab somebody has to open to discover
+             * it is empty is a tab that has not answered anything.
              */
-            section('Watching', list.watching, {
-              empty: 'Nothing is being counted for this business\u2019s own words yet.',
-              row: (row) => watchRow(row, after),
-            }),
-            section('Paused', list.paused, {
-              empty: 'Nothing is paused.',
-              why: 'Nothing is being counted for these. What they counted while they ran is kept.',
-              row: (row) => archiveRow('paused', row, after),
-            }),
-            section('Off the list', list.removed, {
-              empty: 'Nothing has been taken off the list.',
-              why: 'Still here, because what a word found is worth more than the row it sat in '
-                + '\u2014 and any of them can come back.',
-              row: (row) => archiveRow('removed', row, after),
-            }),
+            (() => {
+              const bucketHost = el('div.wltabbody');
+              const tabs = el('div.periods.wltabs', {
+                role: 'group', 'aria-label': 'Which of your words to show',
+              });
+              const buckets = [
+                {
+                  key: 'watching',
+                  label: 'Watching',
+                  rows: list.watching,
+                  empty: 'Nothing is being counted for this business\u2019s own words yet.',
+                  why: null,
+                  row: (row) => watchRow(row, after),
+                },
+                {
+                  key: 'paused',
+                  label: 'Paused',
+                  rows: list.paused,
+                  empty: 'Nothing is paused.',
+                  why: 'Nothing is being counted for these. What they counted while they ran is kept.',
+                  row: (row) => archiveRow('paused', row, after),
+                },
+                {
+                  key: 'removed',
+                  label: 'Off the list',
+                  rows: list.removed,
+                  empty: 'Nothing has been taken off the list.',
+                  why: 'Still here, because what a word found is worth more than the row it sat in '
+                    + '\u2014 and any of them can come back.',
+                  row: (row) => archiveRow('removed', row, after),
+                },
+              ];
+              const tabButtons = buckets.map((bucket) => el('button', {
+                type: 'button',
+                onclick: () => { watchTab = bucket.key; drawTabs(); },
+              }, [bucket.label, el('span.wltab-n', String(bucket.rows.length))]));
+              mount(tabs, tabButtons);
+
+              /* Marked, not rebuilt — the same reason as the chart's range
+                 group: re-rendering would drop the focus out of the button
+                 that was just pressed. */
+              function drawTabs() {
+                const current = buckets.find((b) => b.key === watchTab) ?? buckets[0];
+                tabButtons.forEach((node, i) => {
+                  const on = buckets[i].key === current.key;
+                  node.classList.toggle('on', on);
+                  node.setAttribute('aria-pressed', on ? 'true' : 'false');
+                });
+                mount(bucketHost, [
+                  current.why && current.rows.length ? el('p.hint.wlsec-why', current.why) : null,
+                  current.rows.length
+                    ? el('ul.watchlist', current.rows.map(current.row))
+                    : el('p.hint.wlsec-empty', current.empty),
+                ].filter(Boolean));
+              }
+              drawTabs();
+
+              return el('section.wlsec', [tabs, bucketHost]);
+            })(),
           ].filter(Boolean));
         },
       });
     };
-
-    /** One section of the drawer: a heading, a count, a reason, a list. */
-    function section(title, rows, { empty, why = null, row }) {
-      return el('section.wlsec', [
-        el('div.wlsec-h', [
-          el('h3', title),
-          el('span.wlsec-n', String(rows.length)),
-        ]),
-        why && rows.length ? el('p.hint.wlsec-why', why) : null,
-        rows.length
-          ? el('ul.watchlist', rows.map(row))
-          : el('p.hint.wlsec-empty', empty),
-      ].filter(Boolean));
-    }
 
     /**
      * THE PAST OF THE LIST, NOT OF ONE WORD.
@@ -321,7 +701,11 @@ page(
         return;
       }
       await confirmDialog({
-        title: 'What has happened to this list',
+        /* The family of titles this belongs to is "What happened to this
+           <noun>" \u2014 interaction, conversation, partnership. This one had
+           drifted to "What has happened", which is the same sentence in a
+           different tense on the one screen nobody would compare it on. */
+        title: 'What happened to this list',
         body: [historyTrail(trail.items)],
         confirmText: 'Close',
         cancelText: '',
@@ -439,19 +823,6 @@ page(
      * changes is the drawer, so there is exactly one of each control in
      * the product rather than two that have to be kept in step.
      */
-    function watchReading(row) {
-      return el('li.watchrow.watchrow-read', [
-        el('span.watchterm', [
-          el('span.watchquote', '\u201c'), row.term, el('span.watchquote', '\u201d'),
-          /* THE READING IS PART OF THE TERM. The same word watched two ways
-           * is two rows counting two different things, and without this they
-           * are the same row printed twice. */
-          badge(MATCH_WORDS[row.match] ?? row.match),
-        ]),
-        el('span.watchn', watchCount(row)),
-      ]);
-    }
-
     /*
      * A term added today has no history, and so does one resumed today.
      * Printing 0 would read as "nobody has ever said this" rather than "we

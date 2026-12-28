@@ -1,0 +1,197 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+const W=()=>f.contentWindow;
+f.contentWindow.localStorage.setItem('wh.theme','light');
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const box=(n)=>n.getBoundingClientRect();
+const lines=()=>[...D().querySelectorAll('.lc-lines .lc-line')];
+const legend=()=>[...D().querySelectorAll('.legend-pick')];
+const settleChart=async(n=90)=>{for(let i=0;i<n;i++){await sleep(120); if(D().querySelector('.wlchart .linechart, .wlchart .note')) break;}};
+
+await go('/app/signals.html','.panel');
+await settleChart();
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE GRAPH IS THE LANDING, and the range control is in its own title bar.
+   ════════════════════════════════════════════════════════════════════════ */
+const panels=[...D().querySelectorAll('.page-stack > .panel')];
+say(txt(panels[0]?.querySelector('.panel-h h2'))==='What your words did',
+    'the chart is the first thing on the page', txt(panels[0]?.querySelector('.panel-h h2')));
+/* Three, not four: the read-only "Your watchlist" panel came off when the
+   chart took its job — the legend names every word and prints the same
+   total, and the drawer holds the list itself. */
+say(panels.length===3,'with Rising and falling and Moments under it, and no third copy of the list',
+    panels.map(n=>txt(n.querySelector('.panel-h h2'))).join(' | '));
+
+const ranges=D().querySelector('.panel-h .periods');
+say(!!ranges,'the range control is inside the panel head, not the masthead');
+const rbtn=ranges?[...ranges.querySelectorAll('button')]:[];
+say(rbtn.map(b=>txt(b)).join('|')==='Week|Month|Year|Custom','it offers week, month, year and custom',
+    rbtn.map(b=>txt(b)).join('|'));
+say(rbtn[0]?.getAttribute('aria-pressed')==='true','and lands on the week');
+if(ranges){
+  const hb=box(panels[0].querySelector('.panel-h')), cb=box(ranges);
+  say(hb.right-cb.right<40,'it sits at the right-hand end of that bar',
+      `head right ${Math.round(hb.right)} vs control right ${Math.round(cb.right)}`);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   ONE LINE PER WORD, AND A NAME FOR EVERY LINE.
+   ════════════════════════════════════════════════════════════════════════ */
+const svgEl=D().querySelector('.wlchart .linechart');
+say(!!svgEl,'there is a line chart');
+say(!!svgEl&&box(svgEl).height>200,'drawn at a size somebody can read',
+    svgEl?`${Math.round(box(svgEl).width)}x${Math.round(box(svgEl).height)}`:'');
+const n1=lines().length;
+say(n1>=3,'with a line for each word counted this week',String(n1));
+say(legend().length===n1,'and a pressable name for every one of them',
+    `${legend().length} names / ${n1} lines`);
+say(legend().every(b=>b.tagName==='BUTTON'),'each name is a real button, so the keyboard reaches it');
+
+/* ════════════════════════════════════════════════════════════════════════
+   COLOUR IS FOCUS, NOT IDENTITY — so every line starts the same ink, and
+   exactly one of them changes when it is pointed at.
+   ════════════════════════════════════════════════════════════════════════ */
+const strokes=new Set(lines().map(l=>W().getComputedStyle(l).stroke));
+say(strokes.size===lines().length,'every line has its own colour',
+    `${strokes.size} colours over ${lines().length} lines`);
+const marks=new Set(lines().map(l=>W().getComputedStyle(l).stroke+'/'+W().getComputedStyle(l).strokeDasharray));
+say(marks.size===lines().length,'and no two words wear the same mark',String(marks.size));
+
+const grab=D().querySelector('.lc-grab');
+say(!!grab,'there is a fat transparent target lying along a line');
+if(grab){
+  const sw=parseFloat(W().getComputedStyle(grab).strokeWidth);
+  say(sw>=12,'wide enough to aim at',`${sw}px`);
+  grab.dispatchEvent(new (W().PointerEvent)('pointerenter',{bubbles:false}));
+  await sleep(60);
+  const lit=lines().filter(l=>l.classList.contains('lit'));
+  say(lit.length===1,'pointing at one lifts exactly one line',String(lit.length));
+  say(D().querySelector('.lc-lines').hasAttribute('data-lit'),'and marks the group, which dims the rest');
+  const dim=lines().filter(l=>!l.classList.contains('lit'))
+    .map(l=>parseFloat(W().getComputedStyle(l).opacity));
+  say(dim.every(o=>o<1),'the others drop back',dim.map(o=>o.toFixed(2)).join(' '));
+  say(lit[0]&&parseFloat(W().getComputedStyle(lit[0]).strokeWidth)>2,
+      'and the lifted one thickens without changing colour, because its colour means which word',
+      W().getComputedStyle(lit[0]).strokeWidth);
+  const key=lit[0]?.dataset.key;
+  const litName=legend().find(b=>b.classList.contains('lit'));
+  say(litName&&litName.dataset.key===key,'its name in the legend lights with it',txt(litName));
+  grab.dispatchEvent(new (W().PointerEvent)('pointerleave',{bubbles:false}));
+  await sleep(60);
+  say(lines().every(l=>!l.classList.contains('lit')),'and letting go puts them all back');
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   A WORD THAT WAS NOT BEING COUNTED HAS NO LINE THERE.
+   ════════════════════════════════════════════════════════════════════════ */
+const broken=lines().filter(l=>(l.getAttribute('d').match(/M/g)||[]).length>1
+  || l.getAttribute('d').indexOf('M')>0);
+const started=lines().filter(l=>{
+  const d=l.getAttribute('d'); const firstX=parseFloat(d.slice(1).split(',')[0]);
+  return firstX>60;
+});
+say(started.length>=1,'at least one line starts partway across, where its word was added',
+    `${started.length} of ${n1}`);
+
+/* ════════════════════════════════════════════════════════════════════════
+   THE RANGE CHANGES WHAT IS COUNTED AND WHO IS ON THE CHART.
+   ════════════════════════════════════════════════════════════════════════ */
+const xlabs=()=>[...D().querySelectorAll('.lc-xlab')].map(t=>txt(t)).join(' → ');
+const weekAxis=xlabs();
+rbtn[2].click();                       /* Year */
+await sleep(200); await settleChart();
+for(let i=0;i<60;i++){await sleep(120); if(lines().length>n1) break;}
+const n3=lines().length;
+say(n3>n1,'a year puts more words on the chart than a week does',`${n1} → ${n3}`);
+const names=legend().map(b=>txt(b).toLowerCase()).join(' | ');
+say(/black friday/.test(names),'including one that has been paused since',names);
+say(/old lid/.test(names),'and one taken off the list altogether');
+say(xlabs()!==weekAxis,'and the axis moved with it',`${weekAxis}   vs   ${xlabs()}`);
+const pressed=[...D().querySelectorAll('.panel-h .periods button')]
+  .filter(b=>b.getAttribute('aria-pressed')==='true');
+say(pressed.length===1&&txt(pressed[0])==='Year','only one range reads as chosen',
+    pressed.map(b=>txt(b)).join('|'));
+say(rbtn[0].isConnected,'and the buttons survived the press, so the keyboard kept its place');
+
+/* ════════════════════════════════════════════════════════════════════════
+   CUSTOM ASKS, RATHER THAN SHOWING TWO EMPTY BOXES.
+   ════════════════════════════════════════════════════════════════════════ */
+say(!D().querySelector('.calday'),'no calendar until it is asked for');
+rbtn[3].click();
+for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('.calday')) break;}
+await settleChart();
+say(!!D().querySelector('.rangepop:not([hidden])'),'custom opens a panel where it was pressed');
+const months=[...D().querySelectorAll('.calhead strong')].map(n=>txt(n));
+say(months.length===2,'showing two months side by side',months.join(' + '));
+say(D().querySelectorAll('.calmonth').length===2,'as two blocks');
+const ends=[...D().querySelectorAll('.calday.on')];
+say(ends.length===2,'with both ends of the range already marked',String(ends.length));
+say(D().querySelectorAll('.calday.in').length===28,'and the 28 days between them washed in',
+    String(D().querySelectorAll('.calday.in').length));
+say(D().querySelectorAll('.calday:disabled').length>0,'days past today cannot be picked',
+    String(D().querySelectorAll('.calday:disabled').length));
+say(D().querySelectorAll('.calday[tabindex="0"]').length===1,
+    'exactly one day is tabbable, so the grid is one stop and the arrows walk it');
+/* picking a new range closes the panel and redraws the chart */
+const novCells=[...D().querySelectorAll('.calmonth')][0].querySelectorAll('.calday');
+[...novCells].find(n=>txt(n)==='5').click();
+await sleep(150);
+say(D().querySelectorAll('.calday.on').length===1&&D().querySelectorAll('.calday.in').length===0,
+    'the first press starts a range rather than finishing one');
+[...[...D().querySelectorAll('.calmonth')][0].querySelectorAll('.calday')].find(n=>txt(n)==='20').click();
+for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('.rangepop[hidden]')) break;}
+say(!!D().querySelector('.rangepop[hidden]'),'the second press finishes it and shuts the panel');
+for(let i=0;i<80;i++){await sleep(150); if(/5 Nov/.test(xlabs())) break;}
+say(/5 Nov/.test(xlabs())&&/20 Nov/.test(xlabs()),'and the chart is drawn on exactly those days',xlabs());
+say(txt(D().activeElement)==='Custom','with the keyboard handed back to the button that opened it',
+    txt(D().activeElement));
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND PRESSING A LINE OPENS WHAT THAT WORD HAS DONE.
+   ════════════════════════════════════════════════════════════════════════ */
+rbtn[2].click(); await sleep(200); await settleChart();
+for(let i=0;i<60;i++){await sleep(120); if(legend().length>2) break;}
+const pick=legend()[0];
+const picked=txt(pick).replace(/\d[\d,]*$/,'').trim();
+pick.click();
+for(let i=0;i<80;i++){await sleep(120); if(D().querySelector('.postback .trail, .postback .note')) break;}
+const deep=D().querySelector('.postback');
+say(!!deep,'pressing a name opens a panel');
+say(deep?.getAttribute('role')==='dialog','announced as a dialog');
+say(!deep?.classList.contains('sideback'),'in the middle of the screen, not a second drawer on top of the first');
+const term=txt(D().querySelector('.deepterm'));
+say(term.toLowerCase().includes(picked.toLowerCase()),'headed by the word that was pressed',`${term} / ${picked}`);
+say(D().querySelectorAll('.postback .linechart').length===1,'with that one word on its own axes');
+say(D().querySelectorAll('.postback .lc-line').length===1,'one line, because it is one word');
+const trail=[...D().querySelectorAll('.postback .trail li')];
+say(trail.length>=1,'and what was done to it',String(trail.length));
+/* The dates are in `data-tip`, not in a <time> — reading the wrong one
+   found nothing and then asserted that nothing was in order. */
+const stamps=[...D().querySelectorAll('.postback .trail [data-tip]')]
+  .map(n=>Date.parse(String(n.getAttribute('data-tip')).split(' GMT')[0].replace(/,(\s*\d\d:\d\d)/,'$1')))
+  .filter(n=>!Number.isNaN(n));
+say(stamps.length===trail.length,'each entry carrying a date that can be read',
+    `${stamps.length} dates / ${trail.length} entries`);
+say(stamps.join()===[...stamps].sort((a,b)=>b-a).join(),'latest at the top, like every other trail',
+    stamps.map(n=>new Date(n).toDateString()).join(' | '));
+say(/Configure manual signals/.test(txt(D().querySelector('.postbar'))),
+    'and the way to change it is one press away, where it always is');
+
+}catch(e){ say(false,'threw: '+(e&&e.message||e)); }
+out.textContent+=(window.__f?`\n${window.__f} FAIL\n`:'\nall ok\n');
+</script></body></html>

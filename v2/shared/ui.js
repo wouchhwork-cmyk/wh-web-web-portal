@@ -1716,6 +1716,180 @@ export function stacked(rows, series, { unit = '' } = {}) {
 }
 
 /** "12 Mar". Short, because it sits under a column 30px wide. */
+/**
+ * ══════════════════════════════════════════════════════════════════════════
+ *  TWO MONTHS, SIDE BY SIDE, AND ONE RANGE DRAWN ACROSS THEM.
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * A pair of `<input type="date">` boxes is the cheap way to ask for a range
+ * and it asks the wrong question. Somebody wanting "the last six weeks" has
+ * to know today's date, count backwards, and type two strings in a format
+ * the box did not show them — and the two boxes never say which days are
+ * actually between the answers. Every booking site in the world settled this
+ * the same way: show the days, let the range be drawn on them.
+ *
+ * TWO MONTHS BECAUSE ONE CANNOT SHOW A RANGE THAT CROSSES A MONTH, which
+ * most interesting ranges do. The second month is not decoration; it is the
+ * other half of the sentence.
+ *
+ * LOCAL DAYS ALL THE WAY DOWN. Everything here is built from `new Date(y, m,
+ * d)` and formatted from the local getters — never `toISOString`, which is
+ * UTC and silently hands back yesterday to anybody east of Greenwich. The
+ * chart this feeds is local-day too; one clock, end to end.
+ *
+ *   from, to   `YYYY-MM-DD`, or null
+ *   max        the last day that can be picked, `YYYY-MM-DD` (default today)
+ *   onPick     called with (from, to) once BOTH ends are chosen
+ */
+const DAY_HEADS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+function ymd(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function fromYmd(value) {
+  const [y, m, d] = String(value).slice(0, 10).split('-').map(Number);
+  return y && m && d ? new Date(y, m - 1, d) : null;
+}
+
+export function calendarRange({ from = null, to = null, max = null, onPick = null } = {}) {
+  const today = new Date();
+  const last = fromYmd(max) ?? new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  /* The anchor is the half-made range: one end chosen, waiting for the
+     other. It is separate from `from`/`to` so that abandoning a half-made
+     pick leaves the old range exactly as it was. */
+  let anchor = null;
+  let hover = null;
+  let focused = fromYmd(from) ?? last;
+  /* The left-hand month. Opened on the month the range STARTS in, because
+     that is the end somebody is most likely to be changing; the right-hand
+     month is always the one after it. */
+  let shown = new Date(focused.getFullYear(), focused.getMonth(), 1);
+
+  const grids = el('div.calmonths');
+  const node = el('div.cal', grids);
+
+  const ends = () => {
+    if (anchor && hover) return [anchor, hover].sort((a, b) => a - b);
+    if (anchor) return [anchor, anchor];
+    const a = fromYmd(from);
+    const b = fromYmd(to);
+    return a && b ? [a, b] : a ? [a, a] : null;
+  };
+
+  const sameDay = (a, b) => a && b && a.getFullYear() === b.getFullYear()
+    && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+  function choose(day) {
+    if (!anchor) { anchor = day; hover = null; draw(); return; }
+    const [a, b] = [anchor, day].sort((x, y) => x - y);
+    anchor = null;
+    hover = null;
+    from = ymd(a);
+    to = ymd(b);
+    draw();
+    onPick?.(from, to);
+  }
+
+  function step(days) {
+    const next = new Date(focused.getFullYear(), focused.getMonth(), focused.getDate() + days);
+    if (next > last) return;
+    focused = next;
+    /* FOLLOW THE FOCUS ACROSS THE FOLD. Arrowing off the end of the right
+       month used to move a focus ring onto a day that was not drawn. */
+    const left = new Date(shown);
+    const right = new Date(shown.getFullYear(), shown.getMonth() + 1, 1);
+    const month = new Date(focused.getFullYear(), focused.getMonth(), 1);
+    if (month < left) shown = month;
+    else if (month > right) shown = new Date(month.getFullYear(), month.getMonth() - 1, 1);
+    draw();
+    node.querySelector('.calday[tabindex="0"]')?.focus();
+  }
+
+  function monthBlock(first, side) {
+    const year = first.getFullYear();
+    const month = first.getMonth();
+    const canBack = side === 'left';
+    /* The right month is always `left + 1`, so moving forward past the last
+       pickable month is the only move that has to be refused. */
+    const canOn = side === 'right'
+      && new Date(year, month + 1, 1) <= new Date(last.getFullYear(), last.getMonth(), 1);
+
+    const head = el('div.calhead', [
+      canBack
+        ? el('button.calnav', {
+            type: 'button', 'aria-label': 'Earlier months', text: '\u2039',
+            onclick: () => { shown = new Date(year, month - 1, 1); draw(); },
+          })
+        : el('span.calnav-gap'),
+      el('strong', first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })),
+      canOn
+        ? el('button.calnav', {
+            type: 'button', 'aria-label': 'Later months', text: '\u203a',
+            onclick: () => { shown = new Date(shown.getFullYear(), shown.getMonth() + 1, 1); draw(); },
+          })
+        : el('span.calnav-gap'),
+    ]);
+
+    /* Monday-first, which is what every date in this product is written for.
+       `getDay()` is Sunday-first, hence the shift. */
+    const lead = (first.getDay() + 6) % 7;
+    const days = new Date(year, month + 1, 0).getDate();
+    const span = ends();
+    const cells = [];
+    for (let i = 0; i < lead; i += 1) cells.push(el('span.calday.calday-gap'));
+    for (let d = 1; d <= days; d += 1) {
+      const day = new Date(year, month, d);
+      const off = day > last;
+      const isEnd = span && (sameDay(day, span[0]) || sameDay(day, span[1]));
+      const within = span && day > span[0] && day < span[1];
+      const cell = el(`button.calday${isEnd ? '.on' : ''}${within ? '.in' : ''}`, {
+        type: 'button',
+        text: String(d),
+        disabled: off ? '' : null,
+        tabindex: sameDay(day, focused) ? '0' : '-1',
+        'aria-label': day.toLocaleDateString(undefined,
+          { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+        'aria-pressed': isEnd ? 'true' : 'false',
+      });
+      if (!off) {
+        cell.onclick = () => { focused = day; choose(day); };
+        cell.onpointerenter = () => { if (anchor) { hover = day; draw(); } };
+      }
+      cells.push(cell);
+    }
+
+    return el('div.calmonth', [
+      head,
+      el('div.calgrid', [
+        ...DAY_HEADS.map((w) => el('span.calwk', { 'aria-hidden': 'true' }, w.slice(0, 2))),
+        ...cells,
+      ]),
+    ]);
+  }
+
+  function draw() {
+    mount(grids, [
+      monthBlock(new Date(shown), 'left'),
+      monthBlock(new Date(shown.getFullYear(), shown.getMonth() + 1, 1), 'right'),
+    ]);
+  }
+
+  node.onkeydown = (event) => {
+    const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+    if (by === undefined) return;
+    event.preventDefault();
+    step(by);
+  };
+  /* Leaving the grid abandons a half-drawn range rather than leaving a
+     preview standing on days nobody chose. */
+  node.onpointerleave = () => { if (hover) { hover = null; draw(); } };
+
+  draw();
+  return node;
+}
+
 export function dayLabel(value) {
   if (!value) return '';
   const [year, month, date] = String(value).slice(0, 10).split('-').map(Number);
@@ -1818,7 +1992,7 @@ export function windowChip(w) {
  * point is the SIZE of the gap, and a cropped axis flatters it. Drawn as SVG
  * rather than divs because a line is a line.
  */
-export function lineChart(series, { days = [], unit = '', gap = null } = {}) {
+export function lineChart(series, { days = [], unit = '', gap = null, onPick = null } = {}) {
   const W = 840;
   /*
    * THE BOX IS 3.4:1, NOT 4.8:1. The plot used to be 784x162 — wide enough
@@ -1838,7 +2012,17 @@ export function lineChart(series, { days = [], unit = '', gap = null } = {}) {
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;
   const n = Math.max(...series.map((s) => s.values.length), 1);
-  const max = Math.max(1, ...series.flatMap((s) => s.values));
+  /*
+   * A NULL IS NOT A ZERO, AND THE DIFFERENCE IS THE WHOLE POINT.
+   *
+   * A watched word that was not being counted on a Tuesday has no value for
+   * Tuesday. Drawing 0 would say "nobody said this" when the truth is
+   * "nobody was listening" — the two look identical on a chart and mean
+   * opposite things. So a null breaks the line, is left out of the ceiling,
+   * and does not appear in the readout.
+   */
+  const real = (v) => v !== null && v !== undefined && Number.isFinite(v);
+  const max = Math.max(1, ...series.flatMap((s) => s.values.filter(real)));
   /*
    * A ROUND CEILING, AND A ROUND ONE HALFWAY UP TOO.
    *
@@ -1927,22 +2111,127 @@ export function lineChart(series, { days = [], unit = '', gap = null } = {}) {
     }
   }
 
+  /* A run of consecutive real points. A gap starts a new `M`, so the line
+     stops where the counting stopped instead of leaping the hole. */
+  const runsOf = (values) => values
+    .map((v, i) => (real(v) ? [i, v] : null))
+    .reduce((runs, point) => {
+      if (!point) { runs.push([]); return runs; }
+      runs[runs.length - 1].push(point);
+      return runs;
+    }, [[]])
+    .filter((run) => run.length);
+
+  const traceRun = (run) => run
+    .map(([i, v], k) => `${k === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`)
+    .join(' ');
+
+  const pathFor = (values) => runsOf(values).map(traceRun).join(' ');
+
+  /*
+   * ONE SHAPE PER RUN, EACH CLOSED ON ITS OWN FEET.
+   *
+   * The area used to close to index 0 and `values.length - 1` whatever the
+   * line did, which is the same thing as assuming the line spans the whole
+   * axis. A term taken off the list in July drew its last point in July and
+   * then a solid wedge of fill sliding to the floor at the right-hand edge
+   * — five months of shaded area under a line that was not there, which is
+   * the one thing a filled chart must never do.
+   */
+  const areaFor = (values) => {
+    const floor = (PAD.top + plotH).toFixed(1);
+    return runsOf(values)
+      .map((run) => `${traceRun(run)} L${x(run.at(-1)[0]).toFixed(1)},${floor}`
+        + ` L${x(run[0][0]).toFixed(1)},${floor} Z`)
+      .join(' ');
+  };
+
+  /* The lines go in their own group so a hover can dim the rest of them
+     without reaching across the gridlines and the labels. */
+  const lines = svg('g', { class: 'lc-lines' });
+  root.appendChild(lines);
+
   for (const s of series) {
-    const d = s.values.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    const d = pathFor(s.values);
+    if (!d) continue;
     /* An area under ONE series is honest — it is the magnitude of the thing
      * being drawn. Two translucent areas over each other are not, which is
      * why `fill` is ignored the moment there is more than one line. */
     if (s.fill && series.length === 1) {
-      root.appendChild(svg('path', {
-        d: `${d} L${x(s.values.length - 1).toFixed(1)},${(PAD.top + plotH).toFixed(1)} L${x(0).toFixed(1)},${(PAD.top + plotH).toFixed(1)} Z`,
+      lines.appendChild(svg('path', {
+        d: areaFor(s.values),
         class: `lc-area ${s.tone}`,
       }));
     }
-    root.appendChild(svg('path', { d, class: `lc-line ${s.tone}`, fill: 'none' }));
-    /* One marker, at the end, rather than a dot on every point: forty dots
-     * is texture, not information. */
-    const last = s.values.length - 1;
-    root.appendChild(svg('circle', { cx: x(last), cy: y(s.values[last]), r: 5, class: `lc-dot ${s.tone}` }));
+    /*
+     * `dash` IS A CHANNEL, NOT A STYLE. It is what a chart reaches for when
+     * it has run out of hues that can honestly be told apart — so it rides
+     * WITH a hue rather than instead of one, and the legend swatch wears
+     * the same dash, or the key stops being a key.
+     */
+    const line = svg('path', { d, class: `lc-line ${s.tone}${s.dash ? ' dash' : ''}`, fill: 'none' });
+    if (s.key) line.setAttribute('data-key', s.key);
+    lines.appendChild(line);
+    /* One marker, at the LAST REAL POINT, rather than a dot on every point:
+       forty dots is texture, not information — and a dot at `values.length
+       - 1` lands on nothing at all for a word that stopped halfway. */
+    const last = s.values.reduce((at, v, i) => (real(v) ? i : at), -1);
+    if (last >= 0) {
+      const end = svg('circle', {
+        cx: x(last), cy: y(s.values[last]), r: 5,
+        class: `lc-dot ${s.tone}${s.dash ? ' dash' : ''}`,
+      });
+      if (s.key) end.setAttribute('data-key', s.key);
+      lines.appendChild(end);
+    }
+
+    /*
+     * ═══ AND A WAY TO PRESS ONE LINE ═══
+     *
+     * A 2px stroke is not a target, so the target is a transparent 16px
+     * stroke lying along the same path. Hovering it lifts that line and
+     * drops the others back; pressing it opens what the line is about.
+     *
+     * IT IS A `<path>` AND NOT A BUTTON, so the keyboard does not reach it
+     * — which is why the legend under every one of these charts carries the
+     * same press. The pointer gets the line because that is what a pointer
+     * is good at; the keyboard gets a list of names, which is better.
+     */
+    if (onPick && s.key) {
+      const grab = svg('path', { d, class: 'lc-grab', fill: 'none', 'data-key': s.key });
+      grab.addEventListener('pointerenter', () => lift(s.key));
+      grab.addEventListener('pointerleave', () => lift(null));
+      grab.addEventListener('click', (event) => { event.stopPropagation(); onPick(s); });
+      lines.appendChild(grab);
+    }
+  }
+
+  /*
+   * ONE LINE UP, THE REST BACK — not "the rest hidden".
+   *
+   * Dimming rather than removing keeps every line where it was, so the one
+   * being read is still read AGAINST the others, which is the only reason
+   * they are on the same axes. `data-lit` on the group does it in CSS, so
+   * nothing has to be walked and put back on the way out.
+   */
+  let lit = null;
+  function lift(key) {
+    if ((key || null) === lit) return;
+    lit = key || null;
+    /*
+     * CSS CANNOT COMPARE TWO ATTRIBUTES, which is what the first cut of
+     * this assumed: `data-lit` on the group named the key, every line
+     * carried its own `data-key`, and no selector can ask whether they
+     * match. So the group attribute says only THAT something is lifted —
+     * it does the dimming — and a class says WHICH, on the line, its end
+     * marker and its legend entry alike, all three of which are just
+     * `[data-key]` nodes under the same root.
+     */
+    for (const node of wrap.querySelectorAll('[data-key]')) {
+      node.classList.toggle('lit', !!lit && node.dataset.key === lit);
+    }
+    if (lit) lines.setAttribute('data-lit', '');
+    else lines.removeAttribute('data-lit');
   }
 
   if (days.length) {
@@ -1997,19 +2286,31 @@ export function lineChart(series, { days = [], unit = '', gap = null } = {}) {
     cross.setAttribute('x1', x(at));
     cross.setAttribute('x2', x(at));
     marks.replaceChildren(...series
-      .filter((srs) => srs.values[at] !== undefined)
-      .map((srs) => svg('circle', { cx: x(at), cy: y(srs.values[at]), r: 4.5, class: `lc-dot ${srs.tone}` })));
+      .filter((srs) => real(srs.values[at]))
+      .map((srs) => svg('circle', {
+        cx: x(at), cy: y(srs.values[at]), r: 4.5,
+        class: `lc-dot ${srs.tone}${srs.dash ? ' dash' : ''}`,
+      })));
     layer.classList.add('on');
 
+    /*
+     * A GAP IN THE DATA IS NOT A ZERO, AND IT IS NOT A ROW EITHER.
+     *
+     * A term that was added on the 14th has no reading for the 13th — it
+     * was not being counted. Printing "0" would be a measurement nobody
+     * took, and printing the name with a blank beside it would be a row
+     * that says nothing. The term is simply absent from that day's
+     * readout, which is the truth about that day.
+     */
     const rows = series
-      .filter((srs) => srs.values[at] !== undefined)
+      .filter((srs) => real(srs.values[at]))
       .map((srs) => el('div.chart-tip-row', [
-        el(`span.legend-swatch.${srs.tone}`),
+        el(`span.legend-swatch.${srs.tone}${srs.dash ? '.dash' : ''}`),
         el('span.chart-tip-l', srs.label),
         el('strong', count(srs.values[at])),
       ]));
     if (gap && gap.label && series.length >= 2
-        && series[0].values[at] !== undefined && series[1].values[at] !== undefined) {
+        && real(series[0].values[at]) && real(series[1].values[at])) {
       rows.push(el('div.chart-tip-gap', typeof gap.label === 'function'
         ? gap.label(series[0].values[at], series[1].values[at], at)
         : gap.label));
@@ -2078,7 +2379,16 @@ export function lineChart(series, { days = [], unit = '', gap = null } = {}) {
   const wrap = el('div.chartwrap', {
     tabindex: '0',
     role: 'group',
-    'aria-label': `${series.map((srs) => srs.label).join(' against ')}`
+    /*
+     * "a against b" IS A SENTENCE UNTIL THERE ARE EIGHT OF THEM. Two or
+     * three series name each other; eight read out as a list nobody waits
+     * through before the chart has said what it is. Past three the label
+     * says how many and leaves the names to the legend, which is where a
+     * screen reader reaches them one at a time anyway.
+     */
+    'aria-label': `${series.length > 3
+      ? `${count(series.length)} lines`
+      : series.map((srs) => srs.label).join(' against ')}`
       + `${unit ? `, in ${unit}` : ''}. Use the left and right arrow keys to read a day.`,
   }, [
     tip,
@@ -2096,12 +2406,38 @@ export function lineChart(series, { days = [], unit = '', gap = null } = {}) {
      * (followers; only the latest reading means anything). Flow is the
      * default because every chart that existed when this was written was one.
      */
-    el('div.legend', series.map((s) => el('span.legend-item', [
-      el(`span.legend-swatch.${s.tone}`), s.label,
-      el('strong', count(s.summary === 'last'
-        ? s.values.at(-1)
-        : s.values.reduce((a, b) => a + b, 0))),
-    ]))),
+    el('div.legend', series.map((s) => {
+      const total = count(s.summary === 'last'
+        ? s.values.filter(real).at(-1) ?? 0
+        : s.values.reduce((a, b) => a + (real(b) ? b : 0), 0));
+      const face = [
+        el(`span.legend-swatch.${s.tone}${s.dash ? '.dash' : ''}`),
+        s.label,
+        el('strong', total),
+      ];
+      /*
+       * THE LEGEND IS THE LINE'S OTHER BODY.
+       *
+       * On a chart with two series the legend is a key. On a chart with
+       * eight it is the only place identity lives at all, because eight
+       * hues this palette can tell apart do not exist (three clear the
+       * dataviz target in both themes, four clear the floor — measured,
+       * not guessed). So the legend entry is the SAME CONTROL as the line:
+       * pointing at either lifts that line, pressing either opens what it
+       * is about. A pointer gets the line because aiming at a curve is
+       * what a pointer is for; everything else gets the list.
+       */
+      if (!onPick || !s.key) return el('span.legend-item', face);
+      const item = el('button.legend-item.legend-pick', {
+        type: 'button', 'data-key': s.key,
+      }, face);
+      item.onclick = () => onPick(s);
+      item.onpointerenter = () => lift(s.key);
+      item.onpointerleave = () => lift(null);
+      item.onfocus = () => lift(s.key);
+      item.onblur = () => lift(null);
+      return item;
+    })),
   ]);
 
   wrap.onkeydown = (event) => {
@@ -2116,6 +2452,10 @@ export function lineChart(series, { days = [], unit = '', gap = null } = {}) {
    * left standing on a screen nobody is reading is a mark that looks like
    * data. */
   wrap.onblur = clear;
+  /* The caller is handed the wrapper, so the wrapper is what carries the
+     lift — a page that lists the same signals beside the chart can light
+     the matching line from its own row. */
+  wrap.lift = lift;
 
   return wrap;
 }
