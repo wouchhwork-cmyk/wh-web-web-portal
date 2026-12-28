@@ -41,8 +41,12 @@ export function renderAppHelp(portal) {
         businessName: me?.enterprise?.name || '',
       };
 
-      const form_ = el('div');
-      const history = el('div');
+      /* `.helpcol` is this screen opting into the document measure — see the
+         block of that name in shared/styles.css. It is a class rather than a
+         rule on `.card` because a page that wants a narrow column should say
+         so, not have every card on it narrowed from a stylesheet. */
+      const form_ = el('div.helpcol');
+      const history = el('div.helpcol');
       mount(host, [form_, history]);
 
       ask();
@@ -62,7 +66,7 @@ export function renderAppHelp(portal) {
                 el('div.row', { style: 'margin-top:4px' }, [
                   el('button', { type: 'submit', text: 'Send' }),
                   address
-                    ? el('span', { style: 'font-size:13px;color:var(--ink-faint)' }, [
+                    ? el('span.hint', { style: 'font-size:var(--text-md)' }, [
                         'or email ', el('a', { href: `mailto:${address}`, text: address }),
                       ])
                     : null,

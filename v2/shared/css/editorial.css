@@ -150,7 +150,6 @@
 .masthead h1 {
   font-size: var(--text-4xl);
   line-height: 1.08;
-  letter-spacing: var(--track-tight);
   text-wrap: balance;
 }
 
@@ -261,7 +260,6 @@ a.fig:focus-visible { outline-offset: -3px; }
   display: block;
   font-size: var(--text-3xl);
   line-height: var(--leading-none);
-  letter-spacing: var(--track-tight);
   color: var(--ink);
 }
 

@@ -59,7 +59,6 @@
  */
 [hidden] { display: none !important; }
 
-
 /* --- surfaces, grids, stats, tables, notes, empties -----------------------
    Moved to css/display.css. */
 
@@ -1737,7 +1736,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .gtile.picked { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
 .withheld { margin-top: 4px; }
 
-
 /*
  * ═══════════════════════════════════════════════════════════════════════════
  *  THE INBOX. Lift this block into shared/styles.css, replacing the
@@ -1801,7 +1799,10 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 }
 /* Exactly the height of what can be seen, so the composer lands on the
    bottom edge of the pane and the two tables go under it. */
-.inboxgrid [data-panescroll] > .chatpane { flex: 0 0 100%; }
+.inboxgrid [data-panescroll] > .chatpane {
+  flex: 0 0 100%;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
 .inboxgrid > * > .card { margin-bottom: 0; }
 
 /* The pane, full width. Not a route of its own — there is no conversation
@@ -2357,8 +2358,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 }
 .inboxgrid [data-panehead] button { flex: none; }
 
-.inboxgrid [data-panescroll] > .chatpane { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
-
 /*
  * NOTHING OPEN, AT THE HEIGHT OF THE THING IT SITS BESIDE.
  *
@@ -2376,17 +2375,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   max-width: 46ch;
   text-align: center;
 }
-
-/*
- * A SHORT THREAD SITS AT THE TOP, NOT ON THE FLOOR.
- *
- * `.chatbody > .chat { margin-top: auto }` is right for a conversation with
- * a history — it opens where every messaging app opens, at the newest line.
- * Under four messages it is not an anchor, it is seven hundred pixels of
- * nothing above one sentence, and on a brand-new conversation the first
- * thing anybody sees is an empty pane with a bubble in the corner.
- */
-.inboxgrid [data-pane] [data-short] .chatbody > .chat { margin-top: 0; }
 
 /* ─── THE KEYBOARD SHEET ─────────────────────────────────────────────────
  * Two columns of keys and what they do, inside the ordinary dialog. */
@@ -2592,7 +2580,8 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 
 .dmmark { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   margin: 14px 0 8px; padding: 7px 9px;
-  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  transition: background .25s ease, border-color .25s ease; }
 .dmmark:first-child { margin-top: 2px; }
 .dmmark-line { display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
   min-width: 0; flex: 1 1 auto; }
@@ -2603,8 +2592,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 /* The answer to a press, and not a state: it fades, because a marker that
    stayed lit would be claiming something about where you are. */
 .dmmark.lit { border-color: var(--accent-ink); background: var(--accent-soft); }
-.dmmark { transition: background .25s ease, border-color .25s ease; }
-
 /* Which stretch the box is about to add to. Said, because "which of these
    am I answering" is a question with a wrong answer. */
 .dmsending { flex: 0 0 auto; margin: 10px 0 6px; font-size: var(--text-sm); color: var(--ink-faint); }
@@ -3204,9 +3191,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   gap: var(--space-2) var(--space-4); margin-top: var(--space-4); }
 .showmore-says { margin: 0; font-size: var(--text-sm); color: var(--ink-soft); }
 
-.pipeline { display: grid; grid-template-columns: repeat(5, minmax(205px, 1fr));
-  gap: 10px; align-items: stretch; overflow-x: auto; padding-bottom: 4px; }
-.pipecol { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .pipecards { display: grid; gap: 10px; min-width: 0; }
 /* `align-content: start` or the cards themselves stretch to share the slack
    a tall neighbour just handed this column. */
@@ -3215,23 +3199,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    before the board has been told anything. It just takes no room until it
    holds something — `:empty` stops matching the moment it does. */
 .pipecards:empty { display: none; }
-.pipehead {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
-  padding: 0 2px 8px; border-bottom: 2px solid var(--line);
-}
-.pipehead strong { font-size: var(--text-md); }
 .pipehead span { font-size: var(--text-sm); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
-.pipecol.on .pipehead { border-bottom-color: var(--accent-ink); }
-.pipecard { min-width: 0; }
-.pipecard {
-  display: block; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius);
-  background: var(--surface); text-decoration: none; color: inherit;
-}
-.pipecard:hover { border-color: var(--accent-ink); }
-/* One line: the handle gives way before the badge does. A wrapped "Verified"
- * on its own row pushed the value down and made every card in the column a
- * different height. */
-.pipecard-who { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: var(--weight-semi); font-size: var(--text-base); }
 /* THE NAME IS THE WAY IN. It is a button now, and it must not announce
    itself as one: a boxed control on the title line of every card would make
    eleven cards into eleven forms. Underlined on hover, like every other
@@ -3248,13 +3216,9 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .pipecard-who .badge { flex: none; }
 .pipecard-v { display: block; margin-top: 6px; font-size: var(--text-xl); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
 .pipecard-v.unknown { font-size: var(--text-base); font-weight: var(--weight-semi); color: var(--ink-faint); }
-.pipecard p { margin: 6px 0 0; font-size: var(--text-md); color: var(--ink-soft); }
-.pipecard-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: var(--text-sm); color: var(--ink-faint); }
-.pipe-empty { padding: 14px 12px; border: 1px dashed var(--line); border-radius: var(--radius); font-size: var(--text-md); color: var(--ink-faint); }
 /* A column is narrow; a button that wraps to "Take / it" looks broken. */
 .pipecard button { white-space: nowrap; }
 .pipecard select { max-width: 100%; min-width: 0; }
-.pipecard .row { flex-wrap: wrap; }
 
 /* --- picking a card up ----------------------------------------------------
  *
@@ -3270,23 +3234,18 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * screen cannot keep. */
 .pipecard[draggable='true'] { cursor: grab; }
 .pipecard[draggable='true']:active { cursor: grabbing; }
-.pipecard.dragging { opacity: .4; border-style: dashed; }
 /* The lane under the pointer, said with a tint AND a ring. The tint alone is
    a 4% wash somebody with any degree of colour loss will not see at all, and
    this is a gesture with no other feedback in it. */
-.pipecol.dropping .pipehead { border-bottom-color: var(--accent); }
-.pipecol.dropping .pipecards,
-.pipecol.dropping .pipe-empty,
 .donebox.dropping {
   outline: 2px dashed var(--accent);
   outline-offset: 3px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--accent-soft);
 }
 /* A column with nothing in it is the hardest to drop into and the one people
    most need to: without a height it is a 40px strip of dashed border. */
 .pipecol.dropping .pipe-empty { min-height: 90px; }
-.donebox { min-height: 60px; border-radius: var(--radius); }
 
 /* THE LANE IT CAME FROM, SAYING SO.
  *
@@ -3296,7 +3255,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * first lane most people drag towards is the one they are already in. So it
  * is marked as home: a solid rule under the header, no ring, no wash.
  * Different from a target rather than quieter than one. */
-.pipecol.from .pipehead { border-bottom-color: var(--ink-faint); border-bottom-style: dotted; }
 .pipecol.from .pipecards, .pipecol.from .pipe-empty { opacity: .72; }
 
 /* ON ITS WAY. The card is where it was dropped and the write has not come
@@ -3304,7 +3262,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    in the air, held for the third of a second the round trip takes. Nothing
    moves — the position IS the feedback, and a card that animated into place
    would be animating a fact nobody has confirmed. */
-.pipecard.settling { border-style: dashed; border-color: var(--accent-ink); }
+/* (drawn further down, with the rest of the board's own look.) */
 
 /* AND IT LANDED HERE. Lanes sort by value, so a dropped card does not arrive
    at the top of the column — it arrives in the middle of one somebody was
@@ -3335,12 +3293,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .donebar-drop { display: none; font-size: var(--text-sm); color: var(--accent-ink); font-weight: var(--weight-semi); }
 .carrying .donebar-drop { display: inline; }
 .carrying .donebar .hint { display: none; }
-.donebar.dropping {
-  outline: 2px dashed var(--accent);
-  outline-offset: 4px;
-  border-radius: var(--radius);
-  background: var(--accent-soft);
-}
 
 /* --- what is finished ------------------------------------------------------
  *
@@ -3348,17 +3300,384 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * line saying what is behind it, sitting under the board where the eye
  * arrives after reading the last column — not above it, competing with the
  * four lanes somebody opened this screen for. */
-.donebar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .donebar .hint { font-size: var(--text-sm); }
-/* OPEN, IT IS A WIDE GRID AND NOT A COLUMN. A finished deal is not in a lane
-   any more — nothing is to its left or its right — so laying it out in a
-   205px column would be drawing a board that is not there. */
-.donecards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
-/* Quieter than a live card, and legibly so rather than merely faded: the
-   border goes to the hairline and the money loses its weight, because the
-   figure on a finished deal is a record and not a forecast. */
-.pipecard.done { background: var(--fill); }
+/* The money loses its weight on a finished deal, because the figure is a
+   record by then and not a forecast. (The card's own tone, and the width of
+   the grid it sits in, are set with the rest of the board's look below.) */
 .pipecard.done .pipecard-v { font-weight: var(--weight-semi); color: var(--ink-soft); }
+
+/* --- help is a document, and a document has one column --------------------
+ *
+ * Lifted out of a <style> block in enterprise/app/help.html. It was staged
+ * there with a note saying it was scoped on purpose, because `app-help.js`
+ * is shared and "the staff portal renders it too" — which is not the case:
+ * `renderAppHelp` has exactly one caller, and there is no staff help page.
+ * The reason for keeping it out of the sheet was the only thing holding it
+ * out of the sheet, so here it is, as the opt-in class that same note named
+ * as the right shape if it ever moved.
+ *
+ * WHY THE COLUMN IS NARROW. This screen is a sentence, a box to write in,
+ * and a record of what you asked before. Nothing on it is a table, a board
+ * or a grid, so nothing on it has any business being 1,136px wide — and
+ * measured, three different widths were in use at once: 704px for the
+ * textarea (`--field-prose-w`), 494px for the words of a request and its
+ * answer, and 459px for the sentence telling you what to write
+ * (`--measure`). The box you write in was the widest thing on the page and
+ * the instruction for it the narrowest, which is backwards: the line you
+ * read and the line you type should break in the same place. So the page
+ * takes the one measure the product already has, and the cards become a
+ * column of that width plus their own padding. No new token, no second
+ * measure.
+ * ------------------------------------------------------------------------- */
+.helpcol > .card { max-width: calc(var(--measure) + 2 * var(--space-9)); }
+/* AND THE FIELD GIVES UP ITS OWN WIDTH. `.field` caps itself at
+   `--field-prose-w`, which is wider than the column it now sits in, so left
+   alone it would simply stop having any effect — the right answer by
+   accident. Said out loud so it stays the right answer if either number
+   moves. */
+.helpcol > .card .field { max-width: 100%; }
+
+/* --- the board's own look -------------------------------------------------
+ *
+ * Lifted from a <style> block in enterprise/app/partnerships.html, where it
+ * was staged while nine screens were revamped in one checkout.
+ *
+ * IT ARRIVED AS AN OVERRIDE LAYER AND IT IS NOT ONE ANY MORE. In the page
+ * it loaded after this file, so eighteen of its rules were written to
+ * restate a selector and change two declarations of it — which works from a
+ * second stylesheet and is a trap in one file, where the same selector
+ * written twice is the thing one of these commits is named after. Each pair
+ * has been folded into the rule below: the staged declarations won, the
+ * older ones that nothing superseded came with them, and the ones that
+ * existed only to cancel what the older rule said (`border: 0`,
+ * `border-bottom: 0`, two `outline: none`) went, because there is no longer
+ * anything there to cancel.
+ *
+ * Three rules died in the fold rather than moved. `.pipecol.on .pipehead`
+ * drew a teal rule under every lane holding a card, and the view stopped
+ * writing `.on` during the revamp. `.pipecol.dropping .pipehead` and
+ * `.pipecol.from .pipehead` both coloured a border that `border-bottom: 0`
+ * had already erased — the tray's ring and its inset hairline say those two
+ * things now, and said them before this fold; the rules had been inert since
+ * the staged block was written.
+ *
+ * Also dropped on the way in: the staging banner, and one
+ * `.postright > .chatbody > .chat { margin-top: 0 }` — the same finding
+ * arrived from the inbox too and the real answer was on `.chatbody` itself,
+ * further down this file.
+ * ------------------------------------------------------------------------- */
+/* ── THE BOARD ─────────────────────────────────────────────────────────
+   Out of its white card and onto the page, so the trays have something to
+   be sunk into. The gap between lanes is the gap between cards: a board
+   whose columns are further apart than its rows reads as five lists
+   rather than as one board. */
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(205px, 1fr));
+  gap: var(--space-5);
+  align-items: stretch;
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+}
+
+/* ── A LANE IS A TRAY ───────────────────────────────────────────────────
+   Tone and nothing else: no shadow, no border, no rule under the heading.
+   The heading sits inside the tray, so the tray's own top edge is the line
+   that `border-bottom` was drawing, and we are not drawing it twice.
+
+   IN DARK IT ONCE WAS THE PAGE COLOUR, and is not any more. When this rule
+   was written `--surface-sunk` resolved to `#111111`, which was exactly
+   `--bg`: the dark canvas sat on the floor of the ramp with nothing beneath
+   it to sink into, so the tray was invisible and only the card's own step
+   up off the page carried the grouping. The canvas has since been raised
+   off that floor and the sunk step given one of its own — `#0d0e0e` under
+   `#161717` under `#1e1e1f` — so the tray, the page and the card are three
+   planes in both themes now. The lanes measure 1.08:1 against the page on
+   purpose: enough to group, not enough to become a fourth thing to read. */
+.pipecol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunk);
+}
+.pipehead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+.pipehead strong { font-size: var(--text-md); font-weight: var(--weight-semi); }
+
+/* The lane a card came FROM and the lane it is going TO, now that neither
+   has a rule under its heading to recolour. Different in KIND rather than
+   in volume: home is a quiet solid ring and its contents fade, the target
+   is an accent dash and a wash. One of them is refusing the card and the
+   other is accepting it; they must not look like two strengths of the same
+   answer. */
+.pipecol.from { box-shadow: inset 0 0 0 1px var(--line-control); }
+.pipecol.dropping {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  background: var(--accent-soft);
+}
+/* AN EMPTY LANE IS A TRAY WITH A SENTENCE IN IT, not a dashed box inside a
+   tray. The dashed border drew a second container around the one the tray
+   already is — two boxes for one empty space, which is the stacking this
+   whole change is against. The tray's own tone says where the card goes. */
+.pipe-empty {
+  padding: var(--space-5) var(--space-3);
+  border-radius: var(--radius);
+  font-size: var(--text-md);
+  color: var(--ink-faint);
+}
+
+/* ── A CARD ────────────────────────────────────────────────────────────
+   Hairline as a ring rather than a border, so it takes no layout and two
+   cards can never double it to 2px where they abut; radius 6; no shadow at
+   rest. Pointer-caused changes land on the same frame (`--dur-pointer`),
+   and hover changes the ring colour and nothing else — nothing may move
+   under a pointer on a surface this dense. */
+.pipecard {
+  display: block;
+  min-width: 0;
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 1px var(--line);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow var(--dur-pointer) var(--ease-out);
+}
+.pipecard:hover { box-shadow: 0 0 0 1px var(--line-control); }
+/* The dashed edge the card had while it was in the air, and the one it
+   keeps while a confirmed-looking card is still waiting on the write,
+   redrawn as outlines now that there is no border to dash. An outline
+   costs no layout either. */
+.pipecard.dragging {
+  opacity: .4;
+  box-shadow: none;
+  outline: 1px dashed var(--line-control);
+  outline-offset: -1px;
+}
+.pipecard.settling {
+  box-shadow: none;
+  outline: 1px dashed var(--accent);
+  outline-offset: -1px;
+}
+/* A finished card keeps the surface and is quieted by its words — it says
+   "finished 11 days ago" and offers Reopen. Tinting it `--fill` made it
+   the same colour as the tray it now sits in. */
+.pipecard.done { background: var(--surface); }
+
+/* ── THE IDENTITY LINE ──────────────────────────────────────────────────
+   20px avatar, 6px gap, and then the identifier, which gets everything
+   left. Nothing else is allowed onto this line: measured, the card has
+   177px and the longest handle on the pipeline wants 123px of it, so one
+   49px chip is the difference between every name fitting and three of
+   nine being cut. */
+.pipecard-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semi);
+}
+
+/* ── THE TWO CLAIMS ────────────────────────────────────────────────────
+   The panel's own classes at card scale, and the panel's own shape: label
+   over value, their side over ours.
+
+   NOT LABEL-BESIDE-VALUE, which was the first attempt and was wrong by
+   measurement rather than by taste. A lane is 205px and a card inside it
+   is 165px of usable width; "WORTH TO US" is 66px of that, which left 93px
+   for a value and cut "Money · £12,000" to "Money · £12,0…". A label that
+   eats the figure it is labelling is worse than one that costs a line.
+
+   The two halves are spaced further apart than the label is from its own
+   value, so each reads as one block rather than as four lines. */
+.pipecard .pardeal {
+  display: flex;
+  flex-direction: column;
+  /* `nowrap` IS THE RULE THAT KEEPS THE TEXT INSIDE THE CARD. The panel's
+     `.pardeal` wraps, because there it is two halves side by side looking
+     for a second row. Inherited into a column, wrapping means the flex
+     LINE is sized to its content rather than to the container — so
+     "Something made together · 2 posts" made itself a 198px line in a
+     177px card and hung 9px over the edge, ellipsis and all. */
+  flex-wrap: nowrap;
+  gap: var(--space-4);
+  margin: var(--space-5) 0 0;
+}
+.pipecard .pardeal-half {
+  flex: none;
+  gap: 0;
+  min-width: 0;
+}
+.pipecard .parbar-lab { line-height: 1.4; }
+.pipecard .pipecard-offer {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* THE LINE BOX IS FIXED, NOT THE FONT SIZE. "Not valued" is set two steps
+   down from a figure, which is right — it is not a number — and that cost
+   the two cards carrying it 2.4px of height against the other seven. The
+   leading is solved for the figure and the smaller text sits inside it. */
+.pipecard .pipecard-v {
+  margin-top: 0;
+  font-size: var(--text-xl);
+  line-height: calc(var(--leading-tight) * var(--text-xl));
+}
+.pipecard .pipecard-v.unknown { font-size: var(--text-lg); }
+
+/* ── THE SUMMARY ────────────────────────────────────────────────────────
+   Three lines, reserved whether or not they are used.
+
+   THREE AND NOT TWO, BY COUNTING. A card is 177px of usable width at 13px,
+   which is about 27 characters a line; the summaries on this pipeline run
+   40 to 90 characters, so a two-line clamp cut eight of the nine on the
+   board — and the summary is the only thing on a card that says what the
+   offer actually IS. Three lines fits nine of ten and costs 17px.
+
+   The clamp is visual only: the whole sentence stays in the DOM for a
+   screen reader, and the card opens onto a panel that has room for it. */
+.pipecard p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: var(--space-4) 0 0;
+  min-height: calc(3 * var(--leading-snug) * var(--text-md));
+  font-size: var(--text-md);
+  line-height: var(--leading-snug);
+  color: var(--ink-soft);
+}
+
+/* ── THE FOOT ──────────────────────────────────────────────────────────
+   Four facts in a fixed 2x2 instead of four chips flowing round a wrap.
+   The rows are 20px whatever is in them, so a badge in one cell and a word
+   in the next cannot leave two cards two pixels apart; the right-hand
+   column is right-aligned, so whose it is and whether there is anything to
+   read line up down the lane. */
+.pipecard-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-auto-rows: 20px;
+  align-items: center;
+  gap: 0 var(--space-4);
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+}
+.pipecard-foot > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pipecard-foot > :nth-child(2n) { justify-self: end; }
+
+/* ── THE CONTROLS ──────────────────────────────────────────────────────
+   One line, never two. "Move to…" is the single-pointer route that WCAG
+   2.2 SC 2.5.7 requires a draggable board to have, so it is visible at
+   rest on every card and one click from where it sits; what changed is
+   that it is a short control the size of the button beside it rather than
+   a full-width field on a line of its own.
+
+   IT KEEPS A REAL BORDER. `--line-control` measures 3.60:1 light and
+   3.18:1 dark against the card, so the control's boundary clears 1.4.11 on
+   its own and nothing about identifying it rests on the chevron. */
+.pipecard .row {
+  flex-wrap: nowrap;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+.pipecard .row > select {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  height: var(--control-sm);
+  padding-inline: var(--space-4) var(--space-10);
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+.pipecard .row > select:hover:not([disabled]) { color: var(--ink); }
+
+/* ── THE TEACHING LINE ─────────────────────────────────────────────────
+   Its own row under the narrowing controls, where it is read once — rather
+   than a blue block the eye has to get past to reach the board.
+
+   `max-width` IS LOAD-BEARING HERE AND IT IS NOT A HACK. `base.css` gives
+   every <p> inside a panel the 56ch prose measure, which is right and
+   which also clamps this one's flex base size to 423px — so an item asked
+   for a whole row quietly fitted beside "All 11 offers." instead, three
+   lines tall in a 423px gutter. Raising the clamp to the bar's own width
+   lets the row break; the SENTENCE is kept short enough to read on one
+   line, which is the honest way to measure a single line of annotation. */
+.boardbar > .hint {
+  flex: 1 0 100%;
+  max-width: 100%;
+  margin: var(--space-1) 0 0;
+}
+
+/* ── WHAT IS FINISHED ──────────────────────────────────────────────────
+   The same tray as a lane, full width, directly under the board: the end
+   of the board rather than a panel that happens to sit beneath it. Open,
+   the finished cards lie in a tray of the same tone, so pressing the
+   disclosure changes how much is on screen and not what kind of thing it
+   is. */
+.donebar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunk);
+}
+.donebox {
+  min-height: 60px;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunk);
+}
+/* A FINISHED CARD IS THE SAME OBJECT, LAID OUT DIFFERENTLY. The wide grid
+   is right — a completed deal is in no lane, so drawing it in a 205px
+   column would be drawing a board that is not there — but it was sized
+   `minmax(230px, 1fr)` and came out 280px wide against the board's 201px,
+   which made it a different KIND of card rather than the same one off the
+   board. The same track size as `.pipeline`, so the only thing that
+   changes is how many fit across. */
+.donecards {
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+  gap: var(--space-5);
+}
+.donebar.dropping {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  background: var(--accent-soft);
+}
+
+/* ── THE THREAD IN THE PANEL ───────────────────────────────────────────
+   `.chatbody > .chat` carries `margin-top: auto`, which is right for a
+   conversation screen and wrong here: most offers on this pipeline are a
+   single message, and the bottom anchor left ~500px of empty pane between
+   "What they actually asked" and the one thing they asked. Anchored to the
+   top, a short thread sits where the heading promises it and a long one is
+   still scrolled to its latest message by `atBottom`.
+
+   SCOPED TO THIS PAGE ONLY while it lives here. The same change is wanted
+   on the conversation pane (plan P2) and that is one sheet and one owner
+   away; this is not the place to make it for every screen at once. */
+
 
 /* --- one partnership, read -------------------------------------------------
  *
@@ -3372,7 +3691,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * the right home for a caveat on a card and the wrong one in a room with
  * space for the sentence. */
 /* The deal as two claims, which is what it is. Side by side at any width
-   that allows it, because the point of showing both is the comparison. */
+ that allows it, because the point of showing both is the comparison. */
 .pardeal {
   display: flex;
   flex-wrap: wrap;
@@ -3519,8 +3838,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 /* ALREADY IN THE MESSAGE, said in words with the fill as the second signal.
    A chip that only changed colour tells a screenshot nothing, and tells
    somebody who cannot see the tint nothing at all. */
-.varpick.on { background: var(--accent-soft); }
-.varpick.on { border-color: var(--accent-ink); }
+.varpick.on { background: var(--accent-soft); border-color: var(--accent-ink); }
 /* It landed. The caret may be four lines up or scrolled out of the box, so
    without this the click felt like nothing happening. */
 .varpick.just { border-color: var(--accent-ink); background: var(--accent-soft);
@@ -3885,7 +4203,6 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 .actions li.act-noted { opacity: 0.92; }
 .actions li.act-recorded .badge { flex: none; }
 
-
 /*
  * A checkbox and its words on one line.
  *
@@ -3903,7 +4220,6 @@ label.inline {
 }
 /* See the note on .picklist's tickbox: `auto` collapses it. */
 label.inline input[type='checkbox'] { margin: 0; }
-
 
 /* ─────────────────────────────────────────────────────────────────────────
    THE COMMENT SECTION — the post's own, drawn the way the app draws it.
@@ -4085,11 +4401,26 @@ label.inline input[type='checkbox'] { margin: 0; }
 .chathead-acts { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; flex-wrap: wrap; }
 .chathead-acts > * { flex: none; }
 .chathead-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-/* A short thread sits at the bottom, against the composer, the way it does
- * in every messaging app — not stranded at the top of an empty pane. */
+/*
+ * A SHORT THREAD SITS AT THE TOP. It used to sit at the bottom, against the
+ * composer, on the grounds that this is what every messaging app does — and
+ * so it is, on a phone, where the pane is the height of a hand. In a
+ * reading pane 900px tall it is seven hundred pixels of nothing above one
+ * sentence, and on a conversation with a single message the first thing
+ * anybody sees is an empty pane with a bubble in the corner of it.
+ *
+ * `margin-top: auto` could only ever fire in that case. Once the thread is
+ * long enough to overflow there is no free space for it to claim, and
+ * `atBottom()` does the anchoring by scrolling, which is what actually
+ * opens a long conversation on its newest line. So the declaration did
+ * nothing at all except in the one situation where it was wrong.
+ *
+ * Found twice, on two different screens, by two readers who had not spoken
+ * to each other — the inbox pane and the board's own. Both had written a
+ * local override; this is the one place it belongs.
+ */
 .chatbody { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 16px;
   display: flex; flex-direction: column; }
-.chatbody > .chat { margin-top: auto; }
 .chatnotes { padding: 10px 16px 0; }
 .chatfoot { flex: 0 0 auto; padding: 10px 16px 12px; border-top: 1px solid var(--line); }
 .chatwrap { display: flex; flex-direction: column; gap: 6px; }
@@ -4174,7 +4505,6 @@ label.inline input[type='checkbox'] { margin: 0; }
 .igc-flag { display: inline-block; margin-bottom: 3px; font-size: var(--text-2xs);
   letter-spacing: .04em; text-transform: uppercase; color: var(--accent-ink); }
 .igc-text { margin: 0; font-size: var(--text-md); line-height: 1.45; overflow-wrap: anywhere; }
-.igc-who { font-weight: var(--weight-semi); margin-right: 2px; }
 .igc-anon { color: var(--ink-faint); font-style: italic; margin-right: 2px; }
 .igc-meta { margin-top: 3px; font-size: var(--text-xs); color: var(--ink-faint);
   display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; }
@@ -4454,7 +4784,6 @@ label.inline input[type='checkbox'] { margin: 0; }
   background: none; border: 1px solid var(--line); border-radius: 999px;
   cursor: pointer; }
 .reading-edit:hover { color: var(--accent-ink); border-color: var(--accent-ink); }
-
 
 /* The mood scale in the correction dialog: an ordered row, not loose pills. */
 .moodrow { display: inline-flex; border: 1px solid var(--line);
