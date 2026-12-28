@@ -93,6 +93,55 @@ function meRefName() {
 }
 
 /**
+ * WHAT WAS DONE TO THE WATCHLIST, AND BY WHOM.
+ *
+ * The rows already recorded who added a term and who stopped it; what they
+ * could not record is the SEQUENCE — "we watched this, paused it in January,
+ * started again in November" is three facts and a row has one slot for each
+ * kind. A business arguing about why a word stopped being counted is asking
+ * about the sequence, and the audit log has it mixed in with everything else
+ * the product ever did.
+ *
+ * NO TIMESTAMP IS INVENTED. Every seeded entry is filed at a time the row
+ * already carries — `addedAt`, `pausedAt`, `removedAt` — and a term that was
+ * paused and resumed before this existed has no entry for it, because
+ * nothing wrote one down. A plausible date would be a lie that reads
+ * exactly like a record.
+ */
+function seedWatchHistory(rows) {
+  const trail = [];
+  for (const row of rows) {
+    const on = `\u201c${row.term}\u201d`;
+    trail.push({
+      at: row.addedAt, by: row.addedBy, what: 'watched', on,
+      to: MATCH_WORD[row.match] ?? row.match,
+    });
+    if (row.pausedAt) trail.push({ at: row.pausedAt, by: row.pausedBy ?? 'somebody', what: 'paused', on });
+    if (row.removedAt) trail.push({ at: row.removedAt, by: row.removedBy ?? 'somebody', what: 'shelved', on });
+  }
+  return trail.sort((a, b) => new Date(a.at) - new Date(b.at));
+}
+
+/**
+ * One entry, written at the moment the change is made.
+ *
+ * The audit log keeps its own line for these and keeps it: that is the
+ * record of what the PRODUCT did, read by somebody asking what happened on
+ * this account. This is the record of what the LIST did, read by somebody
+ * asking why a word is or is not being counted. Same events, two questions,
+ * and merging them is how the second one becomes unanswerable.
+ */
+function rememberWatch(row, what, extra = {}) {
+  state.watchHistory.push({
+    at: new Date().toISOString(),
+    by: meRefName(),
+    what,
+    on: `\u201c${row.term}\u201d`,
+    ...extra,
+  });
+}
+
+/**
  * How many this would have caught in the last seven days.
  *
  * THE REAL ONE COUNTS THE INDEX. This stands in for it, and has two jobs a
@@ -1263,6 +1312,7 @@ const state = {
   demoRequests: clone(F.DEMO_REQUESTS),
   invoices: clone(F.INVOICES),
   watchlist: clone(F.WATCHLIST),
+  watchHistory: seedWatchHistory(F.WATCHLIST),
   /*
    * WHAT ONE PERSON STARRED. Keyed by the employee who starred it, so a
    * star is theirs and nobody else's \u2014 see the `pinned` block below for why
@@ -3835,6 +3885,7 @@ export const source = {
         restart(already);
         recordAudit('Started watching a word again', clean,
           { kind: 'settings', detail: MATCH_WORD[stored] ?? stored, link: '/app/signals.html' });
+        rememberWatch(already, 'resumed', { to: MATCH_WORD[stored] ?? stored });
         return clone({ ...already, alreadyWatched: false, resumed: true });
       }
 
@@ -3857,6 +3908,7 @@ export const source = {
       state.watchlist.unshift(row);
       recordAudit('Started watching a word', clean,
         { kind: 'settings', detail: MATCH_WORD[stored] ?? stored, link: '/app/signals.html' });
+      rememberWatch(row, 'watched', { to: MATCH_WORD[stored] ?? stored });
       return clone({ ...row, alreadyWatched: false, resumed: false });
     },
 
@@ -3874,6 +3926,7 @@ export const source = {
       }
       row.state = 'paused';
       recordAudit('Paused a watched word', row.term, { kind: 'settings', link: '/app/signals.html' });
+      rememberWatch(row, 'paused');
       row.pausedAt = new Date().toISOString();
       row.pausedBy = meRefName();
       row.lastCount = row.count;
@@ -3898,6 +3951,7 @@ export const source = {
         detail: was === 'removed' ? 'back from the removed list' : 'un-paused',
         link: '/app/signals.html',
       });
+      rememberWatch(row, 'resumed', { to: was === 'removed' ? 'from off the list' : 'from paused' });
       return clone({ ...row, resumed: true });
     },
 
@@ -3927,9 +3981,28 @@ export const source = {
       row.state = 'removed';
       recordAudit('Took a watched word off the list', row.term,
         { kind: 'settings', detail: 'The counts it already made are kept.', link: '/app/signals.html' });
+      rememberWatch(row, 'shelved');
       row.removedAt = new Date().toISOString();
       row.removedBy = meRefName();
       return clone(row);
+    },
+
+    /**
+     * EVERY CHANGE TO THE LIST, LATEST FIRST.
+     *
+     * The first cut of this sorted the other way, on the argument that a
+     * sequence read as a story should start at the beginning. That is
+     * wrong about who is reading: somebody opening a history is asking
+     * what happened to this LATELY, and oldest-first makes them scroll to
+     * find out every time. Latest first is the rule on every history
+     * screen in this product; `historyTrail` enforces it for the renderer
+     * and this agrees with it so the two never claim different orders.
+     */
+    async history() {
+      await wait();
+      return clone({
+        items: [...state.watchHistory].sort((a, b) => new Date(b.at) - new Date(a.at)),
+      });
     },
 
     async moment(refId) {
@@ -4433,18 +4506,19 @@ export const source = {
     },
 
     /**
-     * THE WHOLE ACCOUNT, OLDEST FIRST.
+     * THE WHOLE ACCOUNT, LATEST FIRST.
      *
      * Sorted here rather than at the point of writing, so a seeded entry
      * filed at `receivedAt` and a note written this afternoon land in the
-     * order they happened rather than the order they were appended.
+     * order they happened rather than the order they were appended — and
+     * then latest first, which is the rule on every history in the product.
      */
     async history(refId) {
       await wait();
       const row = state.partnerships.find((p) => p.refId === refId);
       if (!row) throw notFound('PARTNERSHIP');
       const items = [...(row.history || [])]
-        .sort((a, b) => new Date(a.at) - new Date(b.at));
+        .sort((a, b) => new Date(b.at) - new Date(a.at));
       return clone({ refId, items });
     },
 
@@ -5155,7 +5229,7 @@ export const source = {
       return clone(row);
     },
 
-    /** Everything that has happened to one item, oldest first. */
+    /** Everything that has happened to one item, latest first. */
     /**
      * A NOTE WITH NO ACTION ATTACHED.
      *
@@ -5255,7 +5329,7 @@ export const source = {
       await wait();
       const { row } = findInteraction(refId);
       if (!row) throw notFound('INTERACTION');
-      return clone({ items: [...(row.history || [])].sort((a, b) => new Date(a.at) - new Date(b.at)) });
+      return clone({ items: [...(row.history || [])].sort((a, b) => new Date(b.at) - new Date(a.at)) });
     },
 
     /** Where a reply to this thing is allowed to go, and what to call it. */
@@ -6523,12 +6597,12 @@ export const source = {
          * WHAT WAS CUT, AND FROM WHICH END.
          *
          * The two grids are newest-first, so their first page IS the recent
-         * half and the rest is older. The trail is read oldest-first, like
-         * any other history here — so taking its FIRST twelve would hand
-         * back the twelve oldest lines and hide everything that has
-         * happened since, which is the opposite of useful. It is cut from
-         * the front: the most recent twelve, still in reading order, with
-         * the earlier ones behind a press.
+         * half and the rest is older. The trail is BUILT oldest-first — so
+         * taking its FIRST twelve would hand back the twelve oldest lines
+         * and hide everything that has happened since, which is the
+         * opposite of useful. It is cut from the front: the most recent
+         * twelve, which `historyTrail` then turns latest-first to draw,
+         * with the earlier ones behind a press.
          */
         lists: {
           touches: { shown: Math.min(want('touches'), touchesAll.length), total: touchesAll.length },

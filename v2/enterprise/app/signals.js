@@ -53,6 +53,8 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import { MOODS, moodTone } from '/shared/mood.js';
+import { icon } from '/shared/icons.js';
+import { openDetail, historyTrail } from '/shared/gallery.js';
 import {
   el, mount, panel, count, delta, columns, loading, button, badge,
   form, input, toast, note, confirmDialog, dayLabel, time,
@@ -90,12 +92,45 @@ function matchLine(match, words) {
 }
 
 
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  THE LIST IS A SETTING. THE NUMBERS ARE THE SCREEN.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * The watchlist used to be the third panel of this page, and everything you
+ * could DO to it was in there with it: a bare text box and a "Watch it"
+ * button hanging under the last row, then two folded archives under that.
+ * So the bottom third of a screen about what is moving this week was a form,
+ * and the form had no heading, no frame and nothing above it saying what it
+ * was for — it read as something left behind rather than something offered.
+ *
+ * The split that fixes it is the one the product already makes everywhere
+ * else: WHAT IS TRUE goes on the page, WHAT YOU CHANGE goes in a layer you
+ * open. The page keeps the four live terms and their counts, because a term
+ * the business asked to be told about is a signal and belongs beside ours.
+ * Adding, pausing, resuming, retiring and the two archives are configuration
+ * and live behind one control in the masthead.
+ *
+ * MANUAL, BECAUSE THE OTHER TWO PANELS ARE NOT. "Rising and falling" and
+ * "Moments" are what the product found on its own; this list is the words a
+ * person typed in. The button names that difference, which is also the only
+ * reason somebody would look for it.
+ *
+ * Declared out here because `page()` takes its masthead actions before there
+ * is a `me` to gate them with, and reached through a reassignable binding —
+ * the same shape the inbox uses for its pause toggle.
+ */
+let openManual = () => toast('Signals is still loading.', 'warn');
+const manualButton = button('Configure manual signals', () => openManual(), 'quiet.btn-ico');
+manualButton.prepend(icon('settings', { size: 15 }));
+
 page(
   {
     portal: 'enterprise',
     title: 'Signals',
     eyebrow: ['This week', 'Against the seven days before'],
     subtitle: 'What is moving this week, and how far from normal.',
+    actions: [manualButton],
   },
   async ({ host, me }) => {
     const canWatch = me.permissions.includes('conversations.view');
@@ -138,33 +173,159 @@ page(
               : el('p.hint', { style: 'margin:0' }, 'Nothing has spiked this week.'),
           ),
 
+          /*
+           * THE READING, AND ONLY THE READING. No form, no archives, no
+           * per-row control: four numbers the business asked for, set
+           * beside the ones we found, which is what makes them worth being
+           * on this screen at all. Everything that CHANGES the list is one
+           * press away in the masthead and says so here.
+           */
           panel(
             'Your watchlist',
-            { hint: 'Your words, not our categories. Counted the same way, against the same baseline.' },
-            el('div', [
-              watchlist.watching.length
-                ? el('ul.watchlist', watchlist.watching.map(watchRow))
-                : note('info', 'Nothing watched yet. Add a product name, a campaign tag, or a word you are worried about.'),
-              canWatch ? watchForm() : null,
-              /*
-               * TWO ARCHIVES, NOT ONE, because the two say different things.
-               * Paused is "I will want this back"; removed is "I am done
-               * with it" — and a business that cannot tell its stopped
-               * terms from its finished ones has one list with two meanings
-               * in it.
-               */
-              watchlist.paused.length
-                ? archive('paused', watchlist.paused,
-                    'Nothing is being counted for these. What they counted while they ran is kept.')
-                : null,
-              watchlist.removed.length
-                ? archive('removed', watchlist.removed,
-                    'Off the list. Still here, because what a term found is worth more '
-                    + 'than the row it sat in — and any of them can come back.')
-                : null,
-            ].filter(Boolean)),
+            {
+              note: `${watchlist.watching.length} ${watchlist.watching.length === 1 ? 'word' : 'words'}`,
+              hint: 'Your words, not our categories. Counted the same way, against the same baseline. '
+                + 'Add, pause or retire them under Configure manual signals.',
+            },
+            watchlist.watching.length
+              ? el('ul.watchlist', watchlist.watching.map(watchReading))
+              : note('info', [
+                  'Nothing watched yet. ',
+                  button('Add the first word', () => openManual(), 'link'),
+                  ' — a product name, a campaign tag, or a word you are worried about.',
+                ]),
           ),
         ]);
+      });
+    }
+
+    /*
+     * ═════════════════════════════════════════════════════════════════════
+     *  THE DRAWER — the whole list, and everything you can do to it.
+     * ═════════════════════════════════════════════════════════════════════
+     *
+     * It reloads in place on every change rather than closing: somebody
+     * pausing three terms in a row should not have to reopen the drawer
+     * twice, and the page behind it is redrawn at the same time so its
+     * reading never disagrees with the list that produced it.
+     */
+    openManual = () => {
+      openDetail({
+        side: true,
+        label: 'Manual signals',
+        load: () => data.signals.watchlist(),
+        bar: () => el('div.wlbar', [
+          el('strong', 'Manual signals'),
+          button('History', () => showWatchHistory(), 'quiet.sm'),
+        ]),
+        render: (list, close, again) => {
+          /* Every control in here redraws the drawer AND the page under it:
+             the page's reading is derived from this list, and a reading
+             that lags the thing it reads from is worse than no reading. */
+          const after = async () => { await again(); void draw(); };
+          const adder = el('div.wladd');
+          let open = false;
+
+          return el('div.wlwrap', [
+            el('div.wlintro', [
+              el('h2', 'Your watchlist'),
+              el('p.hint',
+                'Words this business asked to be counted, against the same baseline as '
+                + 'everything else on the screen behind this.'),
+              canWatch
+                ? el('div.wlacts', [
+                    (() => {
+                      /* THE WAY IN IS AT THE TOP, where somebody who opened
+                         this to add a word is already looking. Underneath
+                         the list it was found by scrolling past everything
+                         they did not come here for. */
+                      const add = button('Add a word', () => {
+                        open = !open;
+                        add.setAttribute('aria-expanded', String(open));
+                        add.textContent = open ? 'Cancel' : 'Add a word';
+                        adder.replaceChildren(...(open ? [watchForm(after)] : []));
+                        if (open) adder.querySelector('input')?.focus();
+                      });
+                      add.setAttribute('aria-expanded', 'false');
+                      return add;
+                    })(),
+                  ])
+                : note('info', 'You can read this list but not change it.'),
+            ].filter(Boolean)),
+            adder,
+            /*
+             * THREE SECTIONS, AND THE MIDDLE ONE IS THE POINT.
+             *
+             * Paused is "I will want this back"; off the list is "I am done
+             * with it". A business that cannot tell its stopped words from
+             * its finished ones has one list with two meanings in it, and
+             * the only time anybody needs the difference is the month they
+             * are asking why a word stopped being counted.
+             *
+             * NOT "COMPLETED", which was the obvious third word and is
+             * wrong: a watched word is never finished, it is retired. The
+             * product has said "off the list" on this screen, in its
+             * dialogs and in its audit lines for as long as the state has
+             * existed, and a fourth name for it here would be a vocabulary
+             * nobody else uses.
+             */
+            section('Watching', list.watching, {
+              empty: 'Nothing is being counted for this business\u2019s own words yet.',
+              row: (row) => watchRow(row, after),
+            }),
+            section('Paused', list.paused, {
+              empty: 'Nothing is paused.',
+              why: 'Nothing is being counted for these. What they counted while they ran is kept.',
+              row: (row) => archiveRow('paused', row, after),
+            }),
+            section('Off the list', list.removed, {
+              empty: 'Nothing has been taken off the list.',
+              why: 'Still here, because what a word found is worth more than the row it sat in '
+                + '\u2014 and any of them can come back.',
+              row: (row) => archiveRow('removed', row, after),
+            }),
+          ].filter(Boolean));
+        },
+      });
+    };
+
+    /** One section of the drawer: a heading, a count, a reason, a list. */
+    function section(title, rows, { empty, why = null, row }) {
+      return el('section.wlsec', [
+        el('div.wlsec-h', [
+          el('h3', title),
+          el('span.wlsec-n', String(rows.length)),
+        ]),
+        why && rows.length ? el('p.hint.wlsec-why', why) : null,
+        rows.length
+          ? el('ul.watchlist', rows.map(row))
+          : el('p.hint.wlsec-empty', empty),
+      ].filter(Boolean));
+    }
+
+    /**
+     * THE PAST OF THE LIST, NOT OF ONE WORD.
+     *
+     * "Why is this not being counted any more" is a question about a
+     * sequence, and a row has one slot per kind of fact — who added it, who
+     * stopped it — so the sequence was the one thing it could not hold. The
+     * audit log has these events mixed in with everything else the account
+     * has ever done, which answers a different question.
+     */
+    async function showWatchHistory() {
+      let trail;
+      try {
+        trail = await data.signals.history();
+      } catch (error) {
+        toast(error.message || 'That could not be opened.', 'bad');
+        return;
+      }
+      await confirmDialog({
+        title: 'What has happened to this list',
+        body: [historyTrail(trail.items)],
+        confirmText: 'Close',
+        cancelText: '',
+        tone: '',
       });
     }
 
@@ -269,97 +430,100 @@ page(
       ]));
     }
 
-    function watchRow(row) {
-      return el('li.watchrow', [
+    /*
+     * THE TERM, AS A NUMBER ON THE PAGE.
+     *
+     * No control on it. It is here for the same reason the five topics
+     * above it are here — something moved — and the only honest thing to
+     * do with a row on this screen is read it. The one place anything
+     * changes is the drawer, so there is exactly one of each control in
+     * the product rather than two that have to be kept in step.
+     */
+    function watchReading(row) {
+      return el('li.watchrow.watchrow-read', [
         el('span.watchterm', [
-          el('span.watchquote', '“'), row.term, el('span.watchquote', '”'),
+          el('span.watchquote', '\u201c'), row.term, el('span.watchquote', '\u201d'),
           /* THE READING IS PART OF THE TERM. The same word watched two ways
            * is two rows counting two different things, and without this they
            * are the same row printed twice. */
           badge(MATCH_WORDS[row.match] ?? row.match),
         ]),
-        el('span.watchn', row.count === null
-          /*
-           * A term added today has no history, and so does one resumed today.
-           * Printing 0 would read as "nobody has ever said this" rather than
-           * "we started looking an hour ago", which are opposite facts.
-           */
-          ? el('span.hint', row.lastCount === null
-              ? 'watching from today'
-              : `watching from today · last reached ${count(row.lastCount)}`)
-          : [el('strong', count(row.count)), ' ', delta(row.count, row.previous, { goodWhen: 'up' })]),
+        el('span.watchn', watchCount(row)),
+      ]);
+    }
+
+    /*
+     * A term added today has no history, and so does one resumed today.
+     * Printing 0 would read as "nobody has ever said this" rather than "we
+     * started looking an hour ago", which are opposite facts.
+     */
+    function watchCount(row) {
+      if (row.count !== null) {
+        return [el('strong', count(row.count)), ' ', delta(row.count, row.previous, { goodWhen: 'up' })];
+      }
+      return el('span.hint', row.lastCount === null
+        ? 'watching from today'
+        : `watching from today \u00b7 last reached ${count(row.lastCount)}`);
+    }
+
+    /** The same row in the drawer, where it can be stopped. */
+    function watchRow(row, after) {
+      return el('li.watchrow', [
+        el('span.watchterm', [
+          el('span.watchquote', '\u201c'), row.term, el('span.watchquote', '\u201d'),
+          badge(MATCH_WORDS[row.match] ?? row.match),
+        ]),
+        el('span.watchn', watchCount(row)),
         el('span.watchwho', `${row.addedBy}`),
         canWatch
           /* No confirmation: pausing destroys nothing and the row is one
            * click from coming back. Asking before a reversible thing is how
            * a product teaches people to click through its questions. */
-          ? button('Pause', () => pause(row), 'quiet')
+          ? button('Pause', () => pause(row, after), 'quiet.sm')
           : null,
       ].filter(Boolean));
     }
 
     /**
-     * AN ARCHIVE, FOLDED AWAY. Paused and removed are the same shape.
+     * A STOPPED TERM, ON ONE LINE, WITH WHAT CAN BE DONE TO IT.
      *
-     * Neither is live work and neither belongs in the live list, but throwing
-     * either out was worse: the old version deleted the row, and with it the
-     * only record that the business ever watched the word, what it counted
-     * while it ran, and who stopped it. Folded shut, an archive costs one
-     * line; opened, it is the whole history.
+     * Both archives used to be a `<details>` holding a list of `<details>`,
+     * so reading when a word was paused took two presses and the actions
+     * were behind both of them. That was the right shape when this lived at
+     * the bottom of a busy page and had to fold away to nothing. In a
+     * drawer that exists for exactly this, a fold is a thing between
+     * somebody and what they opened it for.
      *
-     * NATIVE DISCLOSURE, NOT A BUILT ONE. `details` is open and shut by
-     * keyboard, announced as expandable, findable by the browser's own
-     * in-page search even while closed, and survives the redraw without this
-     * screen holding a flag for it.
+     * DATED, NOT CALLED "THIS WEEK". The count froze when the term did, so
+     * presenting it the way a live row presents its number would be the
+     * screen asserting something it stopped being able to know.
      */
-    function archive(kind, rows, why) {
-      return el(`details.paused.arch-${kind}`, [
-        el('summary', `${kind === 'paused' ? 'Paused' : 'Off the list'} (${rows.length})`),
-        el('p.hint.paused-why', why),
-        el('ul.watchlist.watchlist-paused', rows.map((row) => archiveRow(kind, row))),
-      ]);
-    }
-
-    function archiveRow(kind, row) {
+    function archiveRow(kind, row, after) {
       const stoppedAt = kind === 'paused' ? row.pausedAt : row.removedAt;
       const stoppedBy = (kind === 'paused' ? row.pausedBy : row.removedBy) ?? 'somebody';
 
-      return el('li', el('details.pausedterm', [
-        el('summary', [
-          el('span.watchterm', [
-            el('span.watchquote', '“'), row.term, el('span.watchquote', '”'),
-            badge(MATCH_WORDS[row.match] ?? row.match),
-          ]),
-          /*
-           * DATED, NOT CALLED "THIS WEEK". The count froze when the term did,
-           * so presenting it the way a live row presents its number would be
-           * the screen asserting something it stopped being able to know.
-           */
-          el('span.hint.pausedlast', row.count === null
-            ? 'never counted'
-            : [`last counted ${count(row.count)} in the week to `, time(row.lastCountedAt)]),
+      return el('li.watchrow.watchrow-off', [
+        el('span.watchterm', [
+          el('span.watchquote', '\u201c'), row.term, el('span.watchquote', '\u201d'),
+          badge(MATCH_WORDS[row.match] ?? row.match),
         ]),
-        el('div.pausedbody', [
-          el('p', ['Added by ', el('strong', row.addedBy), ' ', time(row.addedAt), '.']),
-          el('p', [
-            kind === 'paused' ? 'Paused by ' : 'Taken off the list by ',
-            el('strong', stoppedBy), ' ', time(stoppedAt),
-            '. Nothing has been counted for it since.',
-          ]),
-          row.count === null
-            ? null
-            : el('p', [
-                'In that last week it reached ', el('strong', count(row.count)),
-                row.previous === null ? '.' : `, against ${count(row.previous)} the week before.`,
-              ]),
-          el('div.pausedacts', [
-            button(kind === 'paused' ? 'Resume' : 'Watch it again', () => resume(row)),
-            /* Removing is a move, not a deletion — so it is offered only
-             * where there is somewhere to move to. */
-            kind === 'paused' ? button('Take off the list', () => remove(row), 'quiet') : null,
-          ].filter(Boolean)),
-        ].filter(Boolean)),
-      ]));
+        el('span.watchn', row.count === null
+          ? el('span.hint', 'never counted')
+          : el('span.hint', [`last counted ${count(row.count)} in the week to `, time(row.lastCountedAt)])),
+        el('span.watchwho.watchwho-when', [
+          'Added by ', el('strong', row.addedBy), ' ', time(row.addedAt),
+          kind === 'paused' ? ' \u00b7 paused by ' : ' \u00b7 taken off by ',
+          el('strong', stoppedBy), ' ', time(stoppedAt),
+        ]),
+        canWatch
+          ? el('span.watchacts', [
+              button(kind === 'paused' ? 'Resume' : 'Watch it again', () => resume(row, after), 'quiet.sm'),
+              /* Retiring is a move, not a deletion \u2014 so it is offered only
+                 where there is somewhere to move to. */
+              kind === 'paused' ? button('Take off the list', () => remove(row, after), 'ghost.sm') : null,
+            ].filter(Boolean))
+          : null,
+      ].filter(Boolean));
     }
 
     /**
@@ -370,7 +534,7 @@ page(
      * the person is looking — so the preview owns one node of its own and
      * nothing else on this card is touched until something is saved.
      */
-    function watchForm() {
+    function watchForm(after) {
       const box = el('div.watchpreview');
       const term = input('term', {
         placeholder: 'A word, a tag, a product name',
@@ -455,7 +619,7 @@ page(
             : result.resumed
               ? `Watching “${result.term}” again. Nothing was counted while it was paused.`
               : `Watching “${result.term}”.`);
-          void draw();
+          await after();
         } catch (error) {
           toast(error.message || 'That did not save.', 'bad');
         }
@@ -471,21 +635,21 @@ page(
       return node;
     }
 
-    async function pause(row) {
+    async function pause(row, after) {
       try {
         await data.signals.pause(row.key);
         toast(`Paused “${row.term}”. It is in the paused list, with what it counted.`);
-        void draw();
+        await after();
       } catch (error) {
         toast(error.message || 'That did not go through.', 'bad');
       }
     }
 
-    async function resume(row) {
+    async function resume(row, after) {
       try {
         await data.signals.resume(row.key);
         toast(`Watching “${row.term}” again. Nothing was counted while it was off.`);
-        void draw();
+        await after();
       } catch (error) {
         toast(error.message || 'That did not go through.', 'bad');
       }
@@ -500,7 +664,7 @@ page(
      * nothing is lost would be the dialog lying to make itself sound
      * important, which is how people learn to click through dialogs.
      */
-    async function remove(row) {
+    async function remove(row, after) {
       const ok = await confirmDialog({
         title: `Take “${row.term}” off the list?`,
         body: [
@@ -516,7 +680,7 @@ page(
       try {
         await data.signals.remove(row.key);
         toast(`“${row.term}” is off the list. It is still readable under "Off the list".`);
-        void draw();
+        await after();
       } catch (error) {
         toast(error.message || 'That did not go through.', 'bad');
       }

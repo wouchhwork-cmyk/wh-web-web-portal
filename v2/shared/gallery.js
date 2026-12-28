@@ -1824,6 +1824,21 @@ export function when(at) {
  */
 export function openDetail({
   load, render, bar = null, label = 'Details',
+  /*
+   * A DRAWER IS THIS PANEL AGAINST AN EDGE, NOT A SECOND COMPONENT.
+   *
+   * Everything a layer owes the person using it is already solved here and
+   * was solved the expensive way: Escape deferring to whatever opened on
+   * top, focus going in on open and back to the opener on close, the page
+   * behind held still, reload-in-place so a change inside does not blink
+   * the layer shut, and a retry that does not strand somebody by reloading
+   * the page under them. A right-hand drawer that reimplemented those
+   * would get three of them right.
+   *
+   * So `side` moves the box to the edge and drops the second column. It
+   * changes where the panel is, and nothing about what it does.
+   */
+  side = false,
   /* Run when the panel goes away, however it went: the close button, the
    * backdrop, or Escape. The grids use it to take the open card back out of
    * the URL — three closes, one of which forgets, is how a reload reopens
@@ -1843,7 +1858,7 @@ export function openDetail({
    * the only thing a screen reader has to tell one of these panels from
    * another.
    */
-  const backdrop = el('div.postback', {
+  const backdrop = el(`div.postback${side ? '.sideback' : ''}`, {
     role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabindex: '-1',
   });
   const release = holdBehind(backdrop);
@@ -1873,7 +1888,8 @@ export function openDetail({
   document.addEventListener('keydown', onKey);
   backdrop.onclick = (event) => { if (event.target === backdrop) close(); };
 
-  const shell = el('div.postwrap', el('div', { style: 'padding:24px' }, 'Opening…'));
+  const shell = el(`div.postwrap${side ? '.sidewrap' : ''}`,
+    el('div', { style: 'padding:24px' }, 'Opening…'));
   backdrop.append(shell);
   document.body.append(backdrop);
   /*
@@ -1914,7 +1930,10 @@ export function openDetail({
         bar ? bar(result, close, draw) : null,
         el('button.x', { type: 'button', text: '\u2715', 'aria-label': 'Close', onclick: close }),
       ].filter(Boolean)),
-      el('div.postcols', render(result, close, draw)),
+      /* One column against an edge, two columns in the middle of the
+         screen. `.postcols` is a two-track grid and putting one child in
+         it would stretch that child across half the panel. */
+      el(side ? 'div.postone' : 'div.postcols', render(result, close, draw)),
     ]))
     .catch((error) => {
       /* Same dead end as every other screen had, in the one place where
@@ -3116,16 +3135,50 @@ const TRAIL_WORDS = {
   moved: 'Moved to',
   completed: 'Completed',
   linked: 'Linked to',
+  /*
+   * THE WATCHLIST'S VERBS, in the words the drawer already uses for its
+   * three sections. A history that said "Added" and "Removed" over a list
+   * headed "Watching" and "Off the list" would be a second vocabulary for
+   * the same four events, and the reader would have to hold both.
+   */
+  watched: 'Watching',
+  paused: 'Paused',
+  resumed: 'Watching again',
+  shelved: 'Off the list',
 };
 
 const TRAIL_TONE = {
   closed: 'good', reopened: 'warn', replied: 'accent', noted: 'note',
   completed: 'good', valued: 'accent', moved: 'accent',
+  /* `paused` has no tone on purpose: stopping a count is neither good news
+     nor bad, and colouring it warn would make an ordinary housekeeping act
+     read as something that went wrong. */
+  watched: 'accent', resumed: 'good',
 };
 
+/*
+ * THE LATEST THING FIRST, ON EVERY HISTORY IN THE PRODUCT.
+ *
+ * Sorted HERE rather than at the four call sites or in the four data
+ * methods behind them, because "newest at the top" is a rule about every
+ * history screen and a rule enforced in one place is the only kind the next
+ * screen cannot forget. The methods are sorted to agree with it so the API
+ * and the renderer never claim different orders, but this is what decides.
+ *
+ * I had argued the other way for the watchlist — that a sequence read as a
+ * story should run oldest-first — and that is wrong about who is reading.
+ * Somebody opening a history is almost always asking what happened to this
+ * LATELY; starting from the beginning makes them scroll to find out, every
+ * time, on every screen.
+ *
+ * The connector between rows is drawn by `.trail-row::before` running from
+ * one dot to the next, so it is a thread and not an arrow and reversing the
+ * list does not make it point backwards.
+ */
 export function historyTrail(items) {
   if (!items?.length) return note('info', 'Nothing has happened to this one yet.');
-  return el('ol.trail', items.map(trailRow));
+  const latestFirst = [...items].sort((a, b) => new Date(b.at) - new Date(a.at));
+  return el('ol.trail', latestFirst.map(trailRow));
 }
 
 /*
