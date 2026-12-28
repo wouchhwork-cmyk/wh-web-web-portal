@@ -47,23 +47,45 @@ L_NEUTRAL_SOLID = {'light': (0.6460, 0.6010), 'dark': (0.5400, 0.5850)}
 # Two deliberate moves away from the palette every generated interface
 # arrives with:
 #
-#   1. The neutral is a near-true grey (c 0.009), not the blue-grey that
-#      ships as a framework default. A blue-grey shell tints every surface,
-#      every border and every piece of secondary text, and the whole product
-#      reads cold and borrowed. At 0.009 the greys stay grey and the only
-#      colour on screen is colour somebody meant.
+#   1. The neutral carries the ACCENT'S OWN HUE at a tenth of its chroma,
+#      so the greys are the accent drained rather than a second, unrelated
+#      colour sitting underneath it.
 #
-#   2. The accent is a deep steel blue at hue 212, not the 264 violet. 264
+#      THIS REVERSES A DECISION, AND THE ORIGINAL IS WORTH KEEPING. The
+#      neutral was a near-true grey, hue 255 at chroma 0.009, on the
+#      argument that "a blue-grey shell tints every surface, every border
+#      and every piece of secondary text, and the whole product reads cold
+#      and borrowed. At 0.009 the greys stay grey and the only colour on
+#      screen is colour somebody meant."
+#
+#      That is right about what a borrowed blue-grey does and wrong about
+#      what this product turned into. Run through C_SHAPE's tint curve,
+#      0.009 reached the app background as chroma 0.0006 - #f7f7f7, which
+#      is not a grey with restraint in it, it is no hue at all - and an
+#      area census over eight screens put 99.6% of painted pixels on that
+#      ramp. The product was not reading as restrained. It was reading as
+#      having no colour, which is what it was told, twice.
+#
+#      218 is the fix for the original worry rather than a surrender to
+#      it: a ground at the accent's hue cannot be a borrowed framework
+#      blue, because it is this palette's own colour with the saturation
+#      taken out. 0.016 is the most that actually arrives - past about
+#      0.0172 sRGB has nothing left at the ground's lightness, so the
+#      light steps clip while the dark ones keep moving and the two themes
+#      quietly drift apart. The whole tint is that one number, because the
+#      neutral ramp no longer runs through the tint curve at all (N_SHAPE).
+#
+#   2. The accent is a deep teal at hue 218, not the 264 violet. 264
 #      is the hue of every template, every starter kit and every slide of
 #      generated UI, and a reader clocks it before they read a word.
 #
-# The seventh family is gone. `info` sat at 232 — close enough to a 212
+# The seventh family is gone. `info` sat at 232 — close enough to a 218
 # accent that no reader would have told the two apart, and a palette with a
 # colour nobody can distinguish from another colour is a palette with a
 # redundant colour in it. `--info-*` now points at the accent, which is also
 # the truthful mapping: in this product, information IS the product's voice.
 FAMILIES = {
-    'neutral': (255, 0.009),
+    'neutral': (218, 0.016),
     'accent':  (218, 0.155),
     'staff':   (318, 0.150),
     'good':    (152, 0.125),
@@ -128,6 +150,29 @@ def solid_for(hue, chroma):
 # stops improving anyway, because it becomes good/bad, which --bad pins.
 # The families something is actually written on top of. Everything else is
 # a shape, and a shape needs 3:1 against its surface, not 4.5 against white.
+# THE NEUTRAL FAMILY DOES NOT TAKE THE SHARED SHAPE.
+#
+# C_SHAPE exists to keep a COLOURED family's low steps pale. Step 0-2 of
+# --accent or --bad are tint backgrounds with text sitting on them, and a
+# tint that climbs to full family chroma stops being a background and starts
+# being a block. Holding those steps at 7-20% of the family chroma is the
+# whole reason those tints read as paper rather than as paint.
+#
+# The neutral family's low steps are not tints. They are the app background,
+# the dark-mode card and the well: the largest painted areas in the product,
+# by a long way. Running them through a shape built for tints took an already
+# tiny 0.009 chroma down to 0.0006 and produced #f7f7f7 - OKLCh chroma
+# 0.0000, a grey this palette would not itself call a colour. A census of
+# eight screens found 99.6% of painted area on that ramp. The shape was
+# solving a problem this family does not have, on the pixels that decide what
+# the product looks like.
+#
+# So the neutral ramp carries ONE chroma from top to bottom, and that single
+# number in FAMILIES is the whole of the tint. Every cool-grey ramp worth
+# copying - slate, zinc, Linear's, GitHub's - is built that way: a constant
+# cast, not a gradient of one.
+N_SHAPE = [1.00] * 12
+
 WHITE_LABEL = ('accent', 'staff', 'bad')
 
 STATUS_SOLID = {
@@ -147,7 +192,8 @@ def ramp(name, mode):
     else:
         s = solid_for(hue, chroma)
         Ls[8], Ls[9] = s, s - 0.045
-    return [oklch(L, chroma * k, hue) for L, k in zip(Ls, C_SHAPE)]
+    shape = N_SHAPE if name == 'neutral' else C_SHAPE
+    return [oklch(L, chroma * k, hue) for L, k in zip(Ls, shape)]
 
 
 LIGHT = {n: ramp(n, 'light') for n in FAMILIES}
@@ -194,7 +240,7 @@ CTRL = {
 SURFACE = {'light': '#ffffff', 'dark': DARK['neutral'][1]}
 RAISED = {'light': '#ffffff', 'dark': DARK['neutral'][2]}
 APP = {'light': LIGHT['neutral'][0], 'dark': DARK['neutral'][0]}
-SUNK = {'light': LIGHT['neutral'][2], 'dark': oklch(L_DARK_SUNK, NC * C_SHAPE[0], NH)}
+SUNK = {'light': LIGHT['neutral'][2], 'dark': oklch(L_DARK_SUNK, NC * N_SHAPE[0], NH)}
 
 # The one categorical colour, for a chart line that is neither a status nor a
 # button. Literals, not a ramp: it is a borrowed, published value and pinning

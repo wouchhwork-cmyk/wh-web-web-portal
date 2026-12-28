@@ -60,18 +60,18 @@
      10 solid hover · 11 soft ink · 12 strong ink */
 
   /* neutral */
-  --neutral-1: light-dark(#f7f7f7, #161717);
-  --neutral-2: light-dark(#f3f3f4, #1e1e1f);
-  --neutral-3: light-dark(#efeff1, #262627);
-  --neutral-4: light-dark(#eaebed, #2c2d2e);
-  --neutral-5: light-dark(#e5e7e9, #323334);
-  --neutral-6: light-dark(#e0e1e4, #3a3b3d);
-  --neutral-7: light-dark(#d8dadd, #47494b);
-  --neutral-8: light-dark(#c5c7cb, #5a5d60);
-  --neutral-9: light-dark(#8a8e93, #6b6f74);
-  --neutral-10: light-dark(#7d8186, #787c81);
-  --neutral-11: light-dark(#64676a, #b1b4b8);
-  --neutral-12: light-dark(#1f2021, #eceef0);
+  --neutral-1: light-dark(#ecfafe, #0e191c);
+  --neutral-2: light-dark(#e8f6fb, #162023);
+  --neutral-3: light-dark(#e4f2f7, #1e282c);
+  --neutral-4: light-dark(#e0eef2, #242f32);
+  --neutral-5: light-dark(#dceaee, #2a3538);
+  --neutral-6: light-dark(#d6e4e8, #323d41);
+  --neutral-7: light-dark(#cfdde1, #3f4b4f);
+  --neutral-8: light-dark(#bccace, #535f63);
+  --neutral-9: light-dark(#849194, #657175);
+  --neutral-10: light-dark(#768387, #727e82);
+  --neutral-11: light-dark(#5d696d, #a9b6ba);
+  --neutral-12: light-dark(#172225, #e3f1f5);
 
   /* accent */
   --accent-1: light-dark(#f0f9fc, #11181a);
@@ -147,11 +147,11 @@
      Four planes, and no component invents a fifth. A page sits on --bg, the
      things on it sit on --surface, anything that floats over them sits on
      --surface-raised, and a well pressed into a card is --surface-sunk. */
-  --bg: light-dark(#f7f7f7, #161717);
-  --bg-subtle: light-dark(#f3f3f4, #0d0e0e);
-  --surface: light-dark(#ffffff, #1e1e1f);
-  --surface-raised: light-dark(#ffffff, #262627);
-  --surface-sunk: light-dark(#efeff1, #0d0e0e);
+  --bg: light-dark(#ecfafe, #0e191c);
+  --bg-subtle: light-dark(#e8f6fb, #060f12);
+  --surface: light-dark(#ffffff, #162023);
+  --surface-raised: light-dark(#ffffff, #1e282c);
+  --surface-sunk: light-dark(#e4f2f7, #060f12);
 
   /* ═══ THE DEEP PLANE ═══
    *
@@ -172,12 +172,12 @@
    * that a plane like this one has somewhere to go. Raising the canvas is a
    * separate, measured change; naming the fault here so it is not mistaken
    * for an economy. */
-  --bg-deep: light-dark(#efeff1, #0d0e0e);
+  --bg-deep: light-dark(#e4f2f7, #060f12);
 
   /* The quiet fills an element uses for its own states. */
-  --fill: light-dark(#efeff1, #262627);
-  --fill-hover: light-dark(#eaebed, #2c2d2e);
-  --fill-active: light-dark(#e5e7e9, #323334);
+  --fill: light-dark(#e4f2f7, #1e282c);
+  --fill-hover: light-dark(#e0eef2, #242f32);
+  --fill-active: light-dark(#dceaee, #2a3538);
   /* SELECTION IS IDENTITY, NOT DEPTH. This was neutral[5] — two steps
    * darker than --fill — and the rendered-page audit caught five muted
    * strings sitting on it below AA in the open Inbox conversation. The
@@ -214,14 +214,14 @@
      information is already in visible text does not need 3:1. The one
      exception is an edge that is the ONLY thing identifying a control,
      which is what --line-control is for. */
-  --line: light-dark(#d8dadd, #47494b);
-  --line-strong: light-dark(#c5c7cb, #5a5d60);
-  --line-control: light-dark(#8b8e94, #666a6e);
+  --line: light-dark(#cfdde1, #3f4b4f);
+  --line-strong: light-dark(#bccace, #535f63);
+  --line-control: light-dark(#849094, #5f6c6f);
 
   /* ═══ INK ═══ */
-  --ink: light-dark(#1f2021, #eceef0);
-  --ink-soft: light-dark(#64676a, #b1b4b8);
-  --ink-faint: light-dark(#676d73, #888e94);
+  --ink: light-dark(#172225, #e3f1f5);
+  --ink-soft: light-dark(#5d696d, #a9b6ba);
+  --ink-faint: light-dark(#656e71, #868f92);
   /* On a solid fill. White in both themes, because the solids are solved to
      carry white in both themes. */
   --ink-on-solid: #ffffff;
@@ -231,9 +231,9 @@
      button that matters wins on contrast rather than on hue — which leaves
      the accent free to mean "this is the one you are looking at" instead of
      "this is a button". It inverts with the theme, text and all. */
-  --primary: light-dark(#1f2021, #eceef0);
-  --primary-hover: light-dark(#343537, #d4d6d8);
-  --primary-ink: light-dark(#ffffff, #161717);
+  --primary: light-dark(#172225, #e3f1f5);
+  --primary-hover: light-dark(#323638, #d1d7d9);
+  --primary-ink: light-dark(#ffffff, #0e191c);
 
   /* ═══ THE TOOLTIP PLANE ═══
      Inverted in light mode, RAISED in dark. A tooltip has to read as "not
@@ -242,8 +242,8 @@
      card over a dark screen — a flare at the exact moment somebody is
      reading a definition. Dark mode instead goes two steps lighter than the
      surface, which is the same message in the only direction left. */
-  --tip-bg: light-dark(#1f2021, #323334);
-  --tip-ink: light-dark(#ffffff, #eceef0);
+  --tip-bg: light-dark(#172225, #2a3538);
+  --tip-ink: light-dark(#ffffff, #e3f1f5);
 
   /* ═══ ACCENT — the product ═══ */
   --accent: light-dark(#00809a, #00809a);
@@ -746,7 +746,7 @@
      The figure printed ON it is `--ink`, not `--ink-soft`. The audit
      settled that: soft ink failed 4.5:1 here and the generator refused to
      emit until it moved. */
-  --series-band: light-dark(#c5d3e0, #2c3540);
+  --series-band: light-dark(#c5d3e0, #1f2d35);
 
   /* The unfilled part of a bar: a workload lane's remainder, a gauge's
      track, the lighter stripe of the "could not tell" texture. Dark enough
@@ -767,7 +767,7 @@
      prints "N left · P%" beside it, the wait clock has "2h waiting" either
      side, and the lane bar separates its segments with a 1px inset rule in
      the card colour. The bar is the second telling, never the only one. */
-  --track: light-dark(#e0e1e4, #323334);
+  --track: light-dark(#d6e4e8, #2a3538);
 }
 
 /*
