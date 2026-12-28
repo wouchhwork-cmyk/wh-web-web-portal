@@ -18,9 +18,14 @@
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
-import { el, mount, card, badge, stamp, loading, button, toast, note, form, field, input } from '/shared/ui.js';
+import { el, mount, card, badge, stamp, loading, button, toast, note, form, field, input, blockWhen } from '/shared/ui.js';
 import { unsaved } from '/shared/unsaved.js';
 import { facts } from '/shared/shell.js';
+
+/* Named the way the Permissions screen names it, so the sentence can be
+ * repeated to an owner without translating anything. */
+const NEEDS_BILLING = 'Changing the invoice details needs the billing permission. '
+  + 'Ask an owner to add it to one of your roles.';
 
 page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us, and what it costs.' },
   async ({ host, me }) => {
@@ -99,33 +104,61 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
           ]),
         ),
 
-        contactCard(summary.contact),
-
         /*
-         * NOT AN EMPTY TABLE, AND NOT A ROADMAP EITHER.
+         * ────────────────────────────────────────────────────────────────
+         * THE PAPERWORK PAIR, SIDE BY SIDE, BECAUSE NEITHER IS A FULL PAGE
+         * WIDE.
          *
-         * A column of headings with nothing under them reads as "you have no
-         * invoices", which is false and alarming on a billing page. The first
-         * fix was a "Coming soon" badge, which is the same mistake the
-         * account page made with its list of unbuilt insights: our build
-         * order is not news the customer can use, and telling them a part of
-         * what they pay for is unfinished buys nothing.
+         * Measured with `a6-measure.probe.html` at 1440: the invoice
+         * address reached 236px of a 1,083px content box — 21%, the
+         * emptiest card in the whole settings group — and the Invoices
+         * paragraph reached 493px, 45%. Two cards, both roughly a third
+         * full, stacked, so the reader scrolls past eight hundred pixels of
+         * nothing to find out how to get a copy of an invoice.
          *
-         * What they actually need is how to get an invoice today, and who
-         * reads it if one looks wrong. That is a complete answer, so it is
-         * the whole card.
+         * They are the same subject asked from two ends — where the invoice
+         * goes, and how to get one back — so pairing them is not only a use
+         * of the space, it is the grouping. `align-items: start` because
+         * they are different heights and always will be, and the gap is the
+         * page stack's own so a pair reads as two cards rather than as one
+         * card with a seam.
+         *
+         * It holds while the address is being EDITED too: the column is
+         * 506px of usable width and `--field-w` caps a text input at 480,
+         * so not one input changes size. Only the address textarea narrows,
+         * from 704px to the column — which is nearer the width of the thing
+         * it holds anyway.
+         * ────────────────────────────────────────────────────────────────
          */
-        /* The paragraph is passed straight to the card rather than wrapped in
-         * a div: `.card > p` is what carries the prose measure, and the
-         * wrapper put this one a level too deep to inherit it, so it ran the
-         * full width of the card while every other paragraph on the page was
-         * capped. */
-        card('Invoices', null, el('p', { style: 'margin:0' }, [
-          'For a copy of any invoice, ask ',
-          el('a', { href: '/app/help.html' }, 'Help'),
-          ' \u2014 or if something on one looks wrong, send the invoice number the same way. '
-          + 'A person reads every one of those.',
-        ])),
+        el('div.grid.cols-2.cards', [
+          contactCard(summary.contact),
+
+          /*
+           * NOT AN EMPTY TABLE, AND NOT A ROADMAP EITHER.
+           *
+           * A column of headings with nothing under them reads as "you have
+           * no invoices", which is false and alarming on a billing page. The
+           * first fix was a "Coming soon" badge, which is the same mistake
+           * the account page made with its list of unbuilt insights: our
+           * build order is not news the customer can use, and telling them a
+           * part of what they pay for is unfinished buys nothing.
+           *
+           * What they actually need is how to get an invoice today, and who
+           * reads it if one looks wrong. That is a complete answer, so it is
+           * the whole card.
+           */
+          /* The paragraph is passed straight to the card rather than wrapped
+           * in a div: `.card > p` is what carries the prose measure, and the
+           * wrapper put this one a level too deep to inherit it, so it ran
+           * the full width of the card while every other paragraph on the
+           * page was capped. */
+          card('Invoices', null, el('p', { style: 'margin:0' }, [
+            'For a copy of any invoice, ask ',
+            el('a', { href: '/app/help.html' }, 'Help'),
+            ' \u2014 or if something on one looks wrong, send the invoice number the same way. '
+            + 'A person reads every one of those.',
+          ])),
+        ]),
       ]);
     });
     }
@@ -149,9 +182,20 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
             ['Address', el('div', contact.address.map((line) => el('div', line)))],
             ['Tax number', contact.taxId ? el('span.mono', contact.taxId) : '—'],
           ]),
-          canManage
-            ? button('Change these details', () => { editing = true; void draw(); }, 'quiet')
-            : el('p.hint', { style: 'margin:0' }, 'Only somebody with billing permission can change these.'),
+          /*
+           * THE SENTENCE THAT USED TO STAND HERE INSTEAD OF THE BUTTON said
+           * roughly the right thing in the wrong shape: a line of grey prose
+           * where a control belongs reads as a card that has no action,
+           * rather than as an action this reader may not take. Blocked, the
+           * button is still there to be found, tabbed to and hovered, and it
+           * answers for itself when pressed — which is the whole argument
+           * against `disabled` (I0.11), and it also names the permission to
+           * ask for rather than only the fact of not having it.
+           */
+          blockWhen(
+            button('Change these details', () => { editing = true; void draw(); }, 'quiet'),
+            canManage ? null : NEEDS_BILLING,
+          ),
         ]);
       }
 
@@ -195,7 +239,35 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
           }
         });
 
+      /*
+       * ──────────────────────────────────────────────────────────────────
+       * AND SAVE OFFERS ONLY WHAT THERE IS.
+       *
+       * `updateContact` records an audit line — deliberately, because the
+       * email on this record is where the bills land and a quiet edit here
+       * redirects money. Which means pressing Save on an untouched form
+       * wrote "Changed the billing contact · invoices go to a@a.com" into
+       * the log for a change nobody made, on the one record whose log entry
+       * exists to be trusted. The business settings Save was fixed for
+       * exactly this; the guard that was already here had everything
+       * needed to do the same.
+       *
+       * `blockWhen` and not `disabled` (I0.11): the button keeps its place
+       * in the tab order and says what to do, instead of greying out beside
+       * five filled-in fields and leaving somebody to work out which one it
+       * is waiting on.
+       *
+       * It does not fight `form()`, which sets `disabled` while the request
+       * is out — that is a busy state, not a blocker, it has nothing to
+       * explain, and the two write different attributes.
+       * ──────────────────────────────────────────────────────────────────
+       */
       const guard = unsaved(node, { what: 'the invoice details' });
+      const save = node.querySelector('button[type=submit]');
+      guard.watch((dirty) => {
+        blockWhen(save, dirty ? null
+          : 'Change one of these details — a name, the address, the tax number — and then save.');
+      });
 
       return card('Where the invoice goes',
         'Changes show on the next invoice, not the ones already issued.', [node]);

@@ -44,17 +44,12 @@
  */
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
+import { MOODS } from '/shared/mood.js';
 import {
   el, mount, card, loading, badge, note, count, compact, time, label,
   meter, lineChart, delta, dayLabel, explain,
 } from '/shared/ui.js';
 
-const MOODS = [
-  { key: 'happy', label: 'Happy', tone: 'good' },
-  { key: 'neutral', label: 'Neutral', tone: 'flat' },
-  { key: 'unhappy', label: 'Unhappy', tone: 'bad' },
-  { key: 'unclear', label: 'Could not tell', tone: 'unknown' },
-];
 
 page(
   { portal: 'enterprise', title: 'Your account', subtitle: 'Your own Instagram, and what your posts actually attracted.' },
@@ -119,7 +114,15 @@ page(
                   { days: a.history.dates, unit: 'followers' },
                 ),
                 el('p.hint', { style: 'margin:14px 0 0' }, [
-                  'Now ', el('strong', compact(a.history.series.at(-1))), ' followers, ',
+                  /* THE ONE FIGURE ON THESE SEVEN SCREENS THAT WAS NOT
+                   * TABULAR, found by `type.probe.html` and not by eye. It
+                   * sits in the same sentence as a `.delta`, which is
+                   * tabular, so the two figures in one line were set in two
+                   * different number styles. Inline because there is no
+                   * utility class for it — every other place in the product
+                   * sets it on the component's own rule, and a `.tnum`
+                   * helper in a shared sheet is not mine to add. */
+                  'Now ', el('strong', { style: 'font-variant-numeric: tabular-nums' }, compact(a.history.series.at(-1))), ' followers, ',
                   delta(a.history.series.at(-1), a.history.series[0], { goodWhen: 'up' }),
                   ` across ${a.history.series.length} days.`,
                 ]),

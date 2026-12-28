@@ -44,7 +44,7 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
-  el, mount, card, label, loading, form, field, select, toast, note,
+  el, mount, card, label, loading, form, field, select, toast, note, blockWhen,
 } from '/shared/ui.js';
 import { facts } from '/shared/shell.js';
 import { unsaved } from '/shared/unsaved.js';
@@ -55,18 +55,54 @@ page({ portal: 'enterprise', title: 'Settings', subtitle: 'How this business is 
 
     await loading(host, () => data.settings.get(), (s) => {
       mount(host, [
-        card('How this business works',
-          'Two settings, both of them underneath something you have already seen.',
-          canEdit ? settingsForm(s) : readOnly(s)),
+        /*
+         * ──────────────────────────────────────────────────────────────────
+         * TWO CARDS SIDE BY SIDE, BECAUSE NEITHER OF THEM IS 1,136px WIDE.
+         *
+         * Measured rather than guessed, with `a6-measure.probe.html`: the
+         * ink in the first card reached 501px of a 1,094px content box and
+         * the ink in the second reached 378px — 45% and 34%. The widths were
+         * not a decision; they were what a block element does when nothing
+         * stops it, and the thing a reader sees is six hundred pixels of
+         * nothing to the right of every sentence on the screen.
+         *
+         * The fix is not to narrow the cards and leave the column half
+         * empty. It is to put something in the space: the verbs on the left,
+         * the identity that explains them on the right, which is the shape
+         * of every settings screen that was designed rather than stacked.
+         *
+         * `align-items: start` because the two are not the same height and
+         * never will be — a stretched three-row fact list with a hundred and
+         * eighty pixels of blank under it reads as a card that failed to
+         * load. The gap is the page stack's own `--space-12`, so two cards
+         * beside each other sit the same distance apart as two cards above
+         * and below each other; `--gap` would have made the pair read as one
+         * card split in half.
+         *
+         * `.split` AND NOT `.cols-2`, measured both ways. Two equal columns
+         * left the form at 95% of its half and the three facts at 57% of
+         * theirs — the same lopsidedness as before, only smaller. The 1.6:1
+         * ratio puts both at about three quarters full, which is what the
+         * ratio is for: these two are not peers, and a layout that pretends
+         * they are has to leave the difference somewhere.
+         *
+         * `.grid.split` collapses to one column at 860px on its own.
+         * ──────────────────────────────────────────────────────────────────
+         */
+        el('div.grid.split', { style: 'gap: var(--space-12); align-items: start' }, [
+          card('How this business works',
+            'Two settings, both of them underneath something you have already seen.',
+            canEdit ? settingsForm(s) : readOnly(s)),
 
-        card('This business', 'Set when you were onboarded. Ask Help if any of it is wrong.', facts([
-          ['Name', me.enterprise.name],
-          /* Kept, and renamed. This is not an internal id leaking onto a
-           * screen — it is the first thing support asks for, and somebody
-           * who cannot find it is somebody who cannot be helped quickly. */
-          ['Reference for support', el('span.mono', me.enterprise.refId)],
-          ['Status', label(me.enterprise.status)],
-        ])),
+          card('This business', 'Set when you were onboarded. Ask Help if any of it is wrong.', facts([
+            ['Name', me.enterprise.name],
+            /* Kept, and renamed. This is not an internal id leaking onto a
+             * screen — it is the first thing support asks for, and somebody
+             * who cannot find it is somebody who cannot be helped quickly. */
+            ['Reference for support', el('span.mono', me.enterprise.refId)],
+            ['Status', label(me.enterprise.status)],
+          ])),
+        ]),
       ]);
     });
 
@@ -104,17 +140,21 @@ page({ portal: 'enterprise', title: 'Settings', subtitle: 'How this business is 
            * something outstanding. */
           guard.settle();
           /*
-           * AFTER `form()` HAS PUT ITS OWN BUTTON BACK, not before.
+           * THE ORDERING TRAP THAT USED TO BE HERE IS GONE WITH `disabled`.
            *
-           * `form()` disables the submit button while the save is out and
-           * re-enables it in a `finally` that runs after this handler
-           * returns — so settling here and telling the button here left it
-           * alive again, offering to save what it had just saved. A later
-           * turn of the loop is the only ordering that holds, and it is one
-           * line rather than a change to the shared helper that six other
-           * forms are relying on.
+           * `form()` disables its own submit button while the save is out
+           * and re-enables it in a `finally` that runs after this handler
+           * returns, so telling the button here — when telling it meant
+           * setting `.disabled` — was immediately undone, and it sat there
+           * offering to save what it had just saved. That needed a
+           * `setTimeout(retell, 0)` to land on a later turn of the loop.
+           *
+           * `blockWhen` writes `aria-disabled` and a class, which `form()`
+           * never touches, so the two no longer argue and the hop through
+           * the task queue is not needed. One less piece of timing nobody
+           * could have guessed at from the call site.
            */
-          setTimeout(retell, 0);
+          retell();
         } catch (error) {
           toast(error.message || 'That did not save.', 'bad');
         }
@@ -130,12 +170,27 @@ page({ portal: 'enterprise', title: 'Settings', subtitle: 'How this business is 
        * That is a record of something that did not happen, on the one screen
        * whose whole job is to be the record of what the business chose.
        *
-       * So the button offers only what there is: disabled until one of the
-       * two values differs from what was loaded, and disabled again the
-       * moment a save makes them match. A disabled button with no reason
-       * beside it is its own small cruelty, so the line next to it says
-       * which of the two states this is \u2014 the words carry it, and the
-       * button's own state is the second, redundant signal.
+       * So the button offers only what there is.
+       *
+       * BUT NOT BY BEING DISABLED, which is how it was first written and is
+       * the thing this rewrite is about. `button.disabled = !dirty` takes
+       * the control out of the tab order, out of hover, and out of the
+       * accessibility tree's reach for anything that would explain it — so
+       * the one question a grey Save provokes, "why not?", is the one
+       * question it has made itself incapable of answering. A keyboard
+       * operator tabbing through this form does not even find the button to
+       * ask.
+       *
+       * `blockWhen` is the replacement: `aria-disabled`, still focusable,
+       * still hoverable, the handler stopped before it runs, and the reason
+       * said out loud when somebody presses it anyway. The reason names the
+       * MOVE rather than the fault — "change one of these two" is something
+       * a person can go and do; "nothing has changed" is a description of
+       * their own screen handed back to them.
+       *
+       * The line beside the button still carries the state in words, and
+       * that ordering is deliberate: the sentence is the signal, the
+       * button's own de-emphasis is the second and redundant one.
        *
        * THE SAME COMPARISON GUARDS THE EXIT. Changing a time zone and then
        * clicking Inbox used to take the change with it, silently; now the
@@ -146,7 +201,8 @@ page({ portal: 'enterprise', title: 'Settings', subtitle: 'How this business is 
       const guard = unsaved(node, { what: 'these settings' });
       const saveButton = node.querySelector('button[type=submit]');
       const retell = guard.watch((dirty) => {
-        saveButton.disabled = !dirty;
+        blockWhen(saveButton, dirty ? null
+          : 'Change the time zone, or who unowned conversations go to, and then save.');
         says.textContent = dirty
           ? 'Not saved yet.'
           : 'Nothing changed yet.';

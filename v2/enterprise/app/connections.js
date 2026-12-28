@@ -26,8 +26,24 @@ import { CONFIG } from '/shared/config.js';
 import { icon } from '/shared/icons.js';
 import {
   el, mount, card, table, badge, time, stamp, loading, button, toast, note, label,
-  confirmDialog, explain, stampFull,
+  confirmDialog, explain, stampFull, blockWhen,
 } from '/shared/ui.js';
+
+/*
+ * ───────────────────────────────────────────────────────────────────────
+ * WHAT SOMEBODY WITHOUT THE PERMISSION IS TOLD, written once.
+ *
+ * Said in two places — on the blocked Connect button and under the table —
+ * because they are two different questions ("why will this not press?" and
+ * "why has this list no actions?") with one answer, and two hand-written
+ * copies of one answer is two chances to drift.
+ *
+ * It names the permission the way the Permissions screen names it, so
+ * somebody can repeat the sentence to an owner and the owner can find the
+ * tick box without a translation step.
+ */
+const NEEDS_PERMISSION = 'Connecting and disconnecting accounts needs the '
+  + 'connected-accounts permission. An owner can give it to you on the Team screen.';
 
 /*
  * ───────────────────────────────────────────────────────────────────────
@@ -96,12 +112,23 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
                */
               { head: 'Permission expires', cell: (c) => (c.tokenExpiresAt ? expiryCell(c.tokenExpiresAt) : '—') },
               { head: 'Connected', cell: (c) => time(c.connectedAt) },
-              { head: '', cell: (c) => actionCell(c) },
-            ],
+              /*
+               * NO COLUMN AT ALL RATHER THAN A COLUMN OF DASHES.
+               *
+               * A reader without the permission used to get an unlabelled
+               * sixth column holding one em dash per row — a thing that
+               * looks like missing data on a screen whose whole subject is
+               * whether something is working. The honest shapes are a
+               * column of actions or no column, and the sentence underneath
+               * says which of the two this is and what to ask for.
+               */
+              canManage ? { head: '', cell: (c) => actionCell(c) } : null,
+            ].filter(Boolean),
             channels,
             { empty: 'No accounts connected yet.' },
           ),
-        ]),
+          canManage ? null : note('info', NEEDS_PERMISSION),
+        ].filter(Boolean)),
 
         /*
          * A ROW, NOT A SENTENCE. This was "<strong>Meta</strong> — Instagram
@@ -114,17 +141,41 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
           'What you can connect',
           'Connecting happens on the platform’s own site. You sign in there and choose '
             + 'which account to hand over; nothing is shared until you do.',
-          el('ul.providers', providers.map((p) => el('li.provider', [
-            el('div.provider-mark', icon('plug', { size: 18 })),
-            el('div', [
-              el('div.provider-n', p.name),
-              el('div.provider-p', p.platforms.map(label).join(', ')),
-            ]),
-            el('div.spacer'),
-            canManage
-              ? button('Connect', () => toast(OAUTH_PENDING, 'warn'), 'quiet')
-              : el('span.hint', 'Needs the connected-accounts permission.'),
-          ])))
+          /*
+           * THE ROW IS AS WIDE AS THE THING IT IS ABOUT, NOT AS WIDE AS THE
+           * PAGE.
+           *
+           * One provider, two words of it, and a button a metre away at the
+           * right edge of a 1,090px row: the eye has to travel the width of
+           * the screen to connect "Meta" to the control that connects Meta,
+           * and on the way it passes nothing. `--field-prose-w` is the
+           * token that already means "as wide as one thing you read and act
+           * on gets" — the same cap the write-into-it fields use — so this
+           * is the existing decision applied rather than a new number.
+           */
+          el('ul.providers', { style: 'max-width: var(--field-prose-w)' },
+            providers.map((p) => el('li.provider', [
+              el('div.provider-mark', icon('plug', { size: 18 })),
+              el('div', [
+                el('div.provider-n', p.name),
+                el('div.provider-p', p.platforms.map(label).join(', ')),
+              ]),
+              el('div.spacer'),
+              /*
+               * BLOCKED, NOT ABSENT, and not disabled either (I0.11).
+               *
+               * The hint that used to stand here instead of the button said
+               * the same words, but it said them where a button belongs, so
+               * the row read as one that had never had an action. Keeping
+               * the control and letting it answer for itself is the whole
+               * point of `blockWhen`: it stays in the tab order, it still
+               * hovers, and pressing it says what to ask an owner for.
+               */
+              blockWhen(
+                button('Connect', () => toast(OAUTH_PENDING, 'warn'), 'quiet'),
+                canManage ? null : NEEDS_PERMISSION,
+              ),
+            ]))),
         ),
       ]);
     });
@@ -169,13 +220,38 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
   function stateCell(channel) {
     if (!channel.offboardsAt) return badge(channel.status);
     return el('div', [
-      badge('Disconnecting', 'warn'),
+      badge('disconnecting', 'warn'),
       el('div', { text: `Works until ${stamp(channel.offboardsAt)}`, style: 'font-size:12px;color:var(--ink-faint);margin-top:3px' }),
     ]);
   }
 
+  /*
+   * ──────────────────────────────────────────────────────────────────────
+   * THE REVERSIBLE SIBLING THIS ROW IS STILL MISSING, recorded here rather
+   * than faked.
+   *
+   * Every irreversible act in the product is supposed to stand beside a
+   * reversible one that reaches the same goal — the watch list already does
+   * it exactly right (`watching ─pause→ paused ─resume→ watching`, and the
+   * one that destroys anything is only reachable from `paused`). This row
+   * ships the irreversible half alone: Disconnect surrenders the Meta
+   * permission, and getting it back means somebody with the Instagram login
+   * going through OAuth again.
+   *
+   * PAUSE IS THAT SIBLING — we stop pulling and replying on the account,
+   * the permission stays valid, Resume is one press — and it is not here
+   * because the data layer has no way to say it: `shared/data/fixtures.js`
+   * has no `paused` channel status and `data.enterprise` has no
+   * `pauseChannel`/`resumeChannel`. Both are shared files no screen agent
+   * may edit, and `tools/check.mjs` rightly fails any page that calls a
+   * data method the fixture source does not have.
+   *
+   * A Pause button wired to local state would be worse than no Pause at
+   * all: the one thing a business must be able to trust about this screen
+   * is that what it says about a channel is what the channel is doing.
+   * ──────────────────────────────────────────────────────────────────────
+   */
   function actionCell(channel) {
-    if (!canManage) return '—';
     if (channel.offboardsAt) return button('Call it off', () => cancel(channel), 'quiet');
     if (channel.status !== 'connected') {
       return button('Reconnect', () => toast(OAUTH_PENDING, 'warn'), 'quiet');
