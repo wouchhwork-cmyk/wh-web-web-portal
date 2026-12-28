@@ -46,45 +46,54 @@ export function renderProfile(portal) {
        * the answer and there are no roles to name.
        */
       await loading(host, async () => (isStaff ? [] : data.team.myRoles().catch(() => null)), (roles) => {
+        /*
+         * THE TWO CARDS SIT SIDE BY SIDE, because stacked they were two
+         * 1,136px cards holding 290px and 470px of content — a screen that
+         * is mostly the absence of itself. Neither card has anything that
+         * wants width: the facts are a key/value grid, and the paragraphs
+         * are capped at the prose measure wherever they sit.
+         */
         mount(host, [
-          card('You', null, facts([
-            ['Name', person.name || '—'],
-            ['Email', person.email || '—'],
-            [portal === 'staff' ? 'Console' : 'Business', me?.enterprise?.name || (portal === 'staff' ? 'Platform' : '—')],
-            isStaff
-              /* Neutral, not amber. Being platform staff is what everybody on
-               * this console is, so it is a fact rather than a caution — and
-               * the console already carries a permanent purple banner saying
-               * so. A third, differently-coloured saying of the same thing is
-               * what teaches people to stop reading warnings. */
-              ? ['Signed in as', badge('platform staff')]
-              : [roles && roles.length === 1 ? 'Your role' : 'Your roles', roleCell(roles, me)],
-            /*
-             * Shown only when true. "Impersonated: no" on every screen trains
-             * people to skip the line, and then the one time it says yes it
-             * reads exactly like all the others.
-             */
-            me?.isImpersonated ? ['Impersonation', badge('active', 'bad')] : null,
-          ])),
+          el('div.grid.cols-2.cards', [
+            card('You', null, facts([
+              ['Name', person.name || '—'],
+              ['Email', person.email || '—'],
+              [portal === 'staff' ? 'Console' : 'Business', me?.enterprise?.name || (portal === 'staff' ? 'Platform' : '—')],
+              isStaff
+                /* Neutral, not amber. Being platform staff is what everybody on
+                 * this console is, so it is a fact rather than a caution — and
+                 * the console already carries a permanent purple banner saying
+                 * so. A third, differently-coloured saying of the same thing is
+                 * what teaches people to stop reading warnings. */
+                ? ['Signed in as', badge('platform staff')]
+                : [roles && roles.length === 1 ? 'Your role' : 'Your roles', roleCell(roles, me)],
+              /*
+               * Shown only when true. "Impersonated: no" on every screen trains
+               * people to skip the line, and then the one time it says yes it
+               * reads exactly like all the others.
+               */
+              me?.isImpersonated ? ['Impersonation', badge('active', 'bad')] : null,
+            ])),
 
-          /* The paragraphs go straight to the card rather than inside a div:
-           * the prose measure is `.card > p`, and the wrapper put them one
-           * level too deep to inherit it, so both ran the full 1,140px while
-           * every other sentence on the screen was capped at 74 characters. */
-          card(
-            'Changing any of this',
-            null,
-            [
-              el('p', portal === 'staff'
-                ? 'Your name and address belong to your identity, not to this console. Another platform admin changes them on the Staff screen.'
-                : 'Your name and address belong to your identity. An owner or anybody with team permissions changes them on the Team screen.'),
-              el('p', [
-                'What you are allowed to do is set by your roles — ',
-                el('a', { href: '/app/permissions.html', text: 'see what you hold' }),
-                '.',
-              ]),
-            ],
-          ),
+            /* The paragraphs go straight to the card rather than inside a div:
+             * the prose measure is `.card > p`, and the wrapper put them one
+             * level too deep to inherit it, so both ran the full 1,140px while
+             * every other sentence on the screen was capped at 74 characters. */
+            card(
+              'Changing any of this',
+              null,
+              [
+                el('p', portal === 'staff'
+                  ? 'Your name and address belong to your identity, not to this console. Another platform admin changes them on the Staff screen.'
+                  : 'Your name and address belong to your identity. An owner or anybody with team permissions changes them on the Team screen.'),
+                el('p', [
+                  'What you are allowed to do is set by your roles — ',
+                  el('a', { href: '/app/permissions.html', text: 'see what you hold' }),
+                  '.',
+                ]),
+              ],
+            ),
+          ]),
         ]);
       });
     });

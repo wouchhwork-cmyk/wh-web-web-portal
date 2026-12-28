@@ -76,6 +76,20 @@
    which is only to say it is far enough from 1:1 to look chosen. */
 .grid.split { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 
+/* A ROW OF CARDS, which is not the same as a row of cells.
+ *
+ * Two cards beside each other want a wider gutter than two figures do —
+ * each already has its own padding, so `--gap` leaves their edges closer
+ * than the words inside them are to their own borders, and the pair reads
+ * as one wide card with a seam. They also want their tops aligned and not
+ * their bottoms stretched: cards hold unrelated amounts of content, and a
+ * short one padded out to match a tall one is a card with a hole in it.
+ *
+ * Written twice as `style="gap: var(--space-12); align-items: start"` on a
+ * `.grid.cols-2` before it was a class, which is the point at which it
+ * becomes one. */
+.grid.cards { gap: var(--space-12); align-items: start; }
+
 @media (max-width: 1100px) {
   .grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
