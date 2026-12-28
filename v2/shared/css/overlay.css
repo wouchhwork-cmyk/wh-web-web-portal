@@ -171,7 +171,7 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
 .modal::backdrop {
   /* Dark in both themes. A light scrim over a dark page does not read as
    * "behind glass", it reads as a second page. */
-  background: rgb(10 11 13 / .55);
+  background: var(--scrim);
   backdrop-filter: blur(2px);
 }
 .modal[open] { animation: modal-in var(--dur-base) var(--ease-out); }
@@ -575,7 +575,7 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
   box-shadow: var(--shadow-xl);
   overflow: hidden;
 }
-.cmd::backdrop { background: rgb(10 11 13 / .45); backdrop-filter: blur(2px); }
+.cmd::backdrop { background: var(--scrim); backdrop-filter: blur(2px); }
 .cmd[open] { animation: cmd-in var(--dur-base) var(--ease-out); }
 .cmd[open]::backdrop { animation: fade-in var(--dur-base) var(--ease-out); }
 @keyframes cmd-in {

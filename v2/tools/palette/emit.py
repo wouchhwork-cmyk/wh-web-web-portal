@@ -379,6 +379,27 @@ out.append('''
      visible. */
   --target-min: 24px;
 
+  /* ═══ SCRIM ═══
+     THE DARK BETWEEN A PAGE AND THE THING IN FRONT OF IT. Dark in both
+     themes, on purpose: a light scrim over a dark page does not read as
+     "behind glass", it reads as a second page.
+
+     There were five of these written five different ways — `rgb(10 11 13 /
+     .55)`, `rgb(10 11 13 / .45)`, two `color-mix(in srgb, #0b1220 ...)` at
+     55% and 42%, and a `color-mix(in oklab, var(--neutral-12) 32%)` — which
+     means the modal, the command bar, the opened post, the view-as panel
+     and the mobile drawer each dimmed the page by a different amount. The
+     difference was never a decision; it was five people reaching for a
+     plausible number.
+
+     Two steps, and which one you want is a question about coverage, not
+     taste. FULL is for something that takes the whole screen and expects
+     your attention: a modal, the command bar, a post opened to be read.
+     SOFT is for a panel that covers part of the screen and leaves the rest
+     legible underneath: the mobile drawer, the view-as sheet. */
+  --scrim: rgb(10 11 13 / .55);
+  --scrim-soft: rgb(10 11 13 / .38);
+
   /* ═══ ELEVATION ═══
      A BORDER FIRST, A SHADOW SECOND. The modern look is a hairline that
      does the separating and a shadow so soft it only says "this is above

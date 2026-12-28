@@ -418,7 +418,7 @@
   position: fixed;
   inset: var(--appbar-h) 0 0;
   z-index: calc(var(--z-drawer) - 1);
-  background: color-mix(in oklab, var(--neutral-12) 32%, transparent);
+  background: var(--scrim-soft);
   opacity: 0;
   transition: opacity var(--dur-slow) var(--ease-out);
 }
