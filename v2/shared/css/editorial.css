@@ -364,8 +364,19 @@ a.fig:focus-visible { outline-offset: -3px; }
  * is a subsection and keeps the smaller size — promoting those would make
  * every card shout, which is the failure the no-container note above was
  * written about.
+ *
+ * A GRID IS NOT A CONTAINER, which the first cut of this rule got wrong.
+ * Two sections set side by side are still two sections of the page; the
+ * `.grid` around them only says where they go. Measured on the dashboard
+ * afterwards: five sections at 24px and then "What moved" and "How the
+ * mood ran" at 17px, with the same 64px of air above each — siblings in
+ * the stack, one of them shouting and two of them whispering, and the
+ * 15px headlines inside "What moved" only one step below its own title.
+ * So the second step counts a panel through a layout wrapper and still
+ * not through a card.
  */
-.page-stack > .panel > .panel-h > h2 {
+.page-stack > .panel > .panel-h > h2,
+.page-stack > .grid > .panel > .panel-h > h2 {
   font-size: var(--text-3xl);
   letter-spacing: var(--track-tight);
 }

@@ -3526,7 +3526,16 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   gap: var(--space-4);
   padding: var(--space-2) var(--space-3) var(--space-3);
 }
-.pipehead strong { font-size: var(--text-md); font-weight: var(--weight-semi); }
+/* THE STAGE IS WHAT THE BOARD IS ORGANISED BY, and it was the quietest
+   text in the lane. Measured: the lane title set at 13px/560 and the
+   handle on every card under it at 14px/560, with the money at 17px/650
+   — so the thing that tells you what a column MEANS was one step below
+   the name of each thing in it. The tray and the position carry the
+   grouping and always did, which is why this read as acceptable rather
+   than broken; the rank was still backwards. One step up puts the three
+   in the order a board is actually read: which stage, whose offer, how
+   much. */
+.pipehead strong { font-size: var(--text-lg); font-weight: var(--weight-semi); }
 
 /* The lane a card came FROM and the lane it is going TO, now that neither
    has a rule under its heading to recolour. Different in KIND rather than
