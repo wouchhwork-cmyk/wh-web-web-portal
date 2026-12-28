@@ -23,7 +23,7 @@
  * we did not just record.
  */
 
-import { el, mount, form, field, input, button, note } from '/shared/ui.js';
+import { el, mount, form, field, input, button, note, landOn } from '/shared/ui.js';
 import { dialPicker } from '/shared/dialpicker.js';
 import { data } from '/shared/data/index.js';
 
@@ -99,16 +99,17 @@ function askForDetails(error, values = {}) {
 
 async function submit(values, formNode) {
   /*
-   * The button goes dead for the length of the call. The repeat is handled
-   * properly on the other side — a second request returns the first one's
-   * reference — but a form that stays live under a double-click still fires
-   * two in-flight calls and renders whichever lands last, which is how a
-   * person ends up looking at a screen that answers the wrong submission.
+   * `form()` in shared/ui.js ALREADY holds this button down for the length of
+   * the call — see the note there. This used to disable it a second time and
+   * bail out on finding it already disabled, which it always was by then,
+   * because the shared helper disables it before calling this handler. So
+   * every press of this form returned on that line: no request, no error, no
+   * toast, and a second press did nothing either. Six forms were dead this
+   * way — contact, demo, careers, the public help page, signup, and help
+   * inside the portal. All that is wanted here is the word.
    */
   const submitButton = formNode.querySelector('button[type=submit]');
-  if (submitButton.disabled) return;
-  submitButton.disabled = true;
-  submitButton.textContent = 'Sending…';
+  if (submitButton) submitButton.textContent = 'Sending…';
 
   /* Empty optionals are DROPPED, not sent as ''. Absent and invalid are not
    * the same answer, and '' is the second one. */
@@ -156,4 +157,5 @@ function done({ referenceId, alreadyKnown }) {
       button('Contact us', () => (location.href = '/contact.html'), 'quiet'),
     ]),
   );
+  landOn(host);
 }

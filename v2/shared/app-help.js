@@ -23,7 +23,7 @@
  * Where it was typed is not a different kind of question.
  */
 
-import { el, mount, card, form, field, note, badge, when, loading } from './ui.js';
+import { el, mount, card, form, field, note, badge, when, loading, landOn } from './ui.js';
 import { page } from './page.js';
 import { CONFIG } from './config.js';
 import { data } from './data/index.js';
@@ -118,13 +118,18 @@ export function renderAppHelp(portal) {
       }
 
       async function submit(values, formNode) {
-        /* Dead for the length of the call: two in-flight sends render
-         * whichever lands last, which is how somebody reads the answer to a
-         * request they did not make. */
+        /*
+         * `form()` in shared/ui.js ALREADY holds this button down for the length of
+         * the call — see the note there. This used to disable it a second time and
+         * bail out on finding it already disabled, which it always was by then,
+         * because the shared helper disables it before calling this handler. So
+         * every press of this form returned on that line: no request, no error, no
+         * toast, and a second press did nothing either. Six forms were dead this
+         * way — contact, demo, careers, the public help page, signup, and help
+         * inside the portal. All that is wanted here is the word.
+         */
         const action = formNode.querySelector('button[type=submit]');
-        if (action.disabled) return;
-        action.disabled = true;
-        action.textContent = 'Sending…';
+        if (action) action.textContent = 'Sending…';
 
         try {
           const { referenceId } = await data.enquiries.submit({
@@ -140,6 +145,7 @@ export function renderAppHelp(portal) {
               el('button', { type: 'button', class: 'quiet', text: 'Send another', onclick: () => ask() }),
             ]),
           ])));
+          landOn(form_);
 
           /* The new one joins the list immediately. A history that needs a
            * refresh to show what you just sent reads as though it did not

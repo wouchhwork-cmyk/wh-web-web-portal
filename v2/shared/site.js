@@ -10,7 +10,7 @@
  * its nav by permission, this one has nothing to filter.
  */
 
-import { el, mount, form, field, note } from './ui.js';
+import { el, mount, form, field, note, landOn } from './ui.js';
 import { followBrowserChrome } from './theme.js';
 import { makeSession } from './session.js';
 import { CONFIG } from './config.js';
@@ -280,18 +280,24 @@ export function renderFormPage({ title, lead, intro, aside, fields, actionText, 
   }
 
   async function submit(values, formNode) {
-    /* Dead for the length of the call. Two in-flight submissions render
-     * whichever lands last, which is how somebody ends up reading the answer
-     * to a request they did not make. */
+    /*
+     * `form()` in shared/ui.js ALREADY holds this button down for the length of
+     * the call — see the note there. This used to disable it a second time and
+     * bail out on finding it already disabled, which it always was by then,
+     * because the shared helper disables it before calling this handler. So
+     * every press of this form returned on that line: no request, no error, no
+     * toast, and a second press did nothing either. Six forms were dead this
+     * way — contact, demo, careers, the public help page, signup, and help
+     * inside the portal. All that is wanted here is the word.
+     */
     const action = formNode.querySelector('button[type=submit]');
-    if (action.disabled) return;
-    action.disabled = true;
-    action.textContent = 'Sending…';
+    if (action) action.textContent = 'Sending…';
 
     try {
       const result = await onSubmit(values);
       lede.remove();
       mount(host, success(result));
+      landOn(host);
     } catch (err) {
       ask(err, values);
     }

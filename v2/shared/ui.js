@@ -1064,6 +1064,30 @@ export function focusAfterRemoval({ list, rowSel, index, trigger, colSel, fallba
 const FOCUSABLE = /^(A|BUTTON|INPUT|SELECT|TEXTAREA|SUMMARY)$/;
 
 /**
+ * ──────────────────────────────────────────────────────────────────
+ * WHERE THE KEYBOARD GOES WHEN A FORM BECOMES ITS OWN RECEIPT.
+ *
+ * Six forms replace themselves with a card saying what happened, and the
+ * button that was pressed goes with them. Focus fell to `<body>`: a screen
+ * reader announced nothing at all, and somebody working by keyboard was
+ * returned to the top of the document with no word that it had sent.
+ *
+ * The receipt's heading is the sentence worth hearing, so that is what takes
+ * focus. `tabindex="-1"` makes it a landing place without making it a new
+ * stop on the way through the page.
+ *
+ * @param {Element} host  what the receipt was mounted into
+ * @returns {Element|null} what took focus, for a probe to assert on
+ */
+export function landOn(host) {
+  const head = host?.querySelector?.('h1, h2, h3') ?? host;
+  if (!head || typeof head.focus !== 'function') return null;
+  if (!head.hasAttribute('tabindex')) head.setAttribute('tabindex', '-1');
+  head.focus();
+  return head;
+}
+
+/**
  * ──────────────────────────────────────────────────────────────────────────
  * A BUTTON THAT CANNOT BE PRESSED YET, AND SAYS WHY WHEN YOU PRESS IT.
  *
