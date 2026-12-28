@@ -33,13 +33,40 @@ function oklch(r,g,b){
   let h=Math.atan2(bb,a)*180/Math.PI; if(h<0)h+=360;
   return {L, C:Math.hypot(a,bb), h};
 }
+/* The way back, for one question only: how much chroma sRGB still has at a
+   given lightness and hue. Near white the answer is "almost none", which is
+   why the census cannot see the ground. Returns linear-light 0..1 so the
+   caller only has to ask whether it fell outside the cube. */
+function oklab2lin(L,a,b){
+  const l=(L+0.3963377774*a+0.2158037573*b)**3;
+  const m=(L-0.1055613458*a-0.0638541728*b)**3;
+  const s=(L-0.0894841775*a-1.2914855480*b)**3;
+  return [ 4.0767416621*l-3.3077115913*m+0.2309699292*s,
+          -1.2684380046*l+2.6097574011*m-0.3413193965*s,
+          -0.0041960863*l-0.7034186147*m+1.7076147010*s];
+}
+
 const parse=s=>{const m=/rgba?\(([^)]+)\)/.exec(s);if(!m)return null;
   const p=m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
   if(p.length>3&&p[3]===0)return null; return p;};
 
 /* A hue is only a hue if somebody can see it. Below this the eye reads grey
-   however many degrees the maths reports. The neutral ramp is built at
-   C 0.016, so that is the floor by construction, not by taste. */
+   however many degrees the maths reports.
+
+   THIS IS A PERCEPTUAL CONSTANT, NOT A DERIVED ONE. It used to be written
+   down as "the neutral ramp is built at C 0.016, so that is the floor by
+   construction, not by taste" — and the ramp was at 0.009 when that was
+   typed. A hand-written number wearing the word "construction" is the same
+   defect as a hand-written hex in a generator template: it reads as proof
+   and is nothing of the kind. 0.022 is a claim about eyes, and it stands on
+   its own or not at all.
+
+   WHAT IT COSTS, SAID OUT LOUD: sRGB cannot reach C 0.022 at the lightness
+   of a near-white page background — the gamut closes as it approaches white
+   — so the ground can never be counted as colour here no matter how it is
+   tinted. The census measures colour ON the ground, not the ground. The
+   GROUND line below reports that separately, because a measure that cannot
+   move is a measure that must not be read as a verdict. */
 const GREY=0.022;
 /*
  * THE HUES AS tools/palette/tokens.py HAS THEM, not as ramps.py had them.
@@ -116,7 +143,33 @@ for(const url of SCREENS){
   rows.push([url.replace('/app/','').replace('.html',''), area, colour, here]);
 }
 say('AREA-WEIGHTED COLOUR CENSUS  (background fills, clipped to the viewport)');
-say('a surface counts as coloured at OKLCh chroma >= '+GREY+'; the neutral ramp is built at 0.016');
+say('a surface counts as coloured at OKLCh chroma >= '+GREY);
+/* The ground, measured rather than assumed. `getPropertyValue('--bg')` hands
+   back the literal light-dark(...) string, so paint it and read what landed. */
+/* INSIDE THE IFRAME, not this page. This document links no stylesheet, so
+   `var(--bg)` here resolves to nothing and paints transparent — which read
+   as "unreadable" rather than as an error, the quiet kind of wrong. The
+   iframe is holding a real product page with the real tokens on it. */
+const probe=D().createElement('div');
+probe.style.cssText='position:absolute;left:-9999px;width:1px;height:1px';
+D().body.append(probe);
+const painted=(expr,scheme)=>{probe.style.colorScheme=scheme;probe.style.background=expr;
+  const q=parse(getComputedStyle(probe).backgroundColor); return q?oklch(q[0],q[1],q[2]):null;};
+const gl=painted('var(--bg)','light'), gd=painted('var(--bg)','dark');
+/* The most chroma sRGB still has at that exact lightness and hue: the knob's
+   real end stop, so a reading can be read as a fraction of what is possible. */
+const ceil=(L,h)=>{let lo=0,hi=0.4;for(let i=0;i<40;i++){const m=(lo+hi)/2;
+  const rgb=oklab2lin(L,m*Math.cos(h*Math.PI/180),m*Math.sin(h*Math.PI/180));
+  if(rgb.every(v=>v>=-1e-4&&v<=1+1e-4))lo=m;else hi=m;}return lo;};
+say('');
+say('GROUND  (--bg, the single largest painted area in the product)');
+for(const[n,g]of[['light',gl],['dark',gd]]){
+  if(!g){say('  '+n.padEnd(7)+'unreadable');continue;}
+  const cap=ceil(g.L,g.h);
+  say('  '+n.padEnd(7)+'C '+g.C.toFixed(4)+'  hue '+Math.round(g.h)
+    +'  — sRGB allows '+cap.toFixed(4)+' at this lightness, so it carries '
+    +Math.round(100*g.C/cap)+'% of what is reachable');
+}
 say('');
 say('screen           painted px     with any hue      share');
 for(const[n,a,c,here]of rows){
