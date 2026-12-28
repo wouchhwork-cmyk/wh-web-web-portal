@@ -150,13 +150,20 @@ a:hover { text-decoration-color: currentColor; }
  * users out. `:focus-visible` is the browser's own judgement about whether
  * the focus came from a keyboard, and it is right nearly always.
  *
+ * `[contenteditable]` IS IN THE LIST because it is focusable and is not an
+ * input, a textarea or anything else named here. Left out, it falls through
+ * to the browser's own 1px ring, which is a different colour, a different
+ * width and invisible against half our surfaces — and it looks enough like
+ * a ring in a screenshot that nobody checks it.
+ *
  * TWO RINGS, NOT ONE. An outline alone disappears against a control of a
  * similar colour; a white (or page-coloured) inner ring between the control
  * and the accent outline guarantees separation on every surface the control
  * can sit on. `outline` rather than `box-shadow` so it follows border-radius
  * and never affects layout.
  */
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+:where(a, button, input, select, textarea, summary,
+       [tabindex], [contenteditable]):focus-visible,
 .focusable:focus-visible {
   outline: var(--focus-ring) solid var(--accent);
   outline-offset: 2px;

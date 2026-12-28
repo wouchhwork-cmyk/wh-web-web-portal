@@ -283,7 +283,13 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
   border-color: var(--line-strong);
   background: var(--fill);
 }
-.stagepick:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* The radio inside is the focused element and the card is the painted one,
+   so the ring is re-declared here for the same structural reason as the
+   switch in styles.css. */
+.stagepick:has(input:focus-visible) {
+  outline: var(--focus-ring) solid var(--accent);
+  outline-offset: 1px;
+}
 .stagepick-b { display: grid; gap: 1px; min-width: 0; }
 .stagepick-t { font-size: var(--text-md); font-weight: var(--weight-medium); color: var(--ink); }
 .stagepick-d { font-size: var(--text-xs); line-height: var(--leading-normal); color: var(--ink-soft); }

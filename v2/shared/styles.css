@@ -497,7 +497,10 @@
 .picker { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .pickersearch { width: 100%; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--line);
   font: inherit; font-size: 13px; }
-.pickersearch:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pickersearch:focus {
+  outline: var(--focus-ring) solid var(--accent);
+  outline-offset: -2px;
+}
 .pickerlist { max-height: 240px; overflow: auto; }
 .pickerrow { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer;
   border-bottom: 1px solid var(--line); }
@@ -860,7 +863,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   text-align: left;
 }
 .dial-toggle:hover { border-color: var(--ink-faint); }
-.dial-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.dial-toggle:focus-visible { outline-offset: -2px; }
 .dial-code { font-weight: 600; }
 /* The name is the part that varies in length, so it is the part that gives. */
 .dial-name {
@@ -934,7 +937,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 
 .meter-bar {
   display: flex;
-  gap: 2px;              /* the surface showing through, so segments never fuse */
+  gap: 2px;             /* the surface showing through, so segments never fuse */
   height: 10px;
   border-radius: 5px;
   overflow: hidden;
@@ -1045,7 +1048,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   border-radius: 5px;
   margin-top: 1px;
 }
-.notice-tag.bad  { background: var(--bad-soft);  color: var(--bad-ink); }
+.notice-tag.bad  { background: var(--bad-soft); color: var(--bad-ink); }
 .notice-tag.warn { background: var(--warn-soft); color: var(--warn-ink); }
 .notice-tag.info { background: var(--accent-soft); color: var(--accent-ink); }
 
@@ -1099,7 +1102,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   cursor: pointer;
 }
 .acct-toggle:hover { border-color: var(--ink-faint); }
-.acct-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .acct-avatar {
   width: 28px;
@@ -1149,7 +1151,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   text-decoration: none;
 }
 .acct-items a:hover { background: var(--bg); }
-.acct-items a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.acct-items a:focus-visible { outline-offset: -2px; }
 .acct-items a.danger { color: var(--bad-ink); }
 
 /* The dialog moved to css/overlay.css, where it also picked up the entry
@@ -1816,9 +1818,18 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * a ring drawn round every conversation somebody presses with a mouse is
  * a ring that stops meaning anything. Inset, because the row has no
  * margin to spare and an outline outside it is clipped by the list.
+ *
+ * THERE IS NO `.thread:focus { outline: none }` HERE, AND THERE MUST NOT BE.
+ * It reads like the belt-and-braces version of the sentence above and it is
+ * the opposite: `:focus-visible` implies `:focus`, and `.thread:focus` is
+ * specificity (0,2,0) against the base ring's (0,1,0) — `:where()` adds
+ * nothing — so it wins while the row is keyboard-focused and the ring
+ * disappears for exactly the person it is for. base.css already says
+ * `:focus:not(:focus-visible) { outline: none }`, which is the rule that
+ * does what this one looked like it was doing. `tools/focus.mjs` is what
+ * caught it; no static check can.
  */
-.thread:focus { outline: none; }
-.thread:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.thread:focus-visible { outline-offset: -2px; }
 .thread-main { min-width: 0; }
 .thread-who { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .thread-who strong { font-size: 14px; }
@@ -2011,7 +2022,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
   cursor: pointer; }
 .dmchip:hover { color: var(--ink); border-color: var(--ink-faint); }
-.dmchip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dmchip-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The dot is the third, redundant signal. The word beside it settles it. */
 .dmchip-dot { flex: none; width: 6px; height: 6px; border-radius: 50%;
@@ -2071,7 +2081,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .addnote:hover { color: var(--accent-ink); background: var(--accent-soft);
   border-color: var(--accent-ink); border-style: solid; }
 .addnote:hover::before { color: var(--accent-ink); }
-.addnote:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .topicchips { list-style: none; margin: 0; padding: 0; display: flex; gap: 7px; flex-wrap: wrap; }
 .topicchips .chip { cursor: default; }
@@ -2084,7 +2093,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   font-size: 17px; align-self: center;
 }
 .star:hover { color: var(--warn-ink); background: var(--warn-soft); }
-.star:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .star[disabled] { opacity: .5; cursor: default; }
 /* Filled AND coloured AND a different glyph. The fill is the signal that
    survives greyscale; the colour is the third, redundant one. */
@@ -2104,7 +2112,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   display: inline-flex; align-items: center; align-self: center;
 }
 .partner:hover { color: var(--accent-ink); background: var(--accent-soft); }
-.partner:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .partner[disabled] { opacity: .5; cursor: default; }
 /* The icon is a line drawing, so colour alone is a thin signal at 15px. The
    plate and the ring below are what survive a glance down a column of forty,
@@ -2324,7 +2331,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   padding: 4px 2px; border-radius: 6px; list-style-position: inside;
 }
 .paused > summary:hover { color: var(--ink); }
-.paused > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .paused-why { margin: 6px 2px 2px; }
 /* A GRID SUMMARY HAS NO MARKER. `display: grid` drops ::marker entirely, so
    the row read as a plain row with nothing to say it opened. The triangle is
@@ -2342,7 +2348,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .pausedterm[open] > summary::before { transform: rotate(90deg); }
 .pausedterm[open] > summary { border-bottom: 0; }
 .pausedterm > summary:hover { background: var(--bg); }
-.pausedterm > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pausedterm > summary:focus-visible { outline-offset: -2px; }
 .pausedlast { text-align: right; white-space: nowrap; }
 .pausedbody {
   padding: 2px 10px 14px 24px; border-bottom: 1px solid var(--line);
@@ -2447,7 +2453,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 }
 .wchip .wdot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 .wchip.warn { color: var(--warn-ink); border-color: color-mix(in srgb, var(--warn) 35%, var(--line)); background: var(--warn-soft); }
-.wchip.bad  { color: var(--bad-ink);  border-color: color-mix(in srgb, var(--bad) 35%, var(--line));  background: var(--bad-soft); }
+.wchip.bad  { color: var(--bad-ink); border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); background: var(--bad-soft); }
 
 /* --- line chart ----------------------------------------------------------- */
 /*
@@ -2456,8 +2462,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * positioned in rendered pixels from JS and needs a box to be inside.
  */
 .chartwrap { display: block; position: relative; }
-.chartwrap:focus { outline: none; }
-.chartwrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-sm); }
+.chartwrap:focus-visible { outline-offset: 4px; border-radius: var(--radius-sm); }
 
 /* The crosshair and the dots on it: drawn only while one is being read. */
 /*
@@ -2906,7 +2911,13 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 }
 .switch input:checked + .track { background: var(--accent); }
 .switch input:checked + .track::after { transform: translateX(17px); }
-.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The input is visually hidden, so the base sheet's ring would be drawn on
+   nothing. This is one of the two places the ring is re-declared, and the
+   reason is structural: the focused element is not the painted one. */
+.switch input:focus-visible + .track {
+  outline: var(--focus-ring) solid var(--accent);
+  outline-offset: 2px;
+}
 
 /* --- saved replies -------------------------------------------------------- */
 .replies { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -2956,7 +2967,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   font-size: 12px; font-weight: 700; line-height: 17px; text-align: center; }
 .varpick-text { min-width: 0; }
 .varpick:hover { border-color: var(--accent-ink); background: var(--accent-soft); }
-.varpick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* ALREADY IN THE MESSAGE, said in words with the fill as the second signal.
    A chip that only changed colour tells a screenshot nothing, and tells
    somebody who cannot see the tint nothing at all. */
@@ -3065,7 +3075,10 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
 .emj-search { width: 100%; padding: 6px 9px; margin-bottom: 8px; border: 1px solid var(--line);
   border-radius: 6px; font: inherit; font-size: 12px; }
-.emj-search:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.emj-search:focus {
+  outline: var(--focus-ring) solid var(--accent);
+  outline-offset: -2px;
+}
 .emj-ask { margin: 10px 0 5px; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
 .emj-results > .emj-ask:first-child { margin-top: 0; }
 .emj-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; }
@@ -3427,7 +3440,7 @@ label.inline input[type='checkbox'] { margin: 0; }
   background: var(--warn-soft); border: 1px solid #f0dfbe; border-radius: 999px;
   cursor: pointer; }
 .chatnote-mark:hover { border-color: var(--warn-ink); }
-.chatnote-mark:focus-visible { outline: 2px solid var(--warn); outline-offset: 1px; }
+.chatnote-mark:focus-visible { outline-offset: 1px; }
 .chatnote-glyph { font-size: 12px; line-height: 1; }
 
 /* In the top layer: the thread scrolls inside `.chatbody` and the detail is
@@ -3735,7 +3748,11 @@ label.inline input[type='checkbox'] { margin: 0; }
   font: inherit; font-size: 13px; line-height: 1.45; color: var(--ink);
   background: var(--surface); border: 1px solid #ead9b6; border-radius: 5px;
   resize: vertical; }
-.notebox:focus { outline: 2px solid var(--warn); outline-offset: -2px; }
+/* :focus-visible, not :focus — this is a note the operator clicks into, and
+   a ring every click was the browser behaviour the base sheet exists to
+   replace. The colour is the one ring, not the amber the note is themed
+   in: focus is a system state and says nothing about what is in the box. */
+.notebox:focus-visible { outline-offset: -2px; }
 .notebox::placeholder { color: var(--ink-faint); }
 /* ─── The send dialog ───────────────────────────────────────────────────────
    Send opens one step: where it lands, what it says, and the note that will
@@ -3792,7 +3809,6 @@ label.inline input[type='checkbox'] { margin: 0; }
   color: var(--accent-ink); background: var(--surface);
   border: 1px solid var(--accent-line); border-radius: 999px; cursor: pointer; }
 .standing-more:hover { background: var(--accent-soft); }
-.standing-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ─── The way up, and the place it sits in ──────────────────────────
    Lives in `.postbar`, which spans the panel — so it can never scroll away,
@@ -3818,7 +3834,6 @@ label.inline input[type='checkbox'] { margin: 0; }
   color: var(--ink); background: var(--bg);
   border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .wayup:hover { background: var(--accent-soft); border-color: var(--accent-ink); }
-.wayup:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .wayup-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px;
   font-size: 14px; font-weight: 700; line-height: 1; color: #fff;
   background: var(--accent); border-radius: 9px; }
@@ -3895,7 +3910,7 @@ label.inline input[type='checkbox'] { margin: 0; }
    the bare one (a tagged tile's "Tagged by"). The second had no hover state
    at all, so on that tile the door looked like text. */
 .wholink:hover, .wholink:hover strong { color: var(--accent-ink); text-decoration: underline; }
-.wholink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.wholink:focus-visible {  border-radius: 4px; }
 .igc-who { font-weight: 600; margin-right: 2px; color: var(--ink);
   text-decoration: none; }
 .igc-who:hover { color: var(--accent-ink); text-decoration: underline; }

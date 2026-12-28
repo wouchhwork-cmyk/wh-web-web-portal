@@ -1,0 +1,23 @@
+<!doctype html><meta charset=utf-8><title>focus</title>
+<link rel=stylesheet href="/shared/styles.css">
+<style>body{padding:20px}</style>
+<div id=stage></div>
+<pre id=r>built</pre>
+<script type=module>
+/* Elements carrying the real class names, so the real rules apply. The
+   computed style is read by tools/focus.mjs over CDP, which is the only way
+   to see a :focus-visible style without a human at a keyboard. */
+const stage = document.getElementById('stage');
+const add = (html) => { const d = document.createElement('div'); d.innerHTML = html; stage.append(...d.childNodes); };
+add('<a href="#" class="navlink" id="t-navlink">nav</a>');
+add('<button class="btn" id="t-btn">button</button>');
+add('<button class="star" id="t-star">s</button>');
+add('<ul class="threads"><li class="thread" tabindex="0" id="t-thread">row</li></ul>');
+add('<div class="chartwrap" tabindex="0" id="t-chartwrap">chart</div>');
+add('<div class="notebox" contenteditable="true" id="t-notebox">note</div>');
+add('<label class="switch"><input type="checkbox" id="t-switchinput"><span class="track" id="t-track"></span></label>');
+add('<label class="stagepick" id="t-stagepick"><input type="radio" id="t-stageinput"><span>stage</span></label>');
+add('<input class="pickersearch" id="t-pickersearch">');
+add('<table><tbody><tr class="clickable" tabindex="0" id="t-tr"><td>cell</td></tr></tbody></table>');
+document.getElementById('r').textContent = 'ready';
+</script>
