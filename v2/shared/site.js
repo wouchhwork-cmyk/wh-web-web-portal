@@ -11,6 +11,7 @@
  */
 
 import { el, mount, form, field, note } from './ui.js';
+import { followBrowserChrome } from './theme.js';
 import { makeSession } from './session.js';
 import { CONFIG } from './config.js';
 
@@ -65,6 +66,10 @@ export function skipLink() {
  * site chrome is a landmark that tells a screen reader nothing.
  */
 export function sitePage(parts) {
+  /* The public pages have no theme control — they follow the machine — but
+     they are the ones somebody opens on a phone, so they are the ones whose
+     address bar was staying white over a dark page. */
+  followBrowserChrome();
   const flat = [].concat(parts).filter(Boolean);
   const bar = flat[0];
   const foot = flat.at(-1);
@@ -77,7 +82,13 @@ export function siteTopBar({ home = '/' } = {}) {
 
   return el('header.topbar', [
     el('div.wrap', [
-      el('a.logo', { href: home }, [el('span.mark', 'W'), el('span', 'Wouchh')]),
+      /* The mark is the wordmark's first letter drawn as a tile, so a screen
+         reader that reads both announces the link as "WWouchh". It is a
+         picture of the W that follows it, and pictures of text are hidden. */
+      el('a.logo', { href: home }, [
+        el('span.mark', { 'aria-hidden': 'true', text: 'W' }),
+        el('span', 'Wouchh'),
+      ]),
 
       el('nav', SECTIONS.map((section) =>
         el('a', {
@@ -155,7 +166,10 @@ export function siteFooter() {
     el('div.wrap', [
       el('div.footgrid', [
         el('div.footbrand', [
-          el('a.logo', { href: '/' }, [el('span.mark', 'W'), el('span', 'Wouchh')]),
+          el('a.logo', { href: '/' }, [
+            el('span.mark', { 'aria-hidden': 'true', text: 'W' }),
+            el('span', 'Wouchh'),
+          ]),
           el('p', 'New age products for new age brands.'),
         ]),
         ...COLUMNS.map((column) =>

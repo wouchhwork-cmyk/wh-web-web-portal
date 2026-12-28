@@ -21,10 +21,12 @@
  */
 
 import { el, mount, form, field, input, select, button, note, label } from './ui.js';
+import { followBrowserChrome } from './theme.js';
 import { dialPicker } from './dialpicker.js';
 import { data } from './data/index.js';
 
 export function renderSignIn({ portal, session, title, subtitle, home, footer }) {
+  followBrowserChrome();
   document.documentElement.dataset.portal = portal;
   document.title = `Sign in · ${title}`;
 

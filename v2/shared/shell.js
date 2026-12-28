@@ -17,7 +17,7 @@
 
 import { el, mount, badge, when } from './ui.js';
 import { icon } from './icons.js';
-import { themeControl } from './theme.js';
+import { themeControl, followBrowserChrome } from './theme.js';
 import { commandBar, commandTrigger } from './command.js';
 import { drawer } from './drawer.js';
 import { data, usingFixtures } from './data/index.js';
@@ -421,6 +421,7 @@ function eyebrowLine(parts) {
 }
 
 export function renderShell({ portal, me, title, subtitle, eyebrow, actions, notices = false }) {
+  followBrowserChrome();
   document.documentElement.dataset.portal = portal;
   document.title = `${title} · ${portal === 'staff' ? 'Platform' : me?.enterprise?.name || 'Portal'}`;
 

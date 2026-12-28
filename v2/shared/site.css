@@ -38,7 +38,7 @@ body > .sitefoot { margin-top: auto; }
   gap: 9px;
   text-decoration: none;
   color: var(--ink);
-  font-weight: 650;
+  font-weight: var(--weight-bold);
   font-size: var(--text-xl);
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -52,7 +52,9 @@ body > .sitefoot { margin-top: auto; }
   display: grid;
   place-items: center;
   font-size: var(--text-base);
-  font-weight: 700;
+  /* 700 was off the scale this product settled on — see the four weights in
+     tokens.css. Bold is the top of it. */
+  font-weight: var(--weight-bold);
 }
 
 .topbar nav { display: flex; gap: 4px; }
@@ -62,10 +64,12 @@ body > .sitefoot { margin-top: auto; }
   color: var(--ink-soft);
   text-decoration: none;
   font-size: var(--text-base);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 .topbar nav a:hover { background: var(--bg); color: var(--ink); }
-.topbar nav a[aria-current='page'] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+/* One step up from the other links, which are medium — 600 was between two
+   of the four weights and resolved to whichever the font rounded to. */
+.topbar nav a[aria-current='page'] { background: var(--accent-soft); color: var(--accent-ink); font-weight: var(--weight-semi); }
 
 .topbar .spacer { flex: 1; }
 .topbar .account { display: flex; gap: 8px; align-items: center; }
@@ -842,11 +846,6 @@ body > .sitefoot { margin-top: auto; }
   .strip-track > [aria-hidden='true'] { display: none; }
 }
 
-@media (max-width: 760px) {
-  .strip-inner { flex-direction: column; align-items: flex-start; gap: var(--space-7); }
-  .strip-viewport { width: 100%; }
-}
-
 section.band { background: var(--surface); border-block: 1px solid var(--line); }
 section.band + section.band { border-top: 0; }
 .band .wrap, .plainband .wrap { padding-block: 52px; }
@@ -856,7 +855,7 @@ section.band + section.band { border-top: 0; }
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--ink-faint);
-  font-weight: 650;
+  font-weight: var(--weight-bold);
   margin: 0 0 18px;
 }
 
@@ -922,7 +921,7 @@ section.band + section.band { border-top: 0; }
   font-size: var(--text-2xl);
   line-height: 1.35;
   letter-spacing: -0.015em;
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   /*
    * Vertical, not horizontal. A left-to-right sweep restarts at the left edge
    * of every wrapped line, so a two-line sentence reads as a few words
@@ -988,7 +987,7 @@ footer.sitefoot .wrap { padding-block: 48px 56px; }
   letter-spacing: 0.06em;
   color: var(--ink-faint);
   margin: 2px 0 12px;
-  font-weight: 650;
+  font-weight: var(--weight-bold);
 }
 .footcol ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
 .footcol a { color: var(--ink-soft); text-decoration: none; font-size: var(--text-base); }
@@ -1016,9 +1015,25 @@ footer.sitefoot .wrap { padding-block: 48px 56px; }
 .legal .lead { font-size: var(--text-xl); color: var(--ink-soft); margin: 0 0 8px; }
 .legal h2 { font-size: var(--text-xl); margin: 34px 0 10px; }
 .legal h3 { font-size: var(--text-lg); margin: 22px 0 8px; }
-.legal p { margin: 0 0 12px; color: var(--ink); line-height: 1.7; }
+/*
+ * THE COLUMN IS WIDE SO THE PAGE CAN BE SCANNED; THE SENTENCES ARE NOT.
+ *
+ * `.legal .wrap` is 820px on purpose — see the note further down, a terms
+ * page is scanned for the clause you came for rather than read start to
+ * finish, and headings and structure want the room. The paragraphs do not:
+ * measured at 1,400px, a line of terms ran 90 characters and a line of the
+ * privacy standfirst the same, against the 56 this product caps prose at
+ * everywhere else.
+ *
+ * `var(--measure)` and not a number. The token's own note in tokens.css
+ * records how `.lede` and `.standfirst` acquired a hand-typed `54ch` and
+ * `.qrow-main p` a `62ch` — three literals sitting two characters either
+ * side of the token they were avoiding. A fourth was proposed here, at
+ * 68ch, and would have been the same mistake.
+ */
+.legal p { margin: 0 0 12px; max-width: var(--measure); color: var(--ink); line-height: 1.7; }
 .legal ul { margin: 0 0 14px; padding-left: 20px; color: var(--ink); line-height: 1.7; }
-.legal li { margin-bottom: 6px; }
+.legal li { margin-bottom: 6px; max-width: var(--measure); }
 .legal a { color: var(--accent-ink); }
 .legal .role {
   border: 1px solid var(--line);
@@ -1048,8 +1063,13 @@ footer.sitefoot .wrap { padding-block: 48px 56px; }
   .footbrand { grid-column: 1 / -1; }
 }
 
+/* THIS WAS WRITTEN TWICE, two hundred lines apart, with the same selector
+   and the same breakpoint — identical but for the gap, which was
+   `var(--space-7)` in the first copy and a raw 16px in the second. The
+   second won, so the token was dead and the hand-written value was what
+   shipped. One block now, at the value that was actually rendering. */
 @media (max-width: 760px) {
-  .strip-inner { flex-direction: column; align-items: flex-start; gap: 16px; }
+  .strip-inner { flex-direction: column; align-items: flex-start; gap: var(--space-8); }
   .strip-viewport { width: 100%; }
 }
 
