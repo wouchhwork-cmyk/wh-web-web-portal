@@ -1310,7 +1310,11 @@ page(
                * Writing is, by the same permission as moving it.
                */
               el('div.paracts', [
-                button('What happened to this', () => { void showDealHistory(p.refId); }, 'quiet.sm'),
+                /* "History", like every other way into this dialog in the
+                   product. This one said "What happened to this", which is
+                   the DIALOG'S title and a sentence where the others carry
+                   a word \u2014 four names for one act across four screens. */
+                button('History', () => { void showDealHistory(p.refId); }, 'quiet.sm'),
                 canMove
                   ? button('Add a note\u2026', async () => {
                       const why = noteBox({
@@ -1352,8 +1356,11 @@ page(
                       el('span.hint', `${entry.by || 'somebody'} \u00b7 ${stamp(entry.at)}`),
                     ])),
                     notes.length > 2
-                      ? button(`All ${notes.length} in the history`,
-                          () => { void showDealHistory(p.refId); }, 'quiet.sm')
+                      /* The same dialog again, so the same word. The count it
+                         used to carry is printed in the label directly above
+                         it \u2014 "Internal notes \u00b7 4" \u2014 so "All 4 in the
+                         history" was restating a number 20px away. */
+                      ? button('History', () => { void showDealHistory(p.refId); }, 'quiet.sm')
                       : null,
                   ].filter(Boolean))
                 : null,

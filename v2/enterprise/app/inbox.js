@@ -1427,7 +1427,9 @@ page({
         items.push(menuAction(tags.get(c.refId) ? 'Open the partnership' : 'Add to partnerships…',
           async () => { await partnerDialog(c.refId); await refreshRow(c.refId); }));
       }
-      items.push(menuAction('Read the history', () => showThreadHistory(c.refId)));
+      /* One word for one act, portal-wide: the detail under this menu
+         already says "History" and so does every card's overflow. */
+      items.push(menuAction('History', () => showThreadHistory(c.refId)));
       if (readings) {
         items.push({ separator: true });
         /*
