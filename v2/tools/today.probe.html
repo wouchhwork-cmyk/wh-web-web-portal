@@ -1,0 +1,79 @@
+<!doctype html><html><head><meta charset="utf-8"><title>today</title>
+<style>body{font:11px ui-monospace,monospace;margin:12px}</style></head><body><pre id="r">…</pre>
+<iframe id="f" style="width:1440px;height:2400px;border:0;position:absolute;left:-6000px"></iframe>
+<script type="module">
+/*
+ * WHAT SEPARATES ONE SECTION FROM THE NEXT ON TODAY.
+ *
+ * "The sections are not cleanly divided" is a claim about the page's
+ * grammar: how a reader is told that one thing has ended and another has
+ * begun. A page can only use a few signals for that — a heading, a border,
+ * a change of surface, a change of width, a change of gap — and it has to
+ * use them CONSISTENTLY or they stop being signals at all.
+ *
+ * So this prints, for every top-level block, which of those signals it
+ * actually carries. Blocks that look like siblings but answer differently
+ * are the ones a reader trips on.
+ */
+const out=[]; const say=s=>{out.push(s);document.getElementById('r').textContent=out.join('\n');};
+const f=document.getElementById('f'); const D=()=>f.contentDocument;
+const { makeSession } = await import('/shared/session.js');
+const s = makeSession('enterprise'); s.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email:'a@a.com', password:'1234' });
+s.set({ me:r.me, enterpriseRefId:r.enterprise?.enterpriseRefId ?? null, accessToken:r.accessToken });
+await new Promise(d=>{f.onload=d;f.src='/app/today.html'});
+await new Promise(d=>setTimeout(d,2200));
+
+const stack=D().querySelector('.page-stack')||D().querySelector('main > div');
+const kids=[...stack.children].filter(n=>n.getBoundingClientRect().height>0);
+const px=v=>Math.round(parseFloat(v)||0);
+say('TOP-LEVEL BLOCKS ON TODAY   (stack: .'+stack.className+')');
+say('');
+say('  # width   x  height  heading  border  surface        radius  what');
+let prev=null;
+kids.forEach((n,i)=>{
+  const b=n.getBoundingClientRect(), cs=getComputedStyle(n);
+  const h=n.querySelector('h2,h3,.panel-h,legend');
+  const bw=px(cs.borderTopWidth)||px(cs.borderLeftWidth);
+  const bg=cs.backgroundColor;
+  const plain=bg==='rgba(0, 0, 0, 0)'||bg==='transparent';
+  const name=(n.className||n.tagName).toString().slice(0,26);
+  if(prev!==null) say('        gap '+Math.round(b.top-prev)+'px');
+  say('  '+String(i+1).padStart(2)+String(Math.round(b.width)).padStart(6)
+    +String(Math.round(b.left)).padStart(5)+String(Math.round(b.height)).padStart(8)
+    +(h?'  yes    ':'  —      ')+(bw?'  '+bw+'px   ':'  —     ')
+    +(plain?'  none        ':'  '+bg.slice(0,13).padEnd(13))
+    +' '+String(px(cs.borderRadius)).padStart(4)+'   '+name);
+  prev=b.bottom;
+});
+say('');
+say('');
+say('MARGINS AND WHAT MAKES EACH GAP:');
+kids.forEach((n,i)=>{
+  const cs=getComputedStyle(n);
+  if(px(cs.marginTop)||px(cs.marginBottom))
+    say('  block '+(i+1)+' '+(n.className||n.tagName).toString().slice(0,20).padEnd(22)
+      +'margin-top '+px(cs.marginTop)+'  margin-bottom '+px(cs.marginBottom));
+});
+/* A gap bigger than the stack's own is a block pushing, and the pusher is
+   usually a child whose margin escaped its parent. */
+kids.forEach((n,i)=>{
+  const first=n.firstElementChild, last=n.lastElementChild;
+  const ft=first?px(getComputedStyle(first).marginTop):0;
+  const lb=last?px(getComputedStyle(last).marginBottom):0;
+  if(ft||lb) say('  block '+(i+1)+' inner  first-child margin-top '+ft
+    +'  last-child margin-bottom '+lb+'  (overflow '+getComputedStyle(n).overflow+')');
+});
+say('');
+const widths=[...new Set(kids.map(n=>Math.round(n.getBoundingClientRect().width)))].sort((a,b)=>b-a);
+say('distinct block widths: '+widths.join(', '));
+const headed=kids.filter(n=>n.querySelector('h2,h3,.panel-h,legend')).length;
+say('blocks with a heading: '+headed+' of '+kids.length);
+const bordered=kids.filter(n=>px(getComputedStyle(n).borderTopWidth)>0).length;
+say('blocks with a border : '+bordered+' of '+kids.length);
+const surfaced=kids.filter(n=>{const bg=getComputedStyle(n).backgroundColor;
+  return bg!=='rgba(0, 0, 0, 0)'&&bg!=='transparent';}).length;
+say('blocks with a surface: '+surfaced+' of '+kids.length);
+document.title='done';
+</script></body></html>

@@ -1771,6 +1771,51 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * gap below comes down to the page's inner rhythm.
  */
 .page-stack > .livehost { margin-bottom: calc(var(--gap) - var(--space-12)); }
+
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  AN ASIDE SITS WITH WHAT IT IS ABOUT. THE STACK GAP IS FOR SECTIONS.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * `.page-stack` puts 40px between everything it holds, and on Today it holds
+ * ten blocks. Measured, before this: nine gaps, and eight of them were 40px.
+ * Equal space everywhere carries no information — a reader cannot tell which
+ * blocks belong together, so a briefing made of four groups reads as ten
+ * loose objects at one pitch. That is what "the sections are not cleanly
+ * divided" is: not a missing border, a missing rhythm.
+ *
+ * A well and a note are already defined as subordinate — `well()`'s own
+ * comment says it holds "things that belong to the content above them rather
+ * than standing beside it as another object". They were drawn that way and
+ * then placed 40px away, at the same distance as the next section, which
+ * undoes the distinction the shape was making.
+ *
+ * So they close up to `--gap`, and a full 40px now means what it says: a new
+ * section starts here. On Today that turns nine equal gaps into four groups
+ * — the figures and their explainer, the lede and its caveat, and then the
+ * named sections — without drawing one new line.
+ *
+ * `* + ` so a note that OPENS a screen is not pulled up under the masthead;
+ * there it is the first thing, not an aside to anything.
+ *
+ * NOT `.lede`. The lede begins a thought rather than qualifying one, and it
+ * is the one line on the screen somebody is meant to stop on. It keeps the
+ * full gap, which is what makes the well under it read as attached to IT
+ * rather than to the figures three blocks up.
+ */
+.page-stack > * + .well,
+.page-stack > * + .note { margin-top: calc(var(--gap) - var(--space-12)); }
+
+/*
+ * AND ITS OWN BOTTOM MARGIN GOES, because the stack's gap already owns the
+ * space under it. `.note { margin-bottom: 14px }` predates this being a
+ * flex column with a gap, and the two were adding up: the note-to-lede gap
+ * measured 54px against a 40px stack gap, so the ONE gap on the page that
+ * was bigger than a section break sat in the middle of the hero, between
+ * two blocks that belong together. Nothing looked wrong enough to chase,
+ * which is how it survived.
+ */
+.page-stack > .note { margin-bottom: 0; }
 .freshbar { display: flex; align-items: center; gap: var(--space-2); }
 .fresh-at { font-size: var(--text-xs); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .arrived { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3);
