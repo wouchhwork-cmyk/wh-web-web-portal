@@ -76,8 +76,24 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
                    * to be telling you three different things. */
                   line.total === 0 ? null : el('span', line.unit),
                 ].filter(Boolean)),
+                /*
+                 * "INCLUDED" WAS ANSWERING "INCLUDED WITH WHAT?".
+                 *
+                 * The badge used to read "Included, always", which states a
+                 * conditional: included with the thing you are paying for.
+                 * The Pass is not conditional on anything — it is free for
+                 * everyone, whether they buy The Eye or not — and a badge on
+                 * a billing page is exactly where somebody goes to find out
+                 * whether a free line is going to stay free.
+                 *
+                 * It does not say "Free". The column to its left already
+                 * does, and the note above is the record of this row having
+                 * said the same fact three times once before. The price says
+                 * what it costs; this says who it costs that for, and for
+                 * how long.
+                 */
                 el('div.prodstate', badge(...(line.active
-                  ? (line.total === 0 ? ['Included, always', 'good'] : ['Active', 'good'])
+                  ? (line.total === 0 ? ['Everyone, always', 'good'] : ['Active', 'good'])
                   : ['Not switched on', 'warn']))),
               ])),
 

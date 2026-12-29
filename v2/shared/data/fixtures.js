@@ -675,7 +675,7 @@ export const PRODUCTS = [
     features: ['employees', 'roles', 'audit'],
     since: '2026-09-01',
     free: true,
-    freeLine: 'Free with The Eye, always. Not a trial, not a tier.',
+    freeLine: 'Free for everyone, always. Not a trial, not a tier.',
   },
   { key: 'crm', name: 'CRM', line: 'The customer, kept — not just the conversation they are in.', features: null, since: null },
   { key: 'helpdesk', name: 'Helpdesk', line: 'Tickets for the things a conversation turns into.', features: null, since: null },

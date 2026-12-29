@@ -112,7 +112,7 @@ mount(document.body, sitePage([
     el('div.wrap', [
       el('div.split', [
         el('div', [
-          el('p.eyebrow', 'Included, free, always'),
+          el('p.eyebrow', 'Free for everyone, always'),
           el('h2', { style: 'font-size:30px;margin:0 0 8px;letter-spacing:-0.02em' }, 'The Pass'),
           el('p.pcard-line', { style: 'max-width:34ch;font-size:22px;margin:0 0 20px' },
             'Letting somebody answer your DMs should not mean letting them post.'),

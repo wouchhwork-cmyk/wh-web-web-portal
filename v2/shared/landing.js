@@ -54,7 +54,7 @@ const PRODUCTS = [
   {
     name: 'The Pass',
     line: 'Let somebody answer your DMs without letting them post.',
-    actions: [{ href: '/products.html', text: 'Free with The Eye', kind: 'line' }],
+    actions: [{ href: '/products.html', text: 'Free for everyone', kind: 'line' }],
   },
 ];
 
