@@ -247,13 +247,35 @@ export function renderFormPage({ title, lead, intro, aside, fields, actionText, 
     aside || null,
   ]);
 
+  /*
+   * TWO COLUMNS, BECAUSE A FORM PAGE IS NOT A PROSE PAGE.
+   *
+   * This rendered into `article.legal` and inherited that element's 820px
+   * column — which is right for Terms, where the cap is reasoned out at
+   * length a few hundred lines into site.css, and wrong here. Measured at
+   * 1440px, Contact put a 560px form against 880px of empty white, with
+   * every word on the page in its top-left sixth. Four pages were built
+   * that way: contact, careers, demo and the public help page.
+   *
+   * `.legal` stays, because the typography is the thing worth sharing —
+   * the heading sizes, the prose measure, the link colour. `.formpage`
+   * only changes the shape: the ask on one side, the form on the other,
+   * collapsing to one column when there is no room for two.
+   *
+   * The two halves are explicit nodes rather than grid placement on the
+   * existing siblings. Placing `h1`, `.formlede` and `.formcard` by line
+   * number would have worked until the success state removes the lede,
+   * at which point the row it occupied closes and the form moves.
+   */
   mount(document.body, sitePage([
     siteTopBar(),
-    el('article.legal', [
+    el('article.legal.formpage', [
       el('div.wrap', [
-        el('h1', title),
-        lede,
-        host,
+        el('div.formpage-ask', [
+          el('h1', title),
+          lede,
+        ]),
+        el('div.formpage-form', [host]),
       ]),
     ]),
     siteFooter(),
