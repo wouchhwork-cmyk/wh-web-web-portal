@@ -221,7 +221,7 @@
   /* ═══ INK ═══ */
   --ink: light-dark(#172225, #e3f1f5);
   --ink-soft: light-dark(#5d696d, #a9b6ba);
-  --ink-faint: light-dark(#656e71, #868f92);
+  --ink-faint: light-dark(#656e71, #8f989b);
   /* On a solid fill. White in both themes, because the solids are solved to
      carry white in both themes. */
   --ink-on-solid: #ffffff;

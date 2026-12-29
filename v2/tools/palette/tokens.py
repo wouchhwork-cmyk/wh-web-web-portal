@@ -1,6 +1,6 @@
 """Emit shared/css/tokens.css, and refuse to emit it if a pair fails."""
 import io
-from color import oklch, contrast, row, de, simulate, hex2oklch
+from color import oklch, contrast, row, de, simulate, hex2oklch, apca
 
 # ── lightness curves ──────────────────────────────────────────────────────
 L_LIGHT = [0.9760, 0.9650, 0.9530, 0.9400, 0.9270, 0.9100, 0.8880, 0.8300,
@@ -302,6 +302,66 @@ SERIES = {
 SERIES_1 = {'light': SERIES['light'][0], 'dark': SERIES['dark'][0]}
 
 
+# ── DARK --ink-faint IS BOXED IN, AND NOT BY THE TOKEN ABOVE IT ───────────
+#
+# PROPOSAL. This block is the only thing on this branch that moves a value.
+#
+# The APCA second opinion found dark `--ink-faint` at Lc 38.1 on --fill
+# where light sits at 66.7 — the same nominal 4.56:1, twenty-eight Lc
+# apart. The obvious read is "dark faint is too thin, brighten it", and the
+# first thing worth saying is that the direction is counter-intuitive and
+# the note in the backlog originally had it backwards. Dark faint is okL
+# 0.644 and dark `--ink-soft` is okL 0.767: faint is the DARKER of the two
+# on a dark ground, so brightening is what raises its contrast, and
+# brightening is what walks it into --ink-soft. Darkening it, which is what
+# "make the contrast better" means in light mode, makes it worse here.
+#
+# BUT --ink-soft IS NOT WHAT STOPS IT. There is 0.123 okL of room up to
+# --ink-soft and the token never gets near it, because the chart series
+# gets there first. Measured, sweeping dark faint upward:
+#
+#     okL 0.6436  (today)   Lc 38.1   worst CVD dE 8.9
+#     okL 0.6736  (here)    Lc 42.7   worst CVD dE 6.7
+#     okL 0.6796            Lc 43.6   worst CVD dE 6.0   <- the audit floor
+#     okL 0.7036            Lc 47.3   worst CVD dE 4.0   <- fails outright
+#
+# Past okL 0.68 a deuteranopic reader can no longer tell a timestamp from
+# series line 4. So the entire improvement available here is about 4.6 Lc,
+# and the 28 Lc gap to light mode CANNOT be closed by moving this token.
+#
+# WHICH SIDE GIVES WAY IS ALREADY DECIDED. The scale above says the four
+# series hues were solved for ">= 6.6 dE from every status step 8 and from
+# --ink-faint". The series were solved against faint; faint is now being
+# solved against the series. One of the two has to be pinned, and it is the
+# series: they are literals, one of them is a borrowed published value, and
+# pinning it is the stated point. So faint moves, up to the headroom the
+# series leave it, and 6.6 is the same margin they were given — the audit's
+# floor is 6.0 and a colour that passes by 0.0 passes by luck.
+#
+# This has to live BELOW the scale rather than beside the other solved
+# neutral, because it needs SERIES, and the WCAG solve above needs to have
+# already run: that one is the floor, this one is the ceiling, and they are
+# approached from opposite ends.
+CVD_HEADROOM = 6.6
+
+
+def _faint_cvd_floor(L):
+    """Worst CVD separation between a candidate faint and any dark series line."""
+    c = oklch(L, 0.012, NH)
+    return min(de(simulate(line, kind), simulate(c, kind))
+               for line in SERIES['dark'] for kind in ('deutan', 'protan'))
+
+
+FAINT_L['dark'] = solve(lambda L: _faint_cvd_floor(L) >= CVD_HEADROOM, 0.30, 0.95)
+FAINT['dark'] = oklch(FAINT_L['dark'], 0.012, NH)
+
+# The WCAG floor this replaced is not abandoned, it is asserted: the lift
+# only ever raises contrast on a dark ground, so if this ever trips, the
+# ramp underneath has moved and both ends need re-solving together.
+assert worst(FAINT['dark'], DARK_FAINT_ON) >= 4.55, (
+    f"dark --ink-faint fell below the WCAG floor at okL {FAINT_L['dark']:.4f}")
+
+
 # ── THE BAND BETWEEN THE TWO LINES ────────────────────────────────────────
 #
 # THE SUBJECT OF THE CHART WAS PAINTED GREY, AND NOT BY ACCIDENT OF TASTE.
@@ -469,6 +529,35 @@ def audit():
             if line.startswith('FAIL'):
                 fails.append(f'{mode}: {label}')
             out.append('  ' + line)
+
+        # ── THE LADDER ITSELF, WHICH NOTHING ABOVE WAS CHECKING ───────────
+        #
+        # Every check above asks whether one ink is readable on one ground.
+        # None of them asks whether the three inks are still in ORDER, and
+        # that is the failure this palette has actually had: the comment on
+        # the selected row records inks being darkened to win a contrast
+        # check, which would have put --ink-faint below --ink-soft. It was
+        # caught by somebody noticing, not by this function.
+        #
+        # Prominence is measured in Lc rather than lightness on purpose. In
+        # light mode more prominent means darker and in dark mode it means
+        # lighter, so an okL comparison needs to know which theme it is in
+        # and gets written backwards by whoever touches it next. Lc is the
+        # same direction in both: more is louder, always.
+        ladder = [('ink', n[11]), ('ink-soft', n[10]), ('ink-faint', FAINT[mode])]
+        steps = [(nm, abs(apca(c, s))) for nm, c in ladder]
+        out.append('')
+        for i, (nm, lc) in enumerate(steps):
+            gap = '' if i == 0 else f'  step {steps[i - 1][1] - lc:5.1f}'
+            note = ''
+            if i and lc >= steps[i - 1][1]:
+                fails.append(f'{mode}: ink ladder inverted at {nm}')
+                note = '  <- INVERTED'
+            elif i and steps[i - 1][1] - lc < 5.0:
+                note = '  <- FLAT, these two read as one ink'
+            out.append(f'  {"FAIL" if note.endswith("INVERTED") else "ok  "} '
+                       f'ladder {nm:<10} on surface  Lc {lc:5.1f}{gap}{note}')
+        out.append('')
 
         # ── the check that caught this ────────────────────────────────────
         # Every contrast check above passed on the palette that shipped warn
