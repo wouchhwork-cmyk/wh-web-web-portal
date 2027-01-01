@@ -305,6 +305,16 @@ textarea {
 }
 
 /*
+ * A BOX THAT ASKS FOR A PARAGRAPH RATHER THAN A SENTENCE.
+ *
+ * `field-sizing: content` overrides the `rows` attribute, so the only way
+ * to say "this one starts tall" is the height it starts at. Used where the
+ * question is genuinely open — "what were you doing, and what happened
+ * instead" — and nowhere that a line or two is the honest answer.
+ */
+textarea.tall { min-height: 150px; }
+
+/*
  * ── SELECT ──
  * A native `<select>` for the behaviour — the platform's own list is better
  * on a phone than anything we would build — and `appearance: none` for the

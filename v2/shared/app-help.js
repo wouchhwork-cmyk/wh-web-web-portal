@@ -62,7 +62,22 @@ export function renderAppHelp(portal) {
             error ? note('bad', error.message || 'That did not go through.') : null,
             form(
               [
-                field('', el('textarea', { name: 'message', rows: 7, required: true, text: draft }), issue),
+                /*
+                 * `rows` DOES NOTHING HERE AND HAS NOT FOR A WHILE.
+                 *
+                 * Every textarea in the product is `field-sizing: content`,
+                 * so the box starts at its `min-height` and grows with what
+                 * is typed; `rows: 7` was asking for a seven-line box and
+                 * silently getting a two-line one. An attribute that has no
+                 * effect is worse than no attribute: it reads as the
+                 * decision having been made.
+                 *
+                 * The decision IS worth making — "what you were doing, and
+                 * what happened instead" is a paragraph, and a two-line box
+                 * asks for a sentence — so it is made in the class, where
+                 * `field-sizing` can see it.
+                 */
+                field('', el('textarea.tall', { name: 'message', required: true, text: draft }), issue),
                 el('div.row', { style: 'margin-top:4px' }, [
                   el('button', { type: 'submit', text: 'Send' }),
                   address

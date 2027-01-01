@@ -1786,21 +1786,24 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    * measure — which is what every printed table does and the reason they
    * read as tables rather than as boxes.
    *
-   * The MIDDLE track flexes. With three fixed tracks the row stopped 300px
-   * short of its own rule, which put the chart in the middle of the line
-   * with nothing to its right — so each row read as a sentence that had
-   * been abandoned. Letting the chart's track absorb the slack (the chart
-   * itself stays 200px and sits at the end of it) lines every chart and
-   * every link up against the right edge, which is what makes seven rows
-   * scan as one column of figures rather than seven loose arrangements. */
-  grid-template-columns: minmax(0, 32rem) minmax(200px, 1fr) auto;
+   * TWO TRACKS, BECAUSE THERE ARE TWO THINGS IN THE ROW.
+   *
+   * There were three, and the middle one — `minmax(200px, 1fr)` — held a
+   * sparkline. The sparkline went when the signals page was rebuilt around
+   * `.mover`, and the only row left using `.signal` is the dashboard's,
+   * which draws a sentence and a link and nothing else. The track stayed.
+   *
+   * It was not empty space; it was space TAKEN. In the dashboard's
+   * half-width panel the row is 555px, so the 200px minimum for a chart
+   * that does not exist squeezed the sentence from about 500px down to
+   * 302px — a measure cut by two fifths to reserve a slot for nothing —
+   * and left 26px of dead gap past the link before the row's own edge.
+   * Measured, both of them, before and after. */
+  grid-template-columns: minmax(0, 32rem) auto;
   align-items: center; gap: var(--space-10);
   padding: var(--space-9) var(--space-1); border-bottom: 1px solid var(--line);
 }
 .signal-main { min-width: 0; }
-.signal-chart { width: 200px; justify-self: end; }
-.signal-chart .chart-cols { height: 62px; gap: 4px; }
-.signal-chart .chart-axis { gap: 4px; margin-top: 5px; }
 .signals li:last-child { border-bottom: 0; }
 .signal-head { display: flex; align-items: baseline; gap: 9px; }
 .signal-head strong { font-size: var(--text-lg); }
@@ -1952,12 +1955,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   border-radius: var(--radius); padding: 18px 20px; margin-bottom: var(--gap);
 }
 
-/* A section that is one sentence and the control it argues for. The prose
-   keeps the page's measure; the button sits under it rather than beside it,
-   because at 1136px a button beside 56ch of text is a button a third of the
-   way across the page from the full stop that introduces it. */
-.wordgo { display: grid; justify-items: start; gap: var(--space-8); }
-.wordgo p { margin: 0; max-width: var(--measure); }
 .momenthead.good { border-top-color: var(--good-ink); }
 .momenthead.bad { border-top-color: var(--bad-ink); }
 /* A moment the mood rule could not call. Explicit, so the neutral edge is a
@@ -2100,17 +2097,12 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    it, because it is only needed by somebody who has already read the rows
    and is about to meet the same handles again further down. */
 .drivers-aside { margin: var(--space-10) 0 0; max-width: var(--measure); }
-.samplethreads { list-style: none; margin: 0; padding: 0; }
-.samplethread {
-  display: grid; grid-template-columns: minmax(140px, auto) minmax(0, 1fr) auto;
-  gap: 12px; align-items: center;
-  padding: 10px 2px; border-bottom: 1px solid var(--line);
-  text-decoration: none; color: inherit;
-}
-.samplethreads li:last-child .samplethread { border-bottom: 0; }
-.samplethread:hover .samplethread-what { text-decoration: underline; }
-.samplethread-who { display: flex; align-items: baseline; gap: 7px; }
-.samplethread-what { font-size: var(--text-base); color: var(--ink-soft); }
+/* `.samplethread*` LIVED HERE AND DOES NOT ANY MORE. Six rules for a row
+   nothing has drawn since the finding page was rebuilt, carrying a word
+   this product does not say on any screen. A rule with no writer is not
+   inert: it is a description of a surface, and the next person to read it
+   takes it for one that exists. `tools/classes.mjs . --unused` is what
+   finds them. */
 
 /* --- the inbox: the stamp and the arrival strip -------------------------- */
 
@@ -3278,7 +3270,7 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    from the controls you reach for all day, for the reason
    `.modal-actions` gives about where a pointer arrives. */
 .parbar-gap { flex: 1 1 auto; }
-.parbar-no, .parbar-un { color: var(--ink-faint); font-size: var(--text-sm); }
+.parbar-un { color: var(--ink-faint); font-size: var(--text-sm); }
 /* ── BOTH SIDES OF THE DEAL, ON ONE ROW ──────────────────────────────────
    Each half is label + value and a half never splits across a wrap, so
    "They offer" can never end up sitting above our figure. */
@@ -3505,14 +3497,24 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   /*
    * STACKED, EVERYTHING LINES UP ON THE LEFT.
    *
-   * `justify-self: end` is right when the chart is the middle column of
-   * three; once the row becomes one column it pins 164px of bars to the
-   * right edge and leaves an empty half under the legend, which reads as a
-   * column that failed to draw. A little wider, and against the same margin
-   * as the headline above it.
+   * Once the row becomes one column, pinning the link to the right edge
+   * leaves an empty half under the sentence, which reads as something that
+   * failed to draw. It goes against the same margin as the headline above
+   * it instead. (The narrow rule for `.signal-chart` went with the chart.)
+   *
+   * `justify-self` IS THE ONE THAT DOES IT, and it was the one missing.
+   * This rule used to set `justify-content: flex-start` alone, which can
+   * move nothing: `justify-self: end` off the wide rule shrink-wraps the
+   * box to its content, so there is no free space inside for
+   * `justify-content` to distribute. Measured at a 900px viewport: the
+   * row was one 384px column and the link still sat at 416..463, hard
+   * against the right edge, under a sentence that started at 78. The
+   * stated intent and the rendered page had disagreed since the day the
+   * breakpoint was written. `text-align` comes off too, for the same
+   * reason it went on — it was aiming at a right edge that is gone.
    */
-  .signal-chart { width: min(100%, 240px); justify-self: start; }
-  .signal-go { flex-direction: row; justify-content: flex-start; }
+  .signal-go { flex-direction: row; justify-content: flex-start;
+               justify-self: start; text-align: left; }
   /* Same call as `.signal` above, same reason: once the card is one column,
      pinning the week to the right edge leaves an empty half under the
      sentence that reads as a chart which failed to draw. */

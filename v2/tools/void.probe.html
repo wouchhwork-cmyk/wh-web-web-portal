@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>void</title></head>
+<body><pre id="r">running…</pre>
+<script type="module">
+/*
+ * A BORDERED BOX IS A CLAIM ABOUT HOW MUCH IS IN IT.
+ *
+ * A paragraph capped at 459px for readability is right. The same paragraph
+ * inside a tinted, bordered box stretched to 1125px is not the same thing:
+ * the box draws an edge around 670px of nothing and the eye reads the void
+ * as content that failed to load. It is the commonest way a careful
+ * measure-limit turns into a layout fault, because the two rules live in
+ * different files and neither is wrong on its own.
+ *
+ * MEASURED, NOT GUESSED AT. For every element that draws an edge — a fill
+ * that differs from its parent's, or a border — the widest thing actually
+ * inside it is measured from the rendered line boxes and child rects. A box
+ * carrying a control or an image is left alone: those are placed, not set.
+ */
+const out = [];
+const line = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+
+const f = document.createElement('iframe');
+f.width = 1440; f.height = 1200;
+f.style.cssText = 'position:fixed;left:-9999px;top:0;border:0';
+document.body.appendChild(f);
+const D = () => f.contentDocument;
+const W = () => f.contentWindow;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const go = async (p) => { f.contentWindow.location.href = p; await new Promise((r) => { f.onload = r; });
+  for (let i = 0; i < 70; i++) { await sleep(130);
+    if (D().querySelector('.card,.panel,.note,.gtile') && !D().querySelector('.spinner,.loading')) break; }
+  await sleep(500); };
+
+/* Sign in first, through the real form. */
+f.src = '/signin.html';
+await new Promise((r) => { f.onload = r; });
+D().querySelector('input[name=email]').value = 'a@a.com';
+D().querySelector('form').requestSubmit();
+for (let i = 0; i < 70; i++) { await sleep(120);
+  const pw = D().querySelector('input[name=password]');
+  if (pw) { pw.value = '1234'; D().querySelector('form').requestSubmit(); break; } }
+for (let i = 0; i < 90; i++) { await sleep(120);
+  if (!f.contentWindow.location.pathname.includes('signin')) break; }
+line('signed in');
+
+const PAGES = ['today', 'dashboard', 'signals', 'inbox', 'partnerships', 'account',
+  'connections', 'replies', 'team', 'audit', 'billing', 'settings', 'help',
+  'workload', 'mentions', 'story-mentions', 'posts', 'starred', 'person'];
+
+/*
+ * A BOX, NOT A RULE. One border is a separator — the line over a pager, the
+ * line between two rows — and a separator spanning a column it does not
+ * fill is how every table in the world is drawn. A BOX is a fill of its
+ * own, or an edge on two sides or more, and only a box makes a claim about
+ * how much is inside it.
+ */
+const draws = (node, cs) => {
+  const parent = node.parentElement;
+  const pcs = parent ? W().getComputedStyle(parent) : null;
+  const filled = cs.backgroundColor !== 'rgba(0, 0, 0, 0)'
+    && cs.backgroundColor !== (pcs ? pcs.backgroundColor : '');
+  const sides = ['Top', 'Right', 'Bottom', 'Left']
+    .filter((s) => parseFloat(cs[`border${s}Width`]) > 0).length;
+  return filled || sides >= 2;
+};
+
+/*
+ * AND NOT ONE CARD IN A LIST OF CARDS. A list gives every card the same
+ * width, so a short one is a short one and not a layout fault — the width
+ * was never a claim about that card's contents. Only a box that is alone
+ * in its shape can be too wide for what it holds.
+ */
+const alone = (node) => {
+  const kin = [...(node.parentElement?.children || [])]
+    .filter((k) => k !== node && k.className && k.className === node.className);
+  return kin.length === 0;
+};
+
+/*
+ * THE EXTENT OF WHAT IS REALLY IN IT, left edge to right edge — not the
+ * widest single thing. An app bar holds a logo at one end and an avatar at
+ * the other: nothing in it is wide, and there is no void either, because
+ * between them they reach both edges. Measuring the widest child called
+ * every bar in the product a void; measuring the extent calls none of them
+ * one and still catches a paragraph stranded in a 1125px box.
+ */
+const extent = (node) => {
+  const box = node.getBoundingClientRect();
+  let left = Infinity; let right = -Infinity;
+  const take = (r) => {
+    if (r.width < 1 || r.height < 1) return;
+    left = Math.min(left, r.left); right = Math.max(right, r.right);
+  };
+  const range = D().createRange();
+  const walk = D().createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (!n.nodeValue.trim()) continue;
+    range.selectNodeContents(n);
+    for (const r of range.getClientRects()) take(r);
+  }
+  /* Things that are placed rather than set: they mark where the content
+   * reaches even when they hold no words. */
+  for (const kid of node.querySelectorAll(
+    'button, input, select, textarea, img, svg, canvas, table, hr, a, [role="img"]')) {
+    take(kid.getBoundingClientRect());
+  }
+  if (!Number.isFinite(left)) return null;
+  return { left: left - box.left, right: box.right - right, width: right - left };
+};
+
+const SLACK = 400;     /* how much empty edge is too much */
+const FLOOR = 520;     /* a box narrower than this cannot hold a void worth saying */
+const found = [];
+for (const p of PAGES) {
+  await go('/app/' + p + '.html');
+  const seen = new Set();
+  for (const node of D().querySelectorAll('body *')) {
+    const box = node.getBoundingClientRect();
+    if (box.width < FLOOR || box.height < 20) continue;
+    const cs = W().getComputedStyle(node);
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    if (!draws(node, cs)) continue;
+    if (!alone(node)) continue;
+    /* Only a box whose own children are not themselves boxes: otherwise every
+     * wrapper above a narrow one is reported as well as the one at fault. */
+    if ([...node.children].some((k) => draws(k, W().getComputedStyle(k))
+      && k.getBoundingClientRect().width >= FLOOR)) continue;
+    const got = extent(node);
+    if (!got) continue;
+    const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const slack = Math.round(box.width - pad - got.width);
+    if (slack < SLACK) continue;
+    const key = (node.className || node.tagName) + '|' + Math.round(box.width);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    found.push({ page: p, cls: String(node.className || node.tagName).slice(0, 44),
+      box: Math.round(box.width), inner: Math.round(got.width), slack,
+      side: `${Math.round(got.left)}|${Math.round(got.right)}`,
+      text: (node.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 54) });
+  }
+}
+
+line('');
+line(`── a drawn edge with more than ${SLACK}px of nothing inside it ── ${found.length}`);
+for (const x of found.sort((a, b) => b.slack - a.slack)) {
+  line(`   ${x.page.padEnd(15)} ${x.cls.padEnd(46)} box ${x.box}  holds ${x.inner}  void ${x.slack}  (gap ${x.side})`);
+  line(`       “${x.text}”`);
+}
+line('');
+line(`${found.length} box${found.length === 1 ? '' : 'es'} drawing an edge round a void`);
+document.title = 'probe:DONE';
+</script></body></html>
