@@ -1,0 +1,232 @@
+<!doctype html><meta charset="utf-8"><title>view as</title>
+<style>html,body{margin:0}iframe{width:1440px;height:900px;border:0;position:absolute;left:-99999px}pre{font:12px ui-monospace;padding:12px;white-space:pre-wrap}</style>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * THE PROTOTYPE CHIP, AND THE PANEL BEHIND IT.
+ *
+ * This exists because the chip spent a long stretch as a control that could
+ * not be pressed, and everything that had ever checked it was green.
+ *
+ * It was a div carrying role="button" under a `pointer-events: none` rule.
+ * Both lines were right on their own day — it was a label first, and as a
+ * fixed label over the bottom-right corner it was eating 9px off a real
+ * button underneath it — and nobody ever put them side by side. What they
+ * add up to is a door that cannot be opened: a press at the chip's own
+ * centre lands on the page behind it.
+ *
+ * Nothing caught it. `chip.click()` fires the handler directly and passes;
+ * a DOM probe reads a role attribute and passes; a screenshot shows a chip
+ * that looks exactly right. The one question that catches it is WHO ANSWERS
+ * A PRESS AT ITS CENTRE, which is what this asks first.
+ *
+ * The rest holds the panel to the contract every other layer in this
+ * product already meets, written down in `ui.js` above `holdBehind`: the
+ * page behind goes inert, Escape closes, focus goes in on open and back to
+ * the opener on close, and pressing the opener twice does not stack two
+ * layers. This was the one layer that called none of it.
+ *
+ * WHAT IT DELIBERATELY DOES NOT DO: synthesize a keyboard activation. A
+ * `keydown` dispatched at a button does not make the browser click it, so a
+ * probe that "presses Enter" is testing its own event and not the product.
+ * That guarantee is bought by BEING a button instead of a div imitating
+ * one, so that is what is asserted instead.
+ */
+const out = document.getElementById('r');
+/* Built here rather than written in the markup: `tools/check.mjs` reads a
+ * `src` in the document as a link to resolve from this file's own folder,
+ * and every other probe in here sets it the same way. */
+const f = document.createElement('iframe');
+f.src = '/signin.html';
+document.body.append(f);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let log = '';
+const say = (s) => { log += s + '\n'; out.textContent = log; };
+const fails = [];
+const check = (ok, what) => { if (!ok) fails.push(what); return ok; };
+const done = () => {
+  say('');
+  say(fails.length ? 'FAILURES:\n  ' + fails.join('\n  ') : 'no failures');
+  document.title = fails.length ? `probe:FAIL:${fails.length}` : 'probe:PASS';
+};
+
+await new Promise((r) => { f.onload = r; });
+f.contentWindow.localStorage.setItem('wh.theme', 'light');
+f.contentDocument.querySelector('input[name=email]').value = 'a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for (let i = 0; i < 60; i++) {
+  await sleep(100);
+  const pw = f.contentDocument?.querySelector('input[name=password]');
+  if (pw) { pw.value = '1234'; f.contentDocument.querySelector('form').requestSubmit(); break; }
+}
+for (let i = 0; i < 80; i++) { await sleep(100); if (!f.contentWindow.location.pathname.includes('signin')) break; }
+
+async function go(path) {
+  f.contentWindow.location.href = path;
+  await new Promise((r) => { f.onload = r; });
+  for (let i = 0; i < 80; i++) { await sleep(120); if (f.contentDocument.querySelector('.side .foot')) break; }
+  await sleep(500);
+  return [f.contentDocument, f.contentWindow];
+}
+
+let [d, w] = await go('/app/today.html');
+let chip = d.querySelector('.fixture-flag');
+
+if (!check(Boolean(chip), 'there is no fixture chip on an app screen')) { done(); throw new Error('stop'); }
+
+/* ── 1. IT IS A BUTTON, SO THE BROWSER OWNS ITS KEYBOARD ─────────────── */
+say(`chip: ${chip.tagName.toLowerCase()} — "${chip.textContent.trim()}"`);
+check(chip.tagName === 'BUTTON', `the chip is a ${chip.tagName.toLowerCase()}, not a button`);
+check(!chip.hasAttribute('role'), 'the chip declares a role it could simply have');
+check(!chip.hasAttribute('tabindex'), 'the chip sets tabindex on an element that is already a tab stop');
+
+/* ── 2. A PRESS AT ITS CENTRE REACHES IT ─────────────────────────────── */
+const cs = w.getComputedStyle(chip);
+const b = chip.getBoundingClientRect();
+say(`box: ${b.width.toFixed(1)}x${b.height.toFixed(1)} at ${b.x.toFixed(1)},${b.y.toFixed(1)} · position: ${cs.position} · pointer-events: ${cs.pointerEvents}`);
+check(cs.position !== 'fixed', 'the chip floats over the page, so it sits on top of whatever scrolls under it');
+const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+const hit = d.elementFromPoint(cx, cy);
+say(`a press at its centre lands on: ${hit ? hit.tagName.toLowerCase() : 'nothing'}`);
+check(Boolean(hit) && chip.contains(hit), 'a press at the chip centre does not reach the chip');
+
+/* A REAL POINTER PRESS, not chip.click(). */
+for (const type of ['mousedown', 'mouseup', 'click']) {
+  (d.elementFromPoint(cx, cy) || d.body)
+    .dispatchEvent(new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: cx, clientY: cy, view: w }));
+}
+await sleep(500);
+const back = d.querySelector('.viewas-back');
+check(Boolean(back), 'a pointer press on the chip opens nothing');
+
+/* ── 3. IT BEHAVES LIKE A LAYER ──────────────────────────────────────── */
+if (back) {
+  check(back.getAttribute('role') === 'dialog', 'the panel does not say it is a dialog');
+  check(back.getAttribute('aria-modal') === 'true', 'the panel does not say it is modal');
+  check(Boolean(back.getAttribute('aria-label')), 'the panel has no name');
+  check(back.contains(d.activeElement) || d.activeElement === back,
+    `focus did not go into the panel (it is on ${d.activeElement.tagName.toLowerCase()})`);
+
+  /*
+   * HELD BEHIND, ASKED THE ONLY WAY THAT ANSWERS.
+   *
+   * `node.inert` is false on every descendant of the node that carries the
+   * attribute, so reading the property off the sidebar says LIVE while the
+   * sidebar is perfectly inert — the first draft of this probe failed on
+   * exactly that. The question is not which node holds the attribute, it is
+   * whether the keyboard can still get there.
+   */
+  const behind = d.querySelector('.side .navlink, .side .foot a');
+  if (behind) {
+    behind.focus();
+    say(`asked a nav row behind the panel to take focus — it went to ${d.activeElement.tagName.toLowerCase()}`);
+    check(d.activeElement !== behind, 'the page behind the panel is still tabbable and still read out');
+  }
+
+  /* A second press must not stack a second backdrop. */
+  chip.click();
+  await sleep(300);
+  const n = d.querySelectorAll('.viewas-back').length;
+  say(`a second press while it is open: ${n} panel(s)`);
+  check(n === 1, `a second press stacks ${n} panels`);
+
+  /* Escape closes it, and the keyboard goes back to the chip. */
+  d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await sleep(400);
+  check(d.querySelectorAll('.viewas-back').length === 0, 'Escape does not close the panel');
+  say(`after Escape, focus is on: ${d.activeElement.tagName.toLowerCase()}.${String(d.activeElement.className || '').split(' ')[0]}`);
+  check(d.activeElement === chip, 'closing the panel drops focus instead of returning it to the chip');
+  if (behind) {
+    behind.focus();
+    check(d.activeElement === behind, 'the page stayed inert after the panel closed');
+  }
+}
+
+/* ── 4. THE CHIP SAYS WHICH ROLE IS IN FORCE ─────────────────────────── */
+const { ROLES } = await import('/shared/data/fixtures.js');
+const agent = ROLES.find((r) => /agent/i.test(r.name)) || ROLES[1];
+f.contentWindow.sessionStorage.setItem('wh.v2.viewas',
+  JSON.stringify({ name: agent.name, permissions: agent.permissions }));
+[d, w] = await go('/app/today.html');
+chip = d.querySelector('.fixture-flag');
+say(`viewing as ${agent.name}, the chip reads: "${chip.textContent.trim()}"`);
+check(chip.textContent.includes(agent.name), 'the chip does not say which role is being viewed as');
+check(chip.classList.contains('viewing'), 'the chip does not carry the viewing state');
+/* And the mark that carries it on the rail is rendered at every width. */
+check(Boolean(chip.querySelector('.footlink-i')), 'the chip has no mark, so the 56px rail has nothing to show');
+check(!chip.hasAttribute('title'),
+  'the chip repeats its own visible word as a tooltip at full width');
+
+/*
+ * ── 5. AND ON THE RAIL, WHERE THE WORD IS GONE ───────────────────
+ *
+ * Between 861 and 1180 the sidebar is 56px and every label in it is
+ * clipped to a pixel. The chip keeps its fill and its mark, and neither of
+ * those says WHICH role is in force — so `shell.js` hangs the word on as a
+ * title for that band alone, and this is the band where it has to be.
+ *
+ * IT RELOADS AT THE NARROW WIDTH RATHER THAN RESIZING INTO IT. Headless
+ * Chrome under a virtual-time budget re-evaluates the media queries when an
+ * iframe changes width — the chip does shrink into the rail — but it
+ * dispatches no `change` event to any MediaQueryList, a listener added by
+ * this probe included. So the resize path cannot be tested here at all, and
+ * a probe that resized would be asserting against a `markRail` that never
+ * ran rather than against one that is wrong.
+ */
+f.style.width = '1100px';
+[d, w] = await go('/app/today.html');
+chip = d.querySelector('.fixture-flag');
+const railTitle = chip.getAttribute('title') || '';
+const markShown = w.getComputedStyle(chip.querySelector('.footlink-i')).display;
+const rb = chip.getBoundingClientRect();
+const rail = d.querySelector('.side').getBoundingClientRect();
+say(`on the ${rail.width.toFixed(0)}px rail: chip ${rb.width.toFixed(1)}x${rb.height.toFixed(1)} at x=${rb.x.toFixed(1)} · mark ${markShown} · title "${railTitle}"`);
+check(rail.width < 100, `the sidebar is ${rail.width.toFixed(0)}px at 1100 — this is not the rail band`);
+check(railTitle.includes(agent.name), 'on the rail the chip has no title, so which role is in force is unsayable');
+check(markShown !== 'none', 'on the rail the chip shows neither word nor mark');
+check(rb.x >= rail.x - 0.5 && rb.right <= rail.right + 0.5,
+  `the chip hangs out of the rail (${rb.x.toFixed(1)}..${rb.right.toFixed(1)} against ${rail.x.toFixed(1)}..${rail.right.toFixed(1)})`);
+/* The foot stretches every row in it to the width of the widest, so a chip
+ * that overflows the rail takes the two ways out over the edge with it —
+ * which is how this was found. */
+for (const a of d.querySelectorAll('.side .foot a')) {
+  const r = a.getBoundingClientRect();
+  check(r.x >= rail.x - 0.5 && r.right <= rail.right + 0.5,
+    `a foot row hangs out of the rail (${r.x.toFixed(1)}..${r.right.toFixed(1)})`);
+}
+
+/*
+ * ── 6. AND THE WAY OUT IS ON THE SCREEN ────────────────────────
+ *
+ * The chip costs the foot a row, and the foot was already taller than the
+ * screen: seventeen nav rows plus five group headings overflow a 900px
+ * laptop, and the last thing below the fold was "Sign out". The foot is
+ * pinned to the bottom of the sidebar's own scroller now. This holds it
+ * there, at the height where it was failing.
+ */
+/*
+ * BACK TO MYSELF FIRST, and that is the whole point of this step. The
+ * section above leaves the fixtures narrowed to an Agent, who holds four
+ * permissions and therefore gets a nav short enough to fit any screen.
+ * Measured under that role the foot is never cut off, and the first draft
+ * of this check passed with the pin taken out — it was proving that a
+ * short nav is short. The overflow belongs to the Owner's full nav.
+ */
+f.contentWindow.sessionStorage.removeItem('wh.v2.viewas');
+f.style.width = '1440px';
+f.style.height = '900px';
+[d, w] = await go('/app/today.html');
+const navRows = d.querySelectorAll('.side .navlink').length;
+say(`nav rows as myself: ${navRows}`);
+check(navRows > 12, `the nav is ${navRows} rows here — too short to be the case this is about`);
+const sideBox = d.querySelector('.side').getBoundingClientRect();
+for (const a of d.querySelectorAll('.side .foot a')) {
+  const r = a.getBoundingClientRect();
+  const word = a.textContent.trim();
+  say(`${word}: ${r.top.toFixed(0)}..${r.bottom.toFixed(0)} in a sidebar of ${sideBox.top.toFixed(0)}..${sideBox.bottom.toFixed(0)}`);
+  check(r.bottom <= sideBox.bottom + 0.5 && r.top >= sideBox.top - 0.5,
+    `"${word}" is outside the visible sidebar at 1440x900`);
+}
+
+done();
+</script>

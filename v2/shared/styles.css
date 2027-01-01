@@ -151,40 +151,72 @@
  * The fixture banner. Loud on purpose: every number on every screen is
  * invented, and a prototype that looks like live data is how an invented
  * number ends up in a decision.
+ *
+ * IT IS A ROW IN THE SIDEBAR FOOT, AND IT USED TO FLOAT.
+ *
+ * It was `position: fixed` in the bottom-right corner at `z-index: 50`,
+ * which put it in front of whatever the page had scrolled under it. On the
+ * workload screen that was the "Manage" button: measured by hit-test, its
+ * box is 74.3x32 and the part a finger could actually reach was 74.3x23 —
+ * a WCAG 2.5.8 AA failure at 1440x800 unscrolled, caused entirely by a
+ * piece of prototype furniture telling the customer their data is fake.
+ *
+ * THE FIX WAS `pointer-events: none`, AND IT WAS A TRAP. It answered the
+ * hit-test exactly, and then the chip became the only door to the view-as
+ * panel and the rule made that door unopenable: a press at the chip's own
+ * centre lands on the page behind it. Two lines that were each right when
+ * they were written, adding up to a control nobody can click.
+ *
+ * A floating control over a scrolling page is over SOMETHING at some scroll
+ * position, always, so there is no value of `pointer-events` that is right
+ * here. In the foot it is in the flow: it overlaps nothing, it takes a
+ * press, and both halves of the fault are gone rather than traded.
  */
 .fixture-flag {
-  position: fixed;
-  right: 10px;
-  bottom: 10px;
+  /*
+   * AND IT IS A BUTTON NOW, SO THE BUTTON BASE APPLIES TO IT.
+   *
+   * `:where(button, .btn, a.actbtn)` in `controls.css` hands every button
+   * `justify-content: center`, `height: var(--control-md)` and
+   * `min-width: 64px`. All three are right for a button in a form and all
+   * three are wrong for a row in a column 56px wide: the word sat centred
+   * while the two rows under it were left-aligned, and the 64px floor made
+   * the chip the widest thing in the foot, which stretched the foot — and
+   * with it Help and Sign out — ten pixels off the left edge of the rail.
+   * The floor is a minimum for something you aim at in open space; this
+   * has a whole row to be aimed at.
+   */
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-5);
+  height: auto;
+  min-height: 28px;
+  min-width: 0;
+  margin: var(--space-2) var(--space-4) var(--space-3);
+  padding: var(--space-2) var(--space-4);
   background: var(--warn-soft);
   color: var(--warn-ink);
   border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
-  border-radius: 999px;
-  padding: 5px 12px;
+  border-radius: var(--radius-sm);
   font-size: var(--text-sm);
   font-weight: var(--weight-semi);
-  z-index: 50;
-  /*
-   * IT IS A LABEL, NOT A CONTROL, AND IT WAS EATING PRESSES.
-   *
-   * A fixed div at z-index 50 over the bottom-right corner, with no
-   * pointer-events rule, sits in front of whatever is under it. On the
-   * workload screen that is the "Manage" button: measured by hit-test, the
-   * button's box is 74.3x32 and the part of it a finger can actually reach
-   * is 74.3x23 — a WCAG 2.5.8 AA failure, at 1440x800 unscrolled, caused
-   * entirely by a piece of prototype furniture telling the customer their
-   * data is fake. That is the two-clocks rule in miniature: our scaffolding
-   * is not allowed to become their problem.
-   *
-   * With this line the same button hit-tests 74.3x32.
-   */
-  pointer-events: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.fixture-flag[role='button'] { cursor: pointer; }
-.fixture-flag[role='button']:hover { background: color-mix(in srgb, var(--warn) 22%, transparent); }
+.fixture-flag:hover { background: color-mix(in srgb, var(--warn) 22%, transparent); }
 /* Viewing as somebody smaller is a state worth seeing from across the room:
- * a portal quietly showing two thirds of itself looks broken, not restricted. */
+ * a portal quietly showing two thirds of itself looks broken, not restricted.
+ * On the 56px rail the word is clipped away and this fill is the whole
+ * signal, which is why `shell.js` hangs the role on the chip as a `title`
+ * for that band alone. */
 .fixture-flag.viewing { background: var(--accent-soft); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+/* The rail has room for the mark and nothing else — the same band that
+ * clips `.footlink-t` on the two ways out below it. */
+@media (min-width: 861px) and (max-width: 1180px) {
+  .fixture-flag { justify-content: center; margin-inline: 0; padding-inline: var(--space-2); }
+}
 
 /* --- the interactions gallery ---------------------------------------------
    The one place this product borrows the platform's shape: somebody checking

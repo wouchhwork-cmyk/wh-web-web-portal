@@ -512,6 +512,22 @@ export function renderShell({ portal, me, title, subtitle, eyebrow, actions, not
      */
     el('div.foot', [
       /*
+       * THE PROTOTYPE MARKER IS IN THE COLUMN, NOT FLOATING OVER THE PAGE.
+       *
+       * It used to be appended to `document.body` as a fixed pill in the
+       * bottom-right corner, which cost it both of its jobs. As furniture
+       * it sat on top of whatever the page had scrolled under it and took
+       * 9px off a real button's hit area; the fix for that was
+       * `pointer-events: none`, which then silently made it unclickable
+       * when it became the door to the view-as panel. In the foot it
+       * overlaps nothing at any scroll position and takes a press like
+       * every other control here. `asrole.js` has the full account.
+       *
+       * FIRST IN THE COLUMN because it is the loudest thing in it and the
+       * one fact that changes how everything above it should be read.
+       */
+      usingFixtures ? fixtureChip() : null,
+      /*
        * THE THEME CONTROL LIVES WITH THE OTHER PREFERENCES, NOT IN THE BAR.
        *
        * It is a thing somebody touches once, maybe twice, in the life of
@@ -592,7 +608,11 @@ export function renderShell({ portal, me, title, subtitle, eyebrow, actions, not
    */
   const railOnly = matchMedia('(min-width: 861px) and (max-width: 1180px)');
   const markRail = () => {
-    for (const row of side.querySelectorAll('.navlink, .foot a')) {
+    /* The prototype chip is in here too: it is built from the same mark and
+     * word as the two ways out, it loses the same word in the same band,
+     * and when a role is being viewed as, the word is the only thing that
+     * says which one. */
+    for (const row of side.querySelectorAll('.navlink, .foot a, .fixture-flag')) {
       const word = row.querySelector('.navlink-t, .footlink-t')?.textContent?.trim();
       if (railOnly.matches && word) row.setAttribute('title', word);
       else row.removeAttribute('title');
@@ -704,7 +724,22 @@ export function renderShell({ portal, me, title, subtitle, eyebrow, actions, not
    * customer's screen. An operator looking at a workload chart is not that
    * customer; a stranger reading /about is.
    */
-  if (usingFixtures) document.body.append(el('div.fixture-flag', 'Dummy data'));
+  /*
+   * THE CHIP IS `fixtureChip()`, AND FOR A WHILE IT WAS NOT.
+   *
+   * This line used to hand-build `el('div.fixture-flag', 'Dummy data')`
+   * while still importing the helper above, which cost two things that are
+   * only visible when you go looking for them. The chip is the only way
+   * into the view-as panel — a plain div has no role, no tab stop and no
+   * click — so the whole of `asrole.js`, the control built to look at this
+   * portal with fewer permissions, was unreachable from the interface. And
+   * when a role IS being viewed as, the real chip says which one, which is
+   * the thing that stops a portal showing you two-thirds of itself with no
+   * sign of why. Both were gone, and nothing failed.
+   *
+   * It is built in the sidebar foot above, now, rather than appended to the
+   * body here — see the note there.
+   */
   return host;
 }
 

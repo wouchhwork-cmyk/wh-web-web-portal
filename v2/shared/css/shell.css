@@ -233,6 +233,34 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
+  /*
+   * PINNED, BECAUSE "SIGN OUT" WAS OFF THE SCREEN ON A LAPTOP.
+   *
+   * The sidebar is its own scroller — `overflow-y: auto`, one viewport
+   * tall — and seventeen nav rows plus five groups come to more than that.
+   * Measured at 1440x900, the commonest screen there is: the column's
+   * content is 946px in an 848px box, and with this rule taken out again
+   * Help lands at 931..959 and Sign out at 960..988, against a sidebar
+   * that ends at 900. Both are below the fold. `margin-top: auto` had put
+   * the foot at the bottom of the COLUMN, which is not the bottom of what
+   * anybody can see.
+   *
+   * Nothing said it was cut off, either: the scrollbar lives in the gutter
+   * and the rows above it are full-height, so the column ends on a row that
+   * looks like every other row. Somebody looking for the way out finds an
+   * account menu that also has one, and never learns this one is here.
+   *
+   * Sticky keeps it against the bottom edge of the visible sidebar and lets
+   * the nav scroll underneath it, which needs the column's own background
+   * — a transparent pinned block has nav rows sliding through it.
+   */
+  position: sticky;
+  /* Zero, not a negative pull onto the edge: the scrollport's bottom is the
+     column's padding box, so this lands the last row exactly where the
+     sidebar's own bottom padding already puts it on a screen tall enough
+     not to need any of this. */
+  bottom: 0;
+  background: var(--side-bg);
 }
 
 .side .foot .who {

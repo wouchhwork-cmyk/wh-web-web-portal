@@ -16,7 +16,13 @@
  *   1. A WRITE GATED ON A READ. `conversations.view` was the check for
  *      moving a partnership, adding a watchlist term and writing an alert
  *      rule. An Analyst — "sees everything, touches nothing" — could do all
- *      three.
+ *      three. FIXED, and it took longer than finding it: the real cause was
+ *      that partnerships and signals had no permission of their own, so
+ *      there was no box in the role editor to untick and `conversations.view`
+ *      was the only code in reach. They have one each now —
+ *      `partnerships.manage` and `signals.manage` — and the handshake on a
+ *      conversation row went with them, which is the fourth surface nobody
+ *      had connected to the other three.
  *   2. A GATE THAT IS NOT THERE. `conversations.reply` and
  *      `conversations.moderate` were never checked anywhere in the interface.
  *      The reply box was gated on whether INSTAGRAM would accept the message,
@@ -27,6 +33,31 @@
  * None of those is findable by reading the code, because each one reads
  * correctly in isolation. They are findable in about forty seconds by looking
  * at the screen as somebody else, which is what this does.
+ *
+ * AND ONE MORE CLASS, FOUND LATER AND NOT BY LOOKING AT ALL:
+ *
+ *   4. A LAYOUT THAT DEPENDS ON A PERMISSION. The inbox row is a grid whose
+ *      cell count is conditional on two permissions, against a track list
+ *      that was five literal columns. Anyone who could assign appended a
+ *      sixth cell; it wrapped out of a row whose height is fixed and landed
+ *      in the next row's tick box, invisible because the control is
+ *      `opacity: 0` until hover, and still able to take the press. Looking
+ *      as somebody else would not have caught that one — the fault is in
+ *      the shape nobody can see. `tools/rolefit.probe.html` measures the
+ *      geometry under each role instead, and holds the three roles to
+ *      producing three genuinely different rows, because a test that runs
+ *      three times on the same shape is one test.
+ *
+ *   5. AND THE TOOL ITSELF, WHICH NOBODY COULD OPEN. For a long stretch the
+ *      chip below was a `div` with `role="button"` under a
+ *      `pointer-events: none` rule, so a press at its centre landed on the
+ *      page behind it and this entire file was unreachable with a mouse.
+ *      Nothing caught it: `chip.click()` calls the handler directly, a DOM
+ *      probe reads the role attribute and sees a control, and a screenshot
+ *      shows a chip that looks right. `tools/viewas.probe.html` asks the
+ *      one question that answers it — who takes a press at its centre —
+ *      and holds the panel to the layer contract in `ui.js` that it was
+ *      also not meeting.
  *
  * ──────────────────────────────────────────────────────────────────────────
  * THIS IS NOT A SECURITY BOUNDARY AND MUST NEVER BE MISTAKEN FOR ONE.
@@ -43,7 +74,8 @@
  * less, never more.
  */
 
-import { el } from './ui.js';
+import { el, holdBehind } from './ui.js';
+import { icon } from './icons.js';
 import { PERMISSIONS, ROLES } from './data/fixtures.js';
 
 const KEY = 'wh.v2.viewas';
@@ -96,29 +128,121 @@ const PRESETS = () => ROLES.map((r) => ({ name: r.name, permissions: r.permissio
  */
 export function fixtureChip() {
   const active = viewAs();
-  const chip = el(`div.fixture-flag${active ? '.viewing' : ''}`, {
-    role: 'button',
-    tabindex: '0',
-    title: 'Prototype controls — view the portal with fewer permissions',
-  }, active ? `Dummy data · as ${active.name}` : 'Dummy data');
-
-  const open = () => document.body.append(panel());
-  chip.onclick = open;
-  chip.onkeydown = (event) => {
-    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); }
-  };
+  /*
+   * A REAL BUTTON, AND IT TOOK A SCREENSHOT TO FIND OUT THAT IT WAS NOT.
+   *
+   * This was a `div` carrying `role="button"`, `tabindex="0"` and a
+   * hand-written Enter/Space handler — the long way round to what the
+   * element already does — and the rule styling it, in a stylesheet this
+   * file never mentions, said `pointer-events: none`.
+   *
+   * Both were right on the day they were written. The chip was a label
+   * first, and as a fixed label over the bottom-right corner it was eating
+   * 9px off the Manage button underneath it on the workload screen: the
+   * comment on that rule is a careful account of a WCAG 2.5.8 failure
+   * caused by our own scaffolding. Then the chip became the door to the
+   * view-as panel, and nobody put the two facts side by side.
+   *
+   * What they add up to is a control that cannot be clicked. Measured: a
+   * press at the chip's own centre lands on `div.page-stack` behind it.
+   * `chip.click()` fires the handler and proves nothing — a synthetic
+   * click cannot fail — so every probe that had ever touched this was
+   * green. The only real way in was to Tab onto something that looks like
+   * a label and press Enter.
+   *
+   * THE FIX IS NOT `pointer-events: auto`. That would hand the corner back
+   * to the chip and take the Manage button's bottom edge away again: a
+   * floating control over a scrolling page will always be over SOMETHING.
+   * It is a button in the sidebar foot now — in the flow, beside the
+   * other chrome, overlapping nothing at any scroll position — which is
+   * the two-clocks rule applied to furniture: our prototype marker does not
+   * get to sit on top of the customer's controls to do its job.
+   */
+  const text = active ? `Dummy data · as ${active.name}` : 'Dummy data';
+  /* NO `title` HERE. On the 56px rail the word is clipped to a pixel and
+   * the mark is all there is, so the chip does need one — but only in that
+   * band. `shell.js` hangs it on and takes it off with the rail, which is
+   * the rule this file would otherwise break: a tooltip repeating a word
+   * already printed beside it is an icon announcing its own name. */
+  const chip = el(`button.fixture-flag${active ? '.viewing' : ''}`, {
+    type: 'button',
+  }, [
+    icon('triangle-alert', { size: 16, cls: 'footlink-i' }),
+    el('span.footlink-t', text),
+  ]);
+  chip.onclick = () => openPanel(chip);
   return chip;
 }
 
-function panel() {
+/**
+ * ONE PANEL AT A TIME.
+ *
+ * `document.body.append(panel())` on every press stacked a second backdrop
+ * over the first, and closing the top one left the page scroll-locked and
+ * inert underneath a layer nobody could see.
+ */
+function openPanel(opener) {
+  if (document.querySelector('.viewas-back')) return;
+  panel(opener);
+}
+
+/**
+ * Builds the panel, puts it on the page and gives it the keyboard.
+ *
+ * IT APPENDS ITSELF, which a builder usually should not. `holdBehind` makes
+ * the page behind the overlay inert by walking `document.body.children` and
+ * skipping the overlay by identity, so it can only run once this node is one
+ * of them. Returning an un-appended node and leaving that to the caller is
+ * how the contract gets forgotten at the second call site.
+ */
+function panel(opener) {
   const active = viewAs();
   /* Starts from whatever is currently in force, so opening the panel to
    * check what you picked does not silently reset it. */
   const chosen = new Set(active ? active.permissions : PERMISSIONS.map((p) => p.code));
   let name = active ? active.name : 'Owner';
 
-  const backdrop = el('div.viewas-back');
-  const close = () => backdrop.remove();
+  /*
+   * ANNOUNCED AS WHAT IT IS, AND THE PAGE BEHIND IT HELD.
+   *
+   * This was a bare `div` over the app: nothing said "modal", so nothing
+   * behaved like one. Tab walked out of the panel into a portal nobody
+   * could see, Escape did nothing at all, and a screen reader was still
+   * being offered every control on the screen underneath. `ui.js` has
+   * carried the answer to all three for months — `holdBehind` — and this
+   * was the one layer in the product that never called it.
+   */
+  const backdrop = el('div.viewas-back', {
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': 'View as',
+    tabindex: '-1',
+  });
+  let release = () => {};
+  const close = () => {
+    backdrop.remove();
+    document.removeEventListener('keydown', onKey);
+    release();
+    /*
+     * AND THE KEYBOARD GOES BACK WHERE IT CAME FROM. Closing used to drop
+     * focus on `<body>`, so the next Tab started at the skip link — the
+     * same fault `openDetail` records in `gallery.js`, in a second layer
+     * that did not know about it.
+     */
+    if (opener && opener.isConnected) opener.focus();
+  };
+  /*
+   * WHATEVER OPENED ON TOP OF THIS OWNS THE ESCAPE — the house rule, and
+   * the reason this listener is on the document rather than the backdrop:
+   * a `confirmDialog` is a real `<dialog>` and a `menuButton` is a div, and
+   * neither stops the event on its way past.
+   */
+  const onKey = (event) => {
+    if (event.key !== 'Escape') return;
+    if (document.querySelector('dialog[open], .menu.open')) return;
+    close();
+  };
+  document.addEventListener('keydown', onKey);
 
   const boxes = new Map();
   const nameLine = el('strong', name);
@@ -213,5 +337,11 @@ function panel() {
   retitle();
   backdrop.onclick = (event) => { if (event.target === backdrop) close(); };
   backdrop.append(body);
+  document.body.append(backdrop);
+  release = holdBehind(backdrop);
+  /* On the panel itself, not on the first control in it: focusing a control
+   * makes a screen reader read that control instead of the thing that just
+   * opened. */
+  backdrop.focus({ preventScroll: true });
   return backdrop;
 }
