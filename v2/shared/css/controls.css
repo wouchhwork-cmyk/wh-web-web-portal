@@ -454,7 +454,21 @@ input.auto, select.auto { width: auto; }
 
 .field > .help.bad { color: var(--bad-ink); }
 
-.req { color: var(--bad-ink); margin-inline-start: 2px; }
+/* THE WORD, NOT A RED STAR. `.req` lived here — an asterisk in `--bad-ink`,
+   meant to mark a required field — and nothing ever wrote it, so for as long
+   as this file has existed no required field in the product said it was
+   required. `markOptionalFields` in shared/ui.js now marks the other side of
+   the same distinction, in words, because our forms are mostly-required and
+   the optional field is the exception worth pointing at. The asterisk is
+   gone rather than wired up: colour plus a glyph, with no word, is the exact
+   shape the house rule about redundant signals exists to prevent.
+
+   Quieter than the label it follows, and lighter, so the label still reads
+   as the question and this reads as a note about it. */
+.field > label > .opt {
+  font-weight: var(--weight-normal);
+  color: var(--ink-faint);
+}
 
 /* ═══ CHECKBOX & RADIO ══════════════════════════════════════════════════ */
 

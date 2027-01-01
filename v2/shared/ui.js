@@ -1370,6 +1370,85 @@ export function blockWhen(node, reason) {
  * Trimmed on the way out. The API trims too — this is so the screen agrees
  * with it about whether a field is empty before it asks.
  */
+/**
+ * ──────────────────────────────────────────────────────────────────────────
+ * THIRTY-EIGHT FIELDS YOU MUST FILL IN, AND NOTHING THAT SAID SO.
+ *
+ * Every form in the product marks its required controls with the `required`
+ * attribute, which the browser enforces — and until this function, that was
+ * the ONLY place the fact existed. Nobody learned which fields they had to
+ * fill in by looking at the form; they learned it by submitting and being
+ * stopped. That is a native bubble on one field at a time, on the field the
+ * browser happens to reach first, after the press. WCAG 3.3.2 asks for the
+ * instruction to be there before the press, and the plainer argument is
+ * that a form should be readable before it is submitted.
+ *
+ * IT MARKS THE OPTIONAL ONES, NOT THE REQUIRED ONES, BECAUSE THAT IS THE
+ * SHORTER LIST. Our forms are mostly-required: four of five on Careers and
+ * Billing, three of four on Sign up, Contact and Help, three of three on
+ * Accept invite, two of two on Replies. Asterisking the required fields
+ * would put a mark on nearly every row of nearly every form — decoration
+ * that says almost nothing, because the exception is what carries the
+ * information. One word on the one field somebody can skip says more.
+ *
+ * AND IT IS A WORD. `controls.css` carried a `.req` rule — a red asterisk —
+ * that nothing had ever written. It is deleted along with this change, and
+ * it should be: a coloured glyph is the one thing the house rule about
+ * redundant signals is aimed at. "(optional)" is in the accessible name
+ * too, so it is announced with the label rather than left to a symbol a
+ * screen reader reads as "star".
+ *
+ * A FORM WITH NOTHING REQUIRED IS LEFT ALONE. There is no distinction to
+ * draw there, and marking all five fields optional is the same noise as
+ * asterisking all five.
+ * ──────────────────────────────────────────────────────────────────────────
+ */
+function markOptionalFields(node) {
+  const controls = [...node.querySelectorAll('.field > :is(input, select, textarea)')]
+    .filter((c) => c.type !== 'hidden');
+  if (!controls.some((c) => c.required)) return;
+  for (const control of controls) {
+    if (control.required) continue;
+    /*
+     * A SELECT IS NOT SKIPPABLE UNLESS IT CAN BE LEFT AT NOTHING.
+     *
+     * This rule reads "optional" out of the absence of `required`, and on a
+     * dropdown that is the wrong reading: a select with no empty option
+     * always submits something, so there is nothing to skip. Left to infer,
+     * it put "Sign in with (optional)" on the control that chooses between
+     * an email address and a mobile number — which is not optional, is not
+     * even skippable, and was the first thing on the page.
+     */
+    if (control.tagName === 'SELECT'
+        && ![...control.options].some((o) => o.value === '')) continue;
+    /* A mark nobody can see is a mark that goes stale unwatched: a field
+       hidden at build time may be shown later under different rules. */
+    if (control.closest('[hidden]')) continue;
+    /*
+     * ONCE, NOT TWICE. Six fields across the public forms already open
+     * their help line with the word — "Optional. It tells us what you sell
+     * before we call." — and a label mark on top of that reads as a stutter
+     * on the one field of the form anybody was going to pause over. The
+     * help line says it better anyway, because it says WHY in the same
+     * breath. So the rule is that a skippable field states the fact once,
+     * and the label is where it goes only if nothing else said it.
+     *
+     * Checked by reading the rendered help line rather than by keeping a
+     * list of which fields have one: those sentences live in five page
+     * files that are being rewritten on another branch, and a list would
+     * be wrong the moment one of them changes.
+     */
+    const help = control.parentElement.querySelector(':scope > .help');
+    if (help && /\boptional\b/i.test(help.textContent)) continue;
+    /* `field()` is the only thing that makes this shape, and it writes at
+       most one label. A field asked without one (Help's single question,
+       where the card heading asked it already) has nothing to append to. */
+    const label = control.parentElement.querySelector(':scope > label');
+    if (!label || label.querySelector('.opt')) continue;
+    label.append(' ', el('span.opt', { text: '(optional)' }));
+  }
+}
+
 export function form(children, onSubmit) {
   /*
    * ONE SUBMISSION PER PRESS.
@@ -1416,6 +1495,7 @@ export function form(children, onSubmit) {
       }
     },
   }, children);
+  markOptionalFields(node);
   return node;
 }
 

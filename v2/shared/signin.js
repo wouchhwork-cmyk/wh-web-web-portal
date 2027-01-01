@@ -53,13 +53,12 @@ export function renderSignIn({ portal, session, title, subtitle, home, footer })
   function askForCredentials(error) {
     let using = 'email';
 
-    const emailField = field('Email', input('email', { type: 'email', autocomplete: 'username', autofocus: true }));
+    const emailBox = input('email', { type: 'email', autocomplete: 'username', autofocus: true, required: true });
+    const numberBox = input('number', { type: 'tel', placeholder: '98765 43210', autocomplete: 'tel' });
+    const emailField = field('Email', emailBox);
     const mobileField = field(
       'Mobile',
-      el('div.row', [
-        dialPicker({ value: 'IN' }),
-        input('number', { type: 'tel', placeholder: '98765 43210', autocomplete: 'tel' }),
-      ]),
+      el('div.row', [dialPicker({ value: 'IN' }), numberBox]),
       /*
        * A number without a country is meaningless, and assuming one silently
        * creates a second account for the same person. The API refuses it, and
@@ -79,6 +78,22 @@ export function renderSignIn({ portal, session, title, subtitle, home, footer })
       using = chooser.value;
       emailField.hidden = using !== 'email';
       mobileField.hidden = using !== 'mobile';
+      /*
+       * THE ONE THAT IS SHOWING IS THE ONE THAT IS REQUIRED, AND THE OTHER
+       * MUST NOT BE.
+       *
+       * Neither of these carried `required` at all, so the form could be
+       * submitted with no credential in it: the browser let it through and
+       * the API refused it, which spends a round trip to say something the
+       * page already knew. It could not simply be added to both, either —
+       * a `required` control inside a `hidden` field cannot be focused, and
+       * a browser that cannot focus the control it wants to complain about
+       * refuses to submit the form AND SHOWS NOTHING. That is a sign-in
+       * button that silently does nothing, which is worse than the round
+       * trip it was meant to save. So the flag moves with the chooser.
+       */
+      emailBox.required = using === 'email';
+      numberBox.required = using === 'mobile';
     };
 
     render(

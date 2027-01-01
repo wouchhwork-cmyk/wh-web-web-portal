@@ -1,0 +1,189 @@
+<!doctype html><meta charset="utf-8"><title>optional fields</title>
+<style>html,body{margin:0}iframe{width:1280px;height:1000px;border:0;position:absolute;left:-99999px}</style>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * A FORM SHOULD BE READABLE BEFORE IT IS SUBMITTED.
+ *
+ * Every form in the product marks its required controls with the `required`
+ * attribute, and for a long time that was the only place the fact existed:
+ * nobody learned which fields they had to fill in by reading the form, only
+ * by submitting it and being stopped. `markOptionalFields` in shared/ui.js
+ * states the other side of it in words, on the shorter list — our forms are
+ * mostly-required, so the field you can skip is the exception worth saying.
+ *
+ * THE RULE, STATED INDEPENDENTLY OF THE CODE THAT IMPLEMENTS IT: a field
+ * somebody can leave blank says so exactly once, and a field they cannot
+ * leave blank never says it. Both halves matter. A form where every field
+ * says "(optional)" is as uninformative as one where none do, and it is
+ * what you get the day the required attribute quietly stops being set — the
+ * page still looks annotated, so it still looks fine.
+ *
+ * THE DIALOGS ARE THE HALF THAT MATTERS and the half that is easy to miss.
+ * Every skippable field on the pages that render without a press already
+ * explains itself in its help line, so the label mark fires NOWHERE on
+ * them. The first version of this probe passed green while proving nothing
+ * about the feature it was written for. The forms that actually carry a
+ * mark are behind a button.
+ */
+import { makeSession } from '/shared/session.js';
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+/* Rendered on arrival. */
+const SCREENS = [
+  'signup.html', 'contact.html', 'careers.html', 'demo.html', 'help.html',
+  'accept-invite.html', 'signin.html',
+  'app/settings.html', 'app/replies.html', 'app/help.html',
+];
+/* Behind a press. The text is the button's own words, so a renamed button
+   fails this probe rather than silently skipping the form it opens. */
+const DIALOGS = [
+  { path: 'app/team.html', press: 'New role', expect: { description: 'label' } },
+  { path: 'app/billing.html', press: 'Change these details', expect: { taxId: 'label' } },
+];
+
+const out = [];
+let bad = 0, forms = 0, said = 0;
+const fail = (line) => { bad++; out.push('  FAIL ' + line); };
+
+/*
+ * A select with no empty option is not in scope: there is no blank to
+ * leave. A hidden field is not in scope either — whatever it says, nobody
+ * is reading it, and it may be shown later under different rules.
+ */
+function canBeBlank(c) {
+  if (c.required || c.closest('[hidden]')) return false;
+  if (c.tagName === 'SELECT') return [...c.options].some(o => o.value === '');
+  return true;
+}
+
+function checkForms(d, where) {
+  const found = {};
+  for (const form of d.querySelectorAll('form')) {
+    const controls = [...form.querySelectorAll('.field > :is(input, select, textarea)')]
+      .filter(c => c.type !== 'hidden');
+    if (!controls.length) continue;
+    forms++;
+    const needed = controls.filter(c => c.required);
+    for (const c of controls) {
+      const label = c.parentElement.querySelector(':scope > label');
+      if (!label) continue;                        // field() asked without one
+      const help = c.parentElement.querySelector(':scope > .help');
+      const inHelp = !!help && /\boptional\b/i.test(help.textContent);
+      const inLabel = !!label.querySelector('.opt');
+      const says = inLabel || inHelp;
+      const name = c.name || c.id;
+      if (c.required && says) fail(`${where}: required field says it is optional: ${name}`);
+      if (canBeBlank(c) && needed.length && !says) fail(`${where}: skippable field unmarked: ${name}`);
+      if (!canBeBlank(c) && inLabel) fail(`${where}: field that cannot be left blank is marked: ${name}`);
+      if (!needed.length && inLabel) fail(`${where}: nothing is required here, yet ${name} is marked`);
+      /* THE STUTTER IS ITS OWN FAILURE, and the one this probe exists to
+         hold: saying it in both places is what the label mark produced on
+         its first run, on exactly the fields that least needed the help. */
+      if (inLabel && inHelp) fail(`${where}: ${name} says it twice`);
+      if (says) {
+        said++;
+        found[name] = inLabel ? 'label' : 'help';
+        out.push(`  ${name} — in its ${inLabel ? 'label' : 'help line'}`
+          + ` — "${(inLabel ? label : help).textContent.replace(/\s+/g, ' ').trim().slice(0, 58)}"`);
+        const an = label.textContent.replace(/\s+/g, ' ').trim();
+        /* When it IS the label, the word has to be inside the accessible
+           name, not floated beside it. */
+        if (inLabel && !/\(optional\)$/.test(an)) {
+          fail(`${where}: label does not end in the word: "${an}"`);
+        }
+      }
+    }
+  }
+  return found;
+}
+
+async function open(path) {
+  const f = document.createElement('iframe');
+  f.src = '/' + path;
+  document.body.appendChild(f);
+  await new Promise(res => { f.onload = res; setTimeout(res, 4000); });
+  await new Promise(res => setTimeout(res, 900));
+  return f;
+}
+
+for (const path of SCREENS) {
+  const f = await open(path);
+  out.push(path);
+  if (!f.contentDocument) fail(`${path}: NO DOCUMENT`);
+  else checkForms(f.contentDocument, path);
+  f.remove();
+}
+
+for (const { path, press, expect } of DIALOGS) {
+  const f = await open(path);
+  out.push(`${path} → "${press}"`);
+  const d = f.contentDocument;
+  const before = d.querySelectorAll('form').length;
+  const button = [...d.querySelectorAll('button, a[href]')]
+    .find(b => b.textContent.replace(/\s+/g, ' ').trim() === press);
+  if (!button) { fail(`${path}: no control reads "${press}"`); f.remove(); continue; }
+  button.click();
+  await new Promise(res => setTimeout(res, 700));
+  /*
+   * A SYNTHETIC CLICK CANNOT FAIL, so the press is not the claim — the form
+   * appearing is. If the dialog did not open, this probe must say so rather
+   * than check nothing and pass.
+   */
+  if (d.querySelectorAll('form').length <= before) {
+    fail(`${path}: pressing "${press}" opened no form`);
+    f.remove();
+    continue;
+  }
+  const found = checkForms(d, path);
+  for (const [name, place] of Object.entries(expect)) {
+    if (found[name] !== place) {
+      fail(`${path}: expected ${name} to say it in its ${place}, got ${found[name] || 'nothing'}`);
+    }
+  }
+  f.remove();
+}
+
+/*
+ * THE CREDENTIAL FLAG MOVES WITH THE CHOOSER.
+ *
+ * Sign in asks for an email address OR a mobile number and hides the other.
+ * Marking both required breaks the form outright — a `required` control
+ * inside a `hidden` field cannot be focused, so the browser refuses to
+ * submit and shows nothing at all — and marking neither lets an empty form
+ * reach the API. Neither failure is visible by looking at the page.
+ */
+{
+  const f = await open('signin.html');
+  const d = f.contentDocument;
+  out.push('signin.html — the credential flag');
+  const email = d.querySelector('input[name=email]');
+  const number = d.querySelector('input[name=number]');
+  const chooser = d.querySelector('select[name=using]');
+  if (!email || !number || !chooser) fail('signin: controls not found');
+  else {
+    const say = (ok, what) => { if (ok) out.push('  ok ' + what); else fail('signin: ' + what); };
+    say(email.required, 'email starts required');
+    say(!number.required, 'mobile starts not required');
+    say(!email.closest('[hidden]'), 'email starts visible');
+    chooser.value = 'mobile';
+    chooser.dispatchEvent(new f.contentWindow.Event('change'));
+    await new Promise(res => setTimeout(res, 150));
+    say(!email.required, 'email drops required when mobile is chosen');
+    say(number.required, 'mobile takes it');
+    say(!!email.closest('[hidden]'), 'email field is hidden');
+    say(!d.querySelector('[hidden] :is(input,select,textarea)[required]'),
+        'nothing required is hidden — a form the browser refuses to submit, silently');
+  }
+  f.remove();
+}
+
+out.push('', `${forms} forms, ${said} skippable fields that say so, ${bad} failures`);
+document.getElementById('r').textContent = out.join('\n');
+document.title = bad ? 'probe:FAIL:' + bad : 'probe:PASS';
+</script>
