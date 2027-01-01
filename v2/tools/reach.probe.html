@@ -11,9 +11,10 @@
  * no way in: `F.ME.staffInEnterprise`, the chrome line reading "platform
  * staff · reaching in", `auth.switchEnterprise` called by nothing, and the
  * staff-only reading band in `shared/reading.js` gated on
- * `actorKind === 'staff'`. `tools/staffread.probe.html` says so in its own
- * header — it forges the session because "there is no front door for it yet
- * and the way in is a decision still to come".
+ * `actorKind === 'staff'`. `tools/staffread.probe.html` said so in its own
+ * header — it forged the session because "there is no front door for it yet
+ * and the way in is a decision still to come". It still forges it, and that
+ * header now says why that is the right thing for it to keep doing.
  *
  * This probe is that door being walked. It is deliberately NOT a second copy
  * of staffread's assertions: that one tests what the band shows once a staff

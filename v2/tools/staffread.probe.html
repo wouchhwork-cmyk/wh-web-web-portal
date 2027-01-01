@@ -20,10 +20,18 @@
  *     is the reply; our reading belongs with the thing, not the answer.
  *
  * The staff session is forged here by rewriting the stored session into
- * `F.ME.staffInEnterprise` — platform actor, no employeeRefId. There is no
- * front door for it yet (the staff account holds no employment) and the way
- * in is a decision still to come; that is exactly why the gate needs a test
- * that does not depend on the door.
+ * `F.ME.staffInEnterprise` — platform actor, no employeeRefId. That was
+ * once the only way to get one: the staff account holds no employment and
+ * there was no front door. There is now — the staff console's "Reach into
+ * their portal", walked end to end by `tools/reach.probe.html`.
+ *
+ * THIS PROBE STILL FORGES IT, ON PURPOSE. The gate is
+ * `actorKind === 'staff'`, and a test that reaches it through the door
+ * proves the door and the gate together, so a door that stops minting
+ * staff sessions reads as a band that stopped appearing. Forging the
+ * session asks the narrower question these five checks are for: GIVEN a
+ * staff actor inside, does the band show, and does it show the right
+ * thing. The door has its own probe.
  */
 const out=document.getElementById('out');
 const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
