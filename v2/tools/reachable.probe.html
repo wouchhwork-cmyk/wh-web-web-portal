@@ -1,0 +1,261 @@
+<!doctype html><meta charset="utf-8"><title>reachable</title>
+<style>html,body{margin:0}iframe{width:1440px;height:1000px;border:0;position:absolute;left:-99999px}</style>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ *  CAN A POINTER ACTUALLY REACH IT?
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * This is one question asked of every control in the product, and it exists
+ * because the answer was NO for one of them for a long time and nothing
+ * noticed.
+ *
+ * The "Dummy data" chip — the only door to the view-as panel — was a div
+ * with `role="button"` and a click handler, styled by a rule that said
+ * `pointer-events: none`. Both were right the day they were written; nobody
+ * put them side by side. A press at its centre landed on the page behind
+ * it, and three different kinds of check looked straight past that:
+ *
+ *   `chip.click()` calls the handler directly, so a synthetic press passes
+ *   on a control no real press can reach. A DOM probe reads `role="button"`
+ *   and a tab stop and sees a control. A screenshot shows a chip that looks
+ *   exactly right.
+ *
+ *   And `tools/targets.probe.html`, which DOES hit-test, counted it under
+ *   "covered" and moved on. That bucket is for a control with something
+ *   legitimately on top of it at this scroll position — an open menu, a
+ *   pinned bar — and it is skipped so the size it reports is not a
+ *   measurement of the thing covering it. A control that is covered at
+ *   every stop on every screen it appears on is not that. It is a control
+ *   nobody can press, and it was being counted and dropped.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * WHAT COUNTS AS REACHED, AND WHY IT IS NOT THE CENTRE.
+ *
+ * A control whose centre is covered may still be perfectly pressable: an
+ * icon sitting over the middle of a wide row, a badge, a focus ring. So
+ * this samples a grid of points across the box and asks for ONE of them to
+ * arrive. That is the real question — is there anywhere a finger can land
+ * — rather than a proxy for it.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * A MISS IS NOT A FAILURE. NEVER ARRIVING ANYWHERE IS.
+ *
+ * Controls are legitimately unreachable all the time: under an open layer,
+ * behind a pinned header at this particular scroll, in a panel that is
+ * inert because something modal is open. So every occurrence is recorded
+ * against a key, across every stop on every screen, and a key is reported
+ * only if it was seen and never once reached. One reach anywhere clears it.
+ *
+ * Misses blocked by something sticky or fixed that the control is not
+ * inside are recorded separately and do not convict on their own, because
+ * that is the scroll-position case and the next stop answers it. A key with
+ * nothing but overlay misses is reported as a note, not a failure.
+ */
+import { makeSession } from '/shared/session.js';
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const SCREENS = [
+  'app/inbox.html?lane=all', 'app/inbox.html?lane=needs_you', 'app/today.html',
+  'app/mentions.html', 'app/story-mentions.html', 'app/starred.html',
+  'app/partnerships.html', 'app/person.html?h=%40slowbrewdaily', 'app/posts.html',
+  'app/dashboard.html', 'app/signals.html', 'app/workload.html', 'app/audit.html',
+  'app/settings.html', 'app/connections.html', 'app/team.html', 'app/replies.html',
+  'app/billing.html', 'app/account.html', 'app/permissions.html', 'app/help.html',
+];
+const SEL = 'button, a[href], summary, [role=button], [role=menuitem], [role=option], input[type=checkbox], input[type=radio], select';
+const out = [];
+/* key -> { key, txt, reached, missed, overlaid, where:Set, blockers:Map } */
+const book = new Map();
+
+const keyOf = (el) => {
+  const cls = (el.className?.baseVal ?? el.className ?? '').toString().trim().replace(/\s+/g, '.');
+  return el.tagName.toLowerCase() + (cls ? '.' + cls : '');
+};
+const visibleText = (el) => {
+  const c = el.cloneNode(true);
+  c.querySelectorAll('[aria-hidden=true], svg').forEach((n) => n.remove());
+  return c.textContent.replace(/\s+/g, ' ').trim();
+};
+const describe = (n) => (n ? keyOf(n) : 'nothing');
+
+/* Is this point outside any ancestor that clips? Set per screen, because it
+   needs that screen's window to read computed styles from. */
+let outsideClip = () => false;
+
+for (const path of SCREENS) {
+  const f = document.createElement('iframe');
+  f.src = '/' + path;
+  document.body.appendChild(f);
+  await new Promise((res) => { f.onload = res; setTimeout(res, 4000); });
+  await new Promise((res) => setTimeout(res, 900));
+  const d = f.contentDocument;
+  if (!d) { out.push(`${path}: NO DOCUMENT`); continue; }
+  const w = f.contentWindow;
+  /* Entrance keyframes sit at frame 1 under virtual time, and a box caught
+     mid-scale hit-tests as the shrunken box. Same reason as the target
+     probe, which says it at length. */
+  const kill = d.createElement('style');
+  kill.textContent = '*, *::before, *::after { animation: none !important; transition: none !important; }';
+  d.head.append(kill);
+  outsideClip = (el, x, y) => {
+    for (let node = el.parentElement; node && node !== d.documentElement; node = node.parentElement) {
+      const ncs = w.getComputedStyle(node);
+      if (ncs.overflow === 'visible' && ncs.overflowY === 'visible'
+          && ncs.overflowX === 'visible') continue;
+      const nb = node.getBoundingClientRect();
+      if (x < nb.left || x > nb.right || y < nb.top || y > nb.bottom) return true;
+    }
+    return false;
+  };
+
+  let sc = d.scrollingElement;
+  let best = sc.scrollHeight - sc.clientHeight;
+  for (const el of d.querySelectorAll('*')) {
+    const over = el.scrollHeight - el.clientHeight;
+    const ov = w.getComputedStyle(el).overflowY;
+    if (over > best && (ov === 'auto' || ov === 'scroll')) { best = over; sc = el; }
+  }
+  const step = Math.max(160, Math.floor(sc.clientHeight / 2));
+  const stops = [];
+  for (let y = 0; y < best; y += step) stops.push(y);
+  stops.push(best);
+
+  let looked = 0, reachedHere = 0, missedHere = 0, clippedHere = 0;
+  for (const y of stops) {
+    sc.scrollTop = y;
+    await new Promise((res) => setTimeout(res, 120));
+    for (const el of d.querySelectorAll(SEL)) {
+      const b = el.getBoundingClientRect();
+      if (b.width === 0 || b.height === 0) continue;
+      const cs = w.getComputedStyle(el);
+      if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+      /* elementFromPoint is viewport-relative and answers null outside it,
+         so a control not wholly on screen cannot be asked at this stop. */
+      if (b.top < 2 || b.bottom > f.clientHeight - 2
+          || b.left < 2 || b.right > f.clientWidth - 2) continue;
+      /* Held behind something modal, or hidden from everything: not a
+         question about whether a finger can land on it. */
+      if (el.closest('[inert], [hidden], [aria-hidden=true]')) continue;
+      /*
+       * AND A CONTROL SCROLLED OUT OF ITS OWN PORT IS NOT UNREACHABLE.
+       *
+       * `getBoundingClientRect` reports a clipped box where it would be if
+       * it were drawn; the browser does not draw it and `elementFromPoint`
+       * correctly answers with whatever is actually painted there. The
+       * inbox list scrolls inside a 541px port under a card head, so at
+       * every stop a dozen rows sit in coordinates that belong to the head
+       * — and the first run of this probe duly reported a hundred row
+       * controls "mostly behind div.note.info", which is the note in that
+       * head. Every one of them was fine. `targets.probe.html` learned the
+       * same lesson about the same port.
+       *
+       * IT IS ASKED OF EACH SAMPLED POINT, NOT OF THE CENTRE. A row resting
+       * one pixel under the head has a centre inside the port and a top row
+       * of sample points outside it; judging by the centre let three of
+       * those through as blocked when the only thing blocking them was a
+       * coordinate the browser never paints. A point outside the clip is
+       * not a place a finger can land, so it is not asked and not counted.
+       */
+
+      looked++;
+      const key = keyOf(el);
+      let rec = book.get(key);
+      if (!rec) {
+        rec = { key, txt: visibleText(el), reached: 0, missed: 0, overlaid: 0, where: new Set(), blockers: new Map() };
+        book.set(key, rec);
+      }
+      rec.where.add(path.split('?')[0]);
+
+      /* A 5x5 lattice inset one pixel from the edges, centre included. One
+         arrival is enough: the question is whether there is anywhere to
+         press, not whether the middle is clear. */
+      let hit = null;
+      let landed = null;
+      let asked = 0;
+      for (let i = 0; i <= 4 && !hit; i++) {
+        for (let j = 0; j <= 4 && !hit; j++) {
+          const x = Math.min(b.right - 1, Math.max(b.left + 1, b.left + (b.width * i) / 4));
+          const yy = Math.min(b.bottom - 1, Math.max(b.top + 1, b.top + (b.height * j) / 4));
+          if (outsideClip(el, x, yy)) continue;
+          asked++;
+          const node = d.elementFromPoint(x, yy);
+          if (node && (node === el || el.contains(node))) hit = node;
+          else if (!landed) landed = node;
+        }
+      }
+      /* Every place a finger could land was clipped away at this stop.
+         Not a question that was asked, so not an answer to record. */
+      if (!asked) { clippedHere++; continue; }
+      if (hit) { rec.reached++; reachedHere++; continue; }
+
+      /* WHAT WAS IN THE WAY. A sticky or fixed box the control is not
+         inside is the scroll-position case this probe must not convict on:
+         the next stop moves the control out from under it. Anything else
+         is in the way wherever the page happens to be. */
+      let overlay = false;
+      for (let node = landed; node && node !== d.documentElement; node = node.parentElement) {
+        const pos = w.getComputedStyle(node).position;
+        if (pos !== 'sticky' && pos !== 'fixed') continue;
+        overlay = !node.contains(el);
+        break;
+      }
+      if (overlay) { rec.overlaid++; continue; }
+      rec.missed++; missedHere++;
+      const bl = describe(landed);
+      rec.blockers.set(bl, (rec.blockers.get(bl) ?? 0) + 1);
+    }
+  }
+  /* Every number, including the one that was skipped: a bucket that is
+     counted and not printed is how the chip lived. */
+  out.push(`${path}  ${looked} occurrence(s) · ${reachedHere} reached · ${missedHere} blocked`
+    + ` · ${clippedHere} wholly scrolled out of their own port`);
+  f.remove();
+}
+
+const never = [...book.values()].filter((rec) => rec.reached === 0 && rec.missed > 0);
+const onlyOverlaid = [...book.values()].filter((rec) => rec.reached === 0 && rec.missed === 0 && rec.overlaid > 0);
+
+out.push('', `=== ${book.size} DISTINCT CONTROLS ASKED ===`);
+if (onlyOverlaid.length) {
+  out.push('', '=== NEVER REACHED, BUT ALWAYS UNDER SOMETHING PINNED (not a verdict) ===');
+  for (const rec of onlyOverlaid) {
+    out.push(`  ${rec.key}  ${rec.overlaid} occurrence(s)  on ${[...rec.where].join(' ')}`);
+  }
+}
+/*
+ * SAID OUT LOUD RATHER THAN DROPPED, because a bucket nobody prints is
+ * where the chip spent its whole life. These are controls a press could not
+ * land on at some stop and could at another — the inbox alone blocks a
+ * hundred of them, all behind its own open menus and drawers. None is a
+ * fault. The number is here so that a day when it changes is a day somebody
+ * can see changed.
+ */
+const sometimes = [...book.values()].filter((rec) => rec.reached > 0 && rec.missed > 0);
+if (sometimes.length) {
+  out.push('', '=== BLOCKED AT SOME STOP, REACHED AT ANOTHER (not a verdict) ===');
+  for (const rec of sometimes.sort((a, b) => b.missed - a.missed)) {
+    const worst = [...rec.blockers.entries()].sort((a, b) => b[1] - a[1])[0];
+    out.push(`  ${rec.key}  ${rec.missed} blocked / ${rec.reached} reached`
+      + (worst ? `  mostly behind ${worst[0]}` : ''));
+  }
+}
+
+out.push('', '=== CONTROLS NO POINTER EVER REACHED ===');
+for (const rec of never) {
+  const worst = [...rec.blockers.entries()].sort((a, b) => b[1] - a[1])[0];
+  out.push(`  ${rec.key}${rec.txt ? `  text="${rec.txt.slice(0, 30)}"` : '  [ICON-ONLY]'}`
+    + `\n      ${rec.missed} press(es) tried, every one landed on ${worst ? worst[0] : 'nothing'}`
+    + `\n      on ${[...rec.where].join(' ')}`);
+}
+if (!never.length) out.push('  none — every control the walk found answered a press somewhere');
+
+document.getElementById('r').textContent = out.join('\n');
+document.title = never.length ? `probe:FAIL:${never.length}` : 'probe:PASS';
+</script>
