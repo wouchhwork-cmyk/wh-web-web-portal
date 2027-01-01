@@ -292,7 +292,7 @@ page(
                 style: `width:${Math.min(p.open / QUEUE_FULL, 1) * 100}%`,
                 class: load.tone,
               })),
-              el('span', { style: 'font-variant-numeric:tabular-nums;white-space:nowrap' },
+              el('span.tnum', { style: 'white-space:nowrap' },
                 p.open ? `${p.open} open` : '—'),
               load.word ? el('span.hint', load.word) : null,
             ].filter(Boolean));
@@ -361,7 +361,7 @@ page(
              * "Tags and stories", so the two halves of one column disagreed
              * about which came first. */
             return el('span', { style: 'display:flex;flex-wrap:wrap;gap:8px' }, [
-              el('span', { style: 'font-variant-numeric:tabular-nums' },
+              el('span.tnum',
                 `${i.mentions} tag${i.mentions === 1 ? '' : 's'} · `
                 + `${i.stories} stor${i.stories === 1 ? 'y' : 'ies'}`),
               i.open ? badge(`${i.open} open`, i.open > 3 ? 'warn' : null) : null,

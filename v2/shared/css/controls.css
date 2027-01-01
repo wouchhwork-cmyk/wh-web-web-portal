@@ -288,6 +288,20 @@ input[disabled], select[disabled], textarea[disabled] {
 
 input[readonly] { background: var(--surface); color: var(--ink-soft); }
 
+/*
+ * THE ONE `dupes.mjs` HAS ALWAYS REPORTED, AND IT IS MEANT.
+ *
+ * `input, select, textarea` above sets a fixed `height` and a single-line
+ * `padding`, because that is what a one-line control is. A textarea is not
+ * one, and it wants every other declaration in that rule — the surface, the
+ * border, the radius, the focus transition — so it takes the rule and
+ * overrides the two that do not apply. Splitting it would mean writing
+ * eleven declarations twice to avoid writing two of them twice.
+ *
+ * `LOOK textarea … 2 properties set twice: height padding` is the tool
+ * doing its job; this note is the answer, so the next person does not go
+ * looking for the bug again.
+ */
 textarea {
   height: auto;
   min-height: 76px;
@@ -346,19 +360,17 @@ input.lg, select.lg { height: var(--control-lg); font-size: var(--text-base); pa
 input.auto, select.auto { width: auto; }
 
 /*
- * ── A FIELD WITH AN ICON IN IT ──
- * The icon is positioned rather than padded in, so it never moves when the
- * field resizes, and it is `pointer-events: none` so clicking it still puts
- * the caret in the field.
+ * `.infield` LIVED HERE — a field with an icon positioned inside it — AND
+ * NOTHING HAS EVER DRAWN ONE. Three rules plus a mention in each of the
+ * three `.field` width lists below, describing a control this product does
+ * not have: the one box that looks like it, `searchBox()`, is a bare
+ * `input.searchbox.sm` with no wrapper and no icon.
+ *
+ * It is a reasonable pattern and it can come back WITH its first writer.
+ * Kept as it was, it is a description of a surface, and the next person to
+ * read this sheet believes in it. `tools/classes.mjs . --unused` is what
+ * finds them.
  */
-.infield { position: relative; display: flex; align-items: center; }
-.infield > .i {
-  position: absolute;
-  inset-inline-start: var(--space-5);
-  color: var(--ink-faint);
-  pointer-events: none;
-}
-.infield > input { padding-inline-start: var(--space-11); }
 
 /* ═══ LABELS & FIELD GROUPS ═════════════════════════════════════════════ */
 
@@ -406,12 +418,10 @@ input.auto, select.auto { width: auto; }
  * room rather than one that was set. A box you write into is the exception
  * — there the control IS the prose. */
 .field > select,
-.field > .infield,
 .field > input:not([type='checkbox']):not([type='radio']) { max-width: var(--field-w); }
 
 .field.wide,
 .field.wide > select,
-.field.wide > .infield,
 .field.wide > input { max-width: none; }
 
 /* AND THE OTHER DIRECTION, for a box that takes a figure rather than prose.
@@ -422,7 +432,6 @@ input.auto, select.auto { width: auto; }
  * carry their arguments' weight, so a tidier `.field.narrow > input` scores
  * lower and silently loses. Same trap as `.gtile-media`. */
 .field.narrow > select,
-.field.narrow > .infield,
 .field.narrow > input:not([type='checkbox']):not([type='radio']) { max-width: 190px; }
 
 .field > label {

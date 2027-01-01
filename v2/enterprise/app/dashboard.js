@@ -372,7 +372,7 @@ page(
                         style: `width:${Math.round(l.sla.within * 100)}%`,
                         class: verdict.tone,
                       })),
-                      el('span', { style: 'font-variant-numeric:tabular-nums' }, pct(l.sla.within)),
+                      el('span.tnum', pct(l.sla.within)),
                       el('span.hint', verdict.word),
                     ]);
                   },

@@ -5049,10 +5049,11 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 .provider-p { margin-top: 2px; font-size: var(--text-sm); color: var(--ink-faint); }
 
 /* --- the account page ----------------------------------------------------- */
-.blocked { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.blocked li { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); font-size: var(--text-base); }
-.blocked li:first-child { border-top: 0; }
-.blocked li span { font-size: var(--text-sm); color: var(--ink-faint); text-align: right; }
+/* `.blocked` WAS FOUR RULES HERE FOR A LIST THE ACCOUNT PAGE DOES NOT DRAW,
+   and the name was worse than the waste. `blockWhen()` marks a refused
+   control with `data-blocked` and a `.inactive` class; a `.blocked` in the
+   same stylesheet is a name somebody will reach for expecting that, and get
+   a grid of rows with hairlines between them. */
 .posts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .postrow { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .postrow-cap { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-semi); }

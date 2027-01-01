@@ -118,11 +118,17 @@ page(
                    * TABULAR, found by `type.probe.html` and not by eye. It
                    * sits in the same sentence as a `.delta`, which is
                    * tabular, so the two figures in one line were set in two
-                   * different number styles. Inline because there is no
-                   * utility class for it — every other place in the product
-                   * sets it on the component's own rule, and a `.tnum`
-                   * helper in a shared sheet is not mine to add. */
-                  'Now ', el('strong', { style: 'font-variant-numeric: tabular-nums' }, compact(a.history.series.at(-1))), ' followers, ',
+                   * different number styles.
+                   *
+                   * It was set inline, under a note saying "a `.tnum` helper
+                   * in a shared sheet is not mine to add". `.tnum` was
+                   * already in `base.css`, at the head of the FIGURES block,
+                   * written for exactly this and styled for nobody — along
+                   * with three other places that had each reached the same
+                   * wrong conclusion. `tools/classes.mjs . --unused` is what
+                   * finds a helper nobody knows about; a grep for the
+                   * property finds the four that went without it. */
+                  'Now ', el('strong.tnum', compact(a.history.series.at(-1))), ' followers, ',
                   delta(a.history.series.at(-1), a.history.series[0], { goodWhen: 'up' }),
                   ` across ${a.history.series.length} days.`,
                 ]),
