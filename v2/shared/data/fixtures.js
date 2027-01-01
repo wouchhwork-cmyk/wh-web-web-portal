@@ -226,13 +226,44 @@ export const NOTIFICATIONS = {
     },
   ],
   staff: [
+    /*
+     * THIS USED TO BE "ONE BUSINESS IS WAITING TO BE ONBOARDED", and it was
+     * two faults in one row.
+     *
+     * It carried `action: null` — the only notice in the product that did.
+     * A bar headed "Needs you" with nothing to press teaches somebody that
+     * the notice area is decoration, which costs the next notice as well as
+     * itself. And the state it announced does not exist anywhere in this
+     * console: there is no onboarding queue, no `waiting` status on a
+     * business, and no way to create one. It was our own unbuilt surface,
+     * written up as staff's to-do.
+     *
+     * What replaced it is true, is already in the fixtures, and has a door.
+     * The expired OpenAI trial is disabled and still carries `inUseBy: 1` —
+     * a key switched off with a business still pointing at it. The AI keys
+     * screen already calls that stranded and sorts it to the top; nothing
+     * tells anybody to go and look.
+     *
+     * IT IS WRITTEN ABOUT THE KEY, NOT THE BUSINESS, and that is the second
+     * draft. The first said "one business is running on a key that no
+     * longer works" and pointed at Kite Surf Co — which the table two
+     * panels below shows as SUSPENDED. A notice about live cost, over a
+     * business that is not running, is a notice a staff member disproves in
+     * one glance and stops believing the next time. The dangling assignment
+     * is the true fact and is true either way; the suspension is what
+     * decides when it bites, so it is in the sentence.
+     *
+     * When an onboarding queue exists, bring the old notice back WITH it.
+     */
     {
       refId: 'ntf-1001',
       tone: 'warn',
       toneLabel: 'Needs you',
-      title: 'One business is waiting to be onboarded',
-      body: 'A request came in through the public form and nobody has picked it up.',
-      action: null,
+      title: 'A key that is switched off still has a business pointing at it',
+      body: 'The expired OpenAI trial is disabled and one business is still assigned '
+        + 'to it. They are suspended, so nothing is breaking today — the day they '
+        + 'come back is the day they start silently running on the platform default.',
+      action: { href: '/app/ai-credentials.html', text: 'Open AI keys' },
       dismissible: true,
       at: ago(180),
     },
@@ -796,8 +827,22 @@ export const PRODUCTS = [
     line: 'A pass per surface. Answer the DMs without being able to post.',
     features: ['employees', 'roles', 'audit'],
     since: '2026-09-01',
+    /*
+     * `free` IS READ; `freeLine` WAS NOT, AND IS GONE.
+     *
+     * The flag has a job: the billing page decides the words "Free" and the
+     * badge "Everyone, always" from it, rather than from the amount being
+     * nought, so a waived cycle on a paid product cannot make this product
+     * promise the customer something in writing.
+     *
+     * The sentence it used to carry — "Free for everyone, always. Not a
+     * trial, not a tier." — nothing ever drew. The badge says it in two
+     * words, and denies both fears while it is at it: a trial is not
+     * "always" and a tier is not "everyone". A field no screen renders is
+     * not harmless in a fixture: this file is the shape the API has to
+     * return, so an unread field is a requirement nobody needs.
+     */
     free: true,
-    freeLine: 'Free for everyone, always. Not a trial, not a tier.',
   },
   { key: 'crm', name: 'CRM', line: 'The customer, kept — not just the conversation they are in.', features: null, since: null },
   { key: 'helpdesk', name: 'Helpdesk', line: 'Tickets for the things a conversation turns into.', features: null, since: null },

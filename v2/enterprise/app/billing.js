@@ -55,8 +55,24 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
           'Your products',
           'What you are being charged for, and what it comes to.',
           el('div.prodlist', [
-            ...summary.lines.map((line) =>
-              el(`div.prodrow${line.active ? '.on' : ''}`, [
+            ...summary.lines.map((line) => {
+              /*
+               * TWO FACTS, AND THE PAGE USED TO READ ONE OF THEM TWICE.
+               *
+               * Every branch below asked `line.total === 0` and then said
+               * "Free" and badged it "Everyone, always" — a forever promise
+               * inferred from one month's arithmetic. A waived cycle, a
+               * credit or a discount would have made this page guarantee a
+               * paid product free for everyone, in writing, on the screen
+               * somebody opens to find out exactly that.
+               *
+               * `free` is the product's own policy and comes from the
+               * product, not the line. Both have to hold: a free product
+               * that somehow carries an amount is a billing fault and must
+               * print the amount rather than hide it behind the word.
+               */
+              const free = line.free && line.total === 0;
+              return el(`div.prodrow${line.active ? '.on' : ''}`, [
                 el('div.prodrow-main', [
                   el('strong', line.name),
                   line.line ? el('p', line.line) : null,
@@ -67,14 +83,14 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
                    * reads like a billing bug somebody will ring up about;
                    * the first is a promise on an invoice they can hold us
                    * to next year. */
-                  el('strong', line.total === 0 ? 'Free' : money(line.total)),
+                  el('strong', free ? 'Free' : money(line.total)),
                   /* The rate, and only when there is one to state. A free
                    * line carried the unit "free, always" under the word
                    * "Free", beside a badge reading "Included, always" —
                    * the same fact three times in one row, in three
                    * wordings, across the three columns that were supposed
                    * to be telling you three different things. */
-                  line.total === 0 ? null : el('span', line.unit),
+                  free ? null : el('span', line.unit),
                 ].filter(Boolean)),
                 /*
                  * "INCLUDED" WAS ANSWERING "INCLUDED WITH WHAT?".
@@ -93,9 +109,10 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
                  * how long.
                  */
                 el('div.prodstate', badge(...(line.active
-                  ? (line.total === 0 ? ['Everyone, always', 'good'] : ['Active', 'good'])
+                  ? (free ? ['Everyone, always', 'good'] : ['Active', 'good'])
                   : ['Not switched on', 'warn']))),
-              ])),
+              ]);
+            }),
 
             /* Named separately so a zero-cost inclusion is never mistaken for
              * a product somebody is paying for. */

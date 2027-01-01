@@ -8518,6 +8518,17 @@ export const source = {
           line: product ? product.line : null,
           active: product ? live(product) : false,
           since: product ? product.since : null,
+          /*
+           * FREE BY POLICY IS NOT THE SAME FACT AS ZERO THIS MONTH, and the
+           * screen was reading the second and printing the first. A line
+           * billed at nought because of a credit, a waived cycle or a
+           * discount would have rendered "Free — Everyone, always", which
+           * is a promise on an invoice that somebody can hold us to next
+           * year. The product says whether it is free; the amount says what
+           * it costs this cycle; they are different questions and the page
+           * needs both.
+           */
+          free: product ? Boolean(product.free) : false,
           total: line.amount * line.quantity,
         };
       });
