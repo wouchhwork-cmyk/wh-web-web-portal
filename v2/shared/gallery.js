@@ -238,13 +238,38 @@ const CATEGORY_TONE = {
   other: null,
 };
 
+/*
+ * ONE WORD PER CATEGORY, AND IT IS THE WORD THE REST OF THE PRODUCT USES.
+ *
+ * TWO THINGS WERE WRONG HERE, and `tools/badges.mjs` could see neither
+ * until it learned to read a table.
+ *
+ * `enquiry` was drawn as "Enquiry" on the card and as "Questions" in the
+ * facet row eighty pixels above it, on the same screen. Today and the
+ * dashboard both head a panel "Questions nobody answered". Three surfaces
+ * say question and one said enquiry, for one value of one field — the same
+ * fault the partnerships board had with "finished" and "completed", and it
+ * ends the same way: the product's word wins.
+ *
+ * And the case, which costs nothing on the badge and something in here:
+ * `badge()` sends its word through `label()`, so the chip reads "Praise"
+ * either way and the only thing a capital changes is whether
+ * `tools/badges.mjs` can see a duplicate. The badge vocabulary is lower
+ * case — 52 of 67 strings when this was counted — and this table was
+ * Title Case except for `nothing`,
+ * which was already lower and made the inconsistency visible inside the
+ * table itself. Lower case also reads better in the two places these words
+ * are NOT a badge: "The model read it as praise, happy" is a sentence, and
+ * "The model read it as Praise, happy" is a sentence with a product name
+ * dropped into the middle of it.
+ */
 const CATEGORY_LABEL = {
   null: 'nothing',
-  praise: 'Praise',
-  complaint: 'Complaint',
-  abuse: 'Abuse',
-  enquiry: 'Enquiry',
-  other: 'Nothing for you',
+  praise: 'praise',
+  complaint: 'complaint',
+  abuse: 'abuse',
+  enquiry: 'question',
+  other: 'nothing for you',
 };
 
 const MOOD_WORD = { unhappy: 'unhappy', neutral: 'neutral', happy: 'happy' };
@@ -4307,9 +4332,26 @@ export function tallyStrip(stats, keys, caption = null) {
  * divided inside it. The names are the ones the person page already uses
  * for exactly these two tallies.
  */
+/*
+ * AND THE FOURTH NAME FOR ONE FIELD VALUE.
+ *
+ * `enquiry` was drawn four ways, and every one of them is still findable in
+ * the history of this file: "Questions" in the facet row, "Enquiry" on the
+ * reading badge, "A question" on a conversation, and "asking" here. Three
+ * of those sit on the SAME SCREEN — the facet, the badge and this strip
+ * are all on a post — so the reader is asked to work out that questions,
+ * enquiries and asking are one bucket and not three.
+ *
+ * It is the partnerships board's finished-versus-completed fault, one
+ * vocabulary over, and it ends the same way. Question wins: it is what the
+ * facet says, what Today and the dashboard both head a panel with, and the
+ * word a person would use. "A question" on a conversation keeps its
+ * article — that set is written in articles all the way down — and agrees
+ * with the rest anyway.
+ */
 export const KIND_TALLIES = [
   { key: 'complaint', label: 'complaints', tone: 'bad' },
-  { key: 'enquiry', label: 'asking', tone: null },
+  { key: 'enquiry', label: 'questions', tone: null },
   { key: 'praise', label: 'praise', tone: 'good' },
   /* ABUSE IS A CATEGORY, not a mood — it is `category: 'abuse'` in the data
    * and the comments carrying it are read as `mood: 'unhappy'`. Counted as a

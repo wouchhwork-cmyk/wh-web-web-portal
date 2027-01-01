@@ -108,9 +108,13 @@ page({ portal: 'enterprise', title: 'Billing', subtitle: 'What you have with us,
                  * what it costs; this says who it costs that for, and for
                  * how long.
                  */
+                /* Lower case, with the rest of the badge vocabulary:
+                 * "Active" here was the other spelling of the "active" on
+                 * an impersonation chip, and the three words in this one
+                 * control have to agree with each other as well. */
                 el('div.prodstate', badge(...(line.active
-                  ? (free ? ['Everyone, always', 'good'] : ['Active', 'good'])
-                  : ['Not switched on', 'warn']))),
+                  ? (free ? ['everyone, always', 'good'] : ['active', 'good'])
+                  : ['not switched on', 'warn']))),
               ]);
             }),
 

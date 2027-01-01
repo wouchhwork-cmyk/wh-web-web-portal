@@ -9,9 +9,25 @@
  *
  * Four things this reports, in the order they matter:
  *
- *   CASE. A product picks one. Ours is lower case — that is what the
- *   overwhelming majority of the badges already say — so a capitalised one
- *   is the odd one out rather than a style.
+ *   CASE, AND IT IS ABOUT THE SOURCE, NOT THE SCREEN. `badge()` passes its
+ *   word through `label()`, which upper-cases the first character, so
+ *   "praise" and "Praise" are the same pixels and no reader can tell them
+ *   apart. What the difference costs is HERE: two spellings of one state
+ *   are two entries in this set, and the near-duplicate check below is
+ *   string equality, so a capital is enough to hide a duplicate from the
+ *   one tool looking for it. "Active" sat beside "active" that way. Ours
+ *   is lower case — 52 of 67 strings when this was counted — so a
+ *   capitalised one is the odd one out rather than a style.
+ *
+ *   READ ONCE AND LEFT, so nobody has to decide it twice: what this still
+ *   reports under CASE is the Eye's own taxonomy — Spotted, Watched,
+ *   Rising, Cooling, Settled, and the three match rules — plus "Wouch
+ *   staff only", which is a proper noun. The signals page defines Spotted
+ *   and Watched in its own prose as named kinds rather than states a row is
+ *   in, and the words appear as headings elsewhere on that screen, so
+ *   lowering them would be a vocabulary change across a feature and not a
+ *   typo fix. Everything else that was capitalised has been lowered. If a
+ *   NEW name appears in this list, it is a stray.
  *
  *   LENGTH. Over about twenty characters a badge has stopped being a label
  *   and become a sentence set in 11px semibold, which is the one size and
@@ -45,19 +61,116 @@ async function* walk(dir) {
   }
 }
 
-/* `badge('x')` and `badge("x")`, first argument only, literals only: a badge
-   built from a variable is a value out of the fixtures and is that file's
-   vocabulary to answer for, not this one's. */
-const CALL = /\bbadge\(\s*(['"])([^'"]+)\1/g;
+/*
+ * WHAT COUNTS AS A BADGE STRING, AND THE SIX THIS USED TO MISS.
+ *
+ * This read `badge('x')` and nothing else, on the reasoning that a badge
+ * built from a variable is a value out of the fixtures and is that file's
+ * vocabulary to answer for. That is right about fixtures and wrong about a
+ * LOCAL TABLE: `const STATUS_WORDS = { rising: 'Rising', ... }` sitting
+ * forty lines above the call site is hard-coded in everything but syntax,
+ * and it is where a screen's whole vocabulary tends to live.
+ *
+ * Signals is the case. Eight badges on that screen, and this file could
+ * see one of them — so "Rising", "Cooling", "Settled", "Watched", "The
+ * exact phrase", "All the words" and "Any of the words" were never once in
+ * the set this tool exists to let you read. The one it COULD see got
+ * reported as a lone capitalised outlier, which is the worst of both: a
+ * finding that is noise on its own and hides seven others.
+ *
+ * So: take every string literal in the first argument (which also catches
+ * the `?? 'Settled'` fallbacks), and resolve SCREAMING_CASE tables defined
+ * in the same file. A table from somewhere else is still unreadable, and
+ * that is now SAID rather than skipped — see UNREAD below.
+ */
+const STR = /(['"])((?:\\.|(?!\1)[^\\])*)\1/g;
+const TABLE = /\b([A-Z][A-Z0-9_]{2,})\s*\[/g;
+
+/* The first argument of a `badge(` call, balanced, so a nested call or an
+   object in it does not end the scan early. */
+function firstArg(src, from) {
+  let depth = 0;
+  for (let i = from; i < src.length && i < from + 600; i += 1) {
+    const c = src[i];
+    if (c === '(' || c === '[' || c === '{') depth += 1;
+    else if (c === ')' || c === ']' || c === '}') {
+      if (depth === 0) return src.slice(from, i);
+      depth -= 1;
+    } else if (c === ',' && depth === 0) return src.slice(from, i);
+  }
+  return src.slice(from, from + 600);
+}
+
+/*
+ * `const NAME = { key: 'value', ... }` in this file.
+ *
+ * NOT `firstArg`, and the difference cost three words on the first run.
+ * A table body is a comma-separated list, and `firstArg` stops at the
+ * first top-level comma — which is right for an argument and wrong here,
+ * so `STATUS_WORDS` yielded "Rising" and lost "Cooling" and "Settled",
+ * and `MATCH_WORDS` yielded one of its three. Read to the matching brace.
+ */
+function block(src, from) {
+  let depth = 0;
+  for (let i = from; i < src.length; i += 1) {
+    const c = src[i];
+    if (c === '{' || c === '(' || c === '[') depth += 1;
+    else if (c === ')' || c === ']') depth -= 1;
+    else if (c === '}') {
+      if (depth === 0) return src.slice(from, i);
+      depth -= 1;
+    }
+  }
+  return '';
+}
+
+function tables(src) {
+  const out = new Map();
+  const re = /\bconst\s+([A-Z][A-Z0-9_]{2,})\s*=\s*\{/g;
+  for (const m of src.matchAll(re)) {
+    const body = block(src, m.index + m[0].length);
+    out.set(m[1], [...body.matchAll(STR)].map((x) => x[2]));
+  }
+  return out;
+}
 
 const seen = new Map();
+const unread = [];
 for await (const file of walk(root)) {
   const src = await readFile(file, 'utf8');
-  for (const m of src.matchAll(CALL)) {
-    const text = m[2];
+  const local = tables(src);
+  const re = /\bbadge\(/g;
+  for (const m of src.matchAll(re)) {
+    const arg = firstArg(src, m.index + m[0].length);
     const line = src.slice(0, m.index).split('\n').length;
-    if (!seen.has(text)) seen.set(text, []);
-    seen.get(text).push(`${file}:${line}`);
+    const add = (text) => {
+      if (!seen.has(text)) seen.set(text, []);
+      seen.get(text).push(`${file}:${line}`);
+    };
+    let got = 0;
+    for (const x of arg.matchAll(STR)) {
+      /*
+       * A COMPARISON OPERAND IS NOT A BADGE WORD.
+       *
+       * `badge(row.kind === 'spotted' ? 'Spotted' : 'Watched')` holds three
+       * literals and draws one of two. Taking all three invented a
+       * lower-case "spotted" that no badge has ever said, and then reported
+       * it against the real "Spotted" as two spellings of one state — a
+       * near-duplicate manufactured by the tool looking for near-duplicates.
+       * The test for the other two pairs was real; this one was not, and a
+       * checker that cries wolf once is read as crying wolf always.
+       */
+      if (/[=!]==?\s*$/.test(arg.slice(0, x.index))) continue;
+      add(x[2]); got += 1;
+    }
+    for (const t of arg.matchAll(TABLE)) {
+      const words = local.get(t[1]);
+      if (words) { for (const w of words) { add(w); got += 1; } }
+      else unread.push(`${t[1]}  ${file}:${line}`);
+    }
+    /* A badge whose word is a plain variable — `badge(row.status)` — is a
+       fixture value and stays out, as it always has. */
+    if (!got && !/[A-Z][A-Z0-9_]{2,}\s*\[/.test(arg)) { /* fixture-valued */ }
   }
 }
 

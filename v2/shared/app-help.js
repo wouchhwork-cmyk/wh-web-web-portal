@@ -110,8 +110,16 @@ export function renderAppHelp(portal) {
               el('li.ticket', [
                 el('div.ticket-head', [
                   /* A word as well as a colour — a status read by hue alone
-                   * is a status some people cannot read. */
-                  badge(ticket.status === 'answered' ? 'Answered' : 'Open',
+                   * is a status some people cannot read.
+                   *
+                   * LOWER CASE, because the product's badge vocabulary is:
+                   * `tools/badges.mjs` collects all 67 of them into one set,
+                   * and "Answered" here sat in it beside "answered" from the
+                   * conversation cards — two spellings of one state, which
+                   * is the exact bug that tool exists to find. "open" has
+                   * the same entry in `chip-meanings.js` either way; the
+                   * capital was the only difference. */
+                  badge(ticket.status === 'answered' ? 'answered' : 'open',
                     ticket.status === 'answered' ? 'good' : 'warn'),
                   el('span.ticket-ref', ticket.referenceId),
                   el('span.ticket-when', when(ticket.receivedAt)),
