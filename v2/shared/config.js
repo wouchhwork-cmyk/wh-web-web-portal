@@ -94,6 +94,31 @@ export const CONFIG = {
    */
   service: { overdueHours: 24, expectWithinHourShare: 0.33 },
 
+  /**
+   * WHEN A PLACE IS CARRYING MORE THAN ITS SHARE.
+   *
+   * A finding lands somewhere — on three of our posts, across eighteen
+   * accounts — and the question somebody opens it to answer is "where do I
+   * go first". Without a baseline that question is answered by eye, which
+   * means it is answered by whichever row is at the top.
+   *
+   * EXPECTED IS AN EVEN SHARE, and that is the whole of the definition. If
+   * a finding touched eighteen accounts, each would be expected to carry a
+   * eighteenth of it; a place carrying twice that is carrying twice what it
+   * would if the thing were spread evenly. There is no history in it and it
+   * does not pretend there is — an account's own normal rate of talking
+   * about this business is a number we do not hold, and inventing one would
+   * be a forecast dressed as a measurement.
+   *
+   * THE FLOOR IS WHY IT DOES NOT CRY WOLF. Over four places, one with two
+   * and the rest with one is "twice expected" and is nothing at all. Under
+   * `hotFloor` a place is never flagged however extreme the ratio, because
+   * small numbers produce extreme ratios and a banner that fires on noise
+   * gets ignored within a week — which costs more than never having built
+   * it.
+   */
+  concentration: { hotTimes: 2, hotFloor: 3 },
+
   /** The floor the API enforces. Every password field reads it. */
   minPasswordLength: 12,
 

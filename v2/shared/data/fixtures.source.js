@@ -381,6 +381,41 @@ function apportion(parts, wanted) {
 }
 
 /**
+ * ══════════════════════════════════════════════════════════════════════════
+ *  ONE BAR PER BUCKET, SPLIT THE WAY THE WHOLE IS SPLIT.
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * A finding's page used to draw its window as plain columns in one colour.
+ * That answers "how much" and nothing else, and on these two pages "how
+ * much" is the question the reader arrived already knowing the answer to —
+ * the list they came from printed it. What the page is for is the shape
+ * UNDERNEATH it: a week that doubled because people are delighted and a
+ * week that doubled because people are furious are the same seven columns
+ * in one colour, and they are not the same week.
+ *
+ * THE SPLIT IS THE WHOLE'S SPLIT, NOT A PER-DAY READING. These fixtures
+ * hold one mood breakdown per finding and one count per day; a real backend
+ * reads every interaction and knows which day each landed on. Until it
+ * does, apportioning each bucket by the overall proportions is the only
+ * thing that is not an invention — it says "this is what the mix looks
+ * like", which is true, rather than putting a Tuesday spike of anger on a
+ * day nothing was recorded about.
+ *
+ * `apportion` is largest-remainder, so every bar's segments add up to the
+ * bar EXACTLY. A stack whose parts sum to something other than the column
+ * it is drawn in is a chart that cannot be read against the figure above
+ * it, and that is the whole point of putting them on one page.
+ *
+ * A NULL BUCKET STAYS NULL. Nobody was counting; there is no mix to split.
+ */
+function moodBuckets(mood, points, days) {
+  return points.map((value, i) => {
+    if (value === null || value === undefined) return null;
+    return { day: days[i] ?? null, ...apportion({ ...mood }, value) };
+  });
+}
+
+/**
  * REACH DOES NOT SCALE WITH VOLUME, because it counts accounts and not
  * interactions. Twice as long a window is not twice as many people: it is
  * mostly the SAME people saying more. A linear scale would have a year's
@@ -2059,7 +2094,23 @@ export const OUTCOME_LABEL = {
  * lane every morning. The row itself stays: we hold what was said, and who
  * deleted it, which is the half Instagram does not keep.
  */
-const isClosedInteraction = (row) => CLOSED_STATES.includes(row.handled) || Boolean(row.deleted);
+/*
+ * A RESOLVED THREAD IS CLOSED WORK, and for a while this did not know it.
+ *
+ * `handled` is how a mention, a story and a comment record their ending;
+ * `status` is how a DM thread records its own, because a thread has two
+ * endings and not four — open or resolved — and the three-way "dealt with
+ * / nothing needed / not valid" vocabulary was never true of one.
+ *
+ * Reading only `handled` meant every conversation counted as open forever.
+ * Nothing showed it while conversations were filtered by their own screen,
+ * and it surfaced the moment three kinds came under one filter bar: a
+ * finding's "still open" chip counted threads that had been finished days
+ * ago, and "nobody has it" offered work that was already done.
+ */
+const isClosedInteraction = (row) => CLOSED_STATES.includes(row.handled)
+  || row.status === 'resolved'
+  || Boolean(row.deleted);
 
 /** Open means not closed. A reopened thing is open again — that is the word. */
 const isOpenInteraction = (row) => !isClosedInteraction(row);
@@ -2520,6 +2571,26 @@ function findInteraction(refId) {
       const row = list.find((r) => r.refId === ref);
       if (row) return { row };
     }
+  }
+  /*
+   * A DIRECT MESSAGE IS AN INTERACTION TOO.
+   *
+   * It was the one kind this could not find, which was invisible for as
+   * long as each kind was only ever handled from its own screen. Put three
+   * kinds under one selection strip and it becomes the whole feature
+   * failing: on the packaging finding, both of the interactions nobody had
+   * picked up were DMs, so the filter that found them sat above a bar that
+   * refused every one of them with "we no longer hold that one".
+   *
+   * `thread` comes back with it because a thread records the same acts in
+   * different fields — `handover` rather than `history`, `status` rather
+   * than `handled` — and those fields are what the inbox's own trail
+   * reads. A caller that wrote the interaction shape onto a conversation
+   * would hand work over in a way the screen people live in cannot see.
+   */
+  if (ref.startsWith('cnv-')) {
+    const row = findConversation(ref);
+    if (row) return { row, thread: true };
   }
   return { row: null };
 }
@@ -3360,6 +3431,278 @@ function replyContext({ conversationRefId = null, interactionRefId = null } = {}
   };
 }
 
+/**
+ * ══════════════════════════════════════════════════════════════════════════
+ *  THE LOOP, AND IT BELONGS TO EITHER KIND OF FINDING.
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * The half of this category that is missing everywhere, and the half that
+ * gets a tool renewed: somebody says what was done, in a sentence,
+ * append-only, and the before-and-after count is measured beside it.
+ *
+ * IT USED TO BE THE MOMENT PAGE'S ALONE, which made the product say that a
+ * topic the Eye found is worth recording a decision against and a word
+ * somebody here asked to be counted is not. That is exactly backwards: a
+ * word gets watched BECAUSE somebody expects to act on it.
+ *
+ * ONE STORE, KEYED BY THE FINDING. `findingKey` is a moment's refId or a
+ * watched word's key. `momentRefId` survives on the moment rows because
+ * Today and the Dashboard join through it, and those two screens are about
+ * the Eye's own findings rather than about somebody's word list — they
+ * filter the rest out rather than printing a case file with no moment
+ * behind it.
+ */
+function caseFileFor(findingKey) {
+  return state.responses.find((r) => (r.findingKey ?? r.momentRefId) === findingKey) ?? null;
+}
+
+function recordOnFinding(findingKey, what, { countNow, title, link }) {
+  const text = String(what ?? '').trim();
+  if (!text) throw new FixtureError('VALIDATION_FAILED', 'Say what was done.', 422);
+  if (text.length > 280) {
+    throw new FixtureError('VALIDATION_FAILED', 'Keep it to 280 characters — it gets read back weeks later.', 422);
+  }
+
+  let response = caseFileFor(findingKey);
+  if (!response) {
+    response = {
+      findingKey,
+      /* Only a moment has one of these. A word's case file joins on
+         `findingKey` and leaves this null on purpose. */
+      momentRefId: findingKey.startsWith('mom-') ? findingKey : null,
+      state: 'acting',
+      openedAt: new Date().toISOString(),
+      closedAt: null,
+      actions: [],
+      countAtOpen: countNow,
+      countNow,
+      verdict: 'untouched',
+      verdictLine: null,
+    };
+    state.responses.push(response);
+  }
+  /* `noted`, always. Anything typed into a box is testimony — the only
+   * `recorded` lines are the ones this product performed itself. */
+  response.actions.push({
+    at: new Date().toISOString(), by: F.ME.enterprise.person.name, kind: 'noted', what: text,
+  });
+  /* Doing something is what moves it out of `open`. The state is derived
+   * from the record rather than set by a dropdown nobody updates. */
+  if (response.state === 'open') response.state = 'acting';
+  /*
+   * AND THE VERDICT MOVES WITH IT. Leaving it on `untouched` meant a finding
+   * somebody had just acted on still carried the badge "Nothing done yet"
+   * and the line "nothing has been done with this" — the screen
+   * contradicting the record directly underneath it, which is the one thing
+   * a loop like this cannot afford to do.
+   */
+  if (response.verdict === 'untouched') {
+    response.verdict = 'moving';
+    /* The old line described the untouched state. A stale sentence is worse
+     * than none; the counts underneath still say what is true. */
+    response.verdictLine = null;
+  }
+  recordAudit('Recorded an action on a finding', title,
+    { kind: 'decided', detail: text.slice(0, 60), link });
+  return clone(response);
+}
+
+function closeFinding(findingKey, worked, { title, link }) {
+  const response = caseFileFor(findingKey);
+  if (!response) throw new FixtureError('NOTHING_TO_CLOSE', 'Record what was done before closing this.', 409);
+  if (!response.actions.length) {
+    throw new FixtureError('NOTHING_TO_CLOSE', 'Nothing was recorded against this, so there is nothing to close.', 409);
+  }
+  if (!['worked', 'did_not', 'unclear'].includes(worked)) {
+    throw new FixtureError('VALIDATION_FAILED', 'Say whether it worked: worked, did_not or unclear.', 422);
+  }
+  response.state = 'closed';
+  response.closedAt = new Date().toISOString();
+  response.verdict = worked;
+  recordAudit('Closed a finding', title, { kind: 'decided', detail: worked, link });
+  return clone(response);
+}
+
+/**
+ * ONE FINDING'S INTERACTIONS, SPLIT BY KIND — because three different
+ * components draw them and three different sets of things can be done to
+ * them. You can reply to a mention under your own post and you cannot reply
+ * to a tag in somebody else's story, and that is a fact about the kind, not
+ * about the layout. Splitting here rather than on the screen also keeps a
+ * page from re-deriving the split out of refId prefixes, which is the data
+ * layer's job.
+ *
+ * THE ROWS ARE THE SAME OBJECTS THE GRIDS DRAW, not a reduced summary of
+ * them — so a card built from this has the reading, the owner, the notes
+ * and the handled state it needs, and a star pressed here is the same star
+ * as on the Mentions screen.
+ */
+/**
+ * ORDERED BY FOLLOWING, BECAUSE THE TABLE SAYS IT IS.
+ *
+ * The line over the driver table reads "Ordered by following" and for a
+ * while it was not: the fixtures held four hand-written accounts followed
+ * by a tail appended in whatever order it was typed, and the page printed
+ * them in file order. 96k sat above 140k under a sentence promising it
+ * could not. Sorting here rather than in the renderer means every reader
+ * of `drivers` gets the same order — the table, the note that says one
+ * account is more than half of it, and the six that stand on the page.
+ */
+function byFollowing(drivers) {
+  return [...(drivers ?? [])].sort((a, b) => (b.followerCount ?? 0) - (a.followerCount ?? 0)
+    /* A stable tiebreak, so two accounts of the same size do not swap
+       places between one load and the next. */
+    || (b.posts ?? 0) - (a.posts ?? 0)
+    || String(a.handle).localeCompare(String(b.handle)));
+}
+
+/**
+ * ══════════════════════════════════════════════════════════════════════════
+ *  WHERE A FINDING IS PILING UP
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * A finding says a thing is happening and how big it is. It does not say
+ * WHERE, and where is the whole of what somebody does next: a hundred and
+ * forty comments spread evenly over three posts is a campaign going well,
+ * and the same hundred and forty with two thirds of them under one post
+ * nobody has answered is a fire. The numbers are identical. Only the
+ * distribution tells them apart, and reading a distribution by eye off a
+ * list of interactions is exactly the manual work this screen exists to
+ * remove.
+ *
+ * TWO KINDS OF PLACE, AND THEY ARE NOT ONE LIST.
+ *
+ *   our posts — measured in comments, which is a number the business can
+ *               see in the Instagram app and recognise.
+ *   accounts  — measured in how many times that account said it.
+ *
+ * Six hundred comments and nine posts are both "interactions" and are not
+ * the same unit; ranking them against each other would put every post above
+ * every account forever and teach nobody anything. One baseline each, one
+ * list each, side by side.
+ *
+ * DERIVED HERE AND NOT ON THE PAGE. The share, the multiple and the flag
+ * are a business rule — what counts as carrying more than its share — and a
+ * rule computed in a renderer is a rule that exists once per renderer.
+ */
+function concentration(rows, value) {
+  const whole = rows.reduce((sum, row, i) => sum + (value(row, i) ?? 0), 0);
+  const expected = rows.length ? whole / rows.length : 0;
+  const { hotTimes, hotFloor } = CONFIG.concentration;
+  return {
+    whole,
+    expected,
+    rows: rows
+      .map((row, i) => {
+        const count = value(row, i) ?? 0;
+        /* One decimal. "2.4×" is a claim this number can support; "2.43×"
+           is not, and a third digit invites somebody to act on the gap
+           between two places that are the same place. */
+        const times = expected > 0 ? Math.round((count / expected) * 10) / 10 : null;
+        return {
+          ...row,
+          count,
+          times,
+          share: whole > 0 ? count / whole : 0,
+          hot: times !== null && times >= hotTimes && count >= hotFloor,
+        };
+      })
+      /* Biggest first, and the tiebreak is reach — among two accounts that
+         both said it three times, the one more people heard is the one to
+         open. Never by the multiple: a place with three of a hundred at 4×
+         above a place with forty at 1.6× is the "big or just loud" mistake
+         this product spends its copy warning about. */
+      .sort((a, b) => b.count - a.count
+        || (b.followerCount ?? b.likeCount ?? 0) - (a.followerCount ?? a.likeCount ?? 0)),
+  };
+}
+
+/**
+ * THE PLACES ONE FINDING LANDED ON.
+ *
+ * Our posts come from `POSTS`, joined by `momentRefId` for a spotted topic
+ * and by `watchKeys` for a watched word — both directions of the join live
+ * on the post, because that is where the relationship is. Accounts come
+ * from the finding's own driver table rather than a second list of the same
+ * accounts with a second set of numbers: one table, two questions asked of
+ * it. `drivers[].posts` is how many times that account said it, which is
+ * the count this section needs, and `followerCount` is the one the driver
+ * table is ordered by.
+ */
+function placesFor({ momentRefId = null, watchKey = null, drivers = [] }) {
+  const ours = F.POSTS.filter((post) => (momentRefId && post.momentRefId === momentRefId)
+    || (watchKey && (post.watchKeys ?? []).includes(watchKey)));
+
+  const posts = concentration(ours.map((post) => ({
+    refId: post.refId,
+    mediaType: post.mediaType,
+    caption: post.caption,
+    permalink: post.permalink,
+    publishedAt: post.publishedAt,
+    likeCount: post.likeCount,
+    commentCount: post.commentCount,
+    /* THE NUMBER THAT MAKES THIS ACTIONABLE. A busy post is not a problem;
+       a busy post nobody has answered is. */
+    unanswered: post.unanswered ?? 0,
+    mood: post.mood ?? null,
+  })), (post) => post.commentCount);
+
+  const accounts = concentration(drivers.map((driver) => ({
+    handle: driver.handle,
+    followerCount: driver.followerCount,
+    isVerified: driver.isVerified === true,
+  })), (_, index) => drivers[index].posts);
+
+  return {
+    posts: posts.rows,
+    accounts: accounts.rows,
+    expected: { posts: posts.expected, accounts: accounts.expected },
+    hot: posts.rows.filter((row) => row.hot).length
+      + accounts.rows.filter((row) => row.hot).length,
+  };
+}
+
+/**
+ * THE INTERACTIONS BEHIND A FINDING, SPLIT BY KIND AND NARROWED HERE.
+ *
+ * NARROWED HERE AND NOT ON THE PAGE, for the reason written over
+ * `interactionCounts`: the number on a chip has to be the number of rows
+ * that chip opens onto, and the only way to guarantee that is one
+ * derivation rather than two. A finding page that filtered its own copy of
+ * the rows would be the second implementation of `matchesFilter`, and the
+ * first time a filter was added it would have it and the grids would not.
+ *
+ * THE COUNTS ARE OVER ALL OF THEM, never over what is left after the
+ * filter. A chip whose number changes when you press a different chip
+ * cannot be read as "this is what I would get", which is the one thing it
+ * is for. Same rule as `mentions.list`.
+ */
+function splitSample(refIds, filters = []) {
+  const ids = refIds ?? [];
+  const me = F.ME.enterprise.employeeRefId;
+  const all = {
+    mentions: ids.map((id) => state.mentions.find((m) => m.refId === id)).filter(Boolean),
+    stories: ids.map((id) => state.storyMentions.find((m) => m.refId === id)).filter(Boolean),
+    sample: ids
+      .map((id) => state.eyeConversations.find((c) => c.refId === id))
+      .filter(Boolean)
+      .map((c) => ({ ...c, window: F.windowFor(c) })),
+  };
+  const every = [...all.mentions, ...all.stories, ...all.sample];
+  const narrow = (rows) => applyInteractionFilters(rows, filters, me);
+  const kept = {
+    mentions: narrow(all.mentions),
+    stories: narrow(all.stories),
+    sample: narrow(all.sample),
+  };
+  return {
+    ...kept,
+    interactionCounts: interactionCounts(every, me),
+    held: every.length,
+    matched: kept.mentions.length + kept.stories.length + kept.sample.length,
+  };
+}
+
 export const source = {
   kind: 'fixtures',
 
@@ -3850,9 +4193,14 @@ export const source = {
         /* The loop, on the first screen: what was done last week and
          * whether it moved. A brief that only ever raises new alarms
          * trains people to stop reading briefs. */
+        /* MOMENTS ONLY, and the filter is the point. The case-file store
+           holds watched words too now; this brief is about what the Eye
+           found on its own, and a row whose moment is null would print a
+           case file with nothing behind it. */
         responses: state.responses
           .filter((r) => r.state !== 'open')
-          .map((r) => ({ ...r, moment: F.MOMENTS.find((m) => m.refId === r.momentRefId) ?? null })),
+          .map((r) => ({ ...r, moment: F.MOMENTS.find((m) => m.refId === r.momentRefId) ?? null }))
+          .filter((r) => r.moment),
         questions: withSavedReplies([...F.UNANSWERED].sort((a, b) => b.reach - a.reach).slice(0, 3)),
         windows: windowSummary(),
       });
@@ -3909,9 +4257,10 @@ export const source = {
         team: F.TEAM_LOAD,
         moodByDay: F.MOOD_BY_DAY,
         pipeline: pipelineTotals(),
+        /* Same filter, same reason as the brief above. */
         responses: state.responses.map((r) => ({
           ...r, moment: F.MOMENTS.find((m) => m.refId === r.momentRefId) ?? null,
-        })),
+        })).filter((r) => r.moment),
       });
     },
   },
@@ -4551,6 +4900,9 @@ export const source = {
           startedAt: row.addedAt,
           stoppedAt: line.live.to ? iso(line.live.to) : null,
           points: line.points,
+          /* The word's own window, split the way the word's whole count is
+             split — the same call the moment page's chart reads. */
+          mood: moodBuckets(row.mood, line.points, win.buckets.map((b) => b.at)),
           total: line.total,
           days: line.days,
         };
@@ -4615,7 +4967,7 @@ export const source = {
      * (`count` and `previous` — see `watchSeries`), so the only multiple
      * this can state without inventing a third is this week against last.
      */
-    async word(key) {
+    async word(key, { filters = [] } = {}) {
       await wait();
       const row = state.watchlist.find((w) => w.key === key);
       if (!row) throw notFound('WATCHED_WORD');
@@ -4671,10 +5023,63 @@ export const source = {
            on Signals opens on. 'final' — the last seven days this word was
            counted, which ended when somebody stopped it. */
         window: live.to ? 'final' : 'current',
+        /*
+         * ═══════════════════════════════════════════════════════════════
+         *  EVERYTHING A MOMENT ANSWERS, BECAUSE THIS IS THE SAME PAGE.
+         * ═══════════════════════════════════════════════════════════════
+         *
+         * A watched word is measured exactly as a spotted topic is. These
+         * seven fields are the ones `moments.get` returns, and they are
+         * here for the reason the two pages exist at all: one list on
+         * Signals sends people to both, and a reader who followed a
+         * Watched row used to land on a page with a count and a button
+         * where the Spotted row's page had a mood breakdown, a case file,
+         * a driver table, a sample of what was said and the interactions
+         * themselves. Same measurement, same page, one chip different.
+         */
+        kind: 'watched',
+        mood: row.mood,
+        made: row.made,
+        reach: row.reach,
+        drivers: byFollowing(row.drivers),
+        /* Where it is piling up. A watched word joins to our posts
+           through `watchKeys`; a spotted topic through `momentRefId`.
+           Same section, same derivation, two ways in. */
+        places: placesFor({ watchKey: row.key, drivers: byFollowing(row.drivers) }),
+        /* The same loop the moment page runs, against the same store. */
+        response: caseFileFor(row.key),
+        ...splitSample(row.sample, filters),
         /* Newest first, like every other trail in the product. */
         history: state.watchHistory
           .filter((entry) => entry.key === key)
           .sort((a, b) => new Date(b.at) - new Date(a.at)),
+      });
+    },
+
+    /**
+     * RECORD WHAT WAS DONE ABOUT A WORD, exactly as a moment records it.
+     * Same store, same validation, same append-only rule — see
+     * `recordOnFinding`.
+     */
+    async wordAct(key, what) {
+      await wait();
+      const row = state.watchlist.find((w) => w.key === key);
+      if (!row) throw notFound('WATCHED_WORD');
+      return recordOnFinding(row.key, what, {
+        countNow: row.count ?? row.lastCount ?? 0,
+        title: `\u201c${row.term}\u201d`,
+        link: `/app/word.html?w=${encodeURIComponent(row.key)}`,
+      });
+    },
+
+    /** And close it, with the same three endings. */
+    async wordClose(key, { worked = null } = {}) {
+      await wait();
+      const row = state.watchlist.find((w) => w.key === key);
+      if (!row) throw notFound('WATCHED_WORD');
+      return closeFinding(row.key, worked, {
+        title: `\u201c${row.term}\u201d`,
+        link: `/app/word.html?w=${encodeURIComponent(row.key)}`,
       });
     },
 
@@ -4816,6 +5221,9 @@ export const source = {
         refId,
         days,
         curve,
+        /* The same seven (or fifty-two) buckets, split by how they sounded.
+           See `moodBuckets` for what the split is and is not. */
+        mood: moodBuckets(moment.mood, curve, days),
         grain,
         from: iso(start),
         to: iso(end),
@@ -4829,22 +5237,38 @@ export const source = {
       });
     },
 
-    async get(refId) {
+    async get(refId, { filters = [] } = {}) {
       await wait();
       const moment = F.MOMENTS.find((m) => m.refId === refId);
       if (!moment) throw notFound('MOMENT');
-      const response = state.responses.find((r) => r.momentRefId === refId) ?? null;
+      /*
+       * THE TOPIC BEHIND THE MOMENT, so this page can print the figures the
+       * list it was opened from printed. It showed the sum of its own driver
+       * table as "reach" while Signals showed the topic's recorded reach —
+       * 2.8M here against 3.4M one click away, the same label, the same
+       * week, two numbers. One source now.
+       */
+      const topic = F.SIGNALS.find((t) => t.momentRefId === refId) ?? null;
       return clone({
         ...moment,
+        kind: 'spotted',
         /* The week the curve is plotted against. `signals.moment` sent it and
          * this one did not, so the moment page drew seven bars with no dates
          * under them and a hover that said "Day 4". */
         days: F.WEEK,
-        response,
+        response: caseFileFor(refId),
+        /* The same two the row on Signals carries, from the same row. */
+        made: topic?.made ?? null,
+        reach: topic?.reach ?? null,
+        signalKey: topic?.key ?? null,
+        /* The table, and the same accounts asked a different question — see
+           `byFollowing` and `placesFor`. Both read one list of drivers, so
+           a handle cannot be in one and missing from the other. */
+        drivers: byFollowing(moment.drivers),
         /*
-         * THE POST IT HANGS OFF, LOOKED UP RATHER THAN COPIED.
+         * WHERE IT IS PILING UP, LOOKED UP RATHER THAN COPIED.
          *
-         * Each moment carried its own `related` block: the post's caption,
+         * Each moment carried its own `related` block: one post's caption,
          * its like count and its comment count, written out a second time
          * beside the moment. Two copies of one post, and no reference id in
          * either — so the screen printed a post it could name and could not
@@ -4852,93 +5276,25 @@ export const source = {
          * versions of it in the fixtures.
          *
          * `POSTS` already points the other way with `momentRefId`, so the
-         * join exists; this reads it. Nothing matching means no block, which
-         * is what the moment with no post of its own needs anyway.
+         * join exists; this reads it — and reads ALL of them, because a
+         * campaign is three posts and the one worth opening is not always
+         * the one the moment was filed against.
          */
-        related: F.POSTS.find((post) => post.momentRefId === refId) ?? null,
-        /*
-         * ═══════════════════════════════════════════════════════════════
-         *  WHAT IT IS MADE OF, SPLIT BY KIND — because the card is.
-         * ═══════════════════════════════════════════════════════════════
-         *
-         * This returned direct messages and nothing else, so the screen
-         * whose whole job is explaining a spike listed the handful of DMs
-         * behind it and none of the mentions or story tags the spike
-         * actually consisted of. On the brigading moment that meant one
-         * conversation standing in for twenty-three comments.
-         *
-         * SPLIT HERE RATHER THAN ON THE SCREEN, because the three kinds
-         * are drawn by three different components with three different
-         * sets of things you can do to them — you can reply to a mention
-         * under your own post and you cannot reply to a tag in somebody
-         * else's story, and that is a fact about the kind, not about the
-         * layout. A screen handed one mixed array would have to re-derive
-         * the split from refId prefixes, which is the data layer's job.
-         *
-         * THE ROWS ARE THE SAME OBJECTS THE GRIDS DRAW, not a reduced
-         * summary of them. `interactions.mentions` clones straight out of
-         * `state.mentions`, so a card built from this has the reading, the
-         * owner, the notes and the handled state it needs — and a star
-         * pressed here is the same star as on the Mentions screen.
-         */
-        mentions: moment.sample
-          .map((id) => state.mentions.find((m) => m.refId === id))
-          .filter(Boolean),
-        stories: moment.sample
-          .map((id) => state.storyMentions.find((m) => m.refId === id))
-          .filter(Boolean),
-        sample: moment.sample
-          .map((id) => state.eyeConversations.find((c) => c.refId === id))
-          .filter(Boolean)
-          .map((c) => ({ ...c, window: F.windowFor(c) })),
+        places: placesFor({ momentRefId: refId, drivers: byFollowing(moment.drivers) }),
+        ...splitSample(moment.sample, filters),
       });
     },
 
     /** Record something a person did. Append-only: nothing here is editable. */
     async act(refId, what) {
       await wait();
-      const text = String(what ?? '').trim();
-      if (!text) throw new FixtureError('VALIDATION_FAILED', 'Say what was done.', 422);
-      if (text.length > 280) {
-        throw new FixtureError('VALIDATION_FAILED', 'Keep it to 280 characters — it gets read back weeks later.', 422);
-      }
       const moment = F.MOMENTS.find((m) => m.refId === refId);
       if (!moment) throw notFound('MOMENT');
-
-      let response = state.responses.find((r) => r.momentRefId === refId);
-      if (!response) {
-        response = {
-          momentRefId: refId, state: 'acting', openedAt: new Date().toISOString(), closedAt: null,
-          actions: [], countAtOpen: moment.count, countNow: moment.count,
-          verdict: 'untouched', verdictLine: null,
-        };
-        state.responses.push(response);
-      }
-      /* `noted`, always. Anything typed into a box is testimony — the only
-       * `recorded` lines are the ones this product performed itself. */
-      response.actions.push({
-        at: new Date().toISOString(), by: F.ME.enterprise.person.name, kind: 'noted', what: text,
+      return recordOnFinding(refId, what, {
+        countNow: moment.count,
+        title: moment.title,
+        link: `/app/moment.html?m=${moment.refId}`,
       });
-      /* Doing something is what moves it out of `open`. The state is derived
-       * from the record rather than set by a dropdown nobody updates. */
-      if (response.state === 'open') response.state = 'acting';
-      /*
-       * AND THE VERDICT MOVES WITH IT. Leaving it on `untouched` meant a
-       * moment somebody had just acted on still carried the badge "Nothing
-       * done yet" and the line "nothing has been done with this" — the
-       * screen contradicting the record directly underneath it, which is the
-       * one thing a loop like this cannot afford to do.
-       */
-      if (response.verdict === 'untouched') {
-        response.verdict = 'moving';
-        /* The old line described the untouched state. A stale sentence is
-         * worse than none; the counts underneath still say what is true. */
-        response.verdictLine = null;
-      }
-      recordAudit('Recorded an action on a moment', moment.title,
-        {
-        kind: 'decided', detail: text.slice(0, 60), link: `/app/moment.html?m=${moment.refId}` });
-      return clone(response);
     },
 
     /**
@@ -4950,21 +5306,10 @@ export const source = {
       await wait();
       const moment = F.MOMENTS.find((m) => m.refId === refId);
       if (!moment) throw notFound('MOMENT');
-      const response = state.responses.find((r) => r.momentRefId === refId);
-      if (!response) throw new FixtureError('NOTHING_TO_CLOSE', 'Record what was done before closing this.', 409);
-      if (!response.actions.length) {
-        throw new FixtureError('NOTHING_TO_CLOSE', 'Nothing was recorded against this, so there is nothing to close.', 409);
-      }
-      if (!['worked', 'did_not', 'unclear'].includes(worked)) {
-        throw new FixtureError('VALIDATION_FAILED', 'Say whether it worked: worked, did_not or unclear.', 422);
-      }
-      response.state = 'closed';
-      response.closedAt = new Date().toISOString();
-      response.verdict = worked;
-      recordAudit('Closed a moment', moment.title,
-        {
-        kind: 'decided', detail: worked, link: `/app/moment.html?m=${moment.refId}` });
-      return clone(response);
+      return closeFinding(refId, worked, {
+        title: moment.title,
+        link: `/app/moment.html?m=${moment.refId}`,
+      });
     },
   },
 
@@ -6209,12 +6554,15 @@ export const source = {
      */
     async assign(refId, employeeRefId, { note = null } = {}) {
       await wait();
-      const { row } = findInteraction(refId);
+      const { row, thread } = findInteraction(refId);
       if (!row) throw notFound('INTERACTION');
       /* Validated BEFORE anything is written, so a note over the cap cannot
        * leave the row handed over with the reason thrown away. */
       const why = cleanNote(note);
       if (employeeRefId === null) {
+        /* A thread keeps its handovers in `handover`, which is what the
+           inbox's own trail reads \u2014 see `findInteraction`. */
+        if (thread) { handOver(row, null, { note: why }); return clone(row); }
         row.assignedTo = null;
         remember(row, { what: 'unassigned', note: why });
         return clone(row);
@@ -6228,6 +6576,7 @@ export const source = {
           422,
         );
       }
+      if (thread) { handOver(row, employee, { note: why }); return clone(row); }
       row.assignedTo = { refId: employee.refId, name: employee.name };
       remember(row, { what: 'assigned', to: employee.name, note: why });
       return clone(row);
@@ -6241,8 +6590,22 @@ export const source = {
      */
     async close(refId, outcome = 'done', { note = null } = {}) {
       await wait();
-      const { row } = findInteraction(refId);
+      const { row, thread } = findInteraction(refId);
       if (!row) throw notFound('INTERACTION');
+      /*
+       * A THREAD HAS TWO ENDINGS AND NOT FOUR, so it is not closed here.
+       *
+       * "Dealt with / nothing needed / not valid" is a claim about one
+       * arriving thing. A conversation is a back-and-forth that is either
+       * still going or finished, which is what `status` records and what
+       * the inbox's Resolve button writes, with its own trail. Writing
+       * `handled` onto one would give it an ending two screens disagree
+       * about, so this refuses and names the act that does work.
+       */
+      if (thread) {
+        throw new FixtureError('NOT_CLOSEABLE_HERE',
+          'A direct message is finished by resolving the thread, in the inbox.', 422);
+      }
       const why = cleanNote(note);
       if (!CLOSED_STATES.includes(outcome)) {
         throw new FixtureError('VALIDATION_FAILED', 'That is not a way to close something.', 422);
@@ -6322,12 +6685,22 @@ export const source = {
       const done = [];
       const refused = [];
       for (const refId of refIds) {
-        const { row } = findInteraction(refId);
+        const { row, thread } = findInteraction(refId);
         if (!row) { refused.push({ refId, why: 'We no longer hold that one.' }); continue; }
         if (verb === 'assign') {
-          row.assignedTo = { refId: employee.refId, name: employee.name };
-          (row.history ||= []).push({ at, by: F.ME.enterprise.person.name, what: 'assigned', to: employee.name, note: why });
+          /* One act, two records. See `findInteraction`. */
+          if (thread) handOver(row, employee, { note: why, at });
+          else {
+            row.assignedTo = { refId: employee.refId, name: employee.name };
+            (row.history ||= []).push({ at, by: F.ME.enterprise.person.name, what: 'assigned', to: employee.name, note: why });
+          }
           done.push(refId);
+          continue;
+        }
+        /* Refused with the reason, not silently skipped \u2014 somebody who
+           ticked nine things and closed six is owed the other three. */
+        if (thread) {
+          refused.push({ refId, why: 'A direct message is finished by resolving the thread.' });
           continue;
         }
         if (isClosedInteraction(row)) {

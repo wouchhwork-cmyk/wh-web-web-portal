@@ -1643,7 +1643,20 @@ export function toast(text, tone = 'good', { action = null, life = null } = {}) 
  * all resolve false, because every route out of a dialog that is not the
  * button must mean no.
  */
-export function confirmDialog({ title, body, confirmText = 'Confirm', cancelText = 'Cancel', tone = 'danger' }) {
+export function confirmDialog({
+  title, body, confirmText = 'Confirm', cancelText = 'Cancel', tone = 'danger',
+  /*
+   * 460px IS A WIDTH FOR A QUESTION, not for a table.
+   *
+   * Every dialog here asks something in two lines and offers two
+   * buttons, and 460px is right for that. One of them now carries a
+   * four-column list of accounts, and at 460px the follower column and
+   * the post count start fighting over the same 80px. A second dialog
+   * component for one extra measurement would be worse: same furniture,
+   * same focus handling, same three ways out, maintained twice.
+   */
+  wide = false,
+}) {
   return new Promise((resolve) => {
     const lines = [].concat(body || []);
     const confirmButton = el(`button${tone ? '.' + tone : ''}`, { type: 'button', text: confirmText });
@@ -1657,7 +1670,7 @@ export function confirmDialog({ title, body, confirmText = 'Confirm', cancelText
       ? el('button.quiet', { type: 'button', text: cancelText })
       : null;
 
-    const dialog = el('dialog.modal', [
+    const dialog = el(`dialog.modal${wide ? '.modal-wide' : ''}`, [
       el('h2', title),
       ...lines.map((line) => (line instanceof Node ? line : el('p', line))),
       el('div.row.modal-actions', [confirmButton, cancelButton].filter(Boolean)),
@@ -1888,7 +1901,27 @@ export function delta(count, previous, { goodWhen = 'up' } = {}) {
  * The y-axis starts at zero. It is the only honest floor for a count, and
  * the trick of starting it elsewhere is how a 6% rise is drawn as a cliff.
  */
-export function columns(values, { days = [], tone = 'accent', unit = '', axis = true } = {}) {
+export function columns(values, {
+  days = [], tone = 'accent', unit = '', axis = true,
+  /*
+   * A WEEK ON A CARD AND A WEEK ON A PAGE ARE NOT THE SAME CHART.
+   *
+   * Left off, this draws the sparkline it was written for: 90px tall,
+   * capped at 520px, the thing that sits in the corner of a row. Turned
+   * on, it draws the page's own chart — 170px, the full width of the
+   * column up to 840px, columns capped so seven of them across a wide
+   * panel stay columns rather than spreading into a wall.
+   *
+   * Both moment.html and word.html were drawing the card version in a
+   * page-width panel: seven bars bunched into the left 520px of a 1136px
+   * column with the range control at the far right of the same rule, and
+   * on the word page 230px of void under them where `.wlchart`'s
+   * line-chart floor was. One flag, because the difference between the
+   * two is entirely a matter of where the chart is and not of what it
+   * says.
+   */
+  tall = false,
+} = {}) {
   /*
    * A NULL IS NOT A ZERO HERE EITHER, and this chart is where it matters
    * most: these seven bars sit on a card whose headline number is a count,
@@ -1902,7 +1935,7 @@ export function columns(values, { days = [], tone = 'accent', unit = '', axis = 
   const peak = Math.max(...values.filter(real), 1);
   const peakAt = values.indexOf(peak);
 
-  return el('div.chart', [
+  return el(`div.chart${tall ? '.tall' : ''}`, [
     el('div.chart-cols', values.map((value, i) => {
       const height = real(value) ? Math.max((value / peak) * 100, value > 0 ? 3 : 0) : 0;
       const column = real(value) && value > 0
@@ -1963,29 +1996,60 @@ export function columns(values, { days = [], tone = 'accent', unit = '', axis = 
  * gap so adjacent fills do not read as one, and `unclear` is hatched as well
  * as grey — it survives a reader who sees no colour at all.
  */
-export function stacked(rows, series, { unit = '' } = {}) {
-  const totals = rows.map((row) => series.reduce((sum, s) => sum + (row[s.key] ?? 0), 0));
-  const peak = Math.max(...totals, 1);
+export function stacked(rows, series, {
+  unit = '', axis = true, peak: showPeak = true,
+  /*
+   * OFF ONLY WHERE SOMETHING BETTER IS ALREADY THERE. A legend for two or
+   * more series is not optional — identity carried by colour alone is not
+   * an encoding this codebase ships — so the flag does not mean "no key",
+   * it means the caller is drawing one. The finding pages put a `meter()`
+   * under this chart, which is the same four labels WITH their totals on
+   * them; generating a second, numberless copy directly above it would be
+   * the same row of words twice.
+   */
+  legend = true,
+} = {}) {
+  /*
+   * A BUCKET NOBODY WAS COUNTING IN IS NOT A BUCKET OF ZEROES, and this
+   * chart is read beside a count, so the difference is load-bearing: a
+   * word added on Thursday has no Monday, and drawing Monday as a flat
+   * empty column says nobody said it. The slot is kept — the window has
+   * to stay the same number of columns wide or the axis stops lining up
+   * — and nothing is drawn in it, and the hover says which of the two it
+   * is. Same rule, same words, as `columns` above.
+   */
+  const live = (row) => row !== null && row !== undefined;
+  const sum = (row) => series.reduce((n, s) => n + (row[s.key] ?? 0), 0);
+  const totals = rows.map((row) => (live(row) ? sum(row) : null));
+  const top = Math.max(...totals.filter((n) => n !== null), 1);
+  const topAt = totals.indexOf(top);
 
   /* Taller and narrower than a sparkline. At sparkline height a four-part
    * stack is four stripes, and the shape of the week — the thing the chart
    * exists to show — is lost in them. */
   return el('div.chart.tall', [
     el('div.chart-cols', rows.map((row, i) => {
+      const at = live(row) ? row.day : null;
+      const when = at ? dayLabel(at) : `Point ${i + 1}`;
+      if (!live(row)) {
+        return explain(el('div.chart-slot'), `${when}: not being counted`);
+      }
       const total = totals[i];
-      const stack = el('div.chart-stack', { style: `height:${Math.max((total / peak) * 100, 3)}%` },
-        series.map((s) => {
-          const value = row[s.key] ?? 0;
-          if (value === 0) return null;
-          return el(`div.chart-seg.${s.tone}`, { style: `flex:${value}` });
-        }).filter(Boolean));
+      const stack = total > 0
+        ? el('div.chart-stack', { style: `height:${Math.max((total / top) * 100, 3)}%` },
+            series.map((s) => {
+              const value = row[s.key] ?? 0;
+              if (value === 0) return null;
+              return el(`div.chart-seg.${s.tone}`, { style: `flex:${value}` });
+            }).filter(Boolean))
+        : null;
       /*
-       * ONE ANSWER PER DAY, NOT ONE PER SEGMENT.
+       * ONE ANSWER PER BUCKET, NOT ONE PER SEGMENT.
        *
        * Per-segment was the wrong unit twice over. Nothing on this chart
-       * prints a number — not the axis, not the columns — so the day's TOTAL
-       * was the one fact it never gave anybody, and the way to ask for a
-       * slice was to hit a two-pixel sliver with a pointer. The slot is the
+       * prints a number — not the axis, not the columns — so the bucket's
+       * TOTAL was the one fact it never gave anybody, and the way to ask for
+       * a slice was to hit a two-pixel sliver with a pointer. The slot is the
        * full height of the column and the breakdown comes with it.
        */
       const breakdown = series
@@ -1993,14 +2057,34 @@ export function stacked(rows, series, { unit = '' } = {}) {
         .filter((part) => part.value > 0)
         .map((part) => `${part.s.label} ${part.value}`)
         .join(', ');
-      return explain(el('div.chart-slot', stack),
-        `${dayLabel(row.day)} · ${total}${unit ? ` ${unit}` : ''} — ${breakdown}`);
+      return explain(el('div.chart-slot', [
+        /* THE TALLEST BUCKET SAYS WHAT IT IS, the way the plain column
+           chart does. A stack carries no number anywhere else, and the
+           peak is the one figure somebody reads off a chart without
+           pointing at it. */
+        showPeak && i === topAt && total > 0 ? el('span.chart-peak', String(total)) : null,
+        stack,
+      ].filter(Boolean)),
+      `${when} · ${total}${unit ? ` ${unit}` : ''}${breakdown ? ` — ${breakdown}` : ''}`);
     })),
-    el('div.chart-axis', rows.map((row, i) =>
-      el('span', i === 0 || i === rows.length - 1 ? dayLabel(row.day) : ''))),
-    el('ul.meter-key', series.map((s) =>
-      el('li', [el(`span.meter-dot.${s.tone}`), el('span.meter-label', s.label)]))),
-  ]);
+    /*
+     * FIRST, MIDDLE AND LAST, the same three as `columns`. It printed only
+     * the ends, which on a year of weeks left fifty columns between two
+     * dates and no way to tell where March was. A null bucket still has a
+     * day — the window knows its own shape even where nothing was counted
+     * in it — so the axis is built from the days the caller passes on the
+     * rows, falling back to blank where a bucket is missing entirely.
+     */
+    axis && rows.length
+      ? el('div.chart-axis', rows.map((row, i) =>
+          el('span', (i === 0 || i === rows.length - 1 || i === Math.floor((rows.length - 1) / 2))
+            && live(row) ? dayLabel(row.day) : '')))
+      : null,
+    legend
+      ? el('ul.meter-key', series.map((s) =>
+          el('li', [el(`span.meter-dot.${s.tone}`), el('span.meter-label', s.label)])))
+      : null,
+  ].filter(Boolean));
 }
 
 /** "12 Mar". Short, because it sits under a column 30px wide. */

@@ -1,0 +1,291 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+/*
+ * ONE FINDING, TWO PAGES, AND THE CLAIM THAT THEY ARE THE SAME PAGE.
+ *
+ * moment.html and word.html are meant to be one page with one chip changed.
+ * They were written apart and drifted once already, which is the whole
+ * reason the sections moved into shared/finding.js — so the thing worth
+ * asserting is not "the moment page has a driver table" but "both pages
+ * have the same sections in the same order", which is a claim a probe can
+ * hold and a reviewer cannot.
+ */
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1100px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+f.contentWindow.localStorage.setItem('wh.theme','light');
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const go=async(url)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<140;i++){await sleep(140); if(D().querySelector('.findingwork')) break;} await sleep(900); };
+const heads=()=>[...D().querySelectorAll('.page-stack > .panel > .panel-h > h2')].map(txt);
+const chips=()=>[...D().querySelectorAll('.momenthead-top .badge')].map(txt);
+
+/* ── the spotted page ───────────────────────────────────────────────── */
+await go('/app/moment.html?m=mom-0001');
+const momHeads=heads();
+say(chips()[0]==='Spotted','the moment page is tagged Spotted', chips().join(','));
+say(momHeads.length===5,'it has its full set of sections', momHeads.join(' | '));
+
+const figs=()=>[...D().querySelectorAll('.figures .fig')].map(n=>txt(n.querySelector('.fig-k')));
+say(figs().length===3,'three figures', figs().join(','));
+say(figs()[2]==='estimated reach','and the third is the estimate, named as one', figs()[2]);
+const reach=txt(D().querySelectorAll('.figures .fig .fig-n')[2]);
+say(reach==='3.4M','which is the same figure the row on Signals carries, not the driver sum', reach);
+
+/* ── the chart is stacked by mood, and its key adds up ──────────────── */
+const segs=D().querySelectorAll('.findingbars .chart-seg');
+say(segs.length>7,'the window is drawn as stacked bars, not one colour', String(segs.length));
+const counts=[...D().querySelectorAll('.findingbars .meter-key .meter-count')].map(n=>Number(txt(n)));
+say(counts.length===4,'with all four moods in the key', counts.join(','));
+say(counts.reduce((a,b)=>a+b,0)===140,'and they sum to the count above', String(counts.reduce((a,b)=>a+b,0)));
+say(!!D().querySelector('.findingbars .chart-peak'),'and the tallest bucket says what it is');
+
+/* ── the loop, the drivers, the quotes ──────────────────────────────── */
+say(!!D().querySelector('.outcome'),'the case file is on it');
+const rows=()=>[...D().querySelectorAll('.drivers .driver')];
+say(rows().length===6,'the driver table shows six, not all eighteen', String(rows().length));
+const follow=rows().map(r=>txt(r.querySelector('.driver-reach strong')));
+const asNum=(t)=>Number(t.replace(/k$/,'e3').replace(/M$/,'e6'));
+say(follow.every((t,i)=>!i||asNum(follow[i-1])>=asNum(t)),
+    'ordered by following, which is what the line over it claims', follow.join(' '));
+say(/12 more accounts/.test(txt(D().querySelector('.drivers-rest'))),
+    'and it says how many are behind them', txt(D().querySelector('.drivers-rest')));
+
+/* ── all of them, a page at a time ───────────────────────── */
+[...D().querySelectorAll('.drivers-rest button')].find(b=>/See all/.test(txt(b))).click();
+for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('dialog[open]')) break;}
+await sleep(400);
+const seeAll=()=>D().querySelector('dialog[open]');
+say(!!seeAll(),'"See all" opens a dialog rather than a longer page');
+say(seeAll().classList.contains('modal-wide'),'at the width the table needs');
+say(D().querySelectorAll('dialog[open] .driver').length===8,'eight to a page',
+    String(D().querySelectorAll('dialog[open] .driver').length));
+say(/1\u20138 of 18/.test(txt(seeAll().querySelector('.pager-at'))),'saying where in the list it is',
+    txt(seeAll().querySelector('.pager-at')));
+const onward=[...seeAll().querySelectorAll('.pager button')];
+say(onward[0].disabled && !onward[1].disabled,'with no way back from the first page',
+    onward.map(b=>txt(b)+(b.disabled?'(off)':'')).join(' / '));
+onward[1].focus(); onward[1].click(); await sleep(400);
+say(!!D().activeElement?.closest('.pager'),
+    'and the keyboard stays on the verb that turned the page', txt(D().activeElement));
+say(/9\u201316 of 18/.test(txt(seeAll().querySelector('.pager-at'))),'and a second page that turns',
+    txt(seeAll().querySelector('.pager-at')));
+onward[1].click(); await sleep(400);
+say([...seeAll().querySelectorAll('.pager button')][1].disabled,'and stops at the end');
+[...seeAll().querySelectorAll('button')].find(b=>txt(b)==='Done').click();
+await sleep(400);
+say(!D().querySelector('dialog[open]'),'and closes on Done');
+
+/* ── where it is piling up ────────────────────────────── */
+const piles=[...D().querySelectorAll('.placetile')];
+say(piles.length===8,'the places it landed on, as cards — three posts and five accounts',
+    String(piles.length));
+say([...D().querySelectorAll('.findinggrids > .panel > .panel-h > h2')].map(txt).join('|')
+    .startsWith('Our posts (3)|Accounts (18)'),'split by what kind of place it is',
+    [...D().querySelectorAll('.findinggrids > .panel > .panel-h > h2')].map(txt).join('|'));
+const post=piles[0];
+say(/Our post/.test(txt(post)) && /Same coffee/.test(txt(post)),
+    'a post is a card with the caption it is recognised by', txt(post).slice(0,60));
+say(/612\s*comments/.test(txt(post)),'the figure it is ranked by', txt(post.querySelector('.place-n')));
+say(/84 with no reply from here/.test(txt(post)),'and what has not been answered on it');
+say(!!post.querySelector('a[href*="/app/posts.html?p=pst-0001"]'),'the caption goes to the post');
+
+const acct=piles.find(n=>/times said/.test(txt(n)));
+say(/@slowbrewdaily/.test(txt(acct)),'the busiest account leads the account list', txt(acct).slice(0,40));
+say(/184k followers/.test(txt(acct)),'an account card carries its following', txt(acct));
+say(/9\s*times said/.test(txt(acct)),'and how many times it said this');
+say(/3\.9\u00d7 expected/.test(txt(acct)),'with how far past an even share that is',
+    txt(acct.querySelector('.place-x')));
+say(acct.classList.contains('hot'),'and the card is marked as one to go to');
+const flat=piles.find(n=>/@thecoffeearchive/.test(txt(n)));
+say(flat && !flat.classList.contains('hot') && !/expected/.test(txt(flat)),
+    'while the biggest account by reach, at its share, carries no multiple at all',
+    txt(flat));
+/* ── all the places, a page at a time, and where the keyboard lands ──── */
+/* `a?.click() ?? b.click()` opens TWO of them — click() returns undefined,
+   so the right-hand side always runs. One opener, named. */
+const openAccounts=[...D().querySelectorAll('.drivers-rest button')]
+  .filter(b=>/See all/.test(txt(b)))
+  .find(b=>/times said|Accounts/.test(b.closest('.panel')?.textContent || ''));
+say(!!openAccounts,'the account list has its own way in');
+openAccounts.click();
+for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('dialog[open]')) break;}
+await sleep(500);
+const pd=()=>D().querySelector('dialog[open]');
+say(!!pd(),'the account list opens in a dialog of its own');
+say(pd().querySelectorAll('.placetile').length===4,'four cards to a page, which is two rows of two',
+    String(pd().querySelectorAll('.placetile').length));
+/* A dialog taller than the window loses its own heading and its way out,
+   and the way out is what somebody is looking for. */
+const dlgBox=pd().getBoundingClientRect();
+say(dlgBox.top>=0 && dlgBox.bottom<=f.contentWindow.innerHeight,
+    'and the whole of it is on the screen, heading and pager included',
+    `top ${Math.round(dlgBox.top)} bottom ${Math.round(dlgBox.bottom)} of ${f.contentWindow.innerHeight}`);
+say(/1\u20134 of 18/.test(txt(pd().querySelector('.pager-at'))),'saying where in the list it is',
+    txt(pd().querySelector('.pager-at')));
+const turn=[...pd().querySelectorAll('.pager button')][1];
+turn.focus(); turn.click(); await sleep(500);
+/* A page that turns under the button that turned it, or the keyboard is
+   back at the top of the dialog on every press. */
+say(D().activeElement && D().activeElement.closest('.pager'),
+    'and the keyboard stays on the control that turned the page',
+    txt(D().activeElement));
+[...pd().querySelectorAll('button')].find(b=>txt(b)==='Done').click();
+await sleep(400);
+say(!D().querySelector('dialog[open]'),'and it closes on Done');
+
+const amenu=acct.querySelector('.menu-open');
+amenu.click(); await sleep(400);
+say([...acct.querySelectorAll('.menu-list a')].some(a=>/person\.html/.test(a.getAttribute('href')||'')),
+    'and one way out, to everything that account has ever said',
+    [...acct.querySelectorAll('.menu-list a')].map(a=>txt(a)).join(' / '));
+D().body.click(); await sleep(250);
+
+/* ── the interactions, as the product's own cards ───────────────────── */
+const tiles=()=>[...D().querySelectorAll('.findingwork .gtile')];
+say(tiles().length===5,'five interactions, drawn as cards', String(tiles().length));
+const first=tiles()[0];
+say(!!first.querySelector('.gtile-pick'),'a card carries its selection tick');
+const actTitles=[...first.querySelectorAll('.gtile-acts button, .gtile-acts a')].map(n=>n.getAttribute('aria-label')||n.getAttribute('title')||txt(n));
+say(actTitles.some(t=>/star/i.test(t)),'a star', actTitles.join(' / '));
+say(actTitles.some(t=>/partnership/i.test(t)),'the handshake beside it — wherever there is a star', actTitles.join(' / '));
+say(actTitles.some(t=>/more/i.test(t)),'and the menu');
+say([...D().querySelectorAll('.findingwork .findinggrids > .panel > .panel-h > h2')].map(txt).join('|')
+    === 'Mentions (1)|Story mentions (2)|Direct messages (2)','split into the three kinds',
+    [...D().querySelectorAll('.findingwork .findinggrids > .panel > .panel-h > h2')].map(txt).join('|'));
+
+/* ── handing one over ───────────────────────────────────────────────── */
+const menu=first.querySelector('.gtile-acts .menu-open');
+menu.click(); await sleep(500);
+const items=[...first.querySelectorAll('.menu-list button, .menu-list a')].map(txt);
+say(items.some(t=>/hand (it )?to|assign/i.test(t)),'a card can be handed to somebody from here', items.join(' / '));
+D().body.click(); await sleep(300);
+
+/* ── the filter the list is read with ───────────────────────────────── */
+const chipFor=(word)=>[...D().querySelectorAll('.findingwork .filterchip')].find(n=>txt(n).startsWith(word));
+say(!!chipFor('Happy') && !!chipFor('Unhappy') && !!chipFor('Neutral') && !!chipFor('Tone unclear'),
+    'every mood the chart above is drawn in is a chip under it',
+    [...D().querySelectorAll('.findingwork .filterchip')].map(txt).join(' / '));
+const happy=chipFor('Happy');
+const all=tiles().length;
+happy.click(); await sleep(900);
+say(tiles().length===3 && tiles().length<all,'and pressing Happy narrows to the happy ones',
+    `${all} \u2192 ${tiles().length}`);
+say(txt(chipFor('Happy')).includes('3') && txt(chipFor('Nobody has it')).includes('2'),
+    'while the counts on the other chips stay what they always were',
+    [...D().querySelectorAll('.findingwork .filterchip')].map(txt).join(' / '));
+happy.click(); await sleep(900);
+say(tiles().length===all,'and pressing it again puts them back', String(tiles().length));
+
+const nobody=chipFor('Nobody has it');
+say(!!nobody,'"Nobody has it" is a chip on the page, not behind a disclosure',
+    [...D().querySelectorAll('.findingwork .filterchip')].map(txt).join(' / '));
+const before=tiles().length;
+nobody.click(); await sleep(600);
+const after=tiles().length;
+say(after>0 && after<before,'and pressing it narrows the list', `${before} → ${after}`);
+say([...tiles()].every(t=>!/Dealt with|yours|→ /.test(txt(t))
+    || /nobody has it/i.test(txt(t))),'to things nobody has picked up');
+nobody.click(); await sleep(600);
+say(tiles().length===before,'and pressing it again puts them back', String(tiles().length));
+
+/* ── handing several over at once, through the filter that finds them ──
+ *
+ * The flow this section exists for, end to end: narrow to what nobody has,
+ * tick them, hand them over in one press, and watch the chip that found
+ * them count down. It asserts on the CHIP and not on the card's text on
+ * purpose — the chip is the layer's own answer and the card is a drawing
+ * of it, and a test that reads only the drawing passes while the write
+ * quietly fails.
+ */
+const nFor=(word)=>Number((txt(chipFor(word)).match(/(\d+)$/)||[])[1]);
+const strip=()=>D().querySelector('.findingwork .bulkbar');
+say(!!strip(),'a selection strip is there before anything is ticked', txt(strip()));
+const freeBefore=nFor('Nobody has it');
+const mineBefore=nFor('Mine');
+chipFor('Nobody has it').click(); await sleep(1000);
+const ticks=[...D().querySelectorAll('.findingwork .gtile-pick')];
+say(ticks.length>=2,'the cards nobody has carry ticks', String(ticks.length));
+for (const box of ticks) { box.click(); await sleep(200); }
+say(txt(strip()).startsWith(ticks.length+' selected'),'ticking them says so on the strip', txt(strip()));
+const who=strip().querySelector('select');
+say(!!who,'and offers somebody to hand them to', who ? [...who.options].map(o=>o.text).join(' / ') : '');
+who.value=[...who.options].find(o=>o.value)?.value;
+who.dispatchEvent(new f.contentWindow.Event('change',{bubbles:true}));
+[...strip().querySelectorAll('button')].find(b=>txt(b)==='Assign').click();
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('dialog[open]')) break;}
+await sleep(500);
+const dlg=D().querySelector('dialog[open]');
+say(!!dlg && new RegExp('Hand '+ticks.length).test(txt(dlg)),'and asks before it moves them',
+    txt(dlg).slice(0,80));
+[...(dlg?.querySelectorAll('button')||[])].find(b=>/Assign them/.test(txt(b)))?.click();
+for(let i=0;i<80;i++){await sleep(150); if(!D().querySelector('dialog[open]')) break;}
+await sleep(2200);
+say(nFor('Nobody has it')===freeBefore-ticks.length,
+    'and the chip that found them counts down by exactly that many',
+    freeBefore+' \u2192 '+nFor('Nobody has it'));
+say(nFor('Mine')===mineBefore+ticks.length,'onto the person they were handed to',
+    mineBefore+' \u2192 '+nFor('Mine'));
+if (chipFor('Nobody has it')?.getAttribute('aria-pressed')==='true') {
+  chipFor('Nobody has it').click(); await sleep(1000);
+}
+
+/* ── the watched page ───────────────────────────────────────────────── */
+await go('/app/word.html?w=wat-1');
+const wordHeads=heads();
+say(chips()[0]==='Watched','the word page is tagged Watched', chips().join(','));
+/*
+ * THE CLAIM ITSELF. Each page has exactly one section the other cannot
+ * honestly have — a moment hangs off a post, a watch is started and stopped
+ * by a person — and everything else is shared and in the same order.
+ */
+const shared=(hs)=>hs.filter(h=>h!=='What was done to the watch');
+say(shared(momHeads).join(' | ')===shared(wordHeads).join(' | '),
+    'both pages carry the same sections in the same order',
+    `MOMENT ${shared(momHeads).join(' | ')}  ||  WORD ${shared(wordHeads).join(' | ')}`);
+say(momHeads.every(h=>wordHeads.includes(h)),
+    'and the moment page now has nothing the word page lacks', momHeads.join(' | '));
+say(wordHeads.includes('What was done to the watch') && !momHeads.includes('What was done to the watch'),
+    'and the watch trail is the word page\u2019s alone — nobody starts a topic');
+
+say(figs().length===3 && figs()[2]==='estimated reach','the word has three figures too', figs().join(','));
+say(txt(D().querySelectorAll('.figures .fig .fig-n')[2])==='3M','and the estimate Signals sorted it by',
+    txt(D().querySelectorAll('.figures .fig .fig-n')[2]));
+say(D().querySelectorAll('.findingbars .chart-seg').length>7,'a stacked window');
+say(!!D().querySelector('.outcome'),'a case file of its own');
+say(D().querySelectorAll('.drivers .driver').length===6,'a driver table of its own');
+say(D().querySelectorAll('.placetile').length===8,
+    'the same places section, reached through the word rather than the topic',
+    String(D().querySelectorAll('.placetile').length));
+say(/Same coffee/.test(txt(D().querySelector('.placetile'))),
+    'joined to our posts by the word being watched, not by a moment id');
+say(tiles().length===7,'and seven interactions as cards', String(tiles().length));
+
+/* ── writing on a word's case file, which did not exist before ──────── */
+const box=D().querySelector('.outcome-form input[name=what]');
+box.value='Asked the packaging supplier for the liner spec';
+box.closest('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('.outcome .actions')) break;}
+await sleep(600);
+say(/Asked the packaging supplier/.test(txt(D().querySelector('.outcome'))),
+    'a word takes a recorded action, the same as a moment', txt(D().querySelector('.outcome-head')));
+say(/Moving/.test(txt(D().querySelector('.outcome-head'))),'and the verdict moves off "nothing done yet"',
+    txt(D().querySelector('.outcome-head')));
+
+/* ── a stopped word says why it holds nothing ───────────────────────── */
+await go('/app/word.html?w=wat-5');
+say(chips()[1]==='Paused','a paused word says so', chips().join(','));
+say(/counting stopped/.test(txt(D().querySelector('.page-stack'))),
+    'and says why no interactions are held, rather than showing an empty grid');
+}catch(e){say(false,'threw: '+e.message+' '+e.stack)}
+out.textContent += (window.__f?window.__f+' FAILED\n':'all ok\n');
+</script></body></html>

@@ -1728,10 +1728,25 @@ export function commentTile(item, {
 /** An inbox conversation, as a card. */
 export function conversationTile(c, {
   me = null, onOpen = null, openHref = null, acts = [],
+  /*
+   * A CONVERSATION IS SELECTABLE TOO, and for a while it was the one kind
+   * that was not.
+   *
+   * The mention and story cards took a tick and this one did not, which was
+   * invisible until three kinds were put under one selection strip: on the
+   * packaging finding the two interactions nobody had picked up were both
+   * direct messages, so the filter that found them sat directly above a bar
+   * reading "tick a few to hand them to somebody" with nothing tickable
+   * under it. `interactions.handleMany` has always worked across kinds —
+   * assigning is the same act on all three — so the only thing missing was
+   * the box.
+   */
+  pick = null,
 } = {}) {
   const customer = c.customer || {};
   const mine = me && c.assignedTo?.refId === me;
-  return el('div.gtile.gtile-words', [
+  return el(`div.gtile.gtile-words${pick?.checked ? '.picked' : ''}`,
+    { 'data-ref': c.refId }, [
     /*
      * `authorHead` is written for an item that carries its own handle; a
      * conversation keeps the person one level down, so the person is handed
@@ -1782,6 +1797,7 @@ export function conversationTile(c, {
        unnoticed. See `waitClock` for whose clock it is. */
     c.waitingSince ? el('div.tilewait', waitClock(c.waitingSince)) : null,
     cardActions([
+      pick,
       openControl({ onOpen, openHref, label: c.canReply ? 'Open and reply' : 'Open' }),
       ...acts,
     ]),

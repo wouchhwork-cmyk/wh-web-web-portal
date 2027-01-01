@@ -51,10 +51,30 @@ const days = (n) => ago(n * 60 * 24);
 
 /* The last seven days, oldest first, as date-only strings. Charts and the
  * moment curves share them so no two screens draw a different week. */
-export const WEEK = Array.from({ length: 7 }, (_, i) => {
-  const at = new Date(now - (6 - i) * 86400000);
-  return at.toISOString().slice(0, 10);
-});
+/**
+ * THE CALENDAR DAY AS THIS BROWSER COUNTS IT, not as UTC does.
+ *
+ * `toISOString().slice(0, 10)` is the obvious one and is wrong in the way
+ * that is hardest to see. Every day key the API layer makes is LOCAL — see
+ * `iso()` in fixtures.source.js, and the same lesson already written down
+ * in audit.js — so a key made here in UTC agrees with it for most of the
+ * day and disagrees for the rest of it.
+ *
+ * WHAT IT LOOKED LIKE WHEN IT BIT. In Delhi, after about half past six in
+ * the evening, the moment chart's seven-day window had already rolled over
+ * to tomorrow while this week had not: the oldest recorded day dropped off
+ * the front, the newest slot was filled with a GENERATED value because no
+ * record claimed it, and the chart's mood key added up to 139 under a
+ * figure reading 140. Two numbers on one page, one short, every evening,
+ * and nothing in the code saying which was wrong.
+ */
+const dayKey = (at) => {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+};
+
+export const WEEK = Array.from({ length: 7 },
+  (_, i) => dayKey(new Date(now - (6 - i) * 86400000)));
 
 /**
  * THE ONE PLACE THE NUMBERS LIVE.
@@ -498,21 +518,160 @@ export const WATCHLIST = [
    * "refunds" in messages the topic reading never filed under Refunds. So
    * the two run close and apart, which is the truth about them.
    */
-  { key: 'wat-1', term: 'new packaging', match: 'phrase', state: 'watching', count: 112, previous: 26, mood: { happy: 87, neutral: 17, unhappy: 5, unclear: 3 }, made: { dm: 30, mentions: 52, stories: 30 }, reach: 2_980_000, addedBy: 'Alex Mehta', addedAt: days(9), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
-  { key: 'wat-2', term: 'refund', match: 'phrase', state: 'watching', count: 31, previous: 34, mood: { happy: 1, neutral: 5, unhappy: 23, unclear: 2 }, made: { dm: 27, mentions: 4, stories: 0 }, reach: 71_000, addedBy: 'Alex Mehta', addedAt: days(40), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
-  { key: 'wat-3', term: 'bristol', match: 'phrase', state: 'watching', count: 24, previous: 3, mood: { happy: 16, neutral: 6, unhappy: 0, unclear: 2 }, made: { dm: 5, mentions: 11, stories: 8 }, reach: 146_000, addedBy: 'Sam Okafor', addedAt: days(5), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
-  { key: 'wat-4', term: 'oat milk', match: 'all', state: 'watching', count: 39, previous: 35, mood: { happy: 17, neutral: 18, unhappy: 3, unclear: 1 }, made: { dm: 11, mentions: 21, stories: 7 }, reach: 820_000, addedBy: 'Alex Mehta', addedAt: days(120), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
+  { key: 'wat-1', term: 'new packaging', match: 'phrase', state: 'watching', count: 112, previous: 26, mood: { happy: 87, neutral: 17, unhappy: 5, unclear: 3 }, made: { dm: 30, mentions: 52, stories: 30 }, reach: 2_980_000, addedBy: 'Alex Mehta', addedAt: days(9), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null,
+    /*
+     * THE SAME THREE THINGS A TOPIC CARRIES, because a watched word is
+     * measured exactly as a topic is and its page is the topic's page with
+     * one chip changed. Without these the two pages read as two products:
+     * one explained a spike and the other printed a count and a button.
+     */
+    drivers: [
+      { handle: '@thecoffeearchive', followerCount: 2_100_000, posts: 2, isVerified: true },
+      { handle: '@morningritual', followerCount: 418_000, posts: 3, isVerified: true },
+      { handle: '@slowbrewdaily', followerCount: 184_000, posts: 9, isVerified: false },
+      { handle: '@benj_makes', followerCount: 2_400, posts: 2, isVerified: false },
+      { handle: '@flatwhitefridays', followerCount: 62_000, posts: 2, isVerified: true },
+      { handle: '@the.bean.diary', followerCount: 47_000, posts: 1, isVerified: false },
+      { handle: '@caffeine.and.co', followerCount: 38_000, posts: 6, isVerified: false },
+      { handle: '@roastnotes', followerCount: 26_000, posts: 2, isVerified: false },
+      { handle: '@oatandoak', followerCount: 19_000, posts: 1, isVerified: false },
+      { handle: '@kettle.club', followerCount: 14_000, posts: 2, isVerified: false },
+      { handle: '@brewed.by.nora', followerCount: 11_000, posts: 1, isVerified: false },
+      { handle: '@p.aldridge', followerCount: 8_600, posts: 2, isVerified: false },
+      { handle: '@the_grind_daily', followerCount: 6_200, posts: 1, isVerified: false },
+      { handle: '@lina.pours', followerCount: 4_400, posts: 3, isVerified: false },
+      { handle: '@cupandsaucer.uk', followerCount: 3_100, posts: 1, isVerified: false },
+      { handle: '@d.okafor', followerCount: 2_200, posts: 2, isVerified: false },
+      { handle: '@mugshot.mornings', followerCount: 1_400, posts: 1, isVerified: false },
+      { handle: '@r.vasquez', followerCount: 900, posts: 2, isVerified: false },
+    ],
+    sample: ['mnt-0001', 'mnt-0011', 'stm-0001', 'stm-0005', 'cnv-0104', 'cnv-0109', 'cnv-0121'],
+  },
+  { key: 'wat-2', term: 'refund', match: 'phrase', state: 'watching', count: 31, previous: 34, mood: { happy: 1, neutral: 5, unhappy: 23, unclear: 2 }, made: { dm: 27, mentions: 4, stories: 0 }, reach: 71_000, addedBy: 'Alex Mehta', addedAt: days(40), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null,
+    drivers: [
+      { handle: '@tom.whitfield', followerCount: 58_000, posts: 2, isVerified: false },
+      { handle: '@h_okonjo', followerCount: 1_100, posts: 2, isVerified: false },
+      { handle: '@m.castellano', followerCount: 740, posts: 3, isVerified: false },
+      { handle: '@s.ferreira', followerCount: 310, posts: 8, isVerified: false },
+      { handle: '@j.holloway', followerCount: 2_200, posts: 2, isVerified: false },
+      { handle: '@nadia.reads', followerCount: 1_800, posts: 1, isVerified: false },
+      { handle: '@k_almasi', followerCount: 1_400, posts: 5, isVerified: false },
+      { handle: '@the.quiet.cup', followerCount: 1_100, posts: 1, isVerified: false },
+      { handle: '@p.mwangi', followerCount: 880, posts: 2, isVerified: false },
+      { handle: '@e.lindqvist', followerCount: 700, posts: 1, isVerified: false },
+      { handle: '@sam.or.sammy', followerCount: 560, posts: 2, isVerified: false },
+      { handle: '@t.bergeron', followerCount: 440, posts: 1, isVerified: false },
+      { handle: '@yara.k', followerCount: 350, posts: 3, isVerified: false },
+      { handle: '@o.delacroix', followerCount: 280, posts: 1, isVerified: false },
+    ],
+    sample: ['mnt-0012', 'cnv-0103', 'cnv-0108', 'cnv-0116', 'cnv-0119'],
+  },
+  { key: 'wat-3', term: 'bristol', match: 'phrase', state: 'watching', count: 24, previous: 3, mood: { happy: 16, neutral: 6, unhappy: 0, unclear: 2 }, made: { dm: 5, mentions: 11, stories: 8 }, reach: 146_000, addedBy: 'Sam Okafor', addedAt: days(5), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null,
+    drivers: [
+      { handle: '@citygrind', followerCount: 128_000, posts: 1, isVerified: true },
+      { handle: '@cliftonlarder', followerCount: 4_200, posts: 2, isVerified: false },
+      { handle: '@aisha.noor', followerCount: 3_100, posts: 9, isVerified: false },
+      { handle: '@h_okonjo', followerCount: 1_100, posts: 1, isVerified: false },
+      { handle: '@g.nakamura', followerCount: 2_100, posts: 2, isVerified: false },
+      { handle: '@millie.brews', followerCount: 1_600, posts: 1, isVerified: false },
+      { handle: '@a.thorne', followerCount: 1_300, posts: 2, isVerified: false },
+      { handle: '@copper.kettle.co', followerCount: 980, posts: 1, isVerified: false },
+      { handle: '@z.ferrante', followerCount: 760, posts: 6, isVerified: false },
+      { handle: '@hana.pours', followerCount: 600, posts: 1, isVerified: false },
+      { handle: '@b.oyelaran', followerCount: 470, posts: 2, isVerified: false },
+      { handle: '@the.slow.sip', followerCount: 360, posts: 1, isVerified: false },
+      { handle: '@i.kovacs', followerCount: 290, posts: 2, isVerified: false },
+    ],
+    sample: ['mnt-0005', 'mnt-0007', 'mnt-0013', 'stm-0003', 'cnv-0110', 'cnv-0115', 'cnv-0203'],
+  },
+  { key: 'wat-4', term: 'oat milk', match: 'all', state: 'watching', count: 39, previous: 35, mood: { happy: 17, neutral: 18, unhappy: 3, unclear: 1 }, made: { dm: 11, mentions: 21, stories: 7 }, reach: 820_000, addedBy: 'Alex Mehta', addedAt: days(120), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null,
+    drivers: [
+      { handle: '@the.bean.list', followerCount: 212_000, posts: 2, isVerified: true },
+      { handle: '@priyacooks', followerCount: 132_000, posts: 1, isVerified: true },
+      { handle: '@citygrind', followerCount: 128_000, posts: 2, isVerified: true },
+      { handle: '@dani.l', followerCount: 9_800, posts: 4, isVerified: false },
+      { handle: '@greengrind', followerCount: 84_000, posts: 2, isVerified: true },
+      { handle: '@zerowaste.kitchen', followerCount: 61_000, posts: 1, isVerified: false },
+      { handle: '@compost.and.co', followerCount: 48_000, posts: 8, isVerified: false },
+      { handle: '@the.refill.shop', followerCount: 37_000, posts: 2, isVerified: false },
+      { handle: '@m.adeyemi', followerCount: 26_000, posts: 1, isVerified: false },
+      { handle: '@planet.brew', followerCount: 18_000, posts: 2, isVerified: false },
+      { handle: '@loose.leaf.lucy', followerCount: 13_000, posts: 1, isVerified: false },
+      { handle: '@c.varga', followerCount: 9_400, posts: 2, isVerified: false },
+      { handle: '@no.waste.nina', followerCount: 6_800, posts: 6, isVerified: false },
+      { handle: '@f.dimitriou', followerCount: 4_900, posts: 1, isVerified: false },
+      { handle: '@the.plain.jar', followerCount: 3_300, posts: 2, isVerified: false },
+      { handle: '@s.mwila', followerCount: 2_100, posts: 1, isVerified: false },
+    ],
+    sample: ['mnt-0010', 'mnt-0011', 'stm-0002', 'stm-0006', 'cnv-0113', 'cnv-0202', 'cnv-0206'],
+  },
   /* Paused. `count` and `previous` are frozen at `pausedAt` and are the last
    * week this term was actually counted for, which is why the screen dates
    * them instead of calling them "this week". `mood`, `made` and `reach` are
    * frozen with them and describe the same week — a stopped word's last
    * reading is a record, and the row says which week it is about. */
-  { key: 'wat-5', term: 'black friday', match: 'phrase', state: 'paused', count: 212, previous: 180, mood: { happy: 96, neutral: 78, unhappy: 28, unclear: 10 }, made: { dm: 88, mentions: 94, stories: 30 }, reach: 4_100_000, addedBy: 'Sam Okafor', addedAt: days(74), pausedAt: days(23), pausedBy: 'Sam Okafor', removedAt: null, removedBy: null, lastCount: 212, lastCountedAt: days(23) },
-  { key: 'wat-6', term: 'gift card', match: 'any', state: 'paused', count: 6, previous: 9, mood: { happy: 2, neutral: 3, unhappy: 1, unclear: 0 }, made: { dm: 5, mentions: 1, stories: 0 }, reach: 23_000, addedBy: 'Alex Mehta', addedAt: days(190), pausedAt: days(96), pausedBy: 'Alex Mehta', removedAt: null, removedBy: null, lastCount: 6, lastCountedAt: days(96) },
+  { key: 'wat-5', term: 'black friday', match: 'phrase', state: 'paused', count: 212, previous: 180, mood: { happy: 96, neutral: 78, unhappy: 28, unclear: 10 }, made: { dm: 88, mentions: 94, stories: 30 }, reach: 4_100_000, addedBy: 'Sam Okafor', addedAt: days(74), pausedAt: days(23), pausedBy: 'Sam Okafor', removedAt: null, removedBy: null, lastCount: 212, lastCountedAt: days(23),
+    /*
+     * NOTHING IS HELD FROM A STOPPED WORD'S LAST WEEK, AND THE PAGE SAYS SO.
+     *
+     * The honest answer, not an empty one. Its counts, its mood and its
+     * reach are frozen at the stop and are a RECORD; the interactions
+     * themselves were weeks or months ago, and what this product holds is
+     * this week's. Borrowing a handful of today's conversations to fill
+     * three grids would put things in front of somebody that were never
+     * counted under this word, on a page whose whole claim is that it
+     * shows what was.
+     */
+    drivers: [],
+    sample: [],
+  },
+  { key: 'wat-6', term: 'gift card', match: 'any', state: 'paused', count: 6, previous: 9, mood: { happy: 2, neutral: 3, unhappy: 1, unclear: 0 }, made: { dm: 5, mentions: 1, stories: 0 }, reach: 23_000, addedBy: 'Alex Mehta', addedAt: days(190), pausedAt: days(96), pausedBy: 'Alex Mehta', removedAt: null, removedBy: null, lastCount: 6, lastCountedAt: days(96),
+    /*
+     * NOTHING IS HELD FROM A STOPPED WORD'S LAST WEEK, AND THE PAGE SAYS SO.
+     *
+     * The honest answer, not an empty one. Its counts, its mood and its
+     * reach are frozen at the stop and are a RECORD; the interactions
+     * themselves were weeks or months ago, and what this product holds is
+     * this week's. Borrowing a handful of today's conversations to fill
+     * three grids would put things in front of somebody that were never
+     * counted under this word, on a page whose whole claim is that it
+     * shows what was.
+     */
+    drivers: [],
+    sample: [],
+  },
   /* Off the list, and still readable. A term stops earning its row long
    * before the business stops wanting to know what it found. */
-  { key: 'wat-7', term: 'old lid', match: 'phrase', state: 'removed', count: 88, previous: 140, mood: { happy: 3, neutral: 19, unhappy: 61, unclear: 5 }, made: { dm: 52, mentions: 30, stories: 6 }, reach: 390_000, addedBy: 'Jo Mara', addedAt: days(400), pausedAt: null, pausedBy: null, removedAt: days(150), removedBy: 'Jo Mara', lastCount: 88, lastCountedAt: days(150) },
-  { key: 'wat-8', term: 'bag seal', match: 'all', state: 'removed', count: 3, previous: 2, mood: { happy: 0, neutral: 1, unhappy: 2, unclear: 0 }, made: { dm: 3, mentions: 0, stories: 0 }, reach: 9_400, addedBy: 'Alex Mehta', addedAt: days(320), pausedAt: null, pausedBy: null, removedAt: days(260), removedBy: 'Alex Mehta', lastCount: 3, lastCountedAt: days(260) },
+  { key: 'wat-7', term: 'old lid', match: 'phrase', state: 'removed', count: 88, previous: 140, mood: { happy: 3, neutral: 19, unhappy: 61, unclear: 5 }, made: { dm: 52, mentions: 30, stories: 6 }, reach: 390_000, addedBy: 'Jo Mara', addedAt: days(400), pausedAt: null, pausedBy: null, removedAt: days(150), removedBy: 'Jo Mara', lastCount: 88, lastCountedAt: days(150),
+    /*
+     * NOTHING IS HELD FROM A STOPPED WORD'S LAST WEEK, AND THE PAGE SAYS SO.
+     *
+     * The honest answer, not an empty one. Its counts, its mood and its
+     * reach are frozen at the stop and are a RECORD; the interactions
+     * themselves were weeks or months ago, and what this product holds is
+     * this week's. Borrowing a handful of today's conversations to fill
+     * three grids would put things in front of somebody that were never
+     * counted under this word, on a page whose whole claim is that it
+     * shows what was.
+     */
+    drivers: [],
+    sample: [],
+  },
+  { key: 'wat-8', term: 'bag seal', match: 'all', state: 'removed', count: 3, previous: 2, mood: { happy: 0, neutral: 1, unhappy: 2, unclear: 0 }, made: { dm: 3, mentions: 0, stories: 0 }, reach: 9_400, addedBy: 'Alex Mehta', addedAt: days(320), pausedAt: null, pausedBy: null, removedAt: days(260), removedBy: 'Alex Mehta', lastCount: 3, lastCountedAt: days(260),
+    /*
+     * NOTHING IS HELD FROM A STOPPED WORD'S LAST WEEK, AND THE PAGE SAYS SO.
+     *
+     * The honest answer, not an empty one. Its counts, its mood and its
+     * reach are frozen at the stop and are a RECORD; the interactions
+     * themselves were weeks or months ago, and what this product holds is
+     * this week's. Borrowing a handful of today's conversations to fill
+     * three grids would put things in front of somebody that were never
+     * counted under this word, on a page whose whole claim is that it
+     * shows what was.
+     */
+    drivers: [],
+    sample: [],
+  },
 ];
 
 /**
@@ -576,13 +735,22 @@ export const MOMENTS = [
     drivers: [
       { handle: '@thecoffeearchive', followerCount: 2_100_000, posts: 3, isVerified: true },
       { handle: '@morningritual', followerCount: 418_000, posts: 2, isVerified: true },
-      { handle: '@slowbrewdaily', followerCount: 184_000, posts: 4, isVerified: false },
+      { handle: '@slowbrewdaily', followerCount: 184_000, posts: 9, isVerified: false },
       { handle: '@kettle.and.co', followerCount: 96_000, posts: 1, isVerified: false },
-    ],
-    quotes: [
-      { handle: '@morningritual', followerCount: 418_000, text: 'ok the new packaging is genuinely beautiful, who did this', mood: 'happy' },
-      { handle: '@slowbrewdaily', followerCount: 184_000, text: 'unboxed this on my story — the compostable liner actually works', mood: 'happy' },
-      { handle: '@benj_makes', followerCount: 2_400, text: 'love it but the resealable strip tears if you open it wrong', mood: 'neutral' },
+      { handle: '@packaginglove', followerCount: 140_000, posts: 2, isVerified: true },
+      { handle: '@designforbreakfast', followerCount: 98_000, posts: 1, isVerified: false },
+      { handle: '@the.unboxing.edit', followerCount: 76_000, posts: 6, isVerified: false },
+      { handle: '@studio.paperfold', followerCount: 58_000, posts: 2, isVerified: false },
+      { handle: '@c.nwosu', followerCount: 43_000, posts: 1, isVerified: false },
+      { handle: '@matte.and.kraft', followerCount: 31_000, posts: 2, isVerified: false },
+      { handle: '@j.sandoval', followerCount: 24_000, posts: 1, isVerified: false },
+      { handle: '@the.brand.shelf', followerCount: 17_000, posts: 2, isVerified: false },
+      { handle: '@e.haddad', followerCount: 12_000, posts: 3, isVerified: false },
+      { handle: '@foldandseal', followerCount: 8_400, posts: 1, isVerified: false },
+      { handle: '@n.petrova', followerCount: 5_900, posts: 2, isVerified: false },
+      { handle: '@quietgoods', followerCount: 4_200, posts: 1, isVerified: false },
+      { handle: '@t.abubakar', followerCount: 2_800, posts: 2, isVerified: false },
+      { handle: '@r.linnell', followerCount: 1_700, posts: 1, isVerified: false },
     ],
     /*
      * WHAT THIS MOMENT IS MADE OF, ACROSS EVERY KIND.
@@ -615,11 +783,16 @@ export const MOMENTS = [
       { handle: '@priyacooks', followerCount: 132_000, posts: 2, isVerified: true },
       { handle: '@tom.whitfield', followerCount: 58_000, posts: 1, isVerified: false },
       { handle: '@dani.l', followerCount: 9_800, posts: 3, isVerified: false },
-    ],
-    quotes: [
-      { handle: '@priyacooks', followerCount: 132_000, text: 'day six, no tracking update, no reply to my DM. this is the third time.', mood: 'unhappy' },
-      { handle: '@tom.whitfield', followerCount: 58_000, text: 'anyone else still waiting on an order from the 28th?', mood: 'unhappy' },
-      { handle: '@h_okonjo', followerCount: 1_100, text: 'mine arrived eventually but took 9 days and nobody told me anything', mood: 'unhappy' },
+      { handle: '@l.fontaine', followerCount: 34_000, posts: 2, isVerified: false },
+      { handle: '@the.morning.edit', followerCount: 21_000, posts: 1, isVerified: false },
+      { handle: '@s.ravel', followerCount: 14_000, posts: 8, isVerified: false },
+      { handle: '@cupboard.love', followerCount: 9_600, posts: 2, isVerified: false },
+      { handle: '@m.oduya', followerCount: 6_100, posts: 1, isVerified: false },
+      { handle: '@kitchen.table.co', followerCount: 4_300, posts: 2, isVerified: false },
+      { handle: '@v.ionescu', followerCount: 2_900, posts: 1, isVerified: false },
+      { handle: '@the.small.batch', followerCount: 1_800, posts: 2, isVerified: false },
+      { handle: '@h.takagi', followerCount: 1_200, posts: 1, isVerified: false },
+      { handle: '@a.whitmore', followerCount: 780, posts: 2, isVerified: false },
     ],
     /*
      * WHAT THIS MOMENT IS MADE OF, ACROSS EVERY KIND.
@@ -657,8 +830,13 @@ export const MOMENTS = [
       { handle: '@real_truth_2026', followerCount: 12, posts: 4, isVerified: false },
       { handle: '@greenwash_watch_', followerCount: 41, posts: 6, isVerified: false },
       { handle: '@acct_8821', followerCount: 3, posts: 5, isVerified: false },
+      { handle: '@b.novak', followerCount: 14, posts: 1, isVerified: false },
+      { handle: '@k.rosales', followerCount: 11, posts: 2, isVerified: false },
+      { handle: '@new.here.2026', followerCount: 9, posts: 1, isVerified: false },
+      { handle: '@j.okonkwo', followerCount: 7, posts: 3, isVerified: false },
+      { handle: '@t.persson', followerCount: 6, posts: 1, isVerified: false },
+      { handle: '@acct.4471', followerCount: 4, posts: 2, isVerified: false },
     ],
-    quotes: [],
     /*
      * WHAT THIS MOMENT IS MADE OF, ACROSS EVERY KIND.
      *
@@ -715,12 +893,15 @@ export const MOMENTS = [
       { handle: '@l.varga', followerCount: 16_400, posts: 1, isVerified: true },
       { handle: '@dani.l', followerCount: 9_800, posts: 2, isVerified: false },
       { handle: '@cliftonlarder', followerCount: 4_200, posts: 2, isVerified: false },
-      { handle: '@aisha.noor', followerCount: 3_100, posts: 4, isVerified: false },
-    ],
-    quotes: [
-      { handle: '@aisha.noor', followerCount: 3_100, text: 'third bag this month. the Bristol roast is unreal', mood: 'happy' },
-      { handle: '@cliftonlarder', followerCount: 4_200, text: 'new on the shelf — the Bristol roast, finally', mood: 'happy' },
-      { handle: '@dani.l', followerCount: 9_800, text: 'is the new place doing the same hours as the old one?', mood: 'neutral' },
+      { handle: '@aisha.noor', followerCount: 3_100, posts: 8, isVerified: false },
+      { handle: '@t.caldwell', followerCount: 9_200, posts: 2, isVerified: false },
+      { handle: '@the.quiet.shelf', followerCount: 6_400, posts: 1, isVerified: false },
+      { handle: '@d.marchetti', followerCount: 4_100, posts: 5, isVerified: false },
+      { handle: '@p.nyberg', followerCount: 2_700, posts: 1, isVerified: false },
+      { handle: '@small.hours.co', followerCount: 1_900, posts: 2, isVerified: false },
+      { handle: '@u.bashir', followerCount: 1_200, posts: 1, isVerified: false },
+      { handle: '@e.rowntree', followerCount: 840, posts: 2, isVerified: false },
+      { handle: '@m.villanueva', followerCount: 520, posts: 1, isVerified: false },
     ],
     sample: ['mnt-0005', 'mnt-0007', 'mnt-0013', 'stm-0003', 'stm-0004', 'cnv-0110', 'cnv-0115', 'cnv-0203'],
   },
@@ -745,10 +926,17 @@ export const MOMENTS = [
       { handle: '@thecoffeearchive', followerCount: 2_100_000, posts: 1, isVerified: true },
       { handle: '@morningritual', followerCount: 418_000, posts: 1, isVerified: true },
       { handle: '@l.varga', followerCount: 16_400, posts: 1, isVerified: true },
-    ],
-    quotes: [
-      { handle: '@thecoffeearchive', followerCount: 2_100_000, text: 'spring series — budget attached, would love to have you in it', mood: 'happy' },
-      { handle: '@kettle.and.co', followerCount: 96_000, text: 'wholesale — 40 cafés across the south west, who do I talk to', mood: 'neutral' },
+      { handle: '@the.daily.pour', followerCount: 28_000, posts: 2, isVerified: false },
+      { handle: '@g.stanhope', followerCount: 19_000, posts: 1, isVerified: false },
+      { handle: '@beanandbody', followerCount: 14_000, posts: 9, isVerified: false },
+      { handle: '@a.ferreyra', followerCount: 9_600, posts: 2, isVerified: false },
+      { handle: '@the.long.black', followerCount: 7_100, posts: 1, isVerified: false },
+      { handle: '@n.kilbride', followerCount: 5_300, posts: 2, isVerified: false },
+      { handle: '@pour.over.people', followerCount: 3_800, posts: 1, isVerified: false },
+      { handle: '@s.achterberg', followerCount: 2_600, posts: 2, isVerified: false },
+      { handle: '@c.mensah', followerCount: 1_800, posts: 3, isVerified: false },
+      { handle: '@the.third.cup', followerCount: 1_100, posts: 1, isVerified: false },
+      { handle: '@w.fairhurst', followerCount: 700, posts: 2, isVerified: false },
     ],
     sample: ['mnt-0003', 'cnv-0101', 'cnv-0105', 'cnv-0112', 'cnv-0122'],
   },
@@ -776,11 +964,16 @@ export const MOMENTS = [
     drivers: [
       { handle: '@slowbrewdaily', followerCount: 184_000, posts: 3, isVerified: false },
       { handle: '@kettle.and.co', followerCount: 96_000, posts: 2, isVerified: false },
-      { handle: '@benj_makes', followerCount: 2_400, posts: 4, isVerified: false },
-    ],
-    quotes: [
-      { handle: '@kettle.and.co', followerCount: 96_000, text: 'which one is it? do you ship these on their own?', mood: 'neutral' },
-      { handle: '@benj_makes', followerCount: 2_400, text: 'oat flat white, every sunday, no notes', mood: 'happy' },
+      { handle: '@benj_makes', followerCount: 2_400, posts: 8, isVerified: false },
+      { handle: '@r.castellanos', followerCount: 41_000, posts: 2, isVerified: false },
+      { handle: '@the.label.lab', followerCount: 28_000, posts: 1, isVerified: false },
+      { handle: '@o.brennan', followerCount: 19_000, posts: 6, isVerified: false },
+      { handle: '@shelf.appeal', followerCount: 12_000, posts: 2, isVerified: false },
+      { handle: '@k.adesanya', followerCount: 7_800, posts: 1, isVerified: false },
+      { handle: '@the.print.run', followerCount: 5_200, posts: 2, isVerified: false },
+      { handle: '@l.vermeer', followerCount: 3_400, posts: 1, isVerified: false },
+      { handle: '@f.okoye', followerCount: 2_100, posts: 2, isVerified: false },
+      { handle: '@d.ashworth', followerCount: 1_300, posts: 1, isVerified: false },
     ],
     sample: ['mnt-0010', 'mnt-0011', 'stm-0002', 'stm-0006', 'cnv-0202', 'cnv-0206'],
   },
@@ -807,10 +1000,14 @@ export const MOMENTS = [
       { handle: '@h_okonjo', followerCount: 1_100, posts: 1, isVerified: false },
       { handle: '@m.castellano', followerCount: 740, posts: 2, isVerified: false },
       { handle: '@s.ferreira', followerCount: 310, posts: 3, isVerified: false },
-    ],
-    quotes: [
-      { handle: '@m.castellano', followerCount: 740, text: 'charged twice on the same order, second time this has happened', mood: 'unhappy' },
-      { handle: '@s.ferreira', followerCount: 310, text: 'refund still not showing, it has been eleven days', mood: 'unhappy' },
+      { handle: '@h.lindgren', followerCount: 210, posts: 2, isVerified: false },
+      { handle: '@the.late.order', followerCount: 160, posts: 1, isVerified: false },
+      { handle: '@p.oyelowo', followerCount: 130, posts: 8, isVerified: false },
+      { handle: '@j.marchand', followerCount: 95, posts: 2, isVerified: false },
+      { handle: '@still.waiting.co', followerCount: 75, posts: 1, isVerified: false },
+      { handle: '@v.anand', followerCount: 55, posts: 2, isVerified: false },
+      { handle: '@t.eriksen', followerCount: 40, posts: 1, isVerified: false },
+      { handle: '@m.bamigbola', followerCount: 30, posts: 2, isVerified: false },
     ],
     sample: ['cnv-0103', 'cnv-0108', 'cnv-0116', 'cnv-0119'],
   },
@@ -2856,7 +3053,7 @@ const makeSeries = (length, base, drift, wobble, seed) => {
 
 const buildPeriod = ({ days: n, seed }) => {
   const dates = Array.from({ length: n }, (_, i) =>
-    new Date(now - (n - 1 - i) * 86400000).toISOString().slice(0, 10));
+    dayKey(new Date(now - (n - 1 - i) * 86400000)));
   const received = makeSeries(n, 380, 2.4, 150, seed);
   /* Answered climbs slowly across the period rather than sitting flat: the
    * story this chart tells is a gap that is closing, not a constant one. */
@@ -3604,30 +3801,81 @@ export const POSTS = [
     publishedAt: days(4), likeCount: 18_400, commentCount: 612,
     /* What the Eye adds to a number anybody can see on the app. */
     mood: { happy: 441, neutral: 108, unhappy: 38, unclear: 25 },
-    topTopic: 'The new packaging', momentRefId: 'mom-0001', unanswered: 84,
+    topTopic: 'The new packaging', momentRefId: 'mom-0001', watchKeys: ['wat-1'], unanswered: 84,
   },
   {
     refId: 'pst-0002', mediaType: 'image', permalink: 'https://instagram.com/p/example2',
     caption: 'Our 2026 sourcing report, in full. No summary, no spin.',
     publishedAt: days(3), likeCount: 2_100, commentCount: 88,
     mood: { happy: 14, neutral: 19, unhappy: 48, unclear: 7 },
-    topTopic: 'Brigading', momentRefId: 'mom-0003', unanswered: 11,
+    topTopic: 'Brigading', momentRefId: 'mom-0003', watchKeys: [], unanswered: 11,
   },
   {
     refId: 'pst-0003', mediaType: 'reel', permalink: 'https://instagram.com/p/example3',
     caption: 'How the Bristol roastery actually smells at 6am.',
     publishedAt: days(8), likeCount: 41_900, commentCount: 1_204,
     mood: { happy: 902, neutral: 214, unhappy: 31, unclear: 57 },
-    topTopic: 'Bristol', momentRefId: null, unanswered: 310,
+    topTopic: 'Bristol', momentRefId: 'mom-0004', watchKeys: ['wat-3'], unanswered: 310,
   },
   {
     refId: 'pst-0004', mediaType: 'image', permalink: 'https://instagram.com/p/example4',
     caption: 'Oat, almond, or neither. You decide, we are staying out of it.',
     publishedAt: days(11), likeCount: 8_750, commentCount: 441,
     mood: { happy: 180, neutral: 198, unhappy: 22, unclear: 41 },
-    topTopic: 'Oat milk', momentRefId: null, unanswered: 96,
+    topTopic: 'Oat milk', momentRefId: 'mom-0006', watchKeys: ['wat-4'], unanswered: 96,
+  },
+  /*
+   * A CAMPAIGN IS NOT ONE POST, and a finding that says otherwise cannot be
+   * acted on. The packaging change was a teaser, the reveal and a follow-up
+   * over five days; the thing worth spotting is that the follow-up is
+   * carrying a third of the conversation with nobody answering it, which is
+   * invisible while only the reveal is on the page.
+   */
+  {
+    refId: 'pst-0005', mediaType: 'image', permalink: 'https://instagram.com/p/example5',
+    caption: 'Something is changing on Thursday. No, the coffee is staying exactly the same.',
+    publishedAt: days(6), likeCount: 6_200, commentCount: 143,
+    mood: { happy: 61, neutral: 68, unhappy: 6, unclear: 8 },
+    topTopic: 'The new packaging', momentRefId: 'mom-0001', watchKeys: ['wat-1'], unanswered: 12,
+  },
+  {
+    refId: 'pst-0006', mediaType: 'carousel', permalink: 'https://instagram.com/p/example6',
+    caption: 'Your boxes, on your shelves. Thank you for every single one of these.',
+    publishedAt: days(1), likeCount: 11_300, commentCount: 388,
+    mood: { happy: 291, neutral: 71, unhappy: 14, unclear: 12 },
+    topTopic: 'The new packaging', momentRefId: 'mom-0001', watchKeys: ['wat-1'], unanswered: 203,
+  },
+  {
+    refId: 'pst-0007', mediaType: 'image', permalink: 'https://instagram.com/p/example7',
+    caption: 'Orders placed over the bank holiday are running two days behind. We are sorry, '
+      + 'and here is where yours is.',
+    publishedAt: days(3), likeCount: 1_900, commentCount: 274,
+    mood: { happy: 18, neutral: 96, unhappy: 148, unclear: 12 },
+    topTopic: 'Delivery and tracking', momentRefId: 'mom-0002', watchKeys: [], unanswered: 131,
+  },
+  {
+    refId: 'pst-0008', mediaType: 'reel', permalink: 'https://instagram.com/p/example8',
+    caption: 'Bristol. Doors open at seven. The queue is your problem, sorry.',
+    publishedAt: days(2), likeCount: 22_700, commentCount: 516,
+    mood: { happy: 402, neutral: 88, unhappy: 9, unclear: 17 },
+    topTopic: 'Bristol', momentRefId: 'mom-0004', watchKeys: ['wat-3'], unanswered: 188,
+  },
+  {
+    refId: 'pst-0009', mediaType: 'image', permalink: 'https://instagram.com/p/example9',
+    caption: 'Refunds now land back on your card in three days, not ten. It took us too long.',
+    publishedAt: days(6), likeCount: 3_400, commentCount: 97,
+    mood: { happy: 44, neutral: 31, unhappy: 18, unclear: 4 },
+    topTopic: 'Refunds', momentRefId: 'mom-0007', watchKeys: ['wat-2'], unanswered: 9,
+  },
+  {
+    refId: 'pst-0010', mediaType: 'image', permalink: 'https://instagram.com/p/example10',
+    caption: 'We are working with four people this spring. If that could be you, the inbox is open.',
+    publishedAt: days(5), likeCount: 5_600, commentCount: 602,
+    mood: { happy: 388, neutral: 191, unhappy: 7, unclear: 16 },
+    topTopic: 'Collaboration offers', momentRefId: 'mom-0005', watchKeys: [], unanswered: 247,
   },
 ];
+
 
 /*
  * WHAT COLLEAGUES HAVE WRITTEN ABOUT A PERSON, keyed by handle in lower case.

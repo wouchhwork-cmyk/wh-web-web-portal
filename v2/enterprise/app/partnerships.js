@@ -1278,7 +1278,10 @@ page(
               el('dl.parfacts', [
                 ['Stage', stageWord(p.stage)],
                 ['Owner', p.owner ? p.owner.name : 'Nobody has taken it'],
-                ['Reach', `${compact(p.followerCount)} followers`],
+                /* One account's own follower count, which Instagram gives us.
+                    Labelled "Reach" it read as this product's estimate; it is
+                    not an estimate and it is not a sum. */
+                ['Followers', compact(p.followerCount)],
                 ['First asked', stampFull(p.firstAskedAt)],
                 p.stage === 'completed'
                   ? ['Completed', `${stamp(p.completedAt)}${p.completedBy ? ` by ${p.completedBy}` : ''}`]

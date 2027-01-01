@@ -319,7 +319,7 @@ page(
               el('ul.findings', brief.responses.map(outcomeRow)))
           : null,
 
-        panel('Questions nobody answered', { hint: 'The three with the most reach behind them. Every one is answerable.' },
+        panel('Questions nobody answered', { hint: 'The three with the largest estimated reach behind them. Every one is answerable.' },
           el('ul.questions', brief.questions.map(questionRow))),
 
         el('div.grid.split', [
@@ -491,7 +491,7 @@ function questionRow(q) {
     ]),
     el('div.qrow-n', [
       el('strong', count(q.count)),
-      el('span', `asked · ${compact(q.reach)} followers`),
+      el('span', `asked · ${compact(q.reach)} estimated reach`),
     ]),
     el('div.qrow-fix', [
       el('a.btn-link', { href: '/app/replies.html' }, 'Write one answer →'),

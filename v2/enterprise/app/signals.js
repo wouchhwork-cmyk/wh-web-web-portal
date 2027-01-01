@@ -473,7 +473,7 @@ page(
               el('span.moodchip', [el(`span.meter-dot.${m.tone}`), `${m.label} ${row.mood[m.key]}`]))),
             el('p.hint',
               `${count(row.count)} between ${rangeDay(read.from)} and ${rangeDay(read.to)}, `
-              + `reaching about ${compact(row.reach)} followers.`),
+              + `with an estimated reach of ${compact(row.reach)}.`),
           ])),
           el('div.postright', [
             el('div.postright-head', 'Who drove it'),
@@ -552,7 +552,7 @@ page(
             el('p.hint',
               `Counted ${count(row.count)} ${row.count === 1 ? 'time' : 'times'} `
               + `between ${rangeDay(read.from)} and ${rangeDay(read.to)}, `
-              + `reaching about ${compact(row.reach)} followers.`),
+              + `with an estimated reach of ${compact(row.reach)}.`),
             /* The same mark it wears on the chart it was opened from. A
                detail that repainted the line in a house colour would make
                somebody check twice that they opened the one they pressed. */
@@ -889,7 +889,8 @@ page(
         explain(el('div.mover-reach', [
           el('span.fig-n', compact(row.reach)),
           el('span.fig-k', 'estimated reach'),
-        ]), 'The combined following of the accounts behind these, counted once each.'),
+        ]), 'The combined following of the accounts behind these, counted once each \u2014 '
+          + 'an estimate of how many people could have seen them, not how many did.'),
       ]));
     }
 

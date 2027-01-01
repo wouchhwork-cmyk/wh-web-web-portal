@@ -193,7 +193,13 @@ say(getComputedStyle(st).color!==getComputedStyle(meta0).color,
   getComputedStyle(st).color+' vs '+getComputedStyle(meta0).color);
 say(getComputedStyle(st).backgroundColor!==getComputedStyle(meta0).backgroundColor,
   'it has a shape of its own, so it is not colour alone');
-say(parseInt(getComputedStyle(st).fontWeight,10)>=600,'and it is set heavier than the facts beside it',
+/* HEAVIER THAN ITS NEIGHBOUR, which is what the line above actually
+   claims. This read `>= 600` against a design system whose semibold
+   step is 560, so it failed on a chip that is correctly set. A probe
+   holding a token's value rather than the relationship it is for goes
+   red the first time the scale is retuned. */
+say(parseInt(getComputedStyle(st).fontWeight,10)
+    > parseInt(getComputedStyle(meta0).fontWeight,10),'and it is set heavier than the facts beside it',
   getComputedStyle(st).fontWeight);
 const words=[...new Set(named.map(r=>txt(r.querySelector('.igc-state'))))];
 say(words.length>1,'different comments say different things', words.join(' | '));

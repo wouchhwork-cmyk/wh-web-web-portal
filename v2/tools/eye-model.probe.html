@@ -58,7 +58,11 @@ const pick = tgt.taggedComments[0];
 await data.interactions.reply('mnt-0009', { body: 'Refunding today, sorry about this.',
   target: 'mention_comment_reply', commentRefId: pick.refId, note: 'Third on this post. Flagged to ops.' });
 const h = await data.interactions.history('mnt-0009');
-const last = h.items[h.items.length - 1];
+/* NEWEST FIRST, portal-wide — this read `items.length - 1` and so
+   asserted against the OLDEST entry, which is the one that never
+   changes. It went on passing until the reply under test stopped
+   being the only thing in the trail. */
+const last = h.items[0];
 say(last.what === 'replied' && last.note === 'Third on this post. Flagged to ops.' && !!last.body,
   'the note rides on the reply entry, beside the words that went out', last.what+'/'+(last.note?'noted':'no note'));
 say(h.items.filter(e=>e.what==='noted' && e.note==='Third on this post. Flagged to ops.').length===0,

@@ -1094,9 +1094,15 @@ page({
         line ? el('i', { 'data-count': '' }, line) : null,
       ].filter(Boolean));
       if (view.lane === key && !view.signal && result.reachAtStake > 0) {
+        /* NOT "followers waiting" — no follower is waiting for anything, and
+         * the sum is not a headcount of people who will notice. It is the
+         * combined following of the people who ARE waiting, counted once
+         * each: a ceiling on who could see this go unanswered. */
         node.append(explain(
-          el('em', `${compact(result.reachAtStake)} followers waiting`),
-          `The people waiting in ${copy.name} reach ${compact(result.reachAtStake)} followers between them.`));
+          el('em', `${compact(result.reachAtStake)} reach waiting`),
+          `The people waiting in ${copy.name} have ${compact(result.reachAtStake)} followers `
+          + 'between them, counted once each \u2014 an estimate of how far it carries if '
+          + 'this goes unanswered, not a count of who will see it.'));
       }
       return node.childNodes.length ? explain(node, copy.line) : null;
     }
@@ -2543,7 +2549,11 @@ page({
           waited(c.waitingSince)));
       }
       const reach = c.customer?.followerCount;
-      if (reach) node.append(el('span', { 'data-reach': '' }, `${compact(reach)} reach`));
+      /* ONE PERSON'S OWN FOLLOWER COUNT IS NOT "REACH". Reach in this
+       * product is a sum across accounts and an estimate; this is a single
+       * figure Instagram gives us about one account, and calling it the
+       * estimate makes the estimate look measured everywhere else. */
+      if (reach) node.append(el('span', { 'data-reach': '' }, `${compact(reach)} followers`));
       return node;
     }
 

@@ -192,7 +192,10 @@ page(
           figures([
             tile(count(t.received), 'arrived', t.received, t.receivedPrev, 'up'),
             tile(count(t.answered), 'answered', t.answered, t.answeredPrev, 'up'),
-            tile(compact(t.reachAnswered), 'followers answered', t.reachAnswered, t.reachAnsweredPrev, 'up'),
+            /* Not "followers answered": nobody answers a follower. It is the
+             * combined following of the people who were answered, which is an
+             * estimate of how far the answering carried. */
+            tile(compact(t.reachAnswered), 'estimated reach answered', t.reachAnswered, t.reachAnsweredPrev, 'up'),
             tile(money(t.partnershipValue), 'came in as offers', t.partnershipValue, t.partnershipValuePrev, 'up'),
           ]),
 
@@ -446,7 +449,7 @@ function questionRow(q) {
     ]),
     el('div.qrow-n', [
       el('strong', count(q.count)),
-      el('span', `asked · ${compact(q.reach)} followers`),
+      el('span', `asked · ${compact(q.reach)} estimated reach`),
     ]),
     el('div.qrow-fix', [
       q.savedReply

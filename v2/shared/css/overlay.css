@@ -160,6 +160,33 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-xl);
 }
+/* WIDE IS ONE STEP, NOT A FREE MEASUREMENT.
+ *
+ * 680px, set by the widest thing that goes in one: a two-column grid of
+ * place cards, which need 280px each before a caption starts running to
+ * five lines. At 560px — enough for the driver table alone — the cards
+ * fell to a single column and six of them made a dialog taller than the
+ * window, so its own title scrolled off the top and the pager went with
+ * it. Anything past 680 and the dialog stops reading as a thing in front
+ * of the page and starts reading as a second page.
+ */
+.modal-wide { max-width: 680px; }
+/* The list in a dialog has no section above it, so the first row's top
+   padding is the only thing between it and the sentence — and the pager
+   under it is a row of controls, not more table. */
+.modal .drivers { margin-top: var(--space-6); }
+.modal .pager { margin-top: var(--space-7); }
+/*
+ * THE LIST SCROLLS, NOT THE DIALOG.
+ *
+ * A dialog taller than the window is one whose heading and whose way out
+ * are both somewhere off the screen, and the way out is the part somebody
+ * is looking for. Capping the list instead keeps the title, the sentence
+ * under it and the pager fixed, and puts the overflow where it can be read
+ * — in the thing that is genuinely too long.
+ */
+.modal .drivers, .modal .placegrid { max-height: 54vh; overflow-y: auto; }
+
 .modal::backdrop {
   /* Dark in both themes. A light scrim over a dark page does not read as
    * "behind glass", it reads as a second page. */
