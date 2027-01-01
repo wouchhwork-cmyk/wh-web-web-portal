@@ -357,7 +357,7 @@ button.menu-open[aria-expanded='true'] { background: var(--fill-hover); color: v
   background: var(--tip-bg);
   color: var(--tip-ink);
   font-size: var(--text-xs);
-  line-height: 1.5;
+  line-height: var(--leading-normal);
   box-shadow: var(--shadow-lg);
   z-index: var(--z-tooltip);
   animation: fade-in var(--dur-fast) var(--ease-out);

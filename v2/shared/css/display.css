@@ -190,7 +190,7 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   letter-spacing: 0.01em;
-  line-height: 1;
+  line-height: var(--leading-none);
   white-space: nowrap;
 }
 
@@ -457,7 +457,7 @@ td.tight, th.tight { width: 1%; white-space: nowrap; }
  */
 .hint {
   font-size: var(--text-sm);
-  line-height: 1.5;
+  line-height: var(--leading-normal);
   color: var(--ink-faint);
 }
 /* A hint is frequently a <p> directly after something; it should not carry

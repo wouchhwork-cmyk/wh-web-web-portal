@@ -368,6 +368,21 @@
   --track-wide: 0.02em;
   --track-caps: 0.06em;
 
+  /*
+   * A BARE NUMBER IN A line-height MEANS OFF-SCALE, which is the point of
+   * having snapped the twenty-eight that were exactly on it.
+   *
+   * These five existed and the sheets mostly wrote digits instead, so a
+   * reader could not tell a 1.5 that is `--leading-normal` from a 1.45 that
+   * is nobody's decision. Every exact match is a token now; what is left as
+   * a number is the genuine off-scale list — 1.08, 1.15, 1.22, 1.25, 1.32,
+   * 1.4, 1.45 and 1.55, twenty-six places choosing eight leadings between
+   * `snug` and `loose`. Each is a visual judgement and snapping them would
+   * change how the product reads, so they are left alone and left VISIBLE.
+   *
+   * `css.mjs` checks sizes and colours against their scales and does not
+   * check this one, which is why it went unnoticed for so long.
+   */
   --leading-none: 1;
   --leading-tight: 1.2;
   --leading-snug: 1.35;
