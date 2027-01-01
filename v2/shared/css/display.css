@@ -463,6 +463,26 @@ td.tight, th.tight { width: 1%; white-space: nowrap; }
 /* A hint is frequently a <p> directly after something; it should not carry
  * the paragraph's own top margin into a tight row. */
 p.hint { margin: var(--space-2) 0 0; }
+/*
+ * A HINT ON ITS OWN LINE, UNDER THE THING IT IS ABOUT.
+ *
+ * `.hint` is an inline run by default, which is right beside a figure and
+ * wrong under a name. Eleven places were writing `style="display:block"` by
+ * hand to get this — the audit table's every column, the role cell on two
+ * profile screens, the permission list behind "act as" — which is a pattern
+ * with no name, repeated until it looked like a coincidence.
+ */
+.hint.under { display: block; }
+/*
+ * AND CLEARANCE WHEN WHAT IS ABOVE IT IS A BOX RATHER THAN A LINE.
+ *
+ * A badge and a row of badges both have their own padding and their own
+ * edge, so a sentence set immediately under one touches it. Two of the
+ * eleven had worked this out by hand and disagreed about the answer —
+ * one wrote 4px, the other 6px. Neither figure was a decision; the reason
+ * was, and it is the same reason in both places.
+ */
+:where(.badge, .row) + .hint.under { margin-top: var(--space-2); }
 
 tr.clickable { cursor: pointer; }
 tr.clickable:hover > td { background: var(--fill); }

@@ -86,11 +86,33 @@ export function renderProfile(portal) {
                 el('p', portal === 'staff'
                   ? 'Your name and address belong to your identity, not to this console. Another platform admin changes them on the Staff screen.'
                   : 'Your name and address belong to your identity. An owner or anybody with team permissions changes them on the Team screen.'),
-                el('p', [
-                  'What you are allowed to do is set by your roles — ',
-                  el('a', { href: '/app/permissions.html', text: 'see what you hold' }),
-                  '.',
-                ]),
+                /*
+                 * THE SECOND SENTENCE HAD ONE PORTAL IN MIND AND WAS SENT TO
+                 * BOTH.
+                 *
+                 * "See what you hold" promised a staff member a list of what
+                 * they hold, and `renderPermissions` opens, for them, with
+                 * "You hold none" — because that page is the catalogue a
+                 * BUSINESS hands out and a platform admin holds none of it.
+                 * That page already knows this and says so; the link that
+                 * sent them there did not, so the product contradicted
+                 * itself across one click.
+                 *
+                 * Staff get the same answer the Permissions page gives them,
+                 * without the trip: their reach is a staff role, and the
+                 * Staff screen is where staff roles are.
+                 */
+                portal === 'staff'
+                  ? el('p', [
+                      'What you are allowed to do here is set by your staff roles — ',
+                      el('a', { href: '/app/staff.html', text: 'see who holds what' }),
+                      '.',
+                    ])
+                  : el('p', [
+                      'What you are allowed to do is set by your roles — ',
+                      el('a', { href: '/app/permissions.html', text: 'see what you hold' }),
+                      '.',
+                    ]),
               ],
             ),
           ]),
@@ -119,7 +141,7 @@ function roleCell(roles, me) {
   if (!held.length) {
     return el('span', [
       badge('no role yet', 'warn'),
-      el('span.hint', { style: 'display:block;margin-top:4px' },
+      el('span.hint.under',
         'You can sign in, and that is all until somebody gives you a role. An owner does it on the Team screen.'),
     ]);
   }
@@ -143,8 +165,8 @@ function roleCell(roles, me) {
   ].filter(Boolean).join(' ');
 
   return el('span', [
-    el('span', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, held.map((r) => badge(r.name, 'info'))),
-    sentence ? el('span.hint', { style: 'display:block;margin-top:6px' }, sentence) : null,
+    el('span.row.wrap', held.map((r) => badge(r.name, 'info'))),
+    sentence ? el('span.hint.under', sentence) : null,
   ].filter(Boolean));
 }
 

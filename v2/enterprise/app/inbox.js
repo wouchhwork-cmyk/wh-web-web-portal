@@ -2244,7 +2244,7 @@ page({
           el('dl', { 'data-keys': '' }, MAP.flatMap(([keyName, what]) => [
             el('dt', keyName), el('dd', what),
           ])),
-          el('label', { style: 'display:flex;gap:8px;align-items:flex-start;margin:16px 0 0' },
+          el('label.inline.top', { style: 'margin:16px 0 0' },
             [box, 'Turn the single-letter keys off. ⌘ and arrow keys keep working.']),
           el('p.hint', { style: 'margin:8px 0 0' },
             'They are already off while you are typing in a box.'),

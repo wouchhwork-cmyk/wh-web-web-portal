@@ -267,24 +267,32 @@ page(
         || view.since || view.until;
       mount(controls, [
         el('div.logfilters', [term, who, kind]),
-        el('div.logdates', [
-          el('span.logdates-k', 'Between'),
-          from,
-          el('span.logdates-k', 'and'),
-          to,
-        ]),
-        el('div.standings', [all, brand]),
-        /* A way back to everything, only when there is something to come
-         * back from. A permanent "Clear" teaches somebody that the screen is
-         * filtered when it is not. */
-        narrowed
-          ? button('Clear all of that', () => {
-              view.asBrandOnly = false; view.who = null; view.kind = null; view.term = null;
-              view.since = null; view.until = null;
-              void draw();
-            }, 'quiet')
-          : null,
-      ].filter(Boolean));
+        el('div.logrow', [
+          el('div.logdates', [
+            el('span.logdates-k', 'Between'),
+            from,
+            el('span.logdates-k', 'and'),
+            to,
+          ]),
+          el('div.standings', [all, brand]),
+          /* A way back to everything, only when there is something to come
+           * back from. A permanent "Clear" teaches somebody that the screen is
+           * filtered when it is not.
+           *
+           * It sits at the END OF THE FILTERS rather than under them. As its
+           * own row in the grid it was stretched to the panel's full width —
+           * a centred label in a 1094px box, directly above the results,
+           * which is the shape and the position of a primary action. It is
+           * the undo. */
+          narrowed
+            ? button('Clear all of that', () => {
+                view.asBrandOnly = false; view.who = null; view.kind = null; view.term = null;
+                view.since = null; view.until = null;
+                void draw();
+              }, 'quiet')
+            : null,
+        ].filter(Boolean)),
+      ]);
       return term;
     }
 
@@ -482,7 +490,7 @@ page(
               if (oldest.textContent === newest.textContent) return newest;
               return el('span', [
                 newest,
-                el('span.hint', { style: 'display:block' }, ['back to ', oldest]),
+                el('span.hint.under', ['back to ', oldest]),
               ]);
             },
           },
@@ -506,11 +514,11 @@ page(
             cell: (row) => (row.run
               ? el('span', [
                   el('strong', whoOf(row.run)),
-                  el('span.hint', { style: 'display:block' }, rolesOf(row.run)),
+                  el('span.hint.under', rolesOf(row.run)),
                 ])
               : el('span', [
                   el('strong', row.who),
-                  under(row) ? el('span.hint', { style: 'display:block' }, under(row)) : null,
+                  under(row) ? el('span.hint.under', under(row)) : null,
                 ].filter(Boolean))),
           },
           {
@@ -522,11 +530,11 @@ page(
             cell: (row) => (row.run
               ? el('span', [
                   `${row.run.length} sign-ins`,
-                  el('span.hint', { style: 'display:block' }, 'Routine \u2014 open to see each one'),
+                  el('span.hint.under', 'Routine \u2014 open to see each one'),
                 ])
               : el('span', [
                   row.what,
-                  row.detail ? el('span.hint', { style: 'display:block' }, row.detail) : null,
+                  row.detail ? el('span.hint.under', row.detail) : null,
                 ].filter(Boolean))),
           },
           { head: 'On', cell: (row) => (row.run ? '\u2014' : row.target || '\u2014') },
@@ -740,7 +748,7 @@ page(
 
           pair('When', el('span', [
             stamp(entry.at),
-            el('span.hint', { style: 'display:block' }, time(entry.at)),
+            el('span.hint.under', time(entry.at)),
           ])),
           pair('Who', el('span', [
             el('strong', entry.who),
@@ -748,7 +756,7 @@ page(
              * every "how did that happen" conversation is about somebody
              * whose access has since changed. */
             entry.role
-              ? el('span.hint', { style: 'display:block' },
+              ? el('span.hint.under',
                   `${entry.role} \u2014 what they were allowed to do at the time`)
               : null,
           ].filter(Boolean))),

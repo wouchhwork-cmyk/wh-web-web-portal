@@ -176,7 +176,7 @@ function panel() {
           boxes.set(permission.code, box);
           return el('label.inline', [box, el('span', [
             el('span.mono', permission.code),
-            el('span.hint', { style: 'display:block' }, permission.description),
+            el('span.hint.under', permission.description),
           ])]);
         }),
       ]))),

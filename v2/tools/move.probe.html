@@ -207,14 +207,22 @@ say(!!btn(jorow,'Disable')||!!btn(jorow,'Enable')||!!btn(jorow,'Revoke invite'),
 rolesBtn.click();
 const ed=await wait('.card h2, .card h3');
 say(hasText(/What Jo Mara may do/),'which opens an editor naming the person');
-const rboxes=[...D().querySelectorAll('.field input[type=checkbox]')];
+/* `label.inline.top`, NOT THE CONTAINER. This read `.field input[...]`,
+   and the container stopped being a `.field` the day somebody noticed that
+   `.field > label` is written for a form label above a control and was
+   setting the role names 13px and soft — so the probe went red with
+   "0 roles". Twice now this section has been killed by a rename it was not
+   testing (see the "Change roles" note below). The tick row itself is the
+   thing under test; it is what the assertions are about, and it is the same
+   class in both editors on this screen. */
+const rboxes=[...D().querySelectorAll('label.inline.top input[type=checkbox]')];
 say(rboxes.length>=2,'with a tickbox per role',rboxes.length+' roles');
 say(hasText(/permissions/),'each role saying how much it grants');
 say(hasText(/Somebody has to keep the Owner role/),'and the one rule that cannot be undone from here');
-const rl=D().querySelector('.field label'), RR=(n)=>n.getBoundingClientRect();
+const rl=D().querySelector('label.inline.top'), RR=(n)=>n.getBoundingClientRect();
 say(RR(rl).height>=30,'each role row has room for its name and what it grants',Math.round(RR(rl).height)+'px');
 say(RR(rl.querySelector('input')).width>=10,'with a real tickbox beside it');
-const rtops=[...D().querySelectorAll('.field label')].map(n=>RR(n).top);
+const rtops=[...D().querySelectorAll('label.inline.top')].map(n=>RR(n).top);
 say(rtops.every((v,i)=>i===0||v>rtops[i-1]+24),'and the roles are stacked clear of each other',
   rtops.map(v=>Math.round(v)).join(','));
 
@@ -239,8 +247,8 @@ const owner=[...D().querySelectorAll('tbody tr')].find(r=>/Owner/.test(r.querySe
 if (owner) {
   /* "Change roles", not "Roles" — the rename is what killed this probe. */
   btn(owner,'Change roles').click();
-  await wait('.field input[type=checkbox]');
-  const ownerBox=[...D().querySelectorAll('.field label')].find(l=>/^Owner/.test(l.textContent.trim()))
+  await wait('label.inline.top input[type=checkbox]');
+  const ownerBox=[...D().querySelectorAll('label.inline.top')].find(l=>/^Owner/.test(l.textContent.trim()))
     ?.querySelector('input');
   if (ownerBox && ownerBox.checked) {
     ownerBox.click();

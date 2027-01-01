@@ -4928,7 +4928,25 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * ends up a long way from the digits it belongs to.
  */
 .logdates { display: flex; flex-wrap: wrap; align-items: center;
-  gap: 6px var(--space-2); margin-top: var(--space-3); }
+  gap: 6px var(--space-2); }
+/*
+ * THE SECOND LINE OF CONTROLS, WHICH WAS THREE LINES.
+ *
+ * `.logcontrols` is a one-column grid, so the dates, the pair of chips and
+ * the way back out each took a full row of a 1094px panel to hold about
+ * 320px of control. Worse, a grid stretches its children: "Clear all of
+ * that" — a `quiet` button, the undo — came out 1094px wide with its label
+ * centred, which made the only thing on the screen shaped like a primary
+ * action the one that throws your filters away. It sat directly above the
+ * results, where a primary action would be.
+ *
+ * All three say "which slice of the log", so they share a line, and the
+ * way out sits at the end of the filters it clears rather than under them.
+ * The column gap is wide enough that the dates and the chips read as two
+ * groups and not one run of controls.
+ */
+.logrow { display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--space-5) var(--space-9); }
 .logdates-k { font-size: var(--text-sm); color: var(--ink-soft); }
 .logdate { flex: 0 0 auto; width: auto; margin: 0; }
 
@@ -5212,6 +5230,21 @@ label.inline {
 }
 /* See the note on .picklist's tickbox: `auto` collapses it. */
 label.inline input[type='checkbox'] { margin: 0; }
+/*
+ * THE SAME ROW WHEN THE WORDS ARE A NAME AND A SENTENCE ABOUT IT.
+ *
+ * Two lists on the Team screen are built from this — the roles a person
+ * holds, and the permissions inside a role — plus the keyboard setting in
+ * the inbox. The box lines up with the FIRST line of the words rather than
+ * the middle of the block: centred, a three-line permission description
+ * floats the tick halfway down its own paragraph, nowhere near the name it
+ * belongs to.
+ */
+label.inline.top { align-items: flex-start; }
+/* The name of the thing being ticked, which is what you are choosing
+   between; the sentence under it is a `.hint`. Medium rather than bold —
+   a list of twelve bold names is a list with no emphasis in it. */
+.tickname { display: block; font-weight: var(--weight-medium); }
 
 /* ─────────────────────────────────────────────────────────────────────────
    THE COMMENT SECTION — the post's own, drawn the way the app draws it.

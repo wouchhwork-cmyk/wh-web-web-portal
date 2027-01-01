@@ -483,13 +483,12 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
       const box = el('input', { type: 'checkbox', checked: chosen.has(r.name) });
       box.onchange = () => (box.checked ? chosen.add(r.name) : chosen.delete(r.name));
       const grants = `${r.permissions.length} ${r.permissions.length === 1 ? 'permission' : 'permissions'}`;
-      return el('label', { style: 'display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-bottom:8px' }, [
+      return el('label.inline.top', [
         box,
         el('span', [
-          el('span', { text: r.name, style: 'font-weight:500' }),
-          el('div', {
+          el('span.tickname', { text: r.name }),
+          el('span.hint.under', {
             text: r.description ? `${r.description} — ${grants}` : grants,
-            style: 'color:var(--ink-faint);font-size:12px',
           }),
         ]),
       ]);
@@ -519,7 +518,23 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
       'Holding no role at all is allowed: they can sign in and see nothing. Somebody has to keep '
       + 'the Owner role — the last one cannot give it up, because only we could put it back.',
       [
-        el('div.field', boxes),
+        /*
+         * `.stack`, NOT `.field`.
+         *
+         * These are not form labels; they are the things you are choosing
+         * between. `.field > label` sets 13px, medium, `--ink-soft` — right
+         * above a text box and wrong here, where it left "Owner", "Agent"
+         * and "Analyst" weaker in the editor than the same three names read
+         * in the Roles table directly below it. Every row was writing
+         * `font-weight:400` by hand to claw part of it back.
+         *
+         * `.field` also stacks with a 6px gap, on top of which each row
+         * carried `margin-bottom:8px` — two rhythms, 14px between rows and
+         * 8px of nothing trailing the last one before Save. The twin editor
+         * one function down already sheds both, and says so in a comment;
+         * this one never got the change.
+         */
+        el('div.stack', boxes),
         el('div.row', [
           save,
           button('Cancel', async () => {
@@ -593,9 +608,12 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
        * job now, and a margin on top of it is a second rhythm fighting the
        * first — which is what made the last row sit further from the Save
        * button than the rows sit from each other. */
-      return el('label', { style: 'display:flex;gap:8px;align-items:flex-start;font-weight:400' }, [
+      return el('label.inline.top', [
         box,
-        el('span', [el('span.mono', p.code), el('div', { text: p.description, style: 'color:var(--ink-faint);font-size:12px' })]),
+        el('span', [
+          el('span.mono.tickname', p.code),
+          el('span.hint.under', { text: p.description }),
+        ]),
       ]);
     });
 
