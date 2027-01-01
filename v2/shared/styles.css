@@ -435,16 +435,38 @@
    what is on inside it so a filter can never hide in something closed. */
 .facets-more { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px;
   padding: 2px 14px 14px; }
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ *  THE EDGE IS THE ONLY THING THAT SAYS THESE ARE CONTROLS
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * Both of these wore `--line`, the hairline between two planes. Measured on
+ * the rendered page: 1.39:1 in light, 1.84:1 in dark — and the fill inside
+ * them is the surface they sit on, exactly, 1.00:1. So the border was not a
+ * weak boundary, it was the WHOLE boundary, at less than half the contrast
+ * WCAG 1.4.11 asks of one.
+ *
+ * Nothing else identifies them. A chip reading "Complaints 5" sits in a row
+ * with "What it is" beside it, which is plain text in the same ink; take the
+ * edge away and the strip is a sentence. The select and the search box a few
+ * pixels up were already at 3.28:1 on `--line-control` — these were the
+ * outliers in their own filter bar.
+ *
+ * `--line-control` exists for precisely this: the edge that tells somebody a
+ * control is a control. tokens.css says so in as many words, two paragraphs
+ * from the value itself. This is not raising a divider — it is using the
+ * token that was already correct.
+ */
 .facets-toggle { display: inline-flex; align-items: center; gap: 5px;
   padding: 4px 9px; font-size: var(--text-sm); font-family: inherit; color: var(--ink-soft);
-  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line-control); border-radius: 999px;
   cursor: pointer; }
 .facets-toggle:hover { color: var(--ink); border-color: var(--ink-faint); }
 .facets-caret { font-size: var(--text-2xs); line-height: 1; }
 
 .filterchip { display: inline-flex; align-items: center; gap: 6px;
   padding: 5px 6px 5px 10px; font-size: var(--text-sm); line-height: 1;
-  border: 1px solid var(--line); border-radius: 999px;
+  border: 1px solid var(--line-control); border-radius: 999px;
   background: var(--surface); color: var(--ink-soft); cursor: pointer; }
 .filterchip:hover { border-color: var(--ink-faint); color: var(--ink); }
 .filterchip.on { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
@@ -452,10 +474,21 @@
    that are an ordered scale. */
 .filterchip.apart { margin-left: 8px; border-style: dashed; }
 
-/* The count is a badge, not a word. "Praise 5" read as one string; separated,
-   the row can be scanned as numbers without reading a single label. */
+/*
+ * The count is a badge, not a word. "Praise 5" read as one string;
+ * separated, the row can be scanned as numbers without reading a label.
+ *
+ * AND IT HAD BEEN SEPARATED IN SOURCE ONLY. The fill was `--bg`, which is
+ * the page — and in light the page and the chip's own surface are both
+ * #ffffff, so the badge was white on white: 1.00:1 in light, 1.08:1 in
+ * dark. The only thing dividing the number from its word was a 6px gap.
+ * Every chip carrying a tone — warn, bad, accent — was visibly a badge and
+ * every neutral one was not, which made the tone look like the only thing
+ * the shape meant. `--fill` is the tint the product uses for exactly this:
+ * a surface lifted off its own surface rather than borrowed from another.
+ */
 .filtern { min-width: 17px; padding: 3px 5px; border-radius: 999px;
-  background: var(--bg); color: var(--ink-faint); font-size: var(--text-xs); text-align: center;
+  background: var(--fill); color: var(--ink-faint); font-size: var(--text-xs); text-align: center;
   font-variant-numeric: tabular-nums; }
 /* Lifted out of the fill rather than tinted over it, so the count stays
    legible whichever way the fill flips with the theme. */
@@ -493,7 +526,14 @@
  * the other. Only a rendered measurement finds it.
  */
 .filterchip.nil { opacity: .45; cursor: default; }
-.filterchip.nil:hover { border-color: var(--line); color: var(--ink-soft); }
+/* A dead chip is genuinely `disabled`, so it takes the disabled fill — which
+   is the same `--fill` the count badge wears, and the badge disappeared into
+   it. The lift goes the other way here: the count comes off the fill instead
+   of out of it. (The border stays the quiet `--line` the disabled rule gives
+   it: an inactive control is exempt from 1.4.11, and pretending otherwise
+   would make the one chip you cannot press the loudest in the row.) */
+.filterchip.nil .filtern { background: var(--surface); }
+.filterchip.nil:hover { border-color: var(--line-control); color: var(--ink-soft); }
 .filterclear { padding: 4px 8px; font-size: var(--text-sm); line-height: 1; border: 0;
   background: none; color: var(--ink-soft); cursor: pointer; text-decoration: underline;
   font-family: inherit; }

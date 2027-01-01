@@ -14,6 +14,12 @@ document.head.append(st);
 const { toast } = await import('/shared/ui.js');
 const cs = (el) => getComputedStyle(el);
 const px = (v) => v.replace(/\s/g, '');
+/* WCAG relative luminance, off a computed `rgb(...)`. */
+const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+const lum = (s) => { const m = s.match(/[\d.]+/g).map(Number);
+  return 0.2126 * lin(m[0]) + 0.7152 * lin(m[1]) + 0.0722 * lin(m[2]); };
+const ratio = (a, b) => { const x = lum(a), y = lum(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 
 for (const theme of ['light', 'dark']) {
   document.documentElement.dataset.theme = theme;
@@ -48,6 +54,51 @@ for (const theme of ['light', 'dark']) {
     }
   }
   document.querySelectorAll('.toast').forEach((n) => n.remove());
+
+  /*
+   * ════════════════════════════════════════════════════════════════════
+   *  THE FILTER CHIP'S EDGE IS ITS ONLY BOUNDARY
+   * ════════════════════════════════════════════════════════════════════
+   *
+   * A chip has no fill of its own — its background is the surface it sits
+   * on, exactly — so the border is not a weak boundary, it is the WHOLE
+   * boundary, and WCAG 1.4.11 asks 3:1 of it. It had `--line`, the
+   * hairline between two planes: measured 1.39:1 in light and 1.84:1 in
+   * dark, while the select and the search box inches away were already at
+   * 3.28:1 on `--line-control`.
+   *
+   * The count badge is in here for the same reason. It wore `--bg`, which
+   * in light IS the chip's own surface — white on white, 1.00:1 — so the
+   * "badge, not a word" the rule above it describes existed only in the
+   * source. Only a chip carrying a tone looked like a badge, which made
+   * the tone look like the only thing the shape meant.
+   *
+   * Both are read off the rendered element rather than off the token, so
+   * a later rule that wins the cascade is caught, not just a changed hex.
+   */
+  const strip = document.createElement('div');
+  strip.style.background = 'var(--surface)';
+  strip.innerHTML = '<button class="filterchip">Praise<span class="filtern">6</span></button>'
+    + '<button class="facets-toggle">More filters</button>';
+  document.body.append(strip);
+  const plane = px(cs(strip).backgroundColor);
+  for (const sel of ['.filterchip', '.facets-toggle']) {
+    const node = strip.querySelector(sel);
+    const edge = ratio(px(cs(node).borderTopColor), plane);
+    is(px(cs(node).backgroundColor) === plane,
+      `${theme}: ${sel} has no fill of its own, so the edge is all there is`,
+      [px(cs(node).backgroundColor), plane]);
+    is(edge >= 3, `${theme}: the ${sel} edge clears 3:1, the way the select beside it does`,
+      edge.toFixed(2) + ':1');
+  }
+  const count = strip.querySelector('.filtern');
+  const lift = ratio(px(cs(count).backgroundColor), px(cs(strip.querySelector('.filterchip')).backgroundColor));
+  is(lift > 1.05, `${theme}: the count reads as a badge, not as part of the word`,
+    lift.toFixed(2) + ':1');
+  say(`     ${theme}: chip edge ${ratio(px(cs(strip.querySelector('.filterchip')).borderTopColor), plane).toFixed(2)}:1`
+    + ` · count lift ${lift.toFixed(2)}:1`);
+  strip.remove();
+
   say(`     ${theme}: good ${want.good} · warn ${want.warn} · bad ${want.bad} · faint ${faint}`);
 }
 say(`\n${ok} ok, ${bad} bad`);
