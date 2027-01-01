@@ -26,38 +26,46 @@ await go('/app/signals.html','.panel');
 await settleChart();
 
 /* ════════════════════════════════════════════════════════════════════════
-   THE GRAPH IS THE LANDING, and the range control is in its own title bar.
+   THE GRAPH IS THE LANDING, and the range control now governs the page.
    ════════════════════════════════════════════════════════════════════════ */
 const panels=[...D().querySelectorAll('.page-stack > .panel')];
-say(txt(panels[0]?.querySelector('.panel-h h2'))==='What your words did',
+say(txt(panels[0]?.querySelector('.panel-h h2'))==='How they moved',
     'the chart is the first thing on the page', txt(panels[0]?.querySelector('.panel-h h2')));
-/* Three, not four: the read-only "Your watchlist" panel came off when the
-   chart took its job — the legend names every word and prints the same
-   total, and the drawer holds the list itself. */
-say(panels.length===3,'with Rising and falling and Moments under it, and no third copy of the list',
+/* TWO, not three. "Rising and falling" and "What moved" were one list in two
+   shapes about one week — the topics the Eye found and the words somebody
+   typed in, measured identically and ranked differently. They are one list
+   now, and the chart above it draws the same rows over the same window. */
+say(panels.length===2,'with one list under it, holding both kinds of row',
     panels.map(n=>txt(n.querySelector('.panel-h h2'))).join(' | '));
 
-/* ══ EVERY PANEL SAYS ITS OWN WINDOW, AND THE MASTHEAD SAYS NONE ══════ */
+/* ══ BOTH PANELS SAY THE WINDOW, AND THE MASTHEAD SETS IT ════════════ */
 say(!/This week/i.test(txt(D().querySelector('.masthead, .page-head'))),
-    'the masthead no longer claims a window for the whole page',
+    'the masthead no longer claims a window in words',
     txt(D().querySelector('.masthead, .page-head')).slice(0,80));
 const notes=()=>panels.map(n=>txt(n.querySelector('.panel-note')));
-say(notes().every(n=>/\d/.test(n)),'and all three panels date themselves',notes().join('  |  '));
-const chartNote=()=>txt(panels[0].querySelector('.panel-note'));
+say(notes().every(n=>/\d/.test(n)),'and both panels date themselves',notes().join('  |  '));
+const chartNote=()=>txt(D().querySelectorAll('.page-stack > .panel .panel-note')[0]);
+const listNote=()=>txt(D().querySelectorAll('.page-stack > .panel .panel-note')[1]);
 const weekNote=chartNote();
 say(/Dec/.test(weekNote),'the chart header names the stretch it is drawing',weekNote);
 
-const ranges=D().querySelector('.panel-h .periods');
-say(!!ranges,'the range control is inside the panel head, not the masthead');
+/*
+ * IT MOVED OUT OF THE PANEL HEAD AND INTO THE MASTHEAD, on purpose.
+ *
+ * It used to change one panel, and the note over `.wlchart` said that was
+ * why it belonged to that panel's own title bar. It now decides which rows
+ * exist at all, what each counted, what it is compared against and the
+ * order they come in — and everything below the masthead is rebuilt on
+ * every press, so a control living down there is destroyed by its own
+ * press and takes the keyboard back to the top of the document with it.
+ */
+const ranges=D().querySelector('.masthead .periods');
+say(!!ranges,'the range control is in the masthead, which is what it governs');
+say(!D().querySelector('.panel-h .periods'),'and no longer inside one panel\u2019s title bar');
 const rbtn=ranges?[...ranges.querySelectorAll('button')]:[];
 say(rbtn.map(b=>txt(b)).join('|')==='Week|Month|Year|Custom','it offers week, month, year and custom',
     rbtn.map(b=>txt(b)).join('|'));
 say(rbtn[0]?.getAttribute('aria-pressed')==='true','and lands on the week');
-if(ranges){
-  const hb=box(panels[0].querySelector('.panel-h')), cb=box(ranges);
-  say(hb.right-cb.right<40,'it sits at the right-hand end of that bar',
-      `head right ${Math.round(hb.right)} vs control right ${Math.round(cb.right)}`);
-}
 
 /* ════════════════════════════════════════════════════════════════════════
    ONE LINE PER WORD, AND A NAME FOR EVERY LINE.
@@ -67,20 +75,41 @@ say(!!svgEl,'there is a line chart');
 say(!!svgEl&&box(svgEl).height>200,'drawn at a size somebody can read',
     svgEl?`${Math.round(box(svgEl).width)}x${Math.round(box(svgEl).height)}`:'');
 const n1=lines().length;
-say(n1>=3,'with a line for each word counted this week',String(n1));
+say(n1===11,'with a line for every row in the list under it \u2014 both kinds',String(n1));
 say(legend().length===n1,'and a pressable name for every one of them',
     `${legend().length} names / ${n1} lines`);
 say(legend().every(b=>b.tagName==='BUTTON'),'each name is a real button, so the keyboard reaches it');
 
 /* ════════════════════════════════════════════════════════════════════════
-   COLOUR IS FOCUS, NOT IDENTITY — so every line starts the same ink, and
-   exactly one of them changes when it is pointed at.
+   COLOUR IS FOCUS, NOT IDENTITY.
+   ════════════════════════════════════════════════════════════════════════
+
+   THIS USED TO ASSERT THAT NO TWO LINES SHARE A MARK, and that was a true
+   thing to assert while the chart drew only the watchlist: eight marks —
+   four solved hues, then the same four dashed — and the fixture's longest
+   range drew exactly eight lines. The chart now draws the topics as well,
+   which is eleven lines in a week and fifteen in a year, and there is no
+   ninth hue: searching this palette's gamut for hues that clear every
+   contrast floor in both themes, against the statuses and --ink-faint,
+   found four. Adding dash patterns until sixteen marks exist would buy the
+   property back and spend it on two stroke styles nobody can tell apart at
+   2px across 840px.
+
+   So the mark is not the identity and the probe stops pretending it is.
+   What IS asserted is the property that actually protects a reader: the
+   mark a row wears is a function of the ROW and never of its rank, so
+   changing the range cannot repaint a line and tell somebody something
+   changed about it when all that changed was a date. Identity is carried
+   by the legend, which names and counts every line, and by focus — point
+   at one and exactly one lifts while the rest drop back.
    ════════════════════════════════════════════════════════════════════════ */
-const strokes=new Set(lines().map(l=>W().getComputedStyle(l).stroke));
-say(strokes.size===lines().length,'every line has its own colour',
-    `${strokes.size} colours over ${lines().length} lines`);
-const marks=new Set(lines().map(l=>W().getComputedStyle(l).stroke+'/'+W().getComputedStyle(l).strokeDasharray));
-say(marks.size===lines().length,'and no two words wear the same mark',String(marks.size));
+const markOf=(l)=>W().getComputedStyle(l).stroke+'/'+W().getComputedStyle(l).strokeDasharray;
+const marks=new Set(lines().map(markOf));
+say(marks.size>=8,'the chart spends its whole mark vocabulary before repeating',
+    `${marks.size} distinct marks over ${lines().length} lines`);
+/* The one that matters: same row, same mark, whatever the range is. */
+const markByName=()=>Object.fromEntries(legend().map((b,i)=>[txt(b).replace(/\d+$/,''),markOf(lines()[i])]));
+const weekMarks=markByName();
 
 const grab=D().querySelector('.lc-grab');
 say(!!grab,'there is a fat transparent target lying along a line');
@@ -135,14 +164,28 @@ say(xlabs()!==weekAxis,'and the axis moved with it',`${weekAxis}   vs   ${xlabs(
 say(chartNote()!==weekNote&&/\d{4}/.test(chartNote()),
     'and so did the header, which is the thing the masthead could never do',
     `${weekNote}  ->  ${chartNote()}`);
-say(txt(panels[1].querySelector('.panel-note'))!==chartNote(),
-    'while the weekly panel under it kept its own, because it really is weekly',
-    txt(panels[1].querySelector('.panel-note')));
-const pressed=[...D().querySelectorAll('.panel-h .periods button')]
+/* IT USED TO SAY the list below kept its own window "because it really is
+   weekly". It is not weekly any more: one control, one window, both panels.
+   The list's note carries the same dates plus how many rows survived. */
+say(listNote().includes(chartNote()),
+    'and the list under it is dated the same, because there is only one window now',
+    `${listNote()}  ::  ${chartNote()}`);
+say(/^\d+ rows/.test(listNote()),'and says how many rows that window holds',listNote());
+const pressed=[...D().querySelectorAll('.masthead .periods button')]
   .filter(b=>b.getAttribute('aria-pressed')==='true');
 say(pressed.length===1&&txt(pressed[0])==='Year','only one range reads as chosen',
     pressed.map(b=>txt(b)).join('|'));
 say(rbtn[0].isConnected,'and the buttons survived the press, so the keyboard kept its place');
+/*
+ * THE MARK FOLLOWS THE ROW AND NOT ITS RANK. A year reorders the lines and
+ * brings four more in; every row that was on the week has to come back
+ * wearing exactly what it wore, or the chart has told somebody a change
+ * happened when all that changed was a date.
+ */
+const yearMarks=markByName();
+const moved=Object.keys(weekMarks).filter(k=>yearMarks[k]&&yearMarks[k]!==weekMarks[k]);
+say(moved.length===0,'every row kept the mark it had when the range changed',
+    moved.join(', ')||`${Object.keys(weekMarks).length} rows checked against the year`);
 
 /* ════════════════════════════════════════════════════════════════════════
    CUSTOM ASKS, RATHER THAN SHOWING TWO EMPTY BOXES.
@@ -195,8 +238,20 @@ say(txt(D().activeElement)==='Custom','with the keyboard handed back to the butt
    ════════════════════════════════════════════════════════════════════════ */
 rbtn[2].click(); await sleep(200); await settleChart();
 for(let i=0;i<60;i++){await sleep(120); if(legend().length>2) break;}
-const pick=legend()[0];
-const picked=txt(pick).replace(/\d[\d,]*$/,'').trim();
+/*
+ * A WATCHED WORD, NAMED, AND NOT WHATEVER IS FIRST.
+ *
+ * This took `legend()[0]`, which was always a watched word while the chart
+ * drew only the watchlist. The chart draws the Eye's own topics too now and
+ * the list is ordered loudest first, so position 0 is a topic — which opens
+ * the OTHER panel, and every assertion below it about a word's history then
+ * failed while describing the wrong thing. Matched on the exact label, not
+ * a substring: "new packaging" is inside "The packaging reveal".
+ */
+const labelOf=(b)=>txt(b).replace(/\d[\d,]*$/,'').trim();
+const pick=legend().find(b=>labelOf(b)==='new packaging');
+say(!!pick,'a watched word has a name under the chart to press');
+const picked=labelOf(pick);
 pick.click();
 for(let i=0;i<80;i++){await sleep(120); if(D().querySelector('.postback .trail, .postback .note')) break;}
 const deep=D().querySelector('.postback');
@@ -228,8 +283,14 @@ say(/Configure manual signals/.test(txt(D().querySelector('.postbar'))),
    question it cannot answer is "who said it", and before this link the only
    way out of the panel was back to the chart that raised the question.
    ════════════════════════════════════════════════════════════════════════ */
-const thru=D().querySelector('.postbar a.btn');
-say(!!thru,'the panel offers a way through to the conversations');
+/* TWO LINKS NOW, and the first is the word's own page — the thing this
+   panel is a glance at. The inbox link is the one this block is about. */
+const detail=D().querySelector('.postbar a[href*="word.html"]');
+say(!!detail && detail.getAttribute('href')==='/app/word.html?w=wat-1',
+    'the panel offers the word\u2019s own page', detail&&detail.getAttribute('href'));
+say(/See it in detail/.test(txt(detail)),'named as what it is',txt(detail));
+const thru=D().querySelector('.postbar a[href*="inbox.html"]');
+say(!!thru,'and a way through to the conversations');
 if(thru){
   say(thru.tagName==='A' && !!thru.getAttribute('href'),
       'as a real link, so the middle click and the new tab work',
@@ -292,11 +353,18 @@ if(thru){
       `box=${search?.value} / ${picked}`);
   /* Either it found some, or it says in words that it did not — both are
      answers. A blank list with no sentence would not be. */
+  /* THE INBOX ROW IS `[role="row"][data-ref]` and always was. The old
+     selectors matched nothing on a populated list, which went unnoticed
+     because the word this block used to press found none — so a passing
+     assertion was only ever reading the empty state. */
+  /* `.empty` ALSO MATCHES THE READING PANE'S "Pick a conversation to read
+     it here", which is a different absence on the same screen and names no
+     word. The list's own empty state is the only one this is about. */
   const nothing=D().querySelector('[data-nothing-here]');
-  const rows=D().querySelectorAll('.inbox-grid [data-ref], tbody tr').length;
+  const rows=D().querySelectorAll('[role="row"][data-ref]').length;
   say(rows>0||!!nothing,'and either rows or a sentence saying there are none',
       `rows=${rows} nothing=${nothing?txt(nothing):'—'}`);
-  if(nothing) say(txt(nothing).includes(picked),'which names the word it looked for',txt(nothing));
+  if(!rows&&nothing) say(txt(nothing).includes(picked),'which names the word it looked for',txt(nothing));
 }
 
 }catch(e){ say(false,'threw: '+(e&&e.message||e)); }

@@ -318,7 +318,31 @@ export const BRIEF = [
  * "refund" is a fire.
  *
  * `spark` is the daily count across WEEK — seven numbers, drawn as a column
- * per day. One series, so the title names it and no legend is needed.
+ * per day, and the seven sum to `count` exactly. The chart on Signals draws
+ * its own buckets from `count` and `previous` for every other window, but
+ * THIS week is a record rather than a shape and the recorded week wins: see
+ * `weekShape` in fixtures.source.js, which reads this array.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * `made` AND `reach` — WHAT A COUNT IS MADE OF, AND HOW FAR IT CARRIED
+ *
+ * A count of 23 is not one thing. Twenty-three comments under one post and
+ * twenty-three direct messages are different events with different answers,
+ * and neither is legible from the total. `made` splits it by kind and sums
+ * to `count` to the unit.
+ *
+ * `reach` is the combined following of the DISTINCT accounts behind those
+ * interactions — counted once each, which is why it is not additive across
+ * rows and why it grows much slower than volume does. It is the number the
+ * brigading row exists to make: twenty-three comments from accounts with
+ * nine hundred followers between them is not an audience turning on you,
+ * and a screen that ranks by count alone cannot tell you that. Every row's
+ * `reach` is at least the sum of its moment's named `drivers`, because
+ * those accounts are part of it.
+ *
+ * EVERY TOPIC HAS A MOMENT NOW. Three of the seven did, which meant four
+ * rows on the one list this product builds had no page to open. A topic the
+ * Eye is prepared to rank is a topic it is prepared to explain.
  */
 export const SIGNALS = [
   {
@@ -329,6 +353,8 @@ export const SIGNALS = [
     previous: 31,
     spark: [4, 6, 9, 11, 38, 44, 28],
     mood: { happy: 109, neutral: 21, unhappy: 6, unclear: 4 },
+    made: { dm: 38, mentions: 64, stories: 38 },
+    reach: 3_410_000,
     momentRefId: 'mom-0001',
     sample: ['cnv-0104', 'cnv-0109'],
   },
@@ -340,6 +366,8 @@ export const SIGNALS = [
     previous: 19,
     spark: [2, 3, 4, 9, 14, 16, 13],
     mood: { happy: 1, neutral: 8, unhappy: 46, unclear: 6 },
+    made: { dm: 41, mentions: 16, stories: 4 },
+    reach: 486_000,
     momentRefId: 'mom-0002',
     sample: ['cnv-0102', 'cnv-0106', 'cnv-0111'],
   },
@@ -351,6 +379,10 @@ export const SIGNALS = [
     previous: 4,
     spark: [0, 0, 1, 2, 14, 5, 1],
     mood: { happy: 0, neutral: 0, unhappy: 21, unclear: 2 },
+    made: { dm: 2, mentions: 21, stories: 0 },
+    /* THE FINDING, AS A FIELD. Twenty-three comments and nine hundred
+     * followers between every account that left one. */
+    reach: 900,
     momentRefId: 'mom-0003',
     sample: ['cnv-0107'],
   },
@@ -362,7 +394,9 @@ export const SIGNALS = [
     previous: 2,
     spark: [0, 1, 1, 2, 4, 6, 5],
     mood: { happy: 14, neutral: 4, unhappy: 0, unclear: 1 },
-    momentRefId: null,
+    made: { dm: 4, mentions: 9, stories: 6 },
+    reach: 128_000,
+    momentRefId: 'mom-0004',
     sample: ['cnv-0110'],
   },
   {
@@ -373,7 +407,12 @@ export const SIGNALS = [
     previous: 7,
     spark: [1, 2, 1, 2, 2, 3, 1],
     mood: { happy: 7, neutral: 5, unhappy: 0, unclear: 0 },
-    momentRefId: null,
+    made: { dm: 10, mentions: 2, stories: 0 },
+    /* TWELVE INTERACTIONS AND THE SECOND-WIDEST REACH ON THE SCREEN.
+     * Collaboration offers come from accounts that have audiences;
+     * this is the row that makes reach worth ranking by. */
+    reach: 2_640_000,
+    momentRefId: 'mom-0005',
     sample: ['cnv-0101', 'cnv-0105'],
   },
   {
@@ -384,7 +423,9 @@ export const SIGNALS = [
     previous: 38,
     spark: [7, 5, 6, 8, 5, 7, 6],
     mood: { happy: 19, neutral: 20, unhappy: 3, unclear: 2 },
-    momentRefId: null,
+    made: { dm: 12, mentions: 24, stories: 8 },
+    reach: 910_000,
+    momentRefId: 'mom-0006',
     sample: ['cnv-0001'],
   },
   {
@@ -395,7 +436,9 @@ export const SIGNALS = [
     previous: 31,
     spark: [6, 5, 4, 4, 3, 3, 3],
     mood: { happy: 2, neutral: 6, unhappy: 18, unclear: 2 },
-    momentRefId: null,
+    made: { dm: 24, mentions: 4, stories: 0 },
+    reach: 61_000,
+    momentRefId: 'mom-0007',
     sample: ['cnv-0108'],
   },
 ];
@@ -430,19 +473,46 @@ export const SIGNALS = [
  * pretending to be this week's.
  */
 export const WATCHLIST = [
-  { key: 'wat-1', term: 'new packaging', match: 'phrase', state: 'watching', count: 140, previous: 31, addedBy: 'Alex Mehta', addedAt: days(9), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
-  { key: 'wat-2', term: 'refund', match: 'phrase', state: 'watching', count: 28, previous: 31, addedBy: 'Alex Mehta', addedAt: days(40), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
-  { key: 'wat-3', term: 'bristol', match: 'phrase', state: 'watching', count: 19, previous: 2, addedBy: 'Sam Okafor', addedAt: days(5), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
-  { key: 'wat-4', term: 'oat milk', match: 'all', state: 'watching', count: 44, previous: 38, addedBy: 'Alex Mehta', addedAt: days(120), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
+  /*
+   * ───────────────────────────────────────────────────────────────────────
+   *  A WATCHED WORD IS MEASURED EXACTLY LIKE A TOPIC, AND THAT IS THE POINT.
+   * ───────────────────────────────────────────────────────────────────────
+   *
+   * These rows used to carry a count and nothing else, because the screen
+   * they fed only printed a count. Signals now draws one list holding both
+   * kinds of row, so a watched word answers every question a topic answers:
+   * how it sounded (`mood`), what it was made of (`made`), and how far it
+   * carried (`reach`). The only difference left between the two kinds is
+   * WHO ASKED FOR IT — the Eye found the topic on its own, somebody here
+   * typed the word in — and that is exactly what the tag on the row says.
+   *
+   * THE COUNTS DELIBERATELY DO NOT MATCH THEIR NEAREST TOPIC.
+   *
+   * They used to, to the unit: "new packaging" read 140/31 and so did the
+   * topic "The new packaging". That was a fixture accident and it would now
+   * be a visible defect, because the two sit in ONE list a row apart — the
+   * same two numbers twice reads as a bug, and worse, it teaches that a
+   * watched word is a relabelled topic. It is not. A phrase match on "new
+   * packaging" catches a subset of a topic that also holds "the new box"
+   * and "the packaging"; a phrase match on "refund" catches "refunded" and
+   * "refunds" in messages the topic reading never filed under Refunds. So
+   * the two run close and apart, which is the truth about them.
+   */
+  { key: 'wat-1', term: 'new packaging', match: 'phrase', state: 'watching', count: 112, previous: 26, mood: { happy: 87, neutral: 17, unhappy: 5, unclear: 3 }, made: { dm: 30, mentions: 52, stories: 30 }, reach: 2_980_000, addedBy: 'Alex Mehta', addedAt: days(9), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
+  { key: 'wat-2', term: 'refund', match: 'phrase', state: 'watching', count: 31, previous: 34, mood: { happy: 1, neutral: 5, unhappy: 23, unclear: 2 }, made: { dm: 27, mentions: 4, stories: 0 }, reach: 71_000, addedBy: 'Alex Mehta', addedAt: days(40), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
+  { key: 'wat-3', term: 'bristol', match: 'phrase', state: 'watching', count: 24, previous: 3, mood: { happy: 16, neutral: 6, unhappy: 0, unclear: 2 }, made: { dm: 5, mentions: 11, stories: 8 }, reach: 146_000, addedBy: 'Sam Okafor', addedAt: days(5), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
+  { key: 'wat-4', term: 'oat milk', match: 'all', state: 'watching', count: 39, previous: 35, mood: { happy: 17, neutral: 18, unhappy: 3, unclear: 1 }, made: { dm: 11, mentions: 21, stories: 7 }, reach: 820_000, addedBy: 'Alex Mehta', addedAt: days(120), pausedAt: null, pausedBy: null, removedAt: null, removedBy: null, lastCount: null, lastCountedAt: null },
   /* Paused. `count` and `previous` are frozen at `pausedAt` and are the last
    * week this term was actually counted for, which is why the screen dates
-   * them instead of calling them "this week". */
-  { key: 'wat-5', term: 'black friday', match: 'phrase', state: 'paused', count: 212, previous: 180, addedBy: 'Sam Okafor', addedAt: days(74), pausedAt: days(23), pausedBy: 'Sam Okafor', removedAt: null, removedBy: null, lastCount: 212, lastCountedAt: days(23) },
-  { key: 'wat-6', term: 'gift card', match: 'any', state: 'paused', count: 6, previous: 9, addedBy: 'Alex Mehta', addedAt: days(190), pausedAt: days(96), pausedBy: 'Alex Mehta', removedAt: null, removedBy: null, lastCount: 6, lastCountedAt: days(96) },
+   * them instead of calling them "this week". `mood`, `made` and `reach` are
+   * frozen with them and describe the same week — a stopped word's last
+   * reading is a record, and the row says which week it is about. */
+  { key: 'wat-5', term: 'black friday', match: 'phrase', state: 'paused', count: 212, previous: 180, mood: { happy: 96, neutral: 78, unhappy: 28, unclear: 10 }, made: { dm: 88, mentions: 94, stories: 30 }, reach: 4_100_000, addedBy: 'Sam Okafor', addedAt: days(74), pausedAt: days(23), pausedBy: 'Sam Okafor', removedAt: null, removedBy: null, lastCount: 212, lastCountedAt: days(23) },
+  { key: 'wat-6', term: 'gift card', match: 'any', state: 'paused', count: 6, previous: 9, mood: { happy: 2, neutral: 3, unhappy: 1, unclear: 0 }, made: { dm: 5, mentions: 1, stories: 0 }, reach: 23_000, addedBy: 'Alex Mehta', addedAt: days(190), pausedAt: days(96), pausedBy: 'Alex Mehta', removedAt: null, removedBy: null, lastCount: 6, lastCountedAt: days(96) },
   /* Off the list, and still readable. A term stops earning its row long
    * before the business stops wanting to know what it found. */
-  { key: 'wat-7', term: 'old lid', match: 'phrase', state: 'removed', count: 88, previous: 140, addedBy: 'Jo Mara', addedAt: days(400), pausedAt: null, pausedBy: null, removedAt: days(150), removedBy: 'Jo Mara', lastCount: 88, lastCountedAt: days(150) },
-  { key: 'wat-8', term: 'bag seal', match: 'all', state: 'removed', count: 3, previous: 2, addedBy: 'Alex Mehta', addedAt: days(320), pausedAt: null, pausedBy: null, removedAt: days(260), removedBy: 'Alex Mehta', lastCount: 3, lastCountedAt: days(260) },
+  { key: 'wat-7', term: 'old lid', match: 'phrase', state: 'removed', count: 88, previous: 140, mood: { happy: 3, neutral: 19, unhappy: 61, unclear: 5 }, made: { dm: 52, mentions: 30, stories: 6 }, reach: 390_000, addedBy: 'Jo Mara', addedAt: days(400), pausedAt: null, pausedBy: null, removedAt: days(150), removedBy: 'Jo Mara', lastCount: 88, lastCountedAt: days(150) },
+  { key: 'wat-8', term: 'bag seal', match: 'all', state: 'removed', count: 3, previous: 2, mood: { happy: 0, neutral: 1, unhappy: 2, unclear: 0 }, made: { dm: 3, mentions: 0, stories: 0 }, reach: 9_400, addedBy: 'Alex Mehta', addedAt: days(320), pausedAt: null, pausedBy: null, removedAt: days(260), removedBy: 'Alex Mehta', lastCount: 3, lastCountedAt: days(260) },
 ];
 
 /**
@@ -514,7 +584,21 @@ export const MOMENTS = [
       { handle: '@slowbrewdaily', followerCount: 184_000, text: 'unboxed this on my story — the compostable liner actually works', mood: 'happy' },
       { handle: '@benj_makes', followerCount: 2_400, text: 'love it but the resealable strip tears if you open it wrong', mood: 'neutral' },
     ],
-    sample: ['cnv-0104', 'cnv-0109'],
+    /*
+     * WHAT THIS MOMENT IS MADE OF, ACROSS EVERY KIND.
+     *
+     * This was direct messages only, so the one screen that exists to
+     * explain a spike listed the handful of DMs behind it and none of the
+     * mentions or story tags the spike actually consisted of. Every refId
+     * here names a row that already exists, and the accounts in them are
+     * the accounts named in `drivers` above.
+     *
+     * NOT THE SAME LIST AS `SIGNALS[].sample`, which is two lines of this
+     * file away and looks identical. That one is the cohort the INBOX
+     * opens for `?signal=`, and the inbox is direct-message-only — putting
+     * a mention refId in it would hand the inbox a row it cannot hold.
+     */
+    sample: ['mnt-0001', 'stm-0001', 'stm-0005', 'cnv-0104', 'cnv-0109'],
   },
   {
     refId: 'mom-0002',
@@ -537,7 +621,21 @@ export const MOMENTS = [
       { handle: '@tom.whitfield', followerCount: 58_000, text: 'anyone else still waiting on an order from the 28th?', mood: 'unhappy' },
       { handle: '@h_okonjo', followerCount: 1_100, text: 'mine arrived eventually but took 9 days and nobody told me anything', mood: 'unhappy' },
     ],
-    sample: ['cnv-0102', 'cnv-0106', 'cnv-0111'],
+    /*
+     * WHAT THIS MOMENT IS MADE OF, ACROSS EVERY KIND.
+     *
+     * This was direct messages only, so the one screen that exists to
+     * explain a spike listed the handful of DMs behind it and none of the
+     * mentions or story tags the spike actually consisted of. Every refId
+     * here names a row that already exists, and the accounts in them are
+     * the accounts named in `drivers` above.
+     *
+     * NOT THE SAME LIST AS `SIGNALS[].sample`, which is two lines of this
+     * file away and looks identical. That one is the cohort the INBOX
+     * opens for `?signal=`, and the inbox is direct-message-only — putting
+     * a mention refId in it would hand the inbox a row it cannot hold.
+     */
+    sample: ['mnt-0009', 'mnt-0012', 'cnv-0102', 'cnv-0106', 'cnv-0111', 'cnv-0117'],
   },
   {
     refId: 'mom-0003',
@@ -561,7 +659,160 @@ export const MOMENTS = [
       { handle: '@acct_8821', followerCount: 3, posts: 5, isVerified: false },
     ],
     quotes: [],
-    sample: ['cnv-0107'],
+    /*
+     * WHAT THIS MOMENT IS MADE OF, ACROSS EVERY KIND.
+     *
+     * This was direct messages only, so the one screen that exists to
+     * explain a spike listed the handful of DMs behind it and none of the
+     * mentions or story tags the spike actually consisted of. Every refId
+     * here names a row that already exists, and the accounts in them are
+     * the accounts named in `drivers` above.
+     *
+     * NOT THE SAME LIST AS `SIGNALS[].sample`, which is two lines of this
+     * file away and looks identical. That one is the cohort the INBOX
+     * opens for `?signal=`, and the inbox is direct-message-only — putting
+     * a mention refId in it would hand the inbox a row it cannot hold.
+     */
+    sample: ['mnt-0006', 'cnv-0107'],
+  },
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   *  THE FOUR THAT HAD NO PAGE.
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Signals used to draw two lists: the seven topics, and three moments.
+   * Three of the seven topics had a moment behind them and four did not, so
+   * four rows on a screen whose first rule is NOTHING IS SHOWN THAT CANNOT
+   * BE OPENED had nothing under them to open. The two lists are one list
+   * now and every row in it leads somewhere, which means every topic the
+   * Eye is prepared to RANK is a topic it is prepared to EXPLAIN.
+   *
+   * A MOMENT IS NOT ALWAYS AN ALARM. Two of these four are quiet on
+   * purpose: oat milk is `settled` and carries no verdict at all, and
+   * refunds is bad news that is `cooling`. A product whose case files are
+   * all fires teaches people that opening one is bad news, and then the
+   * quiet weeks — the ones where something is working — go unread.
+   */
+  {
+    refId: 'mom-0004',
+    title: 'The Bristol shop is being recommended',
+    line: 'People nobody sent anything to are telling other people where to go.',
+    tone: 'good',
+    status: 'rising',
+    startedAt: days(6),
+    count: 19,
+    baseline: 2,
+    curve: [0, 1, 1, 2, 4, 6, 5],
+    mood: { happy: 14, neutral: 4, unhappy: 0, unclear: 1 },
+    /*
+     * SMALL ACCOUNTS, AND THAT IS THE FINDING HERE TOO — the other way up
+     * from the brigading row. Nobody in this list has an audience worth
+     * buying, and between them they are the reason a shop that opened six
+     * days ago has a queue. This is what an opening looks like when it is
+     * working, and it is invisible to anything sorted by follower count.
+     */
+    drivers: [
+      { handle: '@l.varga', followerCount: 16_400, posts: 1, isVerified: true },
+      { handle: '@dani.l', followerCount: 9_800, posts: 2, isVerified: false },
+      { handle: '@cliftonlarder', followerCount: 4_200, posts: 2, isVerified: false },
+      { handle: '@aisha.noor', followerCount: 3_100, posts: 4, isVerified: false },
+    ],
+    quotes: [
+      { handle: '@aisha.noor', followerCount: 3_100, text: 'third bag this month. the Bristol roast is unreal', mood: 'happy' },
+      { handle: '@cliftonlarder', followerCount: 4_200, text: 'new on the shelf — the Bristol roast, finally', mood: 'happy' },
+      { handle: '@dani.l', followerCount: 9_800, text: 'is the new place doing the same hours as the old one?', mood: 'neutral' },
+    ],
+    sample: ['mnt-0005', 'mnt-0007', 'mnt-0013', 'stm-0003', 'stm-0004', 'cnv-0110', 'cnv-0115', 'cnv-0203'],
+  },
+  {
+    refId: 'mom-0005',
+    title: 'Collaboration offers are stacking up',
+    line: 'Twelve approaches in a week, and four of them are from accounts bigger than yours.',
+    tone: 'good',
+    status: 'rising',
+    startedAt: days(11),
+    count: 12,
+    baseline: 7,
+    curve: [1, 2, 1, 2, 2, 3, 1],
+    mood: { happy: 7, neutral: 5, unhappy: 0, unclear: 0 },
+    /*
+     * TWELVE INTERACTIONS AND 2.6M OF REACH. The smallest count on the
+     * screen and the second-widest carry, which is the whole argument for
+     * ranking by both: sorted by volume this row is second from last, and
+     * it is the one with money in it.
+     */
+    drivers: [
+      { handle: '@thecoffeearchive', followerCount: 2_100_000, posts: 1, isVerified: true },
+      { handle: '@morningritual', followerCount: 418_000, posts: 1, isVerified: true },
+      { handle: '@l.varga', followerCount: 16_400, posts: 1, isVerified: true },
+    ],
+    quotes: [
+      { handle: '@thecoffeearchive', followerCount: 2_100_000, text: 'spring series — budget attached, would love to have you in it', mood: 'happy' },
+      { handle: '@kettle.and.co', followerCount: 96_000, text: 'wholesale — 40 cafés across the south west, who do I talk to', mood: 'neutral' },
+    ],
+    sample: ['mnt-0003', 'cnv-0101', 'cnv-0105', 'cnv-0112', 'cnv-0122'],
+  },
+  {
+    refId: 'mom-0006',
+    title: 'Oat milk, at its usual rate',
+    line: 'Forty-four mentions, which is what oat milk does every week. Nothing has changed.',
+    /*
+     * NO VERDICT, AND IT IS A REAL ANSWER.
+     *
+     * 19 happy against 20 neutral is not a delight and not a problem, and
+     * `moodTone` returns `flat` for it — the one case the rule exists for.
+     * The page and the row both take their colour from that, so nothing on
+     * this moment is painted a verdict it did not reach. A topic that is
+     * merely steady is the commonest thing a business has, and a product
+     * that can only draw alarm has nothing to say about most weeks.
+     */
+    tone: 'flat',
+    status: 'settled',
+    startedAt: days(180),
+    count: 44,
+    baseline: 38,
+    curve: [7, 5, 6, 8, 5, 7, 6],
+    mood: { happy: 19, neutral: 20, unhappy: 3, unclear: 2 },
+    drivers: [
+      { handle: '@slowbrewdaily', followerCount: 184_000, posts: 3, isVerified: false },
+      { handle: '@kettle.and.co', followerCount: 96_000, posts: 2, isVerified: false },
+      { handle: '@benj_makes', followerCount: 2_400, posts: 4, isVerified: false },
+    ],
+    quotes: [
+      { handle: '@kettle.and.co', followerCount: 96_000, text: 'which one is it? do you ship these on their own?', mood: 'neutral' },
+      { handle: '@benj_makes', followerCount: 2_400, text: 'oat flat white, every sunday, no notes', mood: 'happy' },
+    ],
+    sample: ['mnt-0010', 'mnt-0011', 'stm-0002', 'stm-0006', 'cnv-0202', 'cnv-0206'],
+  },
+  {
+    refId: 'mom-0007',
+    title: 'Refunds are easing off',
+    line: 'Twenty-eight this week against thirty-one, and the run of double charges has stopped.',
+    /*
+     * BAD NEWS, COOLING. The tone is about the SUBJECT and the status is
+     * about the DIRECTION, and keeping them apart is why this row can be
+     * red and falling at once. Flipping the tone to good because the line
+     * goes down would say refunds are a good thing; the green on the
+     * number already says the fall is.
+     */
+    tone: 'bad',
+    status: 'cooling',
+    startedAt: days(30),
+    count: 28,
+    baseline: 31,
+    curve: [6, 5, 4, 4, 3, 3, 3],
+    mood: { happy: 2, neutral: 6, unhappy: 18, unclear: 2 },
+    drivers: [
+      { handle: '@tom.whitfield', followerCount: 58_000, posts: 1, isVerified: false },
+      { handle: '@h_okonjo', followerCount: 1_100, posts: 1, isVerified: false },
+      { handle: '@m.castellano', followerCount: 740, posts: 2, isVerified: false },
+      { handle: '@s.ferreira', followerCount: 310, posts: 3, isVerified: false },
+    ],
+    quotes: [
+      { handle: '@m.castellano', followerCount: 740, text: 'charged twice on the same order, second time this has happened', mood: 'unhappy' },
+      { handle: '@s.ferreira', followerCount: 310, text: 'refund still not showing, it has been eleven days', mood: 'unhappy' },
+    ],
+    sample: ['cnv-0103', 'cnv-0108', 'cnv-0116', 'cnv-0119'],
   },
 ];
 

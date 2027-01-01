@@ -1889,13 +1889,25 @@ export function delta(count, previous, { goodWhen = 'up' } = {}) {
  * the trick of starting it elsewhere is how a 6% rise is drawn as a cliff.
  */
 export function columns(values, { days = [], tone = 'accent', unit = '', axis = true } = {}) {
-  const peak = Math.max(...values, 1);
+  /*
+   * A NULL IS NOT A ZERO HERE EITHER, and this chart is where it matters
+   * most: these seven bars sit on a card whose headline number is a count,
+   * so a day nobody was listening on drawn as a day nobody spoke on is a
+   * flat bar making a claim. A watched word added on Thursday has no
+   * Monday. The slot is kept — the week has to stay seven columns wide or
+   * the rows below it stop lining up — and the bar inside it is not drawn,
+   * and the hover says which of the two it is.
+   */
+  const real = (v) => v !== null && v !== undefined && Number.isFinite(v);
+  const peak = Math.max(...values.filter(real), 1);
   const peakAt = values.indexOf(peak);
 
   return el('div.chart', [
     el('div.chart-cols', values.map((value, i) => {
-      const height = Math.max((value / peak) * 100, value > 0 ? 3 : 0);
-      const column = el(`div.chart-col.${tone}`, { style: `height:${height}%` });
+      const height = real(value) ? Math.max((value / peak) * 100, value > 0 ? 3 : 0) : 0;
+      const column = real(value) && value > 0
+        ? el(`div.chart-col.${tone}`, { style: `height:${height}%` })
+        : null;
       /*
        * THE HOVER IS ON THE SLOT, NOT THE BAR, AND IT IS OURS.
        *
@@ -1906,10 +1918,13 @@ export function columns(values, { days = [], tone = 'accent', unit = '', axis = 
        * the BAR, which on a quiet day is three pixels tall. The reading for
        * the quietest day was the hardest one in the week to point at.
        */
+      const when = days[i] ? dayLabel(days[i]) : `Day ${i + 1}`;
       return explain(el('div.chart-slot', [
-        i === peakAt ? el('span.chart-peak', String(value)) : null,
+        real(value) && i === peakAt ? el('span.chart-peak', String(value)) : null,
         column,
-      ].filter(Boolean)), `${days[i] ? dayLabel(days[i]) : `Day ${i + 1}`}: ${value}${unit ? ` ${unit}` : ''}`);
+      ].filter(Boolean)), real(value)
+        ? `${when}: ${value}${unit ? ` ${unit}` : ''}`
+        : `${when}: not being counted`);
     })),
     /*
      * A STACK OF SPARKLINES SHARES ONE AXIS, PRINTED ONCE.

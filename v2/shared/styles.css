@@ -1593,7 +1593,15 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .chart.tall .chart-cols, .chart.tall .chart-axis { width: 100%; max-width: 840px; }
 .chart-slot { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; position: relative; }
 /* 4px rounded data-ends, anchored to the baseline. */
-.chart-col { border-radius: 4px 4px 0 0; min-height: 2px; }
+/*
+ * NO `min-height`. It was 2px, which painted a visible slab on every day
+ * that counted nothing — overriding `columns()`'s own guard (`value > 0 ?
+ * 3 : 0`) from the other side and drawing a quiet day as a short one. On
+ * the brigading row that meant two red marks on two days nobody said
+ * anything. A zero is drawn as nothing; the slot still holds the space and
+ * the hover still reads the day.
+ */
+.chart-col { border-radius: 4px 4px 0 0; }
 .chart-col.accent { background: var(--accent); }
 .chart-col.good { background: var(--mood-happy); }
 .chart-col.bad { background: var(--mood-unhappy); }
@@ -1691,35 +1699,119 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .btn-link { font-size: var(--text-md); font-weight: var(--weight-semi); text-decoration: none; white-space: nowrap; }
 .btn-link:hover { text-decoration: underline; }
 
-/* --- moments ------------------------------------------------------------- */
+/* --- what moved ---------------------------------------------------------- */
 
-.moments { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.moment {
-  display: block; text-decoration: none; color: inherit;
-  border: 1px solid var(--line); border-left: 3px solid var(--ink-faint);
-  border-radius: 8px; padding: 12px 14px;
-}
-.moment.good { border-left-color: var(--good-ink); }
-.moment.bad { border-left-color: var(--bad-ink); }
 /*
- * A WATCHED WORD KEEPS THE NEUTRAL EDGE, and that is the whole rule.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  ONE CARD PER LINE, WITH THE WEEK INSIDE IT.
+ * ═══════════════════════════════════════════════════════════════════════════
  *
- * The left border on this row carries the Eye's verdict — green for good
- * news, red for bad, neutral where it has none. A word has no verdict: the
- * count went up, and whether that is good news depends entirely on the word.
- * More "bristol" is a win and more "refund" is a fire, and nothing on this
- * screen can tell which it is holding. So the rail stays `--ink-faint` —
- * the same colour a moment wears when the Eye could not call it either —
- * and the tag, not the colour, is what separates the two kinds of row.
- * Explicit rather than inherited so the next person reading this list does
- * not "fix" the missing tone.
+ * This replaced two things that used to sit one above the other: `.signal`,
+ * a bare row with a sparkline pinned to the far end of it, and `.moment`, a
+ * bordered card with no chart in it at all. Both were about the same week
+ * and neither held everything the row actually knows, so the reader ran
+ * down one list for the shape and the other for the reading.
+ *
+ * `.signal` SURVIVES AND IS NOT THIS. The dashboard still draws its top five
+ * as rows, where they are a summary with a door on the end rather than the
+ * subject of the page — see `.signal` above, whose measurements are still
+ * the right ones for that job. This one is a card because it is the page.
+ *
+ * THE LEFT RAIL CARRIES THE MOOD AND NOTHING ELSE. Green for a row most of
+ * whose interactions were happy, red for unhappy, neutral where no mood has
+ * a majority — one rule, `moodTone`, shared with the arrow on the same card
+ * and with the bars on the right, so the three marks of colour on a row can
+ * never say different things. A tag, never a colour, is what separates a
+ * spotted row from a watched one.
  */
-.moment.word { border-left-color: var(--ink-faint); }
-.moment:hover { border-color: var(--accent-ink); }
-.moment-head { display: flex; align-items: center; gap: 9px; }
-.moment-head strong { font-size: var(--text-lg); }
-.moment p { margin: 5px 0 6px; font-size: var(--text-base); color: var(--ink-soft); }
-.moment-n { font-size: var(--text-sm); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.movers { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-7); }
+.mover {
+  display: grid;
+  /*
+   * A MEASURE ON THE TEXT, AND THE CHART STARTS WHERE THE TEXT STOPS.
+   *
+   * First cut was `minmax(0, 1fr) 200px`, which is the exact mistake the
+   * note over `.signal` was written about and which I walked into again.
+   * Measured at 1440px: the longest line of a card ran out at x=750 and the
+   * week it describes began at x=1170 — four hundred pixels of nothing
+   * between two things that can only be read together, on every row.
+   *
+   * 46rem is where the widest line on these cards ends: the breakdown
+   * ("38 direct messages · 64 mentions · 38 story mentions"), which has to
+   * stay on one line or the card grows a row for no reading. The chart
+   * sits at a fixed 200px beside it, so the gap is the gap between two
+   * columns and not a hole.
+   *
+   * THE THIRD TRACK IS THE CORNER. It was empty — a column of white down
+   * the right of a long list, which is what every printed table does —
+   * until the reach figure moved into it. `minmax(max-content, 1fr)` is
+   * the important half: the figure can never be squeezed, so when the
+   * panel narrows it is the prose track that gives way, not the number
+   * the list is sorted by. `justify-self: end` keeps it against the same
+   * right margin on every row, which is what makes a column of them
+   * readable down the page.
+   */
+  grid-template-columns: minmax(0, 46rem) 200px minmax(max-content, 1fr);
+  align-items: center; gap: var(--space-10);
+  text-decoration: none; color: inherit;
+  border: 1px solid var(--line); border-left: 3px solid var(--ink-faint);
+  border-radius: 8px; padding: var(--space-8) var(--space-9);
+}
+.mover.good { border-left-color: var(--good-ink); }
+.mover.bad { border-left-color: var(--bad-ink); }
+.mover:hover { border-color: var(--accent-ink); }
+.mover-main { min-width: 0; }
+/* The change is the one thing read across rows rather than within one, so
+   it leaves the title and goes to the edge where a column of them forms. */
+.mover .signal-head { flex-wrap: wrap; }
+.mover .signal-head .delta { margin-left: auto; }
+.mover p { margin: 5px 0 6px; font-size: var(--text-base); color: var(--ink-soft); max-width: var(--measure); }
+.mover-made {
+  display: flex; flex-wrap: wrap; gap: var(--space-8); margin-top: 8px;
+  font-size: var(--text-sm); color: var(--ink-faint); font-variant-numeric: tabular-nums;
+}
+.mover-stat strong { color: var(--ink-soft); font-weight: var(--weight-semi); }
+/* THE HALF OF THE SORT ORDER THAT IS NOT THE COUNT.
+ *
+ * It sat on the breakdown line for a while, set apart by a rule, which was
+ * the wrong shape twice over: at 12px it was the quietest thing on a row it
+ * half-decides the position of, and standing fourth after three kinds of
+ * interaction it read as a fourth kind. In the corner at figure size it is
+ * neither. `.fig-n`/`.fig-k` are the product's figure setting — display
+ * face, tabular lining digits, name under number — and the only thing
+ * overridden here is that 12px gap, which is sized for a figure panel and
+ * is half a card's height in a list row. */
+.mover-reach { text-align: right; justify-self: end; }
+.mover-reach .fig-k { margin-top: 2px; color: var(--ink-faint); white-space: nowrap; }
+.mover-chart { width: 200px; justify-self: start; }
+.mover-chart .chart-cols { height: 62px; gap: 4px; }
+
+/*
+ * THE SAME ACCOUNTS AS THE MOMENT PAGE'S DRIVER TABLE, IN A THIRD OF THE
+ * WIDTH — the panel a chart line opens.
+ *
+ * First written as a bare `.drivers`/`.driver` pair, which was a silent
+ * collision: the moment page defines those same two selectors ~45 lines
+ * below, so the later block won and this panel was quietly being drawn as
+ * a four-column table it has no room for. `dupes.mjs` is what caught it.
+ * Scoped under the panel instead, so there is one definition of a driver
+ * row and one override of it, and no question about which wins.
+ *
+ * The row stacks rather than tabulates. The table it came from is one
+ * press away on the moment page and is the place to read the accounts
+ * against each other; this is a summary beside a chart, and four columns
+ * that hold at 1440px and collapse at 1100 is a shape that only works at
+ * one width. Handle on its own line, the two figures under it, at any
+ * width.
+ *
+ * `strong` HAS TO GO TO BLOCK or the handle and the figures butt up with
+ * no space between them — "@thecoffeearchive2.1M followers". The grid it
+ * used to inherit was putting them in separate cells, which hid it.
+ */
+.postmeta .drivers { display: grid; gap: var(--space-6); }
+.postmeta .driver { display: block; padding: 0; border-bottom: 0; }
+.postmeta .driver strong { display: block; }
+
 
 /*
  * A BACK LINK IS NOT A SECTION OF THE PAGE.
@@ -1756,6 +1848,10 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .wordgo p { margin: 0; max-width: var(--measure); }
 .momenthead.good { border-top-color: var(--good-ink); }
 .momenthead.bad { border-top-color: var(--bad-ink); }
+/* A moment the mood rule could not call. Explicit, so the neutral edge is a
+   decision somebody can read rather than a class that happens to match no
+   rule — see `.mover` for the same call on the row it was opened from. */
+.momenthead.flat { border-top-color: var(--line-strong); }
 .momenthead-top { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
 .momenthead h2 { margin: 0 0 5px; font-size: var(--text-2xl); }
 .momenthead p { margin: 0; color: var(--ink-soft); }
@@ -3196,6 +3292,17 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    */
   .signal-chart { width: min(100%, 240px); justify-self: start; }
   .signal-go { flex-direction: row; justify-content: flex-start; }
+  /* Same call as `.signal` above, same reason: once the card is one column,
+     pinning the week to the right edge leaves an empty half under the
+     sentence that reads as a chart which failed to draw. */
+  .mover { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-8); }
+  /* One column for the reading, and the chart drops under it — but the
+     reach figure stays in the corner it was asked for, beside the head of
+     the card rather than below everything, because a number pushed to the
+     bottom of a stack is a number nobody reads. */
+  .mover-main { grid-column: 1; }
+  .mover-chart { grid-column: 1; width: min(100%, 260px); justify-self: start; }
+  .mover-reach { grid-column: 2; grid-row: 1; align-self: start; }
 }
 @media (max-width: 720px) {
   .loadrow { grid-template-columns: 1fr; gap: 4px; }
@@ -3499,6 +3606,9 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * `.periods` is the house group; this only has to say where it sits.
  */
 .wlchart { min-height: 300px; }
+/* A moment's week is seven columns and an axis, not a line chart. See the
+   note over this node in moment.js for what borrowing the other floor cost. */
+.momentchart { min-height: 130px; }
 
 /*
  * THE CALENDAR HANGS OFF THE GROUP THAT OPENED IT.

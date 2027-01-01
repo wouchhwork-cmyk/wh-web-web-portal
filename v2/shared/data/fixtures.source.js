@@ -194,6 +194,30 @@ function wiggle(seed) {
  */
 function weekShape(row, back, weekly, anchorAt, live) {
   const out = new Array(7).fill(null);
+  /*
+   * A RECORDED WEEK IS NOT APPORTIONED.
+   *
+   * Everything below this is how a week is SHAPED when nothing wrote the
+   * days down — a deterministic spread that sums to the right total. A
+   * topic did write them down: `spark` in eye.js is the seven real daily
+   * counts, and `moments.series` and the moment page's own chart already
+   * draw them. Letting the apportioner invent a different shape for the
+   * same seven days would put two different weeks on two screens one click
+   * apart, both summing to 140 and neither matching the other.
+   *
+   * So where the row carries the week, the week wins. `spark` is oldest
+   * first across WEEK; `out` is indexed by days BACK from the anchor, so
+   * the two run in opposite directions and the flip is the whole mapping.
+   */
+  if (back === 0 && Array.isArray(row.spark) && row.spark.length === 7) {
+    for (let i = 0; i < 7; i += 1) {
+      const day = addDays(anchorAt, -i);
+      if (day < live.from) continue;
+      if (live.to && day > live.to) continue;
+      out[i] = row.spark[6 - i];
+    }
+    return out;
+  }
   const raw = [];
   for (let i = 0; i < 7; i += 1) {
     const day = addDays(anchorAt, -i);
@@ -260,6 +284,115 @@ function bucketCount(row, bucket, live, grain) {
   const drift = 0.45 + wiggle(`${row.key}:${bucket.at}`) * 1.1;
   return Math.max(0, Math.round(base * drift * days));
 }
+
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ *  ONE WINDOW, ONE SET OF BUCKETS, EVERY COUNTABLE THING ON THE SCREEN.
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * This was inside `watchSeries` and served one list. Signals now draws ONE
+ * list holding two kinds of row — the topics the Eye found and the words
+ * somebody typed in — over a range the reader picks, and the chart above it
+ * draws the same rows over the same range. Three surfaces, one window: the
+ * chart, the list and the sort can no longer be computed from three
+ * different sets of days, which is the only way they can disagree.
+ */
+function rangeWindow({ from = null, to = null, range = 'week' } = {}) {
+  const span = WATCH_RANGES[range];
+  if (!span && range !== 'custom') {
+    throw new FixtureError('VALIDATION_FAILED', 'Pick a range this screen offers.', 422);
+  }
+  const end = startOfDay(to ?? new Date());
+  const start = range === 'custom'
+    ? startOfDay(from ?? addDays(end, -29))
+    : addDays(end, -(span.days - 1));
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    throw new FixtureError('VALIDATION_FAILED', 'That is not a date range.', 422);
+  }
+  if (start > end) {
+    throw new FixtureError('VALIDATION_FAILED', 'The range starts after it ends.', 422);
+  }
+  const days = Math.round((end - start) / 86400000) + 1;
+  if (days > MAX_RANGE_DAYS) {
+    throw new FixtureError('VALIDATION_FAILED',
+      `A range can be at most ${MAX_RANGE_DAYS} days.`, 422);
+  }
+  /*
+   * THE BUCKET FOLLOWS THE RANGE, because 365 points across 900px is four
+   * pixels a point and eleven lines of noise. A year is read in weeks and a
+   * week is read in days, and the axis says which.
+   */
+  const grain = days > 92 ? 'week' : 'day';
+  const buckets = [];
+  for (let at = new Date(start); at <= end; at = addDays(at, grain === 'week' ? 7 : 1)) {
+    const last = grain === 'week' ? addDays(at, 6) : at;
+    buckets.push({ at: iso(at), to: iso(last > end ? end : last) });
+  }
+  return { range, grain, start, end, days, buckets };
+}
+
+/** One countable row across one window. `days` is how many buckets it was
+ *  actually being counted in, which is what says whether it belongs here. */
+function countedLine(row, win) {
+  const live = liveWindow(row);
+  const points = win.buckets.map((bucket) => bucketCount(row, bucket, live, win.grain));
+  const counted = points.filter((n) => n !== null);
+  return {
+    live,
+    points,
+    total: counted.reduce((sum, n) => sum + n, 0),
+    days: counted.length,
+  };
+}
+
+/**
+ * A COMPOSITION, RESCALED TO A DIFFERENT WINDOW, WITHOUT LOSING A UNIT.
+ *
+ * `mood` and `made` are recorded for ONE week. A reader asking for a year
+ * gets a year's count, and printing that week's four mood numbers under it
+ * would be a breakdown that does not add up to the number above it. So the
+ * parts are scaled to the window's own total and the leftover UNITS are
+ * handed out by largest fractional part — the same apportionment `weekShape`
+ * uses, and for the same reason: the sum stays exact and nothing lands
+ * anywhere the proportions did not already point.
+ *
+ * IT IS A PROPORTION, NOT A RECORD, and the screen says so. A real backend
+ * keeps the split per day and never has to do this.
+ */
+function apportion(parts, wanted) {
+  const keys = Object.keys(parts);
+  const from = keys.reduce((sum, k) => sum + (parts[k] || 0), 0);
+  const out = {};
+  if (!from || !wanted) {
+    for (const k of keys) out[k] = 0;
+    return out;
+  }
+  let given = 0;
+  const fracs = keys.map((k) => {
+    const exact = ((parts[k] || 0) * wanted) / from;
+    const whole = Math.floor(exact);
+    out[k] = whole;
+    given += whole;
+    return { k, frac: exact - whole };
+  });
+  fracs.sort((a, b) => b.frac - a.frac || a.k.localeCompare(b.k));
+  for (let n = 0; n < wanted - given; n += 1) out[fracs[n % fracs.length].k] += 1;
+  return out;
+}
+
+/**
+ * REACH DOES NOT SCALE WITH VOLUME, because it counts accounts and not
+ * interactions. Twice as long a window is not twice as many people: it is
+ * mostly the SAME people saying more. A linear scale would have a year's
+ * reach at fifty-two times a week's, which for this business is more
+ * followers than Instagram has.
+ *
+ * So it grows sub-linearly. The exponent is a modelling choice and nothing
+ * else — it is here, named, with this comment on it, rather than inlined as
+ * a bare `** 0.72` somebody would later read as a measurement. A real
+ * backend counts distinct accounts and deletes this.
+ */
+const REACH_OVERLAP = 0.72;
 
 /**
  * WHAT WAS DONE TO THE WATCHLIST, AND BY WHOM.
@@ -3944,44 +4077,192 @@ export const source = {
    * and a count on its own cannot make it.
    */
   signals: {
-    async list() {
+    /**
+     * ═════════════════════════════════════════════════════════════════════
+     *  ONE LIST, TWO KINDS OF ROW, ONE WINDOW, AND ONE ORDER.
+     * ═════════════════════════════════════════════════════════════════════
+     *
+     * This used to return three things that did not agree with each other:
+     * seven topics over a fixed week, three moments over the same week, and
+     * the live watched words — while the chart above them fetched its own
+     * range separately. Four surfaces, three windows, two lists saying the
+     * same thing in different shapes.
+     *
+     * A TOPIC AND A WATCHED WORD ARE THE SAME OBJECT MEASURED THE SAME WAY.
+     * Both are a thing said over a window, against the window before, with
+     * a mood breakdown, a split by kind and a reach. The only difference is
+     * WHO ASKED FOR IT — the Eye found the topic on its own, somebody here
+     * typed the word in — and that difference is a tag on the row, not a
+     * reason for two lists. So there is one list, and every row in it
+     * carries `kind` so the screen can say which it is looking at.
+     *
+     * THE RANGE GOVERNS EVERYTHING, which is the point of the range.
+     * It decides the buckets, therefore the totals, therefore the
+     * composition, therefore the reach, therefore the ORDER. A control that
+     * changed the chart and left the list underneath it on a different week
+     * is two readings of one question on one screen.
+     *
+     * WHAT IS IN THE LIST IS WHAT WAS BEING COUNTED IN THE RANGE. A word
+     * paused three weeks ago is absent from the week and present in the
+     * month, where it really was running for part of the time. Topics are
+     * always counted, so they are always here.
+     *
+     * ─── THE ORDER IS VOLUME × REACH, AND IT REPLACED DISTANCE FROM NORMAL.
+     *
+     * The old order was lift — how far from this business's own normal —
+     * which is the right answer to "what is unusual" and the wrong one to
+     * "what matters today". A term that went from 2 to 19 outranked one
+     * that went from 3,000 to 4,000. The screen now ranks by HOW LOUD
+     * something was: how many there were, multiplied by how far those
+     * voices carry. Distance from normal did not leave the screen — it is
+     * the delta on every row, where it is one fact among several rather
+     * than the spine of the page.
+     *
+     * It is a deliberate trade and it has a cost worth knowing: the
+     * brigading row, twenty-three comments from accounts with nine hundred
+     * followers between them, ranks LAST. That is the sort working, not
+     * failing — it is the same finding the moment's own drivers list makes
+     * — but "loudest" is not "most urgent" and the panel's hint says so.
+     */
+    async list({ range = 'week', from = null, to = null } = {}) {
       await wait();
+      const win = rangeWindow({ range, from, to });
+      /*
+       * THE WINDOW IMMEDIATELY BEFORE, THE SAME LENGTH, EVERY TIME.
+       *
+       * The rows carry one recorded comparison — last week against the week
+       * before — and a reader looking at a year needs a year to compare it
+       * with, or the arrow on the row is answering a question nobody asked.
+       */
+      const before = rangeWindow({
+        range: 'custom',
+        from: iso(addDays(win.start, -win.days)),
+        to: iso(addDays(win.start, -1)),
+      });
+
+      /*
+       * A TOPIC, IN THE SHAPE THE BUCKET MACHINERY READS.
+       *
+       * `bucketCount` wants a key, a last-counted week, the week before it
+       * and a window it was live in. A topic has the first three and is
+       * always live — nobody turned it on, so `addedAt` is further back
+       * than the longest range this screen can ask for. `slot` is its place
+       * in the fixture and never moves, because the mark a line wears on
+       * the chart must not change when a date does.
+       */
+      const since = iso(addDays(new Date(), -(MAX_RANGE_DAYS + 30)));
+      const rows = [
+        ...F.SIGNALS.map((topic, at) => {
+          const moment = F.MOMENTS.find((m) => m.refId === topic.momentRefId) ?? null;
+          return {
+            kind: 'spotted',
+            key: topic.key,
+            slot: at,
+            /* The row is named for the page it opens. */
+            label: moment?.title ?? topic.label,
+            line: moment?.line ?? null,
+            status: moment?.status ?? 'settled',
+            href: moment ? `/app/moment.html?m=${moment.refId}` : null,
+            momentRefId: moment?.refId ?? null,
+            /* What `bucketCount` and `liveWindow` read. */
+            term: topic.label,
+            state: 'watching',
+            count: topic.count,
+            previous: topic.previous,
+            lastCount: null,
+            spark: topic.spark,
+            addedAt: since,
+            pausedAt: null,
+            removedAt: null,
+            /* What the card prints. */
+            mood: topic.mood,
+            made: topic.made,
+            reach: topic.reach,
+          };
+        }),
+        ...state.watchlist.map((row, at) => ({
+          ...row,
+          kind: 'watched',
+          slot: F.SIGNALS.length + at,
+          label: row.term,
+          line: `Counted because ${row.addedBy} asked for it.`,
+          status: null,
+          href: `/app/word.html?w=${encodeURIComponent(row.key)}`,
+          momentRefId: null,
+        })),
+      ];
+
+      const movers = rows
+        .map((row) => {
+          const now = countedLine(row, win);
+          const then = countedLine(row, before);
+          const weekly = row.count ?? row.lastCount ?? 0;
+          const ratio = weekly > 0 ? now.total / weekly : 0;
+          return {
+            kind: row.kind,
+            key: row.key,
+            slot: row.slot,
+            label: row.label,
+            line: row.line,
+            href: row.href,
+            momentRefId: row.momentRefId,
+            status: row.status,
+            /* Watched rows only — the reading, and whether it is still on. */
+            match: row.kind === 'watched' ? row.match : null,
+            state: row.kind === 'watched' ? row.state : null,
+            addedBy: row.kind === 'watched' ? row.addedBy : null,
+            startedAt: row.kind === 'watched' ? row.addedAt : null,
+            stoppedAt: now.live.to ? iso(now.live.to) : null,
+            points: now.points,
+            count: now.total,
+            /*
+             * THE RECORDED WEEK IS RECORDED, AND THE REST IS COMPUTED.
+             *
+             * Every row carries one exact comparison — the last counted
+             * week against the seven days before it — and on the default
+             * week view that is the window being asked for, so the number
+             * the row already holds is the answer. Computing it instead
+             * quietly disagreed with it: a word added nine days ago was
+             * only live for three days of the week before, so the
+             * apportioner returned 11 against a row that has always said
+             * 26, and the word's own page would have gone on saying 26.
+             * Two screens, one click apart, two baselines.
+             *
+             * For every other window there is nothing recorded to use and
+             * the same length of time immediately before is computed.
+             *
+             * `null` AND NOT ZERO where the row was not being counted then
+             * at all. A word added last month has no October, and "0 the
+             * month before" would read as a month in which nobody said it.
+             */
+            previous: win.range === 'week'
+              ? (row.previous ?? null)
+              : (then.days > 0 ? then.total : null),
+            mood: apportion(row.mood, now.total),
+            made: apportion(row.made, now.total),
+            reach: Math.round(row.reach * Math.pow(ratio, REACH_OVERLAP)),
+            /* Days of the window this row was actually counted in — what
+               decides whether it belongs in the list at all. */
+            counted: now.days,
+          };
+        })
+        .filter((row) => row.counted > 0)
+        .map((row) => ({ ...row, score: row.count * row.reach }))
+        /* Loudest first. The tiebreak is the label, so two rows that score
+           the same never swap places between two reloads. */
+        .sort((a, b) => b.score - a.score || a.label.localeCompare(b.label));
+
       return clone({
         window: F.VOLUME.window,
-        days: F.WEEK,
-        /* Ranked by how far from normal, not by size: forty mentions of oat
-         * milk is a Tuesday, forty mentions of "refund" is a fire. */
-        topics: [...F.SIGNALS].sort((a, b) => lift(b) - lift(a)),
+        range: win.range,
+        grain: win.grain,
+        from: iso(win.start),
+        to: iso(win.end),
+        /* One array of dates, read by the chart as its buckets and by every
+           card's sparkline as its axis. They cannot come apart. */
+        days: win.buckets.map((b) => b.at),
+        movers,
         moodByDay: F.MOOD_BY_DAY,
-        moments: F.MOMENTS.map(({ quotes, drivers, ...rest }) => rest),
-        /*
-         * THE WATCHED WORDS, BESIDE THE MOMENTS, because one list is what
-         * the screen wants and two lists is what the data happened to be.
-         *
-         * Only the live ones. A paused or retired word still belongs to the
-         * business and is still readable — the drawer holds both archives
-         * and its own page draws either — but this list is "what is moving
-         * now", and a word nobody is counting cannot be moving. Putting
-         * them here would also make the one list on the screen disagree
-         * with the chart above it, which draws exactly what was live in the
-         * range.
-         *
-         * `previous` RIDES ALONG so the row can state a direction. A word
-         * with no earlier week gets null and the row says "counting from
-         * today" instead of inventing a change against nothing.
-         */
-        words: state.watchlist
-          .filter((row) => row.state === 'watching')
-          .map((row) => ({
-            key: row.key,
-            term: row.term,
-            match: row.match,
-            count: row.count,
-            previous: row.previous,
-            addedBy: row.addedBy,
-            addedAt: row.addedAt,
-          }))
-          .sort((a, b) => (b.count ?? 0) - (a.count ?? 0)),
       });
     },
 
@@ -4231,42 +4512,24 @@ export const source = {
      */
     async watchSeries({ from = null, to = null, range = 'week' } = {}) {
       await wait();
-      const span = WATCH_RANGES[range];
-      if (!span && range !== 'custom') {
-        throw new FixtureError('VALIDATION_FAILED', 'Pick a range this screen offers.', 422);
-      }
-      const end = startOfDay(to ?? new Date());
-      const start = range === 'custom'
-        ? startOfDay(from ?? addDays(end, -29))
-        : addDays(end, -(span.days - 1));
-      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-        throw new FixtureError('VALIDATION_FAILED', 'That is not a date range.', 422);
-      }
-      if (start > end) {
-        throw new FixtureError('VALIDATION_FAILED', 'The range starts after it ends.', 422);
-      }
-      const dayCount = Math.round((end - start) / 86400000) + 1;
-      if (dayCount > MAX_RANGE_DAYS) {
-        throw new FixtureError('VALIDATION_FAILED',
-          `A range can be at most ${MAX_RANGE_DAYS} days.`, 422);
-      }
-
       /*
-       * THE BUCKET FOLLOWS THE RANGE, because 365 points across 900px is
-       * four pixels a point and eight lines of noise. A year is read in
-       * weeks and a week is read in days, and the axis says which.
+       * THE WINDOW AND THE BUCKETS COME FROM ONE PLACE NOW.
+       *
+       * Two hundred lines of range validation, bucket building and
+       * per-bucket counting lived here and were about to be copied into the
+       * combined list above — the half that drifts first between two copies
+       * being the off-by-one at the edges of a custom range, which is also
+       * the half nobody re-tests. `signals.list` and this draw the same
+       * days from `rangeWindow` and count them with the same `countedLine`.
+       *
+       * THIS ONE IS STILL WORDS-ONLY, and deliberately. A word's own page
+       * reads it to draw that word against the other words; the topics the
+       * Eye found are not the business's list and do not belong on it.
        */
-      const grain = dayCount > 92 ? 'week' : 'day';
-      const buckets = [];
-      for (let at = new Date(start); at <= end; at = addDays(at, grain === 'week' ? 7 : 1)) {
-        const last = grain === 'week' ? addDays(at, 6) : at;
-        buckets.push({ at: iso(at), to: iso(last > end ? end : last) });
-      }
+      const win = rangeWindow({ from, to, range });
 
       const series = state.watchlist.map((row, at) => {
-        const live = liveWindow(row);
-        const points = buckets.map((bucket) => bucketCount(row, bucket, live, grain));
-        const counted = points.filter((n) => n !== null);
+        const line = countedLine(row, win);
         return {
           key: row.key,
           term: row.term,
@@ -4286,10 +4549,10 @@ export const source = {
           slot: at,
           /* So the legend can say why a line stops halfway across. */
           startedAt: row.addedAt,
-          stoppedAt: live.to ? iso(live.to) : null,
-          points,
-          total: counted.reduce((sum, n) => sum + n, 0),
-          days: counted.length,
+          stoppedAt: line.live.to ? iso(line.live.to) : null,
+          points: line.points,
+          total: line.total,
+          days: line.days,
         };
       })
         /* Live during the range, whatever it is now. */
@@ -4299,11 +4562,11 @@ export const source = {
         .sort((a, b) => b.total - a.total || a.term.localeCompare(b.term));
 
       return clone({
-        range,
-        grain,
-        from: iso(start),
-        to: iso(end),
-        buckets: buckets.map((b) => b.at),
+        range: win.range,
+        grain: win.grain,
+        from: iso(win.start),
+        to: iso(win.end),
+        buckets: win.buckets.map((b) => b.at),
         series,
       });
     },
@@ -4593,6 +4856,37 @@ export const source = {
          * is what the moment with no post of its own needs anyway.
          */
         related: F.POSTS.find((post) => post.momentRefId === refId) ?? null,
+        /*
+         * ═══════════════════════════════════════════════════════════════
+         *  WHAT IT IS MADE OF, SPLIT BY KIND — because the card is.
+         * ═══════════════════════════════════════════════════════════════
+         *
+         * This returned direct messages and nothing else, so the screen
+         * whose whole job is explaining a spike listed the handful of DMs
+         * behind it and none of the mentions or story tags the spike
+         * actually consisted of. On the brigading moment that meant one
+         * conversation standing in for twenty-three comments.
+         *
+         * SPLIT HERE RATHER THAN ON THE SCREEN, because the three kinds
+         * are drawn by three different components with three different
+         * sets of things you can do to them — you can reply to a mention
+         * under your own post and you cannot reply to a tag in somebody
+         * else's story, and that is a fact about the kind, not about the
+         * layout. A screen handed one mixed array would have to re-derive
+         * the split from refId prefixes, which is the data layer's job.
+         *
+         * THE ROWS ARE THE SAME OBJECTS THE GRIDS DRAW, not a reduced
+         * summary of them. `interactions.mentions` clones straight out of
+         * `state.mentions`, so a card built from this has the reading, the
+         * owner, the notes and the handled state it needs — and a star
+         * pressed here is the same star as on the Mentions screen.
+         */
+        mentions: moment.sample
+          .map((id) => state.mentions.find((m) => m.refId === id))
+          .filter(Boolean),
+        stories: moment.sample
+          .map((id) => state.storyMentions.find((m) => m.refId === id))
+          .filter(Boolean),
         sample: moment.sample
           .map((id) => state.eyeConversations.find((c) => c.refId === id))
           .filter(Boolean)

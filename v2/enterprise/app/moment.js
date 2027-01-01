@@ -89,7 +89,9 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
              and the tag is what says which kind of thing they opened. */
           badge('Spotted'),
           badge(moment.status === 'rising' ? 'Still rising' : moment.status === 'cooling' ? 'Cooling off' : 'Settled',
-            moment.status === 'rising' ? (moment.tone === 'good' ? 'good' : 'bad') : null),
+            moment.status === 'rising' && moment.tone !== 'flat'
+              ? (moment.tone === 'good' ? 'good' : 'bad')
+              : null),
           /* "Started 4d ago", with the exact moment on hover — the way
            * every other time in this product is written. It printed a full
            * machine timestamp down to the second, which nobody reads and
@@ -231,7 +233,17 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
 
   /** The curve, over any stretch somebody asks for. */
   function chartPanel(moment) {
-    const body = el('div.wlchart');
+    /*
+     * ITS OWN BOX, NOT THE LINE CHART'S.
+     *
+     * This borrowed `.wlchart` from Signals, whose `min-height: 300px` is
+     * the height of a line chart. What goes in here is seven columns —
+     * about 115px with its axis — so the panel held 185px of nothing under
+     * every moment's week, measured at 210px of dead space between the last
+     * column and the heading below it. The same floor, sized for what this
+     * actually draws.
+     */
+    const body = el('div.momentchart');
     /* A live node rather than a string: `panel()` takes its note once and
        this one changes every time the range does. Named `windowNote` and
        not `note`, which is the imported `note()` from ui.js — shadowing it
@@ -247,7 +259,16 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
       windowNote.textContent = windowLabel(read.from, read.to);
       mount(body, columns(read.curve, {
         days: read.days,
-        tone: moment.tone === 'good' ? 'good' : 'bad',
+        /*
+         * THREE ANSWERS, NOT TWO. This read `=== 'good' ? 'good' : 'bad'`,
+         * which was safe while every moment in the fixtures was one or the
+         * other and became a lie the moment one was neither: a topic that
+         * is merely steady — 19 happy against 20 neutral, no majority — had
+         * its whole week painted in the alarm red. `flat` is the answer the
+         * mood rule actually returns for a mix, and the same grey the list
+         * on Signals draws that row in.
+         */
+        tone: moment.tone === 'good' ? 'good' : moment.tone === 'bad' ? 'bad' : 'flat',
         unit: read.grain === 'week' ? 'mentions a week' : 'mentions',
       }));
     }, { skeleton: 4 });

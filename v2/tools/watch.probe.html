@@ -30,7 +30,10 @@ const termOf=(n)=>(txt(n).match(/\u201c([^\u201d]+)\u201d/)||[])[1]||'';
 const R=(n)=>n.getBoundingClientRect();
 const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
 const all=()=>txt(D().body);
-const live=()=>[...D().querySelectorAll('.watchrow')];
+/* `.watchrow-off` IS ALSO A `.watchrow`. The archives reuse the row's
+   geometry, so a bare `.watchrow` query counts paused and retired terms as
+   live ones the moment the drawer is on one of those tabs. */
+const live=()=>[...D().querySelectorAll('.watchrow:not(.watchrow-off)')];
 /* WAIT FOR THE ANSWER TO THIS TERM, not merely for the box to be non-empty.
    The preview is debounced and then takes a round trip, so a loop that exits
    on "there is some text" reads the PREVIOUS term's answer and calls it this
@@ -42,7 +45,23 @@ const type=async(v,want)=>{const b=D().querySelector('input[name=term]'); b.valu
     if(v==='' ? !t : (want ? want(t) : t)) break;}
   await sleep(200);};
 
-await go('/app/signals.html','.watchlist');
+/*
+ * THE LIST IS BEHIND A BUTTON NOW, AND THIS PROBE WAS NOT OPENING IT.
+ *
+ * `go(url, '.watchlist')` waits for a selector and then carries on whether
+ * or not it arrived, so when the watchlist moved off the page and into the
+ * drawer this did not go red — it went quiet, and then every assertion
+ * under it measured an empty document and reported that as the product
+ * being wrong. A probe that cannot reach its subject has to say so.
+ */
+await go('/app/signals.html','.masthead');
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.movers li, .wlchart .note')) break;}
+const opener=[...D().querySelectorAll('.masthead button')]
+  .find(b=>/Configure manual signals/.test(txt(b)));
+say(!!opener,'the whole list is one press from the masthead', txt(opener));
+opener?.click();
+for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.watchrow')) break;}
+say(!!D().querySelector('.wlwrap'),'and pressing it opens the drawer that holds it');
 
 /* ════════════════════════════════════════════════════════════════════════
    THE READING IS PART OF THE TERM.
@@ -60,6 +79,16 @@ say(live().some(r=>/All the words/.test(txt(r))),'and they are not all the same 
    TWO WORDS ARE A QUESTION. ONE WORD IS NOT.
    ════════════════════════════════════════════════════════════════════════ */
 say(!D().querySelector('.watchmatch'),'nothing is asked before anything is typed');
+
+/* THE BOX IS BEHIND "Add a word" TOO. Same quiet break as the drawer: the
+   form came off the page into a disclosure and this went on typing into a
+   box that was no longer there, which arrives as a TypeError rather than
+   as a finding. */
+const adder=[...D().querySelectorAll('.wlacts button')].find(b=>/Add a word/.test(txt(b)));
+say(!!adder,'and adding one is offered at the top of the drawer',txt(adder));
+adder?.click();
+for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('input[name=term]')) break;}
+say(!!D().querySelector('input[name=term]'),'which opens a box to type in');
 
 await type('bristol', t=>/bristol/.test(t));
 say(!D().querySelector('.watchmatch'),'one word is not a question');
@@ -105,51 +134,44 @@ say(/at most 6 words/.test(all()),'too many words is said in the preview', txt(D
 say(!D().querySelector('.watchmatch'),'and nothing is offered to choose');
 
 /* ════════════════════════════════════════════════════════════════════════
-   PAUSED, NOT DELETED.
+   PAUSED, NOT DELETED — AND THE ARCHIVES ARE TABS NOW, NOT FOLDS.
+
+   Every assertion in this block was written against `details.paused` and
+   `details.arch-removed`: two disclosures, each holding a list of further
+   disclosures, so reading when a word was paused took two presses and the
+   actions were behind both of them. They became three tabs inside the
+   drawer — Watching, Paused, Off the list — because a fold is a thing
+   between somebody and what they opened the drawer for.
+
+   THE PROBE DID NOT GO RED WHEN THAT LANDED. It threw on a null, which is
+   how an instrument reports that it has lost its subject rather than found
+   a fault, and a thrown probe stops measuring everything after it.
    ════════════════════════════════════════════════════════════════════════ */
 await type('');
-const fold=D().querySelector('details.paused');
-say(!!fold,'there is a paused section');
-say(!fold.open,'folded shut, because paused terms are not live work');
-say(/Paused \(2\)/.test(txt(fold.querySelector('summary'))),'and it says how many are in it',
-  txt(fold.querySelector('summary')));
-say(!shown(D().querySelector('.pausedterm')),'nothing inside it is shown while it is shut');
+const tabs=()=>[...D().querySelectorAll('.wltabs button')];
+const tabNamed=(n)=>tabs().find(b=>txt(b).startsWith(n));
+const offRows=()=>[...D().querySelectorAll('.watchrow-off')];
+say(tabs().length===3,'three tabs: what is counted, what is paused, what came off',
+  tabs().map(b=>txt(b)).join(' | '));
+/* THE COUNT IS ON THE TAB so an empty one answers without being opened. */
+say(tabs().every(b=>/\d$/.test(txt(b))),'each carrying its own count',
+  tabs().map(b=>txt(b)).join(' | '));
+say(tabNamed('Watching')?.getAttribute('aria-pressed')==='true','and it opens on what is live');
+say(!/\bRemoved\b/.test(txt(tabNamed('Off the list'))),
+  'the third is not called "removed", because they are not gone', txt(tabNamed('Off the list')));
 
-fold.open=true; await sleep(300);
-/* SCOPED TO THIS ARCHIVE. There are two of them now, and a document-wide
-   query counts the removed terms as paused ones. */
-const terms=[...fold.querySelectorAll('.pausedterm')];
-say(terms.length===2,'opening it lists them', terms.length+'');
-say(terms.every(t=>/last counted|never counted/.test(txt(t.querySelector('summary')))),
-  'each saying what it last counted');
+tabNamed('Paused').click(); await sleep(450);
+say(offRows().length===2,'Paused lists them', offRows().length+'');
+say(offRows().every(r=>/last counted|never counted/.test(txt(r))),'each saying what it last counted');
 /* DATED, NOT CALLED "THIS WEEK". The count froze when the term did. */
-say(terms.every(t=>/in the week to/.test(txt(t.querySelector('summary')))),
+say(offRows().every(r=>/in the week to/.test(txt(r))),
   'and over which week, because the number stopped being about this one');
-
-/* A GRID SUMMARY HAS NO ::marker. Without an explicit one the row reads as a
-   plain row with nothing to say it opens. */
-const mark=f.contentWindow.getComputedStyle(terms[0].querySelector('summary'),'::before').content;
-say(mark && mark!=='none' && mark!=='normal','a paused row shows that it opens', mark);
-
-/* OPENED, MEASURED THE OTHER WAY ROUND.
-   `checkVisibility` is the right test for SHUT and is used for it above. It
-   is not usable for OPEN here: under --virtual-time-budget the content-
-   visibility transition on ::details-content never settles, so it reports a
-   disclosure the screenshot plainly shows as painted as still hidden. What
-   is unambiguous either way is the attribute, the laid-out height and the
-   text \u2014 and the painting is covered by the shut assertion above, which
-   proves the mechanism is doing its job at all. */
-terms[0].open=true; await sleep(400);
-const body=terms[0].querySelector('.pausedbody');
-say(terms[0].open && !!body && body.getBoundingClientRect().height>40,
-  'clicking one opens its history', Math.round(body.getBoundingClientRect().height)+'px');
-say(/Added by/.test(txt(body)) && /Paused by/.test(txt(body)),
-  'which says who added it and who stopped it', txt(body).slice(0,90));
-say(/Nothing has been counted/.test(txt(body)),'and that nothing has been counted since');
-
-const acts=[...body.querySelectorAll('button')].map(b=>b.textContent);
-say(acts.includes('Resume'),'it can be started again', acts.join(' / '));
-say(acts.some(a=>/off the list/i.test(a)),'and it can be taken off the list', acts.join(' / '));
+say(offRows().every(r=>/Added by/.test(txt(r))&&/paused by/.test(txt(r))),
+  'with who added it and who stopped it on the row rather than behind it',
+  txt(offRows()[0]).slice(0,110));
+const pausedActs=[...offRows()[0].querySelectorAll('button')].map(b=>b.textContent);
+say(pausedActs.includes('Resume'),'it can be started again', pausedActs.join(' / '));
+say(pausedActs.some(a=>/off the list/i.test(a)),'and it can be taken off the list', pausedActs.join(' / '));
 
 /* ════════════════════════════════════════════════════════════════════════
    AND "OFF THE LIST" IS A PLACE, NOT A DELETION.
@@ -157,42 +179,38 @@ say(acts.some(a=>/off the list/i.test(a)),'and it can be taken off the list', ac
    The terms a business eventually stops watching are the ones it watched
    hardest. Deleting them loses exactly the history anybody would come back
    for, so removal moves a term between two archives that mean different
-   things \u2014 waiting to come back, and done with \u2014 and neither is empty space.
+   things — waiting to come back, and done with — and neither is empty space.
    ════════════════════════════════════════════════════════════════════════ */
-const gone=D().querySelector('details.arch-removed');
-say(!!gone,'there is a second archive for what came off the list');
-say(!gone.open,'folded shut as well');
-say(/Off the list \(2\)/.test(txt(gone.querySelector('summary'))),'saying how many', txt(gone.querySelector('summary')));
-say(!/\bRemoved\b/.test(txt(gone.querySelector('summary'))),'and not calling them removed, because they are not gone');
-gone.open=true; await sleep(350);
-const goneRows=[...gone.querySelectorAll('.pausedterm')];
-say(goneRows.length===2,'it lists them', goneRows.length+'');
-goneRows[0].open=true; await sleep(350);
-const goneBody=goneRows[0].querySelector('.pausedbody');
-say(/Taken off the list by/.test(txt(goneBody)),'each saying who took it off', txt(goneBody).slice(0,80));
-say(/last counted|never counted/.test(txt(goneRows[0])),'and what it last counted, which is the point of keeping it');
-const goneActs=[...goneBody.querySelectorAll('button')].map(b=>b.textContent);
+tabNamed('Off the list').click(); await sleep(450);
+say(offRows().length===2,'Off the list lists them too', offRows().length+'');
+say(offRows().every(r=>/taken off by/.test(txt(r))),'each saying who took it off',
+  txt(offRows()[0]).slice(0,110));
+say(/last counted|never counted/.test(txt(offRows()[0])),
+  'and what it last counted, which is the point of keeping it');
+const goneActs=[...offRows()[0].querySelectorAll('button')].map(b=>b.textContent);
 say(goneActs.some(a=>/Watch it again/.test(a)),'it can be put back to work', goneActs.join(' / '));
-say(!goneActs.some(a=>/off the list/i.test(a)),'and offers no further place to send it', goneActs.join(' / '));
-gone.open=false;
+say(!goneActs.some(a=>/off the list/i.test(a)),'and offers no further place to send it',
+  goneActs.join(' / '));
 
 /* ════════════════════════════════════════════════════════════════════════
    PAUSE AND RESUME, END TO END.
    ════════════════════════════════════════════════════════════════════════ */
+tabNamed('Watching').click(); await sleep(450);
 const liveBefore=live().length;
 const firstTerm=termOf(live()[0].querySelector('.watchterm'));
 say(firstTerm.length>2,'the first live term reads as a word', firstTerm);
 [...live()[0].querySelectorAll('button')].find(b=>/Pause/.test(b.textContent)).click();
-for(let i=0;i<60;i++){await sleep(150); if(live().length===liveBefore-1) break;}
+for(let i=0;i<70;i++){await sleep(150); if(live().length===liveBefore-1) break;}
 say(live().length===liveBefore-1,'pausing takes it out of the live list', live().length+'');
-D().querySelector('details.paused').open=true; await sleep(300);
-say(txt(D().querySelector('details.paused')).includes(firstTerm),
-  'and puts it in the paused one', firstTerm);
+say(txt(tabNamed('Watching')).endsWith('3')&&txt(tabNamed('Paused')).endsWith('3'),
+  'and both tab counts move with it', tabs().map(b=>txt(b)).join(' | '));
 
-const back=[...D().querySelector('details.paused').querySelectorAll('.pausedterm')].find(t=>txt(t).includes(firstTerm));
-back.open=true; await sleep(250);
+tabNamed('Paused').click(); await sleep(450);
+const back=offRows().find(r=>txt(r).includes(firstTerm));
+say(!!back,'it is in the paused tab', firstTerm);
 [...back.querySelectorAll('button')].find(b=>/Resume/.test(b.textContent)).click();
-for(let i=0;i<60;i++){await sleep(150); if(live().length===liveBefore) break;}
+for(let i=0;i<70;i++){await sleep(150); if(offRows().length===1) break;}
+tabNamed('Watching').click(); await sleep(450);
 say(live().length===liveBefore,'resuming brings it back', live().length+'');
 
 /* NOTHING WAS COUNTED WHILE IT SLEPT. A resumed row must not print the count
@@ -215,16 +233,28 @@ say(![...stillLive.querySelectorAll('button')].some(b=>/off the list/i.test(b.te
    number beside it used to be red, because the only two answers were good
    and bad. One row saying both things at once.
    ════════════════════════════════════════════════════════════════════════ */
-const oat=[...D().querySelectorAll('.signal')].find(s=>/Oat milk/.test(txt(s)));
-say(!!oat,'the mixed-mood row is on the screen');
+/* The drawer is over the page; the rows are behind it. */
+D().querySelector('.postbar .x, .sideback .x')?.click();
+await sleep(600);
+/* `.signal` IS THE DASHBOARD'S ROW NOW. Signals draws `.mover` cards — one
+   list holding both the Eye's topics and the business's own words — so this
+   looked for an element that had moved to another screen. */
+const oat=[...D().querySelectorAll('.mover')].find(n=>/Oat milk, at its usual rate/.test(txt(n)));
+say(!!oat,'the mixed-mood row is on the screen',
+  [...D().querySelectorAll('.mover strong')].map(n=>txt(n)).join(' | ').slice(0,120));
 const bar=oat.querySelector('.chart-col');
 const d=oat.querySelector('.delta');
 say(bar.classList.contains('flat'),'its bar is the neutral grey', bar.className);
 say(!d.classList.contains('bad') && !d.classList.contains('good'),
   'and its number carries no verdict either', d.className+' '+txt(d));
+/* AND SO IS ITS LEFT RAIL, which is the third mark of colour on the same
+   card and is taken from the same rule. A row that is neither happy nor
+   unhappy must not be painted as either in any of the three places. */
+say(!oat.classList.contains('good')&&!oat.classList.contains('bad'),
+  'and its rail agrees with both', oat.className);
 
 /* EVERY COLUMN ANSWERS WHEN ASKED, and through the panel people can see. */
-const slot=D().querySelector('.signal-chart .chart-slot');
+const slot=D().querySelector('.mover-chart .chart-slot');
 say(slot.hasAttribute('data-tip'),'every sparkline column says its day and its value', slot.getAttribute('data-tip'));
 say(!D().querySelector('.chart-col[title]'),'and not through a tooltip nobody is shown');
 /*
