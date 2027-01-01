@@ -864,11 +864,22 @@ function thisDevice() {
 function recordAudit(what, target, {
   asBrand = false, detail = null, kind = 'other', body = null, note = null, link = null,
   shows = null,
+  /*
+   * WHO, WHEN IT WAS NOT ONE OF THEM.
+   *
+   * Every entry in this log was written under the signed-in employee's name
+   * because every entry had been written by one. Platform staff reaching
+   * into a business can act on these screens, and an entry reading "Alex
+   * Mehta" for something Wouch support did is not an omission, it is the
+   * log naming the wrong person — in the one record that exists so that
+   * "who did this?" has an answer.
+   */
+  who = null, role = null,
 } = {}) {
   state.audit.unshift({
     refId: `aud-${Math.random().toString(36).slice(2, 7)}`,
     at: new Date().toISOString(),
-    who: F.ME.enterprise.person.name,
+    who: who ?? F.ME.enterprise.person.name,
     /*
      * WHAT THEY WERE ALLOWED TO DO AT THE TIME, not what they are allowed to
      * do now. Those are different facts and the second one is useless: every
@@ -876,7 +887,7 @@ function recordAudit(what, target, {
      * since changed, and a log that re-reads the role at display time quietly
      * rewrites history every time an owner tidies up the team.
      */
-    role: F.ME.enterprise.roles?.[0] ?? null,
+    role: role ?? F.ME.enterprise.roles?.[0] ?? null,
     what, target: target ?? null, asBrand, detail,
     /*
      * WHERE IT WAS DONE, AND ONLY WHAT WE ACTUALLY KNOW.
@@ -1571,6 +1582,45 @@ function employmentsOf(account) {
       employeeKind: 'owner',
     };
   });
+}
+
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ *  THE HANDOFF TOKEN'S CLAIMS, IN THE TOKEN.
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * Base64url over JSON, and nothing more: no signature, because there is no
+ * key and a fixture pretending to verify one would be the worst kind of
+ * reassuring. `atob`/`btoa` are Latin-1 only, so the JSON goes through
+ * percent-encoding first or a business whose name carries an accent mints a
+ * token that cannot be decoded.
+ *
+ * THE CLAIMS ARE NOT SECRET AND THE REAL ONES ARE NOT EITHER. A JWT's
+ * payload is readable by anyone holding it; what makes it a credential is
+ * the signature. Anybody decoding this learns a refId and a sentence
+ * somebody typed about why they were looking — and since the business is
+ * shown both in their own log, that is not a disclosure.
+ */
+function encodeClaims(claims) {
+  const json = JSON.stringify(claims);
+  return btoa(Array.from(new TextEncoder().encode(json), (b) => String.fromCharCode(b)).join(''))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeClaims(token) {
+  const raw = String(token || '').replace(/-/g, '+').replace(/_/g, '/');
+  if (!raw) return null;
+  try {
+    const bin = atob(raw + '='.repeat((4 - (raw.length % 4)) % 4));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const claims = JSON.parse(new TextDecoder().decode(bytes));
+    if (!claims || typeof claims !== 'object') return null;
+    if (typeof claims.e !== 'string' || typeof claims.r !== 'string'
+        || typeof claims.x !== 'string') return null;
+    return claims;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -3860,6 +3910,73 @@ export const source = {
       const enterprise = F.ENTERPRISES.find((e) => e.refId === enterpriseRefId);
       if (!enterprise) throw notFound('ENTERPRISE');
       return authenticated({ staff: signedInAsStaff, enterpriseRefIds: [enterpriseRefId] }, enterpriseRefId);
+    },
+
+    /**
+     * ══════════════════════════════════════════════════════════════════════
+     *  SPEND A HANDOFF TOKEN — the other half of `platform.reachIn`.
+     * ══════════════════════════════════════════════════════════════════════
+     *
+     * Called on the BUSINESS's origin, by the one page that exists to be
+     * arrived at from the staff console. It is the front door the staff
+     * reading band in `shared/reading.js` has been waiting for: that band is
+     * gated on `actorKind === 'staff'`, and until this existed no staff
+     * actor could be inside an enterprise portal at all, so the band was
+     * visible to nobody and its probe had to forge a session to test it.
+     *
+     * IT WRITES THE BUSINESS'S LOG BEFORE IT HANDS ANYTHING BACK. The entry
+     * is not a courtesy — it is the thing that makes the reach-in answerable
+     * to the person whose customers' messages are about to be read. Written
+     * here rather than by the screen, because a screen that forgets leaves
+     * no trace at all, and the one time that matters is the time somebody
+     * wanted there to be none.
+     */
+    async reachIn(token) {
+      await wait();
+      const claims = decodeClaims(token);
+      if (!claims) {
+        throw new FixtureError('REACH_TOKEN_INVALID',
+          'That is not a way into this account.', 400);
+      }
+      if (!(Date.parse(claims.x) > Date.now())) {
+        throw new FixtureError('REACH_TOKEN_EXPIRED',
+          'That link has expired. Start again from the staff console.', 401);
+      }
+      const enterprise = F.ENTERPRISES.find((e) => e.refId === claims.e);
+      if (!enterprise) throw notFound('ENTERPRISE');
+
+      const result = authenticated({ staff: true, enterpriseRefIds: [claims.e] }, claims.e);
+      /*
+       * THE REASON TRAVELS WITH THE ACTOR, because the band across the top
+       * of every screen prints it. A support person who has forgotten why
+       * they are in somebody's inbox is the case this is for.
+       */
+      result.me.reach = { reason: claims.r, by: claims.w, startedAt: new Date().toISOString() };
+      recordAudit('Wouch support reached into this account', null, {
+        who: `${claims.w} (Wouch)`,
+        role: 'Platform staff',
+        detail: claims.r,
+        kind: 'other',
+      });
+      return result;
+    },
+
+    /**
+     * LEAVING, AND SAYING SO.
+     *
+     * A reach-in that is never closed reads in the log as support still
+     * being in there — which after a week is either alarming or ignored,
+     * and both are worse than a line saying when they left.
+     */
+    async stopReaching() {
+      await wait();
+      recordAudit('Wouch support left this account', null, {
+        who: 'Wouch support',
+        role: 'Platform staff',
+        kind: 'other',
+      });
+      signedInAsStaff = false;
+      return { outcome: 'ended' };
     },
 
     /** The businesses the current session may switch to. */
@@ -9237,6 +9354,74 @@ export const source = {
       if (!row) throw notFound('ENTERPRISE');
       return clone(row);
     },
+    /**
+     * ══════════════════════════════════════════════════════════════════════
+     *  REACH INTO A BUSINESS'S PORTAL — mint the handoff.
+     * ══════════════════════════════════════════════════════════════════════
+     *
+     * The staff console and a business's portal are two origins, and that is
+     * the whole security model: a session for one is not a session for the
+     * other, and the browser will not hand either over. So platform staff
+     * cannot simply "be" inside a customer's portal. They have to be sent
+     * through a front door carrying something that can be refused.
+     *
+     * THE REASON IS REQUIRED, AND IT IS NOT A FORMALITY. Everything a
+     * support tool can see here is somebody's customers writing to them:
+     * complaints, addresses, order numbers, arguments. "Support looked at
+     * your account" with no reason attached is indistinguishable from
+     * somebody having a browse, and the business has no way to tell them
+     * apart afterwards either. The reason is written into THEIR activity
+     * log, under the name of the person who typed it, where their owner
+     * reads it — which is the only thing that makes this accountable rather
+     * than merely logged.
+     *
+     * ──────────────────────────────────────────────────────────────────────
+     * WHAT THIS FIXTURE CANNOT MODEL, SAID PLAINLY.
+     *
+     * The real token is signed by the API and spent server-side: single use,
+     * and a replay is refused. This one carries its claims in the token
+     * because the two origins share no store — the receiving fixture is a
+     * different module instance in a different origin and cannot look
+     * anything up. So it is verified by shape and expiry and nothing else,
+     * and a token inside its minute could be exchanged twice.
+     *
+     * That is a property of the prototype and must not become a property of
+     * the product: the shape here is the one the API implements, so when
+     * `http.source.js` arrives this method becomes a POST and the single-use
+     * guarantee arrives with it.
+     */
+    async reachIn({ enterpriseRefId, reason }) {
+      await wait();
+      const row = state.platformEnterprises.find((e) => e.refId === enterpriseRefId);
+      if (!row) throw notFound('ENTERPRISE');
+      const why = String(reason ?? '').trim();
+      /* Not a length the screen also knows: the screen asks for it, this
+         refuses without it, and a refusal a screen can provoke is the only
+         kind worth having. */
+      if (why.length < 8) {
+        throw new FixtureError('VALIDATION_FAILED',
+          'Say why you are reaching in. The business reads this.', 422);
+      }
+      /*
+       * SUSPENDED IS NOT A REASON TO LOCK SUPPORT OUT. A suspended business
+       * is usually exactly the one somebody needs to look at, and their
+       * people are the ones who cannot get in. Allowed, and recorded the
+       * same way.
+       */
+      const claims = {
+        e: enterpriseRefId,
+        r: why,
+        w: F.ME.staff.person.name,
+        x: new Date(Date.now() + CONFIG.reachTokenSeconds * 1000).toISOString(),
+        n: Math.random().toString(36).slice(2, 10),
+      };
+      return clone({
+        token: encodeClaims(claims),
+        expiresInSeconds: CONFIG.reachTokenSeconds,
+        enterprise: { refId: row.refId, name: row.name, slug: row.slug },
+      });
+    },
+
     async setEnterpriseStatus(refId, status) {
       await wait();
       const row = state.platformEnterprises.find((e) => e.refId === refId);

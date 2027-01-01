@@ -21,6 +21,8 @@ import { themeControl, followBrowserChrome } from './theme.js';
 import { commandBar, commandTrigger } from './command.js';
 import { drawer } from './drawer.js';
 import { data, usingFixtures } from './data/index.js';
+import { makeSession } from './session.js';
+import { CONFIG } from './config.js';
 import { fixtureChip, narrow } from './asrole.js';
 
 /**
@@ -661,11 +663,18 @@ export function renderShell({ portal, me, title, subtitle, eyebrow, actions, not
      * forgets which console they are in is the failure mode worth a permanent
      * bar rather than a dismissible one.
      */
+    /*
+     * AND NOT WHEN THE BAND ABOVE IS ALREADY SAYING IT.
+     *
+     * This line predates the reach-in band and was the only thing telling a
+     * staff actor whose portal they were in. With the band across the top it
+     * is the same alarm ringing twice, and the quieter of the two is the one
+     * that says less: no reason, no way out, and a full strip of the page
+     * spent on a sentence already printed forty pixels higher.
+     */
     portal === 'staff'
       ? el('div.reach', 'Platform console — changes here affect every business.')
-      : me?.actorKind === 'staff'
-        ? el('div.reach', `You are in ${me?.enterprise?.name || 'a business'}'s portal as platform staff.`)
-        : null,
+      : null,
     /*
      * THE HEADING COMES FIRST, THEN THE NOTICES.
      *
@@ -707,7 +716,37 @@ export function renderShell({ portal, me, title, subtitle, eyebrow, actions, not
     host,
   ]);
 
-  mount(document.body, el('div.app', [topbar, el('div.app-body', [side, main])]));
+  /*
+   * ══════════════════════════════════════════════════════════════════════
+   *  WHOSE PORTAL THIS IS, WHEN IT IS NOT YOURS.
+   * ══════════════════════════════════════════════════════════════════════
+   *
+   * Platform staff can be inside a business's portal — see `reach.js` and
+   * the door on the staff console's business page. Every screen then looks
+   * exactly like the business's own, because it IS theirs, which is the
+   * point of reaching in and also the danger of it: somebody three screens
+   * deep in an inbox is reading a stranger's customers' messages in a
+   * window that says nothing about it.
+   *
+   * The account menu already carried "platform staff · reaching in" in 11px
+   * grey under a name. That is the right fact in the wrong place and at the
+   * wrong size: it is under a control you have to look at on purpose, and
+   * it does not say WHICH business or WHY.
+   *
+   * So: a band across the top, above everything, carrying the business's
+   * name, the reason the person typed before the door opened, and the way
+   * out. It is not dismissible. The only way to stop seeing it is to stop
+   * reaching in, which is the behaviour we want.
+   *
+   * THE BUSINESS NEVER SEES IT. `reaching` is true only for an actor whose
+   * kind is `staff`, and no employee session can have one. This is our
+   * chrome about our own people, drawn on their screen and on nobody
+   * else's — the other side of the rule that keeps our plumbing off the
+   * customer's.
+   */
+  const reaching = me?.actorKind === 'staff' && me?.enterprise ? reachBand(me, portal) : null;
+  mount(document.body, el(`div.app${reaching ? '.reaching' : ''}`,
+    [reaching, topbar, el('div.app-body', [side, main])].filter(Boolean)));
   /*
    * HERE, AND ON THE ROLE SWITCHER, AND NOWHERE ELSE.
    *
@@ -741,6 +780,40 @@ export function renderShell({ portal, me, title, subtitle, eyebrow, actions, not
    * body here — see the note there.
    */
   return host;
+}
+
+/**
+ * The strip platform staff see across the top of somebody else's portal.
+ *
+ * ONE LINE, THREE FACTS: whose, why, and out. The reason is the one that
+ * does the work — a support person who has forgotten why they are in a
+ * stranger's inbox is the case this exists for, and it is also the sentence
+ * the business is reading in their own activity log at the same moment.
+ */
+function reachBand(me, portal) {
+  const name = me.enterprise?.name ?? 'this business';
+  const why = me.reach?.reason;
+  const leave = el('button.reach-out', { type: 'button', text: 'Stop reaching in' });
+  leave.onclick = async () => {
+    /*
+     * THE LOG LINE FIRST, THEN THE SESSION. Clearing first and navigating
+     * away leaves the business's log saying support arrived and never
+     * left — and the one occasion that matters is the occasion somebody
+     * would rather it said nothing.
+     */
+    try { await data.auth.stopReaching(); } catch { /* leaving must not be blockable */ }
+    makeSession(portal).clear();
+    window.location.assign(`${CONFIG.portals.staff}/app/businesses.html`);
+  };
+  return el('div.reachband', [
+    icon('eye', { size: 16, cls: 'reachband-i' }),
+    el('span.reachband-t', [
+      'You are inside ', el('strong', name), ' as Wouch staff. They can see that you are here.',
+    ]),
+    why ? el('span.reachband-why', ['\u201c', why, '\u201d']) : null,
+    el('div.spacer'),
+    leave,
+  ].filter(Boolean));
 }
 
 function whoLine(me) {

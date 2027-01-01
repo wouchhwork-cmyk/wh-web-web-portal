@@ -1,0 +1,243 @@
+<!doctype html><meta charset="utf-8"><title>reach in</title>
+<style>html,body{margin:0}iframe{width:1280px;height:900px;border:0;position:absolute;left:-99999px}pre{font:12px ui-monospace;padding:12px;white-space:pre-wrap}</style>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ *  THE DOOR PLATFORM STAFF COME THROUGH, END TO END.
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * Four pieces of this feature had been in the product for a long time with
+ * no way in: `F.ME.staffInEnterprise`, the chrome line reading "platform
+ * staff · reaching in", `auth.switchEnterprise` called by nothing, and the
+ * staff-only reading band in `shared/reading.js` gated on
+ * `actorKind === 'staff'`. `tools/staffread.probe.html` says so in its own
+ * header — it forges the session because "there is no front door for it yet
+ * and the way in is a decision still to come".
+ *
+ * This probe is that door being walked. It is deliberately NOT a second copy
+ * of staffread's assertions: that one tests what the band shows once a staff
+ * actor is inside, and this one tests that a staff actor can get inside, is
+ * told whose portal they are in, is recorded in the business's own log, and
+ * can leave.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * IT CANNOT CROSS THE ORIGIN, AND THAT IS THE POINT OF THE ORIGIN.
+ *
+ * The staff console is :5175 and the portal is :5174, which is what makes a
+ * handoff necessary rather than decorative: a session for one is not a
+ * session for the other. A probe on the enterprise origin cannot read the
+ * staff console's sessionStorage, and should not be able to.
+ *
+ * So the mint is called HERE, in this page's own realm, with the same
+ * arguments the staff screen passes — and the screen's own call is covered
+ * by driving its form and watching where it sends the browser. What is not
+ * covered is the staff console rendering, which `tools/staff.probe.html`
+ * walks on its own port.
+ */
+const out = document.getElementById('r');
+const say = (s) => { out.textContent += s + '\n'; };
+const fails = [];
+const check = (ok, what) => { if (!ok) fails.push(what); return ok; };
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+const done = () => {
+  say('');
+  say(fails.length ? 'FAILURES:\n  ' + fails.join('\n  ') : 'no failures');
+  document.title = fails.length ? `probe:FAIL:${fails.length}` : 'probe:PASS';
+};
+
+const { data } = await import('/shared/data/index.js');
+const { CONFIG } = await import('/shared/config.js');
+
+/* ── 1. THE MINT REFUSES WHAT IT SHOULD ─────────────────────────────────── */
+const ENT = 'ent-0001-aaaa';
+const REASON = 'Checking the failed Instagram reconnect in ticket 4471';
+
+for (const [why, args] of [
+  ['no reason at all', { enterpriseRefId: ENT, reason: '' }],
+  ['a reason that says nothing', { enterpriseRefId: ENT, reason: '  ok  ' }],
+  ['a business that does not exist', { enterpriseRefId: 'ent-nope', reason: REASON }],
+]) {
+  let refused = null;
+  try { await data.platform.reachIn(args); } catch (error) { refused = error; }
+  say(`mint with ${why}: ${refused ? `refused — "${refused.message}"` : 'ALLOWED'}`);
+  check(Boolean(refused), `the mint allowed ${why}`);
+}
+
+const minted = await data.platform.reachIn({ enterpriseRefId: ENT, reason: REASON });
+check(Boolean(minted.token), 'the mint returned no token');
+check(minted.expiresInSeconds === CONFIG.reachTokenSeconds,
+  'the token does not expire when config says it does');
+say(`minted: ${minted.token.length} chars, good for ${minted.expiresInSeconds}s, for ${minted.enterprise.name}`);
+/* A token is not a credential if anybody can type one. */
+for (const bad of ['', 'not-a-token', btoa('{}'), 'Zm9v']) {
+  let refused = null;
+  try { await data.auth.reachIn(bad); } catch (error) { refused = error; }
+  check(Boolean(refused), `a made-up token ("${bad.slice(0, 12)}") was accepted`);
+}
+say('made-up tokens: all refused');
+
+/* ── 2. THE FAR END LETS A GOOD ONE IN ──────────────────────────────────── */
+const f = document.createElement('iframe');
+f.src = `/reach.html?t=${encodeURIComponent(minted.token)}`;
+document.body.append(f);
+await new Promise((res) => { f.onload = res; setTimeout(res, 5000); });
+for (let i = 0; i < 80; i++) {
+  await sleep(150);
+  if (f.contentWindow.location.pathname.includes('today')) break;
+}
+say(`after the handoff the browser is on ${f.contentWindow.location.pathname}`);
+check(f.contentWindow.location.pathname.includes('today'),
+  'a good token did not land anybody in the portal');
+/* The live credential must not be left in the address bar. */
+check(!f.contentWindow.location.search.includes('t='),
+  'the token is still in the URL after it was spent');
+
+for (let i = 0; i < 80; i++) { await sleep(150); if (f.contentDocument.querySelector('.app')) break; }
+await sleep(900);
+let d = f.contentDocument;
+
+/* ── 3. THE BAND SAYS WHOSE PORTAL THIS IS ──────────────────────────────── */
+const band = d.querySelector('.reachband');
+check(Boolean(band), 'there is no band saying whose portal this is');
+if (band) {
+  const text = band.textContent.replace(/\s+/g, ' ').trim();
+  say(`band: "${text}"`);
+  check(/Brew & Bloom/.test(text), 'the band does not name the business');
+  check(text.includes(REASON), 'the band does not carry the reason that was typed');
+  check(/Wouch staff/i.test(text), 'the band does not say who you are here as');
+  const bb = band.getBoundingClientRect();
+  const bar = d.querySelector('.appbar').getBoundingClientRect();
+  say(`band ${bb.width.toFixed(0)}x${bb.height.toFixed(0)} at y=${bb.top.toFixed(0)}; appbar at y=${bar.top.toFixed(0)}`);
+  check(bb.height > 0 && bb.bottom <= bar.top + 0.5,
+    'the band overlaps the bar instead of sitting above it');
+  /* The frame pins against it. A sidebar still measuring from the top of the
+     viewport would put its first nav row behind the bar. */
+  const side = d.querySelector('.side').getBoundingClientRect();
+  say(`sidebar starts at ${side.top.toFixed(0)}, which should be the bar's bottom ${bar.bottom.toFixed(0)}`);
+  check(Math.abs(side.top - bar.bottom) < 1.5, 'the sidebar did not move down for the band');
+  check(side.bottom <= f.clientHeight + 1, 'the sidebar now runs off the bottom of the screen');
+  /* And it is drawn for staff only — no business session has an actorKind
+     of staff, so this is the whole of the gate. */
+  check(band.closest('.app')?.classList.contains('reaching'),
+    'the frame is not marked as reaching in, so nothing pins against the band');
+}
+
+/* ── 4. THE STAFF-ONLY READING BAND IS NOW REACHABLE ────────────────────── */
+/*
+ * THE THING THE DOOR WAS MISSING FOR. `canSeeReading` is
+ * `actorKind === 'staff'`, and until this door existed no staff actor could
+ * be inside an enterprise portal, so the band was visible to nobody and
+ * `tools/staffread.probe.html` had to forge a session to test it at all.
+ * That probe still tests what the band SHOWS. This one only asks whether
+ * somebody who came in through the front door can see it.
+ */
+const go = async (url, sel) => {
+  f.contentWindow.location.href = url;
+  await new Promise((res) => { f.onload = res; setTimeout(res, 6000); });
+  for (let i = 0; i < 140; i++) { await sleep(140); if (f.contentDocument.querySelector(sel)) break; }
+  await sleep(900);
+  return f.contentDocument;
+};
+d = await go('/app/mentions.html?i=mnt-0009', '.postleft');
+say(`a mention opened as staff: reading band ${d.querySelector('.staffonly') ? 'present' : 'ABSENT'}`);
+check(Boolean(d.querySelector('.staffonly')),
+  'a staff actor who came through the front door cannot see the staff reading band');
+check(Boolean(d.querySelector('.reachband')), 'the band saying whose portal this is is not on every screen');
+
+/* ── 5. THE BUSINESS'S OWN LOG RECORDS IT ───────────────────────────────── */
+/*
+ * READ FROM THE SCREEN, NOT FROM THE MODULE. The fixtures are per-document:
+ * the handoff was spent in the iframe's realm and this page's copy of the
+ * module never saw the write. Asking the module here reported "no entry"
+ * for a row that was sitting in sessionStorage — and reading the rendered
+ * table is the better question anyway, because what matters is that the
+ * BUSINESS can see it, not that a row exists.
+ */
+d = await go('/app/audit.html', 'table');
+const rowsOf = () => [...d.querySelectorAll('tbody tr')]
+  .map((tr) => tr.textContent.replace(/\s+/g, ' ').trim());
+const arrival = rowsOf().find((t) => /reached into this account/i.test(t));
+say(`activity log: ${arrival ? `"${arrival.slice(0, 120)}"` : 'NO ENTRY'}`);
+check(Boolean(arrival), 'the business has no record that support reached in');
+if (arrival) {
+  check(/Wouch/.test(arrival), 'the log does not say it was Wouch, so it reads as one of their own');
+  check(arrival.includes(REASON), 'the log does not carry the reason that was typed');
+}
+
+/* ── 6. AND LEAVING SAYS SO ─────────────────────────────────────────────── */
+const leave = d.querySelector('.reachband .reach-out');
+check(Boolean(leave), 'there is no way to stop reaching in');
+if (leave) {
+  const lb = leave.getBoundingClientRect();
+  const at = d.elementFromPoint(lb.left + lb.width / 2, lb.top + lb.height / 2);
+  check(Boolean(at) && leave.contains(at), 'the way out cannot be pressed');
+  /* A real press, not .click(): a synthetic one cannot fail. */
+  const W = f.contentWindow;
+  for (const type of ['mousedown', 'mouseup', 'click']) {
+    (d.elementFromPoint(lb.left + lb.width / 2, lb.top + lb.height / 2) || d.body)
+      .dispatchEvent(new W.MouseEvent(type, {
+        bubbles: true, cancelable: true, view: W,
+        clientX: lb.left + lb.width / 2, clientY: lb.top + lb.height / 2,
+      }));
+  }
+  /*
+   * THE SESSION IS WATCHED FROM HERE, because pressing this sends the
+   * browser to the staff console — another origin, whose document this page
+   * cannot read and should not be able to. The session it clears on the way
+   * out is on THIS origin, so that is the observable half.
+   */
+  let gone = false;
+  for (let i = 0; i < 80; i++) {
+    await sleep(150);
+    if (!sessionStorage.getItem('wouchh.enterprise.session')) { gone = true; break; }
+  }
+  say(`after pressing the way out, the portal session is ${gone ? 'cleared' : 'STILL THERE'}`);
+  check(gone, 'leaving does not clear the session, so the next tab is still inside their portal');
+
+  /*
+   * AND NOW THE BUSINESS READS THEIR OWN LOG.
+   *
+   * Not the staff session: that one is over, which is the point. The first
+   * draft of this step went back to the audit screen on the spent session
+   * and read an empty table, which is a sign-in page wearing the right
+   * URL. Signing in as the owner is both the honest way to read their log
+   * and the assertion that actually matters — BOTH lines are visible to
+   * the people whose account was opened.
+   */
+  f.contentWindow.location.href = '/signin.html';
+  await new Promise((res) => { f.onload = res; setTimeout(res, 6000); });
+  for (let i = 0; i < 80; i++) {
+    await sleep(120);
+    if (f.contentDocument.querySelector('input[name=email]')) break;
+  }
+  f.contentDocument.querySelector('input[name=email]').value = 'a@a.com';
+  f.contentDocument.querySelector('form').requestSubmit();
+  for (let i = 0; i < 60; i++) {
+    await sleep(120);
+    const pw = f.contentDocument?.querySelector('input[name=password]');
+    if (pw) { pw.value = '1234'; f.contentDocument.querySelector('form').requestSubmit(); break; }
+  }
+  for (let i = 0; i < 80; i++) {
+    await sleep(120);
+    if (!f.contentWindow.location.pathname.includes('signin')) break;
+  }
+  d = await go('/app/audit.html', 'table');
+  const all = rowsOf();
+  const left = all.find((t) => /left this account/i.test(t));
+  const came = all.find((t) => /reached into this account/i.test(t));
+  say(`the owner's own log: ${came ? 'arrival' : 'NO ARRIVAL'} · ${left ? 'departure' : 'NO DEPARTURE'}`);
+  check(Boolean(left), 'leaving writes nothing, so their log says support never left');
+  check(Boolean(came), 'the owner cannot see that support reached in');
+  check(!d.querySelector('.reachband'),
+    'the business can see our reaching-in band, which is our chrome on their screen');
+  /* Newest first, portal-wide. */
+  if (left && came) {
+    check(all.findIndex((t) => /left this account/i.test(t))
+      < all.findIndex((t) => /reached into this account/i.test(t)),
+      'the log has support leaving before they arrived');
+  }
+}
+
+done();
+</script>

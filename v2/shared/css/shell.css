@@ -28,7 +28,13 @@
  */
 .appbar {
   position: sticky;
-  top: 0;
+  /*
+   * NOT ALWAYS ZERO. When platform staff are reaching into this business's
+   * portal there is a band above this bar saying whose portal it is, and
+   * that band is pinned too. `--reach-h` is 0 for everybody else, so this
+   * is the same `top: 0` it has always been on every other session.
+   */
+  top: var(--reach-h, 0px);
   z-index: var(--z-appbar);
   display: flex;
   align-items: center;
@@ -47,6 +53,103 @@
 }
 
 .appbar .spacer { flex: 1; }
+
+/* ═══ REACHING IN ═══════════════════════════════════════════════════════ */
+
+/*
+ * THE BAND PLATFORM STAFF SEE ACROSS SOMEBODY ELSE'S PORTAL.
+ *
+ * Drawn for an actor whose kind is `staff` and for nobody else, so no
+ * business ever sees it. It is the loudest thing in the frame on purpose:
+ * every screen under it looks exactly like the business's own — because it
+ * IS theirs — and the failure this prevents is somebody four screens into a
+ * stranger's inbox with nothing on the window saying whose it is.
+ *
+ * ITS HEIGHT IS A TOKEN, not a number copied into four places. The bar, the
+ * sidebar's top and height, the drawer and the scrim all pin against it,
+ * and they read `var(--reach-h, 0px)` — which is absent, and therefore
+ * zero, on every ordinary session. Nothing about the frame changes for a
+ * business because this exists.
+ */
+.app.reaching { --reach-h: 36px; }
+
+.reachband {
+  position: sticky;
+  top: 0;
+  z-index: calc(var(--z-appbar) + 1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  height: var(--reach-h);
+  padding-inline: var(--space-6) var(--space-6);
+  /* --staff-10, not the pale --staff-7 the reading band sits on: that one is
+     a ground for a panel of text and this is a strip that has to be the
+     loudest thing in the frame. It is the same value in light and dark, so
+     one ink serves both. */
+  background: var(--staff-10);
+  color: var(--ink-on-solid);
+  font-size: var(--text-sm);
+}
+.reachband .spacer { flex: 1; }
+.reachband-i { flex: 0 0 auto; }
+/* The sentence holds its ground and the reason gives way: whose portal this
+   is is the fact that must survive any width. */
+.reachband-t { flex: 0 0 auto; }
+/* The reason, in the staff person's own words. Quoted, because it is a
+   quotation — and clipped rather than wrapped, because the band is one line
+   and a two-line band moves the whole frame down when somebody is wordy. */
+.reachband-why {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+/*
+ * THE WAY OUT IS A REAL BUTTON IN A COLOURED BAND, which means it cannot
+ * inherit the product's button ink — `--ink` on `--staff-7` is the one
+ * combination in the frame that has no contrast at all.
+ */
+.reachband .reach-out {
+  min-width: 0;
+  height: 24px;
+  padding-inline: var(--space-5);
+  background: transparent;
+  color: var(--ink-on-solid);
+  border: 1px solid color-mix(in srgb, var(--ink-on-solid) 45%, transparent);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.reachband .reach-out:hover {
+  background: color-mix(in srgb, var(--ink-on-solid) 14%, transparent);
+  border-color: var(--ink-on-solid);
+}
+
+/* At drawer widths the reason is the first thing to go: whose portal this
+   is and the way out are the two facts that must survive any width. */
+@media (max-width: 860px) {
+  .reachband-why { display: none; }
+}
+
+/*
+ * THE HANDOFF'S FAR END — `enterprise/reach.html`. It has no shell, because
+ * until the token is spent there is no session to draw one from, and a page
+ * that drew a business's chrome for somebody who has not been let in yet
+ * would be the wrong thing in both directions.
+ */
+.reachpage {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-9);
+}
+.reachbox {
+  max-width: var(--measure);
+  text-align: center;
+  color: var(--ink-soft);
+}
+.reachbox h1 { font-size: var(--text-2xl); color: var(--ink); margin: 0 0 var(--space-5); }
+.reachbox p { margin: 0 0 var(--space-6); }
 
 /*
  * THE BRAND IS A DOOR HOME, which is the oldest convention on the web and
@@ -108,8 +211,8 @@
  */
 .side {
   position: sticky;
-  top: var(--appbar-h);
-  height: calc(100vh - var(--appbar-h));
+  top: calc(var(--appbar-h) + var(--reach-h, 0px));
+  height: calc(100vh - var(--appbar-h) - var(--reach-h, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -234,33 +337,34 @@
   flex-direction: column;
   gap: 1px;
   /*
-   * PINNED, BECAUSE "SIGN OUT" WAS OFF THE SCREEN ON A LAPTOP.
+   * NOT PINNED, AND IT WAS FOR AN AFTERNOON. RECORDED RATHER THAN SILENTLY
+   * REVERTED, because the next person to notice the same thing will reach
+   * for the same fix.
    *
-   * The sidebar is its own scroller — `overflow-y: auto`, one viewport
-   * tall — and seventeen nav rows plus five groups come to more than that.
-   * Measured at 1440x900, the commonest screen there is: the column's
-   * content is 946px in an 848px box, and with this rule taken out again
-   * Help lands at 931..959 and Sign out at 960..988, against a sidebar
-   * that ends at 900. Both are below the fold. `margin-top: auto` had put
-   * the foot at the bottom of the COLUMN, which is not the bottom of what
-   * anybody can see.
+   * What was noticed is true: the sidebar is its own scroller, one viewport
+   * tall, and seventeen nav rows plus five group headings do not fit. At
+   * 1440x900 the column's content is 946px in an 848px box, so Help and
+   * Sign out sit below the fold.
    *
-   * Nothing said it was cut off, either: the scrollbar lives in the gutter
-   * and the rows above it are full-height, so the column ends on a row that
-   * looks like every other row. Somebody looking for the way out finds an
-   * account menu that also has one, and never learns this one is here.
+   * `position: sticky; bottom: 0` brings them back, and costs more than it
+   * pays. Sticky against the BOTTOM lifts a block ABOVE its place in the
+   * flow, so the pinned foot — 190px of chip, theme control, business name
+   * and two links — is drawn over whatever the nav had at that scroll
+   * position. Measured at rest: Connected accounts, Billing and Settings,
+   * all three covered, silently, on first paint. Trading three nav rows
+   * nobody can see for two foot rows nobody can see is not a fix.
    *
-   * Sticky keeps it against the bottom edge of the visible sidebar and lets
-   * the nav scroll underneath it, which needs the column's own background
-   * — a transparent pinned block has nav rows sliding through it.
+   * AND THE PROBLEM WAS SMALLER THAN IT LOOKED. The column scrolls, with
+   * `scrollbar-gutter: stable` holding the bar's space, so there is an
+   * affordance saying there is more. And the two ways out are in the
+   * account menu as well — which is the reason given, forty lines up, for
+   * having them in both places. Somebody hunting for Sign out finds one.
+   *
+   * What a pin would need is a foot short enough not to cover a nav row,
+   * which means splitting it, which means two feet. If the column ever
+   * does get shorter, `tools/viewas.probe.html` holds the invariant this
+   * broke: no nav row is ever underneath the foot.
    */
-  position: sticky;
-  /* Zero, not a negative pull onto the edge: the scrollport's bottom is the
-     column's padding box, so this lands the last row exactly where the
-     sidebar's own bottom padding already puts it on a screen tall enough
-     not to need any of this. */
-  bottom: 0;
-  background: var(--side-bg);
 }
 
 .side .foot .who {
@@ -498,7 +602,7 @@
   .app-body { grid-template-columns: minmax(0, 1fr); }
   .side {
     position: fixed;
-    inset-block: var(--appbar-h) 0;
+    inset-block: calc(var(--appbar-h) + var(--reach-h, 0px)) 0;
     inset-inline-start: 0;
     width: var(--side-w);
     z-index: var(--z-drawer);
@@ -522,7 +626,7 @@
 .side-scrim {
   display: none;
   position: fixed;
-  inset: var(--appbar-h) 0 0;
+  inset: calc(var(--appbar-h) + var(--reach-h, 0px)) 0 0;
   z-index: calc(var(--z-drawer) - 1);
   background: var(--scrim-soft);
   opacity: 0;

@@ -14,6 +14,7 @@ import {
   label, form, field, select, input, confirmDialog, pageState, pager, showingLine,
 } from '/shared/ui.js';
 import { facts } from '/shared/shell.js';
+import { CONFIG } from '/shared/config.js';
 import { openableRows, worstFirst, keepingFocus, measured } from './console.js';
 
 /*
@@ -141,6 +142,39 @@ page({
        * the button is what puts it back — see `keepingFocus` in console.js. */
       const again = () => keepingFocus(host, () => detail(refId));
 
+      /*
+       * THE TOKEN IS SPENT BY NAVIGATING, and the navigation is to another
+       * origin. That is the whole of the security model and not an accident
+       * of the dev server: the two portals are two origins, so this console's
+       * session is not a session over there and the browser will not hand it
+       * across. Staff arrive through a door that can be refused, expired and
+       * written down.
+       *
+       * `location.assign`, not a link with an href: the token does not exist
+       * until the reason has been typed and accepted, so there is nothing to
+       * put in an href at draw time — and a URL that is a live way into a
+       * customer's account has no business sitting in the page's markup
+       * waiting to be middle-clicked.
+       */
+      const reasonBox = input('reason', {
+        type: 'text',
+        required: true,
+        minlength: '8',
+        maxlength: '140',
+        autocomplete: 'off',
+        placeholder: 'Checking the failed Instagram reconnect in ticket 4471',
+      });
+      const reachForm = form([
+        field('Why are you reaching in?', reasonBox,
+          'One line. The business reads this in their activity log.'),
+        el('div.row', [el('button', { type: 'submit', text: 'Reach into their portal' })]),
+      ], async () => {
+        const { token } = await data.platform.reachIn({
+          enterpriseRefId: refId, reason: reasonBox.value,
+        });
+        window.location.assign(`${CONFIG.portals.enterprise}/reach.html?t=${encodeURIComponent(token)}`);
+      });
+
       /** Turn a feature on or off, and offer the way back rather than ask first. */
       const setFeature = async (feature, on) => {
         await data.platform.setFeature(refId, feature.key, on);
@@ -248,6 +282,47 @@ page({
           ['Channels', count(enterprise.channelCount)],
           ['Joined', stamp(enterprise.createdAt)],
         ]))),
+
+        /*
+         * ══════════════════════════════════════════════════════════════════
+         *  THE FRONT DOOR INTO THEIR PORTAL.
+         * ══════════════════════════════════════════════════════════════════
+         *
+         * It did not exist. `F.ME.staffInEnterprise` — the platform actor
+         * inside a business's portal — has been in the fixtures the whole
+         * time, `shell.js` has a line of chrome for it ("platform staff ·
+         * reaching in"), `auth.switchEnterprise` has been implemented and
+         * called by nothing, and `shared/reading.js` gates the staff-only
+         * reading band on `actorKind === 'staff'`. Four pieces of a feature
+         * with no way in, so the band that band exists for was visible to
+         * nobody and its own probe had to forge a session to test it.
+         *
+         * WHY IT IS A FORM AND NOT A BUTTON WITH A DIALOG BEHIND IT. The
+         * reason is not a confirmation step — it is the record. Everything
+         * behind this door is somebody's customers writing to them, and
+         * "Wouch support opened your account" with nothing after it is
+         * indistinguishable, to the business reading their own log, from
+         * somebody having a browse. Asking for the reason first, in the
+         * open, on the screen, makes the reach-in a thing somebody has to
+         * be willing to write down before they do it rather than a thing
+         * they explain afterwards.
+         *
+         * THE WARNING IS IN THEIR TERMS, NOT OURS. Not "elevated access":
+         * their conversations, their customers' messages. The person
+         * pressing this should be reading what the business would read.
+         */
+        panel('Reach into their portal', {
+          hint: 'Open their portal as Wouch staff, to see what they see.',
+        }, card(null, null, [
+          note('warn', `Everything in ${enterprise.name}'s portal is their customers writing `
+            + 'to them — complaints, addresses, order numbers. You will see all of it.'),
+          el('p.hint', [
+            'They will see this in their own activity log: your name, the time, and what you '
+            + 'write below. ',
+            el('strong', 'Write it for them to read.'),
+          ]),
+          reachForm,
+        ])),
 
         panel('What they have been sold', {
           hint: 'The commercial gate. A role still has to carry the permission code before anyone can use it.',

@@ -23,6 +23,37 @@ export const CONFIG = {
   apiBaseUrl: 'http://localhost:3000/api/v1',
 
   /**
+   * WHERE EACH PORTAL LIVES, because one of them has to send somebody to the
+   * other and a relative path cannot cross an origin.
+   *
+   * The two portals are two origins on purpose — a separate domain in
+   * production and a separate port here — so that a session for one is not a
+   * session for the other. That is the property the staff reach-in depends
+   * on: platform staff cannot be signed into a business's portal by holding
+   * the staff console's session, because the browser will not hand it over.
+   * They have to be sent through the front door with a token, which is a
+   * thing that can be refused, expired and written down.
+   *
+   * Here rather than in the screen that navigates, because the day these
+   * move is the day every hardcoded copy of them is wrong, and the one that
+   * is wrong quietly is a support tool that lands on a 404.
+   */
+  portals: {
+    enterprise: 'http://localhost:5174',
+    staff: 'http://localhost:5175',
+  },
+
+  /**
+   * HOW LONG A REACH-IN HANDOFF TOKEN IS GOOD FOR, in seconds.
+   *
+   * It is spent the moment it arrives — the portal exchanges it for a
+   * session on load — so this is not a session length. It is how long the
+   * URL in somebody's address bar is still a way into a customer's account,
+   * which is the number that matters if it is pasted into a chat window.
+   */
+  reachTokenSeconds: 60,
+
+  /**
    * How long a channel keeps working after somebody asks to disconnect it.
    *
    * One number, here, because two would disagree: the screen promises a

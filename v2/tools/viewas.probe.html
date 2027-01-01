@@ -196,36 +196,73 @@ for (const a of d.querySelectorAll('.side .foot a')) {
 }
 
 /*
- * ── 6. AND THE WAY OUT IS ON THE SCREEN ────────────────────────
+ * ── 6. AND NOTHING IS PARKED ON TOP OF THE NAV ─────────────
  *
  * The chip costs the foot a row, and the foot was already taller than the
  * screen: seventeen nav rows plus five group headings overflow a 900px
- * laptop, and the last thing below the fold was "Sign out". The foot is
- * pinned to the bottom of the sidebar's own scroller now. This holds it
- * there, at the height where it was failing.
+ * laptop, so Help and Sign out sit below the fold. The obvious repair is
+ * `position: sticky; bottom: 0` on the foot, and it was in the tree for an
+ * afternoon. It is wrong, and this section is what caught it.
+ *
+ * Sticky against the BOTTOM lifts a block ABOVE where the flow put it, so
+ * a pinned 190px foot is drawn over whatever nav rows are at that scroll
+ * position. On first paint, as myself, that was Connected accounts,
+ * Billing and Settings — three rows, covered, with nothing saying so. A
+ * screenshot found it; no check did, because the checks were all asking
+ * about the foot.
+ *
+ * So ask about the nav instead. The sidebar may scroll — that is what a
+ * scrollbar is for — but no row in it is ever underneath something else.
  */
 /*
  * BACK TO MYSELF FIRST, and that is the whole point of this step. The
  * section above leaves the fixtures narrowed to an Agent, who holds four
  * permissions and therefore gets a nav short enough to fit any screen.
- * Measured under that role the foot is never cut off, and the first draft
- * of this check passed with the pin taken out — it was proving that a
- * short nav is short. The overflow belongs to the Owner's full nav.
+ * Measured under that role nothing overlaps anything, and the first draft
+ * of this check passed with the pin still in — it was proving that a short
+ * nav is short. The overflow belongs to the Owner's full nav.
  */
 f.contentWindow.sessionStorage.removeItem('wh.v2.viewas');
 f.style.width = '1440px';
 f.style.height = '900px';
 [d, w] = await go('/app/today.html');
-const navRows = d.querySelectorAll('.side .navlink').length;
-say(`nav rows as myself: ${navRows}`);
-check(navRows > 12, `the nav is ${navRows} rows here — too short to be the case this is about`);
-const sideBox = d.querySelector('.side').getBoundingClientRect();
+const navRows = [...d.querySelectorAll('.side .navlink')];
+say(`nav rows as myself: ${navRows.length}`);
+check(navRows.length > 12, `the nav is ${navRows.length} rows here — too short to be the case this is about`);
+
+/* Not `elementFromPoint`: a row scrolled out of the sidebar's port reports a
+   box the browser never paints, and that is not the fault being looked for.
+   Ask instead whether the foot's painted box overlaps a row's painted box
+   while both are inside the port — which is exactly what a bottom-sticky
+   foot does and a foot in the flow cannot. */
+const foot = d.querySelector('.side .foot');
+const side = d.querySelector('.side');
+const port = side.getBoundingClientRect();
+const fr = foot.getBoundingClientRect();
+const inPort = (r) => r.bottom > port.top && r.top < port.bottom;
+say(`sidebar ${port.top.toFixed(0)}..${port.bottom.toFixed(0)}, foot ${fr.top.toFixed(0)}..${fr.bottom.toFixed(0)}`);
+let covered = [];
+for (const a of navRows) {
+  const r = a.getBoundingClientRect();
+  if (!inPort(r) || !inPort(fr)) continue;
+  /* A shared edge is not an overlap; a pinned foot buries a whole row. */
+  if (r.top < fr.bottom - 1 && r.bottom > fr.top + 1) covered.push(`${a.textContent.trim()} (${r.top.toFixed(0)}..${r.bottom.toFixed(0)})`);
+}
+check(covered.length === 0,
+  `the foot is drawn over ${covered.length} nav row(s) at 1440x900: ${covered.join(', ')}`);
+
+/* AND THE WAY OUT IS STILL REACHABLE — below the fold is allowed, out of
+   the column is not. Scrolling the sidebar to its end must bring both foot
+   rows fully into the port, or the overflow is a trap rather than a scroll. */
+side.scrollTop = side.scrollHeight;
+await sleep(60);
+const port2 = side.getBoundingClientRect();
 for (const a of d.querySelectorAll('.side .foot a')) {
   const r = a.getBoundingClientRect();
   const word = a.textContent.trim();
-  say(`${word}: ${r.top.toFixed(0)}..${r.bottom.toFixed(0)} in a sidebar of ${sideBox.top.toFixed(0)}..${sideBox.bottom.toFixed(0)}`);
-  check(r.bottom <= sideBox.bottom + 0.5 && r.top >= sideBox.top - 0.5,
-    `"${word}" is outside the visible sidebar at 1440x900`);
+  say(`${word} scrolled to the end: ${r.top.toFixed(0)}..${r.bottom.toFixed(0)} in ${port2.top.toFixed(0)}..${port2.bottom.toFixed(0)}`);
+  check(r.bottom <= port2.bottom + 0.5 && r.top >= port2.top - 0.5,
+    `"${word}" cannot be scrolled into the sidebar at 1440x900`);
 }
 
 done();
