@@ -35,7 +35,7 @@ import {
 import {
   mediaTile, cardFoot, cardActions, when, openDetail, detailHead,
   filterBar, handleActions, kindStrip, workStrip, sortControl,
-  composer, menuButton, placeHere, commentSection, starButton, partnerControl, partnerTags,
+  composer, menuButton, placeHere, commentSection, starButton, partnerControl, partnerTags, hasAccount,
 } from '/shared/gallery.js';
 
 /**
@@ -590,7 +590,7 @@ page(
          * author for: there is no account on the other end to have a
          * partnership with. */
         partner: partnerControl(comment.refId, {
-          tags, me, can: !comment.anonymous && !comment.us,
+          tags, me, can: hasAccount(comment),
         }),
         onReply: !comment.withheld && canReply
           ? () => openReply(comment, reload)

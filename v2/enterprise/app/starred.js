@@ -63,7 +63,7 @@ import {
 } from '/shared/ui.js';
 import {
   mentionTile, storyTile, commentTile, conversationTile, starButton,
-  partnerControl, partnerTags,
+  partnerControl, partnerTags, hasAccount,
 } from '/shared/gallery.js';
 
 /*
@@ -381,7 +381,7 @@ page(
            * the same account. A redraw here would also be wrong — unstarring
            * removes the card from this screen and tagging does not, so the
            * two controls genuinely want different things. */
-          partnerControl(row.refId, { tags, me, can: !row.item?.anonymous && !row.item?.us }),
+          partnerControl(row.refId, { tags, me, can: hasAccount(row.item) }),
           when(row),
         ],
       });

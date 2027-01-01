@@ -73,7 +73,7 @@ import { liveSection } from '/shared/live.js';
 import {
   chatThread, conversationWord, atBottom, noteBox, showThreadHistory,
   replyBox, resolveAction, handAction, starButton, waited, waitClock,
-  partnerDialog, partnerControl, partnerTags, partnerBar, canPartner,
+  partnerDialog, partnerControl, partnerTags, partnerBar, canPartner, hasAccount,
   menuButton, menuAction, correctReadingDialog,
 } from '/shared/gallery.js';
 
@@ -1208,6 +1208,7 @@ page({
         row.append(cell(partnerControl(refId, {
           tags,
           me,
+          can: hasAccount(c),
           after: () => refreshRow(refId),
         })));
       }
@@ -2362,7 +2363,7 @@ page({
                  * there is a partnership to show.
                  */
                 canPartnerHere
-                  ? partnerControl(c.refId, { tags, me, after: () => refresh(c) })
+                  ? partnerControl(c.refId, { tags, me, can: hasAccount(c), after: () => refresh(c) })
                   : null,
                 /* RETURNED, NOT VOIDED. `button` marks itself busy and
                  * reports a failure for any handler that hands it a promise

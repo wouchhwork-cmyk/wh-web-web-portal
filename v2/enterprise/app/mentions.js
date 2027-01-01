@@ -48,7 +48,7 @@ import {
   mediaTile, authorHead, cardFoot, when, openDetail, detailHead, readingBlock,
   filterBar, handledChips, handleActions, composer, commentSection, menuButton,
   bulkStrip, bulkTick, sortControl,
-  starButton, mentionTile, partnerControl, partnerTags, partnerBar,
+  starButton, mentionTile, partnerControl, partnerTags, partnerBar, hasAccount,
   wayUp, placeHere,
   standingBar, showHistory,
   correctReadingDialog,
@@ -353,7 +353,7 @@ page(
            * recognised in the half-second before somebody scrolls past, and
            * a control behind a disclosure is a control that loses to the
            * scroll. */
-          partnerControl(item.refId, { tags, me }),
+          partnerControl(item.refId, { tags, me, can: hasAccount(item) }),
           menuButton(handleActions(item, {
             people: people.items, canAssign, canHandle, after: () => draw({ keepPage: true }), vocab: filterSet,
             /* ONLY ON OUR OWN MEDIA. On somebody else's post Instagram gives
@@ -442,7 +442,7 @@ page(
                 star: starButton(c.refId, { starred: starred.has(c.refId) }),
                 /* `commentRow` drops a null act, and this is null for an
                  * anonymous comment's account the source refuses to name. */
-                partner: partnerControl(c.refId, { tags, me, can: !c.anonymous && !c.us }),
+                partner: partnerControl(c.refId, { tags, me, can: hasAccount(c) }),
                 ...(c.mentionRefId && !c.here
                   ? { onOpen: () => { close(); open(c.mentionRefId); } }
                   : {}),
@@ -619,7 +619,7 @@ page(
                 star: starButton(c.refId, { starred: starred.has(c.refId) }),
                 /* `commentRow` drops a null act, and this is null for an
                  * anonymous comment's account the source refuses to name. */
-                partner: partnerControl(c.refId, { tags, me, can: !c.anonymous && !c.us }),
+                partner: partnerControl(c.refId, { tags, me, can: hasAccount(c) }),
                 ...(c.mentionRefId && !c.here
                   ? { onOpen: () => { close(); open(c.mentionRefId); } }
                   : {}),
@@ -677,7 +677,7 @@ page(
                  * leave to finish a thought.
                  */
                 partnerControl(mention.refId, {
-                  tags, me,
+                  tags, me, can: hasAccount(mention),
                   after: async () => { await reload(); await draw({ keepPage: true }); },
                 }),
               menuButton(handleActions(mention, {

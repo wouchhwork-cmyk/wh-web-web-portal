@@ -27,7 +27,7 @@ import {
   mediaTile, readingBlock, handledChips, noteStrip, cardFoot, cardActions, when, noteBox,
   historyTrail, chatThread, handleActions, menuButton,
   atBottom, replyBox, resolveAction, handAction,
-  starButton, partnerControl, partnerTags, canPartner, showThreadHistory,
+  starButton, partnerControl, partnerTags, canPartner, hasAccount, showThreadHistory,
 } from '/shared/gallery.js';
 
 const MOOD_TONE = { happy: 'good', unhappy: 'bad', neutral: 'flat', unclear: 'unknown' };
@@ -1105,7 +1105,7 @@ function messagePane(person,
           el('div.dmmark-acts', [
             starButton(c.refId, { starred: starred.has(c.refId) }),
             canPartnerHere
-              ? partnerControl(c.refId, { tags: partners, me, after: onChanged })
+              ? partnerControl(c.refId, { tags: partners, me, can: hasAccount(c), after: onChanged })
               : null,
             button('History', () => showThreadHistory(c.refId), 'quiet'),
             resolveAction(c, { onChanged }),

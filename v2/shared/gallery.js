@@ -991,6 +991,38 @@ export const canPartner = (me) => Boolean(
 );
 
 /**
+ * IS THERE AN ACCOUNT ON THE OTHER END OF THIS ROW AT ALL.
+ *
+ * `partnerControl`'s `can` has always meant this, and the source has always
+ * decided it the same way: `forInteraction` reads `personOf(found).handle`
+ * and throws 422 — "Instagram does not name who wrote this, so there is no
+ * account to put in the pipeline" — the moment it is null.
+ *
+ * THE SCREENS WERE ASKING A DIFFERENT QUESTION, in a row shape that cannot
+ * answer it. `can: !item.anonymous && !item.us` is how a COMMENT row says
+ * it, and comment rows are the only rows that carry those two fields. A
+ * mention, a story mention and a conversation carry neither, so both halves
+ * read `undefined`, the guard was true on every card ever drawn, and the
+ * handshake appeared on cnv-0001 — a customer Instagram will not name —
+ * where pressing it could only ever produce the 422.
+ *
+ * So the question is asked once, here, in the shape the source uses:
+ *
+ *   - a conversation keeps the person one level down, in `customer`;
+ *   - everything else IS the person's own row;
+ *   - a comment we published carries OUR handle, so the handle alone would
+ *     say yes to a partnership with ourselves — `us` is the one extra fact
+ *     no handle can stand in for;
+ *   - an anonymous comment carries no handle at all, which is why
+ *     `anonymous` needs no separate test: its absence is the whole point.
+ */
+export const hasAccount = (row) => {
+  if (!row || row.us) return false;
+  const who = row.customer ?? row;
+  return Boolean(who?.handle);
+};
+
+/**
  * The whole account's links, as a map, or an empty one when the feature is
  * off — so a screen can ask unconditionally and the gate lives in one place
  * rather than in an `if` on five screens that will not stay in step.

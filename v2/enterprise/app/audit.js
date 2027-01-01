@@ -402,16 +402,37 @@ page(
        A SIGN-IN WITH A DETAIL IS NEVER ROUTINE. "Signed in · New device" is
        the one of these anybody reads, and it stays a row of its own.
        ────────────────────────────────────────────────────────────────────── */
+    /*
+     * `run` IS DECLARED ON EVERY ROW, NOT LEFT OFF THE ORDINARY ONES.
+     *
+     * Ten places downstream ask `row.run ? … : …` to tell a folded run from
+     * a single entry. They were asking it of a mixed array — the wrappers
+     * this function makes, and entries straight off `audit.list()` that
+     * simply had no such property. A discriminator made of an ABSENCE reads
+     * the same as a field that was renamed, dropped or never sent, so the
+     * day the layer does any of those the table quietly draws every row as
+     * the other kind and nothing says so.
+     *
+     * So each row says which it is. The copy is 20 shallow spreads a page.
+     *
+     * DECLARED, NOT ASSIGNED TO A `const`. This whole block is inside an
+     * async setup, and `fold` is reached from a draw that can be scheduled
+     * between two awaits above — which is before a `const` on this line has
+     * left its temporal dead zone. It did: the table drew nothing at all
+     * and the only symptom was "0 entries".
+     */
+    function single(entry) { return { ...entry, run: null }; }
+
     function fold(items) {
       const out = [];
       for (let i = 0; i < items.length;) {
-        if (!routine(items[i])) { out.push(items[i]); i += 1; continue; }
+        if (!routine(items[i])) { out.push(single(items[i])); i += 1; continue; }
         let j = i;
         while (j < items.length && routine(items[j])) j += 1;
         const run = items.slice(i, j);
         /* A run of one is already as short as it can be, and folding it
          * would cost a row and say nothing. */
-        if (run.length < 2 || unfolded.has(run[0].refId)) out.push(...run);
+        if (run.length < 2 || unfolded.has(run[0].refId)) out.push(...run.map(single));
         else out.push({ run, refId: run[0].refId });
         i = j;
       }

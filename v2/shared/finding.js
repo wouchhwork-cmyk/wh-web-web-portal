@@ -33,7 +33,7 @@ import {
 } from '/shared/ui.js';
 import { MOODS } from '/shared/mood.js';
 import {
-  mentionTile, storyTile, conversationTile, starButton, partnerControl,
+  mentionTile, storyTile, conversationTile, starButton, partnerControl, hasAccount,
   menuButton, handleActions, bulkStrip, bulkTick, filterBar,
 } from '/shared/gallery.js';
 
@@ -1131,7 +1131,7 @@ export function tileBuilders({
   const meRef = me.employeeRefId;
   const acts = (item, { links = [], moderate = false } = {}) => [
     starButton(item.refId, { starred: starred.has(item.refId) }),
-    partnerControl(item.refId, { tags, me, can: !item.anonymous && !item.us }),
+    partnerControl(item.refId, { tags, me, can: hasAccount(item) }),
     menuButton(handleActions(item, {
       people, canAssign, canHandle, after: reload, vocab: filterSet, moderate, links,
     })),
@@ -1171,7 +1171,7 @@ export function tileBuilders({
       pick: pick(item),
       acts: [
         starButton(item.refId, { starred: starred.has(item.refId) }),
-        partnerControl(item.refId, { tags, me }),
+        partnerControl(item.refId, { tags, me, can: hasAccount(item) }),
         menuButton(handleActions(item, {
           people, canAssign, canHandle, after: reload, vocab: filterSet,
           links: [{

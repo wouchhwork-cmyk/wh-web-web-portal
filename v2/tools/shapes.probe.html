@@ -61,8 +61,22 @@ const seen = new Set(present);
 /* Written only when somebody does something, and nothing in the fixtures
    has. Reading one that is absent is correct code; what it marks is that no
    fixture exercises the branch — a note for whoever writes the next fixture,
-   not a bug, and not a reason to fail the run. */
-const BY_ACTION_ONLY = new Set(['correction']);
+   not a bug, and not a reason to fail the run.
+
+   Keyed by NAME and not by path on purpose: a field that only an action
+   writes is action-written on every payload it can appear on, and listing
+   the paths would mean editing this set every time a screen starts reading
+   one. The paths are printed below, so a name that has quietly spread
+   somewhere it has no business being is still visible.
+
+     correction  — `interactions.correctReading`
+     moderated   — `interactions.moderate`, which writes {action, at, by}
+     us          — a comment WE published under somebody else's post, made
+                   by `interactions.reply(…, {target: 'mention_media_comment'})`.
+                   `handle.probe.html` makes one and reads the row back, so
+                   the branch this excuses is covered there rather than
+                   merely excused here. */
+const BY_ACTION_ONLY = new Set(['correction', 'moderated', 'us']);
 const wrong = missing.filter(m=>!seen.has(m.key) && !BY_ACTION_ONLY.has(m.key));
 const unseeded = missing.filter(m=>!seen.has(m.key) && BY_ACTION_ONLY.has(m.key));
 const optional = missing.filter(m=>seen.has(m.key));

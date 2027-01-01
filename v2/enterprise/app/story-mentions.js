@@ -40,7 +40,7 @@ import {
   mediaTile, authorHead, cardFoot, when, openDetail, detailHead, chatThread, readingBlock,
   filterBar, handleActions, composer, menuButton,
   bulkStrip, bulkTick, sortControl,
-  starButton, storyTile, storyLeft, partnerControl, partnerTags, partnerBar,
+  starButton, storyTile, storyLeft, partnerControl, partnerTags, partnerBar, hasAccount,
   standingBar, showHistory, placeHere,
   correctReadingDialog,
 } from '/shared/gallery.js';
@@ -271,7 +271,7 @@ page(
            * way anybody keeps hold of it, which makes this the surface the
            * control matters most on. */
           starButton(item.refId, { starred: starred.has(item.refId) }),
-          partnerControl(item.refId, { tags, me }),
+          partnerControl(item.refId, { tags, me, can: hasAccount(item) }),
           menuButton(handleActions(item, {
             people: people.items, canAssign, canHandle, after: () => draw({ keepPage: true }), vocab: filterSet,
             links: item.conversationRefId
@@ -402,7 +402,7 @@ page(
                  * the control — and the header did not. See the longer note
                  * in mentions.js, which is where the rule is written down. */
                 partnerControl(story.refId, {
-                  tags, me,
+                  tags, me, can: hasAccount(story),
                   after: async () => { await reload(); await draw({ keepPage: true }); },
                 }),
               menuButton(handleActions(story, {

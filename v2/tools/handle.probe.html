@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>handle</title></head>
+<body><pre id="r">running…</pre>
+<script type="module">
+/*
+ * A BUTTON THAT IS CERTAIN TO FAIL.
+ *
+ * `partnerControl` says it plainly in its own doc comment: `can` is not a
+ * permission, it is "is there an account here at all", and the source
+ * refuses an interaction whose author Instagram will not name —
+ * `forInteraction` throws 422 the moment `personOf(found).handle` is null.
+ *
+ * The card grids asked that question with the wrong fact. They were given
+ * `can: !item.anonymous && !item.us`, which is how a COMMENT ROW says it —
+ * the only rows that carry those two fields. A mention, a story mention and
+ * a conversation carry neither, so both halves read undefined, the guard
+ * was true on every row ever drawn, and a handshake appeared on accounts
+ * the source will not open a partnership for.
+ *
+ * This probe pins the fact to the row shape: who really has no account
+ * behind them, that the source still refuses them, and that nothing on any
+ * screen offers the handshake on one.
+ */
+import { makeSession } from '/shared/session.js';
+const out = [];
+const say = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+let bad = 0;
+const is = (what, got, want) => {
+  const ok = String(got) === String(want);
+  if (!ok) bad++;
+  say(`${ok ? 'ok  ' : 'FAIL'} ${what.padEnd(56)} ${ok ? got : `${got}  (wanted ${want})`}`);
+};
+const ok = (what, cond, note = '') => is(what, cond ? 'true' : `false ${note}`, 'true');
+
+try {
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { say('sign-in: ' + r.outcome); throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+say('── who has no account behind them ──');
+const mns = (await data.interactions.mentions({ limit: 200 })).items ?? [];
+const sts = (await data.interactions.storyMentions({ limit: 200 })).items ?? [];
+const cvs = (await data.inbox.list({ limit: 200 })).items ?? [];
+const noHandle = (rows, get) => rows.filter((x) => !get(x));
+const mNo = noHandle(mns, (m) => m.handle);
+const sNo = noHandle(sts, (m) => m.handle);
+const cNo = noHandle(cvs, (c) => c.customer?.handle);
+say(`    mentions ${mns.length}, ${mNo.length} with no handle: ${mNo.map((m)=>m.refId).join(',') || '—'}`);
+say(`    stories  ${sts.length}, ${sNo.length} with no handle: ${sNo.map((m)=>m.refId).join(',') || '—'}`);
+say(`    inbox    ${cvs.length}, ${cNo.length} with no handle: ${cNo.map((c)=>c.refId).join(',') || '—'}`);
+ok('at least one row on a card grid has no account', mNo.length + sNo.length + cNo.length > 0);
+
+say('\n── and none of them carries the comment-row fields ──');
+const all = [...mns, ...sts, ...cvs];
+is('no mention/story/conversation has `anonymous`',
+  all.filter((x) => 'anonymous' in x).length, 0);
+is('no mention/story/conversation has `us`',
+  all.filter((x) => 'us' in x).length, 0);
+
+say('\n── the source refuses them, which is what the guard is for ──');
+const refused = async (refId) => {
+  try { await data.partnerships.forInteraction(refId); return 'allowed'; }
+  catch (e) { return `${e.code ?? e.name}/${e.status ?? '?'}`; }
+};
+for (const row of [mNo[0], sNo[0], cNo[0]].filter(Boolean)) {
+  is(`forInteraction(${row.refId}) refuses`, await refused(row.refId), 'VALIDATION_FAILED/422');
+}
+const withHandle = [mns.find((m) => m.handle), sts.find((m) => m.handle), cvs.find((c) => c.customer?.handle)].filter(Boolean);
+for (const row of withHandle) {
+  is(`forInteraction(${row.refId}) is allowed`, await refused(row.refId), 'allowed');
+}
+
+say('\n── the account this runs as can see the handshake at all ──');
+const { canPartner } = await import('/shared/gallery.js');
+ok('a@a.com holds partnerships and conversations.view', canPartner(r.me));
+
+const frame = document.createElement('iframe');
+frame.width = 1440; frame.height = 1600;
+frame.style.cssText = 'position:fixed;left:-9999px;top:0;border:0';
+document.body.appendChild(frame);
+const load = (path) => new Promise((done) => { frame.onload = () => setTimeout(done, 1600); frame.src = path; });
+const d = () => frame.contentDocument;
+/* The handshake has one node everywhere it is drawn: `partnerButton` makes
+   a `button.partner` and nothing else does. */
+const shake = (root) => (root ? root.querySelectorAll('button.partner').length : -1);
+
+say('\n── the card grids ──');
+await load('/app/mentions.html');
+const tileFor = (refId) => [...d().querySelectorAll('[data-ref]')].find((t) => t.dataset.ref === refId) || null;
+const mYes = mns.find((m) => m.handle);
+ok('a mention from a named account keeps its handshake', shake(tileFor(mYes.refId)) > 0);
+await load('/app/story-mentions.html');
+const sYes = sts.find((m) => m.handle);
+ok('so does a story mention', shake(tileFor(sYes.refId)) > 0);
+
+say('\n── the inbox list, where the one unnamed customer is ──');
+await load('/app/inbox.html?lane=all');
+const rowFor = (refId) => d().querySelector(`[role="row"][data-ref="${refId}"]`);
+const noRow = rowFor(cNo[0].refId);
+ok(`cnv-0001 is drawn on the all lane`, Boolean(noRow));
+is('no handshake on the conversation with no account', shake(noRow), 0);
+const cYes = cvs.find((c) => c.customer?.handle);
+is('and one on the conversation that has one', shake(rowFor(cYes.refId)) > 0, 'true');
+
+say('\n── and on the opened conversation ──');
+await load(`/app/inbox.html?lane=all&c=${cNo[0].refId}`);
+ok('the chat pane opened', Boolean(d().querySelector('.chathead-acts')));
+is('its header offers nothing to an account that is not there',
+  shake(d().querySelector('.chathead-acts')), 0);
+await load(`/app/inbox.html?lane=all&c=${cYes.refId}`);
+ok('and still offers it where there is one', shake(d().querySelector('.chathead-acts')) > 0);
+
+say('\n── the comment section, which is where the guard came from ──');
+const { hasAccount } = await import('/shared/gallery.js');
+/* Rooms differ in what they hold, so the one with a reply we published is
+   found rather than assumed: `us` rows are the half of the guard no handle
+   can stand in for. */
+const rooms = [];
+for (const m of mns) {
+  const got = await data.interactions.mention(m.refId).catch(() => null);
+  if (got?.room?.comments?.length) rooms.push({ refId: m.refId, comments: got.room.comments });
+}
+const anyAnon = rooms.find((r) => r.comments.some((c) => c.anonymous));
+say(`    ${rooms.length} mentions carry a comment section`);
+ok('one of them has anonymous rows', Boolean(anyAnon));
+/* NO FIXTURE CARRIES A REPLY WE PUBLISHED, so the `us` half of the guard —
+   the half no handle can stand in for, because our own comment wears our
+   own handle — has no case at rest. One is MADE, through the same endpoint
+   the composer calls, in the iframe's own module instance, because fixture
+   state is per-document and a reply posted out here would never reach the
+   page in there. */
+ok('and none has a reply we published at rest',
+  rooms.every((r) => r.comments.every((c) => !c.us)));
+
+for (const room of [anyAnon].filter(Boolean)) {
+  await load(`/app/mentions.html?i=${room.refId}`);
+  const list = d().querySelectorAll('li.igc-row');
+  const anonRows = d().querySelectorAll('li.igc-row.anon');
+  const want = room.comments.filter(hasAccount).length;
+  say(`    ${room.refId}: ${list.length} rows drawn, ${anonRows.length} anonymous,`
+    + ` ${room.comments.filter((c) => c.us).length} ours`);
+  is(`${room.refId}: every row in the section is drawn`, list.length, room.comments.length);
+  is(`${room.refId}: no handshake on any anonymous row`,
+    [...anonRows].reduce((n, r) => n + r.querySelectorAll('button.partner').length, 0), 0);
+  is(`${room.refId}: one handshake per row with an account, and no more`,
+    d().querySelectorAll('li.igc-row button.partner').length, want);
+  ok(`${room.refId}: and that is fewer than the rows`, want < room.comments.length);
+}
+
+say('\n── and the half of it a handle cannot stand in for ──');
+is('a handle alone is not an account to partner with',
+  hasAccount({ handle: '@wouch', us: true }), 'false');
+is('the same row without `us` is', hasAccount({ handle: '@wouch' }), 'true');
+
+await load(`/app/mentions.html?i=${anyAnon.refId}`);
+const inner = await frame.contentWindow.eval("import('/shared/data/index.js')");
+await inner.data.interactions.reply(anyAnon.refId, {
+  body: 'Sorry about this — we have sent you a message.',
+  target: 'mention_media_comment',
+});
+const after = await inner.data.interactions.mention(anyAnon.refId);
+const mine = (after.room?.comments ?? []).filter((c) => c.us);
+is('the reply is in the section as a row of ours', mine.length, 1);
+ok('wearing our own handle, which is why the handle cannot decide it',
+  Boolean(mine[0]?.handle));
+/* Reopened, not reloaded: a reload is a new document and a new copy of the
+   fixtures, which would take the reply with it. */
+frame.contentWindow.document.dispatchEvent(
+  new frame.contentWindow.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+await new Promise((r) => setTimeout(r, 500));
+const tile = [...d().querySelectorAll('[data-ref]')].find((t) => t.dataset.ref === anyAnon.refId);
+const reopen = [...(tile?.querySelectorAll('button') ?? [])].find((b) => /^Open\b/.test(b.textContent.trim()));
+ok(`the tile for ${anyAnon.refId} is back, with its opener`, Boolean(reopen));
+reopen?.click();
+await new Promise((r) => setTimeout(r, 1600));
+const drawn = d().querySelectorAll('li.igc-row');
+const wantNow = after.room.comments.filter(hasAccount).length;
+is('the section redrew with the reply in it', drawn.length, after.room.comments.length);
+for (const row of d().querySelectorAll('li.igc-row')) {
+  say(`      row ${row.className} | partner ${row.querySelectorAll('button.partner').length}`
+    + ` | ${row.textContent.trim().replace(/\s+/g, ' ').slice(0, 64)}`);
+}
+is('and still one handshake per row with an account',
+  d().querySelectorAll('li.igc-row button.partner').length, wantNow);
+is('which is not the row we wrote', wantNow, after.room.comments.length - mine.length
+  - after.room.comments.filter((c) => c.anonymous).length);
+
+say('\n── and on Starred, which reads the same row one level down ──');
+/* Stars live in sessionStorage, which the iframe shares with this document,
+   so one starred out here is starred in there on the next load. */
+await data.starred.star(cNo[0].refId).catch(() => {});
+await data.starred.star(cYes.refId).catch(() => {});
+await load('/app/starred.html');
+const sRowNo = [...d().querySelectorAll('[data-ref]')].find((t) => t.dataset.ref === cNo[0].refId);
+const sRowYes = [...d().querySelectorAll('[data-ref]')].find((t) => t.dataset.ref === cYes.refId);
+ok('both starred rows are on the screen', Boolean(sRowNo) && Boolean(sRowYes));
+is('no handshake on the one with no account', sRowNo ? shake(sRowNo) : 'not drawn', 0);
+is('and one on the other', sRowYes ? shake(sRowYes) > 0 : 'not drawn', 'true');
+await data.starred.unstar(cNo[0].refId).catch(() => {});
+await data.starred.unstar(cYes.refId).catch(() => {});
+
+say('\n── and the guard reads the same fact the source does ──');
+let disagreed = 0;
+for (const row of [...mns, ...sts, ...cvs]) {
+  const want = await refused(row.refId) === 'allowed';
+  if (hasAccount(row) !== want) {
+    disagreed += 1;
+    say(`     ${row.refId}: hasAccount ${hasAccount(row)}, source ${want ? 'allows' : 'refuses'}`);
+  }
+}
+is(`every row on every grid agrees with the source (${mns.length + sts.length + cvs.length} rows)`, disagreed, 0);
+
+say(`\n${bad} failure${bad === 1 ? '' : 's'}`);
+document.title = bad ? ('probe:FAIL:' + bad) : 'probe:PASS';
+} catch (e) {
+  say('threw, so everything after this line never ran: ' + e.message);
+  document.title = 'probe:THREW';
+}
+</script></body></html>
