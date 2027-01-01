@@ -1,0 +1,100 @@
+<!doctype html><meta charset="utf-8"><title>grid fit</title>
+<style>html,body{margin:0}iframe{width:1440px;height:1000px;border:0;position:absolute;left:-99999px}</style>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * NOTHING FALLS OUT OF THE BOTTOM OF A GRID.
+ *
+ * A CSS grid with more in-flow children than columns puts the extras on an
+ * implicit row. That is usually what you want — and it is a silent fault
+ * when the grid's height is fixed, because the implicit row is then drawn
+ * outside the box and on top of whatever is beneath it.
+ *
+ * It happened once, on the busiest screen in the product. The inbox row is
+ * a grid whose track list lived in the stylesheet as five literal columns
+ * and whose cell count depends on two permissions: an employee who could
+ * assign conversations appended a sixth cell, which wrapped onto a second
+ * line 18px below a row held at 56px and came to rest inside the NEXT
+ * row's tick column. Invisible — the overflow menu is `opacity: 0` until
+ * its row is hovered — and still able to take the press, because a
+ * transparent button is a button. `tools/rowcols.probe.html` now holds
+ * that one row to its own column count; this is the general form, and it
+ * is the check that would have caught it on the day.
+ *
+ * WHAT IS DELIBERATELY NOT A FAILURE: a grid that scrolls (its overflow is
+ * not `visible`, so holding more than it shows is its whole job), an
+ * absolutely-positioned child (a menu, a tooltip — out of flow by design),
+ * and anything with no box at all.
+ */
+import { makeSession } from '/shared/session.js';
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const SCREENS = [
+  'app/inbox.html', 'app/today.html', 'app/mentions.html', 'app/story-mentions.html',
+  'app/starred.html', 'app/partnerships.html', 'app/person.html?h=%40slowbrewdaily',
+  'app/posts.html', 'app/dashboard.html', 'app/signals.html', 'app/workload.html',
+  'app/audit.html', 'app/settings.html', 'app/connections.html', 'app/team.html',
+  'app/replies.html', 'app/billing.html', 'app/account.html', 'app/permissions.html',
+  'app/help.html',
+];
+const out = [];
+const seen = new Map();
+let grids = 0;
+
+for (const path of SCREENS) {
+  const f = document.createElement('iframe');
+  f.src = '/' + path;
+  document.body.appendChild(f);
+  await new Promise(res => { f.onload = res; setTimeout(res, 4000); });
+  await new Promise(res => setTimeout(res, 900));
+  const d = f.contentDocument;
+  if (!d) { out.push(`${path}: NO DOCUMENT`); continue; }
+  const w = f.contentWindow;
+  let hits = 0, here = 0;
+  for (const g of d.querySelectorAll('*')) {
+    const cs = w.getComputedStyle(g);
+    if (cs.display !== 'grid' && cs.display !== 'inline-grid') continue;
+    const gr = g.getBoundingClientRect();
+    if (!gr.width || !gr.height) continue;
+    if (cs.overflow !== 'visible') continue;
+    here++;
+    for (const kid of g.children) {
+      const kcs = w.getComputedStyle(kid);
+      if (kcs.position === 'absolute' || kcs.position === 'fixed') continue;
+      if (kcs.display === 'none') continue;
+      const kr = kid.getBoundingClientRect();
+      if (!kr.width || !kr.height) continue;
+      const below = kr.bottom - gr.bottom;
+      if (below <= 0.5) continue;
+      hits++;
+      const key = `${g.tagName.toLowerCase()}.${g.className}`.slice(0, 54)
+        + `  →  ${kid.tagName.toLowerCase()}.${kid.className}`.slice(0, 48);
+      const rec = seen.get(key)
+        ?? { key, px: 0, n: 0, where: new Set(), tracks: cs.gridTemplateColumns };
+      rec.n++; rec.px = Math.max(rec.px, below); rec.where.add(path.split('?')[0]);
+      seen.set(key, rec);
+    }
+  }
+  grids += here;
+  out.push(`${path}  ${here} grids, ${hits} children past the bottom`);
+  f.remove();
+}
+
+const rows = [...seen.values()].sort((a, b) => b.px - a.px);
+if (rows.length) {
+  out.push('', '=== CHILDREN OUTSIDE THEIR GRID ===');
+  for (const r of rows) {
+    out.push(`${r.px.toFixed(1)}px below  n=${r.n}  ${r.key}`);
+    out.push(`        tracks: ${r.tracks.slice(0, 90)}`);
+    out.push(`        on ${[...r.where].join(' ')}`);
+  }
+}
+out.push('', `${grids} grids measured, ${rows.length} with a child outside`);
+document.getElementById('r').textContent = out.join('\n');
+document.title = rows.length ? 'probe:FAIL:' + rows.length : 'probe:PASS';
+</script>
