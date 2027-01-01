@@ -72,7 +72,12 @@ if(box){
 }
 
 /* ── 2. HOW IT GOT HERE ───────────────────────────────────────────────── */
-const hist=[...D().querySelectorAll('.postback button')].find(b=>/What happened/i.test(txt(b)));
+/* THE BUTTON SAYS "History", as it does on a conversation and on a
+   mention; "What happened to this partnership" is the DIALOG's title, and
+   this line had been hunting the panel for the title's words. It found
+   nothing, `hist?.click()` did nothing, and the four assertions under it
+   were reading a trail that was never opened. */
+const hist=[...D().querySelectorAll('.postback button')].find(b=>txt(b)==='History');
 say(!!hist,'the panel offers an account of what happened to this one');
 hist?.click();
 await until(()=>D().querySelector('.trail'));
@@ -110,5 +115,5 @@ if(nb){
 
 }catch(e){ say(false,'threw: '+(e&&e.message), (e&&e.stack||'').split('\n')[1]||''); }
 out.textContent+=(window.__f?window.__f+' FAILED':'all ok')+'\n';
-document.title='done';
+document.title='probe:DONE';
 </script></body></html>

@@ -99,8 +99,32 @@ for (const theme of ['light', 'dark']) {
     + ` · count lift ${lift.toFixed(2)}:1`);
   strip.remove();
 
+  /*
+   * A BAR'S EMPTY HALF IS ITS SCALE, so it has to be visible against the
+   * card it sits on. `.loadrow-bar` wore `--bg` — the PAGE behind the card
+   * — and in the light theme the page and the card are the same white, so
+   * the track was 1.00:1 and what you saw was a teal rectangle of some
+   * width against nothing. Read off the rendered element and in both
+   * themes, because one theme passing says nothing about the other.
+   */
+  const load = document.createElement('div');
+  load.style.background = 'var(--surface)';
+  load.innerHTML = '<span class="loadrow-bar"><span style="width:40%"></span></span>';
+  document.body.append(load);
+  const card = px(cs(load).backgroundColor);
+  const track = load.querySelector('.loadrow-bar');
+  const fill = track.firstElementChild;
+  const trackLift = ratio(px(cs(track).backgroundColor), card);
+  const fillLift = ratio(px(cs(fill).backgroundColor), px(cs(track).backgroundColor));
+  is(trackLift > 1.05, `${theme}: the unfilled track is visible against the card`,
+    trackLift.toFixed(2) + ':1');
+  is(fillLift > 1.5, `${theme}: and the filled part is plainly darker than the track`,
+    fillLift.toFixed(2) + ':1');
+  say(`     ${theme}: load track ${trackLift.toFixed(2)}:1 · fill over track ${fillLift.toFixed(2)}:1`);
+  load.remove();
+
   say(`     ${theme}: good ${want.good} · warn ${want.warn} · bad ${want.bad} · faint ${faint}`);
 }
 say(`\n${ok} ok, ${bad} bad`);
-document.title = 'done';
+document.title = bad ? ('probe:FAIL:' + bad) : 'probe:PASS';
 </script></body></html>

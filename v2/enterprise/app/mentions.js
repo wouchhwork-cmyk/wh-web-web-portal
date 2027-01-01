@@ -581,7 +581,7 @@ page(
                * times, which is the point at which "it is one press away"
                * stops being a defence.
                */
-              partnerBar(mention.refId, { me, after: reload }),
+              partnerBar(mention.refId, { me, can: hasAccount(mention), after: reload }),
             ].filter(Boolean)),
             /*
              * THE ROOM THE MENTION IS IN. Under the post, as the app has it,

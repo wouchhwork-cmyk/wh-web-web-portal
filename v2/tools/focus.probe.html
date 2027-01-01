@@ -40,4 +40,9 @@ add('<label class="stagepick" id="t-stagepick"><input type="radio" id="t-stagein
 add('<div class="picker"><input type="search" class="pickersearch" id="t-pickersearch"><div class="pickerlist"></div></div>');
 add('<table><tbody><tr class="clickable" tabindex="0" id="t-tr"><td>cell</td></tr></tbody></table>');
 document.getElementById('r').textContent = 'ready';
+
+/* A MEASUREMENT DUMP, NOT AN ASSERTION PROBE: there is no verdict to give,
+   only a promise that it reached the end. probe2.sh prints the title first,
+   so a run that died part-way shows the starting title instead of this. */
+document.title = 'probe:DONE';
 </script>

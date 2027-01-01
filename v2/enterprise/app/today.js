@@ -348,7 +348,7 @@ page(
             ])),
         ]),
 
-        panel('Who is carrying what', null, el('ul.loadlist', brief.team.map(loadRow))),
+        panel('Who is carrying what', null, el('ul.loadlist', loadRows(brief.team))),
       ].filter(Boolean));
 
       live.seen(brief);
@@ -532,12 +532,39 @@ function laneRow(lane) {
   ]);
 }
 
-function loadRow(person) {
+/*
+ * SCALED TO THE BUSIEST PERSON IN THE LIST, NOT TO A NUMBER NOBODY CHOSE.
+ *
+ * `person.open / 25` was a magic ceiling with two faults. It is arbitrary —
+ * nothing on this screen or in the data says 25 — and it collapses exactly
+ * when the screen matters most: the week everybody is over 25, every bar is
+ * full, and the panel headed "Who is carrying what" answers "all the same
+ * amount". The comment above it says the point is the COMPARISON between
+ * colleagues, and a comparison has to be against the people being compared.
+ *
+ * The busiest person's bar is full and everybody else is a fraction of it.
+ * A team with nothing open gets no bars rather than a row of full ones,
+ * because dividing by nought is how an empty queue comes out looking like
+ * a crisis.
+ */
+function loadRows(team) {
+  const busiest = Math.max(0, ...team.map((p) => p.open || 0));
+  return team.map((person) => loadRow(person, busiest));
+}
+
+function loadRow(person, busiest) {
+  /* A bar rather than a number, because the point is the comparison
+   * between colleagues and not any one person's total. */
+  const share = busiest > 0 ? (person.open || 0) / busiest : 0;
   return el('li.loadrow', [
     el('span.loadrow-name', person.name),
-    /* A bar rather than a number, because the point is the comparison
-     * between colleagues and not any one person's total. */
-    el('span.loadrow-bar', el('span', { style: `width:${Math.min(person.open / 25, 1) * 100}%` })),
+    /*
+     * HIDDEN FROM THE READER WHO IS NOT LOOKING AT IT. The bar is a second
+     * drawing of the number sitting immediately to its right, so announcing
+     * it would read the same fact twice with no way to tell which was which.
+     */
+    el('span.loadrow-bar', { 'aria-hidden': 'true' },
+      el('span', { style: `width:${(share * 100).toFixed(1)}%` })),
     el('span.loadrow-n', [
       el('strong', String(person.open)),
       el('span', ` open · oldest ${person.oldestHours}h · ${person.handledToday} done today`),

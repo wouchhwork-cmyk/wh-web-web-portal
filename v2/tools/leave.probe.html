@@ -41,7 +41,20 @@ const zone=()=>D().querySelector('select[name=timezone]');
 const save=()=>D().querySelector('form button[type=submit]');
 const says=()=>D().querySelector('form .row > span.hint');
 
-say(save().disabled,'Save is dead on an untouched screen');
+/* NOT `.disabled`, AND THAT IS THE POINT. settings.js says it at length:
+   `button.disabled` takes the control out of the tab order, out of hover
+   and out of reach of anything that could explain it, so the one question
+   a grey Save provokes - "why not?" - is the one it has made itself unable
+   to answer. `blockWhen` writes `aria-disabled`, keeps it focusable, stops
+   the handler and names the move. This probe had been reading the retired
+   property and failing ever since. */
+const blocked=()=>save().getAttribute('aria-disabled')==='true';
+say(blocked(),'Save is blocked on an untouched screen');
+say(save().tabIndex>=0&&!save().disabled,
+  'and still reachable, so it can say why when somebody presses it');
+say((save().dataset.blocked||'').length>20,
+  'with the reason naming a move, not describing the screen back at them',
+  save().dataset.blocked);
 say(/nothing changed/i.test(txt(says())),'and the line beside it says why',txt(says()));
 say(leaving()===false,'leaving an untouched screen asks nothing');
 
@@ -51,7 +64,10 @@ say(!!other,'there is a second time zone to pick',String(other));
 zone().value=other;
 zone().dispatchEvent(new (W().Event)('change',{bubbles:true}));
 await sleep(60);
-say(!save().disabled,'changing it wakes Save up');
+/* Vacuous while it read `.disabled`: nothing sets that property any more,
+   so `!save().disabled` was true on a blocked button too. */
+say(save().getAttribute('aria-disabled')===null,'changing it wakes Save up');
+say(!save().dataset.blocked,'with no reason left on it, because there is none');
 say(/not saved/i.test(txt(says())),'and the line says there is something outstanding',txt(says()));
 say(leaving()===true,'and leaving now is stopped');
 
@@ -60,7 +76,7 @@ say(leaving()===true,'and leaving now is stopped');
 zone().value=options.find(v=>v!==other);
 zone().dispatchEvent(new (W().Event)('change',{bubbles:true}));
 await sleep(60);
-say(save().disabled,'putting the old value back settles it again');
+say(blocked(),'putting the old value back settles it again');
 say(leaving()===false,'and nothing is stopped on the way out');
 
 /* AND A REAL SAVE LEAVES IT SETTLED. */
@@ -69,7 +85,8 @@ zone().dispatchEvent(new (W().Event)('change',{bubbles:true}));
 await sleep(60);
 D().querySelector('form').requestSubmit();
 say(await until(()=>!!D().querySelector('.toast'),60,120),'saving says so');
-say(await until(()=>save() && save().disabled,60,120),'and Save goes back to offering nothing');
+say(await until(()=>save()&&save().getAttribute('aria-disabled')==='true',60,120),
+  'and Save goes back to offering nothing');
 say(/nothing changed/i.test(txt(says())),'with the line back to where it started',txt(says()));
 say(leaving()===false,'and the exit is clear again');
 
@@ -130,14 +147,19 @@ await sleep(300);
 say(D().querySelector('input[name=title]')?.value==='Half-written','declining leaves the half-written one alone');
 
 /* THE SEARCH BOX REDRAWS THE LIST THE EDITOR IS DRAWN INSIDE. */
-const find=D().querySelector('.replyfind .searchbox');
+/* `.replyfind` went with a rewrite; the box itself is the shared
+   `searchBox`, found by the name it is given rather than by a wrapper that
+   no longer exists. The throw on the next line was the only symptom, and
+   it killed the connected-accounts section below. */
+const FINDSEL='input.searchbox[aria-label="Search the saved replies"]';
+const find=D().querySelector(FINDSEL);
 say(!!find,'the library has a search box');
 find.value='courier';
 find.dispatchEvent(new (W().Event)('input',{bubbles:true}));
 say(await until(()=>!!D().querySelector('dialog[open]'),40,150),'searching asks too, because the list redraw takes the editor');
 [...dlg().querySelectorAll('button')].find(b=>/keep editing/i.test(txt(b))).click();
 await sleep(400);
-say(D().querySelector('.replyfind .searchbox')?.value==='','declining puts the search term back as well as the list');
+say(D().querySelector(FINDSEL)?.value==='','declining puts the search term back as well as the list');
 say(D().querySelector('input[name=title]')?.value==='Half-written','and the editor is untouched');
 
 /* ════════════════════════════════════════════════════════════════════════
@@ -157,5 +179,11 @@ say(txt(renew.parentElement).indexOf('Renew')<txt(renew.parentElement).indexOf('
 
 out.textContent+='DONE — '+(window.__f||0)+'\n';
 }catch(e){ out.textContent+='FAIL threw: '+(e&&e.stack||e)+'\n'; }
-const pre=document.createElement('pre'); pre.id='r'; pre.textContent=out.textContent; document.body.appendChild(pre);
+/* ONE COPY, AND A TITLE THAT SAYS IT FINISHED.
+   This used to append a SECOND <pre> holding the same text, so every line
+   of every run printed twice and a reader counting failures counted them
+   twice too. And with no final title, a probe that died mid-file left
+   `probe` as its first output line and nothing else said so. */
+out.id='r';
+document.title=(window.__f||0)?('probe:FAIL:'+window.__f):'probe:PASS';
 </script></body></html>

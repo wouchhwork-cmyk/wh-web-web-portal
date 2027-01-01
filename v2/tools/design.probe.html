@@ -162,6 +162,6 @@ async function visit(path) {
     for (const [k, v] of [...ALL.shadow.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)) say(`   ${v}× ${k}`);
     say('DONE');
   } catch (e) { say('FATAL ' + e.message + '\n' + e.stack); }
-  document.title = 'probe:done';
+  document.title = 'probe:DONE';
 })();
 </script></body></html>

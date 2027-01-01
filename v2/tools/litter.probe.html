@@ -56,6 +56,31 @@ const BANNED=[
 ];
 const findings=[];
 const vocab=[];
+let spared=0;
+/*
+ * WE CANNOT EDIT WHAT A CUSTOMER WROTE, SO WE DO NOT AUDIT IT.
+ *
+ * The vocabulary rule is about the product's own words. A post caption on
+ * mom-0003 opens "thread: what 'carbon neutral' actually means on a coffee
+ * bag" — somebody else's sentence, quoted verbatim, and changing it would
+ * be the one thing a product built on "what they actually said" cannot do.
+ *
+ * NARROW, AND BY STRUCTURE RATHER THAN BY GUESS. `.said.quoted` is the
+ * class pair voices.css gives to the customer's voice reproduced word for
+ * word; `.gsubject` is OUR one-line summary and deliberately not `.quoted`,
+ * and `.trail-said` is OUR published reply — both stay in scope. A comment
+ * under a post is the same case, except one we wrote ourselves.
+ *
+ * The count of what was spared is printed, because an exemption nobody can
+ * see the size of is an exemption that grows.
+ */
+const THEIR_WORDS = (host) => {
+  for (let n = host; n && n.classList; n = n.parentElement) {
+    if (n.classList.contains('said') && n.classList.contains('quoted')) return true;
+    if (n.classList.contains('igc-text') && !n.closest('.igc-row.us')) return true;
+  }
+  return false;
+};
 function scan(where){
   const walk=D().createTreeWalker(D().body, NodeFilter.SHOW_TEXT);
   const seen=new Set();
@@ -71,7 +96,7 @@ function scan(where){
     };
     if(BAD.find(re=>re.test(t))) say(findings,'');
     const banned=BANNED.find(([re])=>re.test(t));
-    if(banned) say(vocab,' \u2014 say '+banned[1]);
+    if(banned){ if(THEIR_WORDS(host)) spared++; else say(vocab,' \u2014 say '+banned[1]); }
   }
 }
 const btnIn=(root,re)=>[...(root||D()).querySelectorAll('button')].find(b=>re.test(b.textContent.trim()));
@@ -143,6 +168,7 @@ else {
   line('\u2500\u2500 a word this product does not say \u2500\u2500 '+vocab.length);
   for(const x of vocab) line('   '+x.where+'  ['+x.cls+']  '+JSON.stringify(x.text)+x.extra);
 }
+line('   ('+spared+' text node'+(spared===1?'':'s')+' spared as somebody else\u2019s words, quoted verbatim)');
 const bad=findings.length+vocab.length;
 document.title = bad ? ('probe:FAIL:'+bad) : 'probe:PASS';
 </script></body></html>

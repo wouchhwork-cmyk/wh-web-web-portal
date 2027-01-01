@@ -277,5 +277,5 @@ say(/\u2014/.test(dayslot.getAttribute('data-tip')||''),"the week's chart gives 
   dayslot.getAttribute('data-tip'));
 
 }catch(e){ say(false,'threw', e && (e.stack||e.message)); }
-document.title = window.__f ? ('FAIL '+window.__f) : 'PASS';
+document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
 </script></body></html>

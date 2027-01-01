@@ -1658,7 +1658,18 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .loadlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .loadrow { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 12px; }
 .loadrow-name { font-size: var(--text-base); font-weight: var(--weight-semi); }
-.loadrow-bar { height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; }
+/*
+ * THE TRACK HAS TO BE VISIBLE OR THE BAR IS A FLOATING BLOCK.
+ *
+ * `--bg` is the PAGE behind the card, and in the light theme the page and
+ * the card are the same white — so the unfilled part of every bar was
+ * 1.00:1 against what it sat on and simply was not there. What you saw was
+ * a teal rectangle of some width against nothing, which is the one thing a
+ * bar cannot be: the empty half is the scale, and without it there is
+ * nothing to read the filled half against. `--fill` is the tint the house
+ * already uses for exactly this (see `.filtern`).
+ */
+.loadrow-bar { height: 8px; background: var(--fill); border-radius: 4px; overflow: hidden; }
 .loadrow-bar span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
 .loadrow-n { font-size: var(--text-sm); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .loadrow-n strong { color: var(--ink); font-size: var(--text-base); }

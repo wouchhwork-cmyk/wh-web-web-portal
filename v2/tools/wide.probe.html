@@ -46,4 +46,9 @@ for (const W of WIDTHS) {
   }
 }
 document.getElementById('r').textContent = out.join('\n');
+
+/* A MEASUREMENT DUMP, NOT AN ASSERTION PROBE: there is no verdict to give,
+   only a promise that it reached the end. probe2.sh prints the title first,
+   so a run that died part-way shows the starting title instead of this. */
+document.title = 'probe:DONE';
 </script>

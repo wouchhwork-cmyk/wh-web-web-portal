@@ -59,4 +59,9 @@ for (const [k, v] of rows)
   out.push(`  ${String(v.n).padStart(4)}x  ${k.padEnd(34)} e.g. "${v.eg.slice(0,14)}"  ${[...v.where].join(' ')}`);
 out.push('', `${rows.length} distinct kinds`);
 document.getElementById('r').textContent = out.join('\n');
+
+/* A MEASUREMENT DUMP, NOT AN ASSERTION PROBE: there is no verdict to give,
+   only a promise that it reached the end. probe2.sh prints the title first,
+   so a run that died part-way shows the starting title instead of this. */
+document.title = 'probe:DONE';
 </script>

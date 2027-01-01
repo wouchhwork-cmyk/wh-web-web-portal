@@ -129,7 +129,17 @@ say(NOTE.test(trail.textContent),'and the trail carries the SAME note as the bub
 say(/Thank you/.test(trail.textContent),'quoting what was actually sent, beside it');
 say(/Jo Mara/.test(trail.textContent),'under the name of whoever sent it');
 const order=[...trail.querySelectorAll('.trail-row strong')].map(n=>n.textContent.trim());
-say(order.indexOf('Replied')<order.indexOf('Closed'),'replied before closed, in that order',order.join(' > '));
+/* NEWEST FIRST, which is the rule on every trail in this portal and the
+   opposite of what this line used to assert. It also used to pass for the
+   wrong reason: three of these four events carried the identical seeded
+   timestamp, so the tie kept the order the array was built in and the
+   whole story ran forwards underneath the ending. */
+say(order.indexOf('Closed')<order.indexOf('Replied'),
+  'the ending is at the top, because every trail here is newest first',order.join(' > '));
+say(order.indexOf('Replied')<order.indexOf('Given to')
+  &&order.indexOf('Given to')<order.indexOf('Arrived'),
+  'and the rest runs backwards under it, with no two events sharing an instant',
+  order.join(' > '));
 [...D().querySelectorAll('dialog.modal button')].find(b=>/Close/.test(b.textContent)).click();
 await sleep(200);
 

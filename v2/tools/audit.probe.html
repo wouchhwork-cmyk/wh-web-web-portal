@@ -532,5 +532,5 @@ say(await untilOk(()=>D().querySelector('input[name=since]')?.value===''),
 
 }catch(e){ out.textContent+='THREW '+(e&&e.message)+'\n'; window.__f=(window.__f||0)+1; }
 out.textContent+='RESULT: '+(window.__f||0)+' fails\n';
-document.title=(window.__f?'FAIL ':'PASS ')+(window.__f||0);
+document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
 </script></body></html>

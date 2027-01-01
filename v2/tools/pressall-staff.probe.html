@@ -1,5 +1,9 @@
 <!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
 <script type="module">
+/* RUN THIS ONE ON 5175, THE STAFF PORT. On 5174 every page is a 404 and
+   the probe reports a wall of failures that say nothing about the product.
+   A sweep that runs everything on one port produces exactly that. */
+
 /*
  * PRESS EVERY BUTTON IN THE PRODUCT, THE WAY A POINTER DOES.
  *
@@ -132,4 +136,11 @@ for (const p of PAGES) {
 }
 }catch(e){ bad('threw: '+(e&&e.message||e)); }
 line(`\n${pressed} presses — ${fails?fails+' FAIL':'all ok'}`);
+
+/* A FINISHED PROBE SAYS SO IN ITS TITLE.
+   probe2.sh prints the document title as the first line of its output, and
+   a probe that dies mid-file leaves the title it started with. Without this
+   line the only symptom of a dead run is the absence of failures, which
+   reads exactly like a pass. */
+document.title = fails ? ('probe:FAIL:' + fails) : 'probe:PASS';
 </script></body></html>

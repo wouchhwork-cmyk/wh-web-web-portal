@@ -171,5 +171,11 @@ say(refs().every(Boolean),'and its cards say which one they are');
 
 out.textContent+='DONE — '+(window.__f||0)+'\n';
 }catch(e){ out.textContent+='FAIL threw: '+(e&&e.stack||e)+'\n'; }
-const pre=document.createElement('pre'); pre.id='r'; pre.textContent=out.textContent; document.body.appendChild(pre);
+/* ONE COPY, AND A TITLE THAT SAYS IT FINISHED.
+   This used to append a SECOND <pre> holding the same text, so every line
+   of every run printed twice and a reader counting failures counted them
+   twice too. And with no final title, a probe that died mid-file left
+   `probe` as its first output line and nothing else said so. */
+out.id='r';
+document.title=(window.__f||0)?('probe:FAIL:'+window.__f):'probe:PASS';
 </script></body></html>

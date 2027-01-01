@@ -107,4 +107,11 @@ say(/What happened to this list/.test(txt(D().querySelector('dialog[open] h2, di
 
 }catch(e){ say(false,'threw: '+(e&&e.message||e)); }
 out.textContent+=(window.__f?`\n${window.__f} FAIL\n`:'\nall ok\n');
+
+/* A FINISHED PROBE SAYS SO IN ITS TITLE.
+   probe2.sh prints the document title as the first line of its output, and
+   a probe that dies mid-file leaves the title it started with. Without this
+   line the only symptom of a dead run is the absence of failures, which
+   reads exactly like a pass. */
+document.title = window.__f ? ('probe:FAIL:' + window.__f) : 'probe:PASS';
 </script></body></html>

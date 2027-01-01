@@ -142,10 +142,21 @@
    figure presence; the tracking is what stops it reading as a browser
    heading. Tabular lining numerals so a column of them lines up and so no
    digit sits below the baseline. */
+/*
+ * THE SAME SIZE AS A FIGURE IN A BAND, BECAUSE THAT IS WHAT IT RANKS WITH.
+ *
+ * At `--text-4xl` this was 30px while an ordinary `.fig-n` in `figures()`
+ * is 24px — so on the dashboard, where the headline band is four figures
+ * and the panels under it are grids of `.stat`, every SUPPORTING number
+ * was set a quarter larger than the headline ones it supports. Size is
+ * what ranks figures in this product (it is why the box came off), and it
+ * was ranking them upside down. The lead tile in a band keeps 38px and is
+ * still the biggest thing on the screen.
+ */
 .stat .n {
   font-family: var(--font-display);
   font-optical-sizing: auto;
-  font-size: var(--text-4xl);
+  font-size: var(--text-3xl);
   font-weight: var(--weight-semi);
   letter-spacing: var(--track-tight);
   line-height: var(--leading-none);

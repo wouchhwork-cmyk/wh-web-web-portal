@@ -55,4 +55,9 @@ await sleep(300);
 p('  popover closed: '+!!D().querySelector('.rangepop[hidden]'));
 p('  axis now: '+[...D().querySelectorAll('.lc-xlab')].map(txt).join(' -> '));
 }catch(e){p('threw '+e.message)}
+
+/* A MEASUREMENT DUMP, NOT AN ASSERTION PROBE: there is no verdict to give,
+   only a promise that it reached the end. probe2.sh prints the title first,
+   so a run that died part-way shows the starting title instead of this. */
+document.title = 'probe:DONE';
 </script></body></html>

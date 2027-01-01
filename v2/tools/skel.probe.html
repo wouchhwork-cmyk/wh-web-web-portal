@@ -36,4 +36,9 @@ loading(stage2, () => new Promise(r => { release2 = r; }), () => {},
 await new Promise(r => setTimeout(r, 60));
 out.push(`custom shape honoured? ${stage2.querySelector('table') ? 'yes' : 'NO'}`);
 document.getElementById('r').textContent = out.join('\n');
+
+/* A MEASUREMENT DUMP, NOT AN ASSERTION PROBE: there is no verdict to give,
+   only a promise that it reached the end. probe2.sh prints the title first,
+   so a run that died part-way shows the starting title instead of this. */
+document.title = 'probe:DONE';
 </script>

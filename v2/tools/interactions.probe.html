@@ -191,7 +191,7 @@ const byText = (d, sel, t) => [...d.querySelectorAll(sel)].find((n)=>n.textConte
   f.remove();
 
   say(`\nDONE — ${fails} failure(s)`);
-  document.title = fails ? `probe2:FAIL:${fails}` : 'probe2:PASS';
- } catch(e) { say('CRASH: '+(e.stack||e.message)); document.title='probe2:CRASH'; }
+  document.title = fails ? `probe:FAIL:${fails}` : 'probe:PASS';
+ } catch(e) { say('CRASH: '+(e.stack||e.message)); document.title='probe:CRASH'; }
 })();
 </script></body></html>

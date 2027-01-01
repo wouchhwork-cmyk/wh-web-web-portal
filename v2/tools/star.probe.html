@@ -270,5 +270,5 @@ say(!D().querySelector('.failed'),'rather than the dead end');
 say(/no such kind/i.test(all()),'and says it ignored what was asked for');
 
 }catch(e){ say(false,'threw', e && (e.stack||e.message)); }
-document.title = window.__f ? ('FAIL '+window.__f) : 'PASS';
+document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
 </script></body></html>

@@ -380,5 +380,5 @@ say(chip.getAttribute('title')===chip.getAttribute('data-tip'),
   'and the fallback is put back for the screen reader');
 }catch(e){ out.textContent+='THREW '+(e&&e.message)+'\n'; window.__f=(window.__f||0)+1; }
 out.textContent+='RESULT: '+(window.__f||0)+' fails\n';
-document.title=(window.__f?'FAIL ':'PASS ')+(window.__f||0);
+document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
 </script></body></html>

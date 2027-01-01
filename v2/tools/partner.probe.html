@@ -45,8 +45,8 @@ await go('/app/story-mentions.html','.gtile-acts');
 say(hands().length>=4,'every story mention card carries one', hands().length+'');
 
 await go('/app/posts.html?p=pst-0001','.igc-row');
-const rowHands=[...D().querySelectorAll('.igc-row .partner')];
-say(rowHands.length>=3,'comments under our own post carry one', rowHands.length+'');
+const postHands=[...D().querySelectorAll('.igc-row .partner')];
+say(postHands.length>=3,'comments under our own post carry one', postHands.length+'');
 /* OUR OWN COMMENT HAS NOBODY ON THE OTHER END, and neither has one whose
    author Instagram refuses to name. A button certain to be refused is a
    button that must not be drawn. */
@@ -58,16 +58,46 @@ const anonRows=[...D().querySelectorAll('.igc-row.anon')];
 say(anonRows.length===0||anonRows.every(r=>!r.querySelector('.partner')),
   'nor do the ones Instagram will not name an author for', anonRows.length+' anonymous');
 
-await go('/app/inbox.html?lane=all','.thread');
-say([...D().querySelectorAll('.thread .partner')].length>=10,'every inbox row carries one',
-  D().querySelectorAll('.thread .partner').length+'');
-await sleep(600);
-say(!!D().querySelector('.chathead .parbar'),'and the opened conversation carries the whole strip');
+/* ----------------------------------------------------------------------
+   THE INBOX IS AN ARIA GRID and `.thread` has been retired for long enough
+   that four assertions here had been passing on nought rows: `.thread
+   .partner` returns an empty list, so `>= 10` failed loudly while
+   `every()` over it was vacuously true, and the strip check ran on a pane
+   that nothing had been opened in.
+   ---------------------------------------------------------------------- */
+await go('/app/inbox.html?lane=all','[role="row"][data-ref]');
+const rows=()=>[...D().querySelectorAll('[role="row"][data-ref]')];
+const rowHands=()=>[...D().querySelectorAll('[role="row"][data-ref] .partner')];
+/* NOT "every row". One conversation in the fixtures - cnv-0001, whose
+   author Instagram will not name - has no account to have a partnership
+   with, and `hasAccount` is what keeps the button off it. See
+   handle.probe.html, which pins that row specifically. */
+const named=rows().filter(r=>/@/.test(txt(r.querySelector('b'))));
+const unnamed=rows().filter(r=>!/@/.test(txt(r.querySelector('b'))));
+say(rowHands().length>=10,'the inbox rows carry one', rowHands().length+' on '+rows().length+' rows');
+say(named.length>0&&named.every(r=>r.querySelector('.partner')),
+  'every row with an account has one', named.length+' named rows');
+say(unnamed.length>0&&unnamed.every(r=>!r.querySelector('.partner')),
+  'and the one with no account has none, because it could only be refused',
+  unnamed.map(r=>r.dataset.ref).join(',')||'none found');
 
-/* ════════════════════════════════════════════════════════════════════════
+/* OPENED, not merely waited for. The pane starts empty by design. */
+await go('/app/inbox.html?lane=all&c='+named[0].dataset.ref,'.chathead');
+say(!!D().querySelector('.chathead .partner'),'the opened conversation carries the handshake');
+say(await until(()=>!!D().querySelector('.chatpane .parbar:not(.wait)'),40,150),
+  'and the strip under it fills in');
+
+await go('/app/inbox.html?lane=all&c='+unnamed[0].dataset.ref,'.chathead');
+say(!D().querySelector('.chathead .partner'),
+  'neither appears on the conversation with no account', unnamed[0].dataset.ref);
+say(!D().querySelector('.chatpane .parbar'),
+  'and the strip does not even ask, because the answer is a 422');
+
+/* ======================================================================
    WHAT IS ALREADY IN THE PIPELINE SAYS SO, AND SAYS WHERE.
-   ════════════════════════════════════════════════════════════════════════ */
-const seeded=[...D().querySelectorAll('.thread .partner')].filter(lit);
+   ====================================================================== */
+await go('/app/inbox.html?lane=all','[role="row"][data-ref]');
+const seeded=rowHands().filter(lit);
 say(seeded.length>=1,'a thread already in the pipeline draws its handshake lit', seeded.length+'');
 say(/at [A-Z]/.test(seeded[0].getAttribute('aria-label')||''),
   'and the label carries the stage, not only the fact',
@@ -76,7 +106,7 @@ say(/at [A-Z]/.test(seeded[0].getAttribute('aria-label')||''),
 /* THE HANDSHAKE IS NOT THE ROW. The whole row opens the conversation; this
    must not, or keeping something and reading it become one gesture. */
 const openedBefore=txt(D().querySelector('.chatpane, .emptypane'));
-const rowHand=[...D().querySelectorAll('.thread .partner')][2];
+const rowHand=rowHands().filter(h=>!lit(h))[0];
 rowHand.click();
 await until(()=>dlg());
 say(!!dlg(),'pressing one opens the question rather than guessing an answer');
@@ -161,7 +191,16 @@ bar.click();
 say(await until(()=>!!D().querySelector('.donecards')),'pressing it reveals them');
 const doneCards=()=>[...D().querySelectorAll('.donecards .pipecard')];
 say(doneCards().length>=2,'with the finished partnerships in it', doneCards().length+'');
-say(doneCards().every(c=>/finished/.test(txt(c))),'each saying when it was finished rather than how long it has waited');
+/* ONE WORD FOR THE STAGE, AND IT IS THE ONE THE STAGE IS CALLED. The card
+   used to read "finished" while the picker, the lane heading and the bar
+   all said Completed; five surfaces were changed to agree and this line was
+   left behind testing the retired word. Both halves now, because the point
+   was never the word on its own — it was that a delivered deal must not
+   also be reported as still waiting. */
+say(doneCards().every(c=>/completed/i.test(txt(c))),
+  'each saying when it was completed, in the word the stage is called');
+say(doneCards().every(c=>!/waiting/i.test(txt(c))),
+  'and none of them still counting up how long it has waited');
 say(heads().length===5,'and the board still has five lanes', heads().join(' | '));
 
 /* REOPENING PUTS IT BACK WHERE IT LEFT FROM, not at the top of the board. */
@@ -234,5 +273,5 @@ say(await until(()=>!dlg()),'pressing it closes the dialog');
 say(await until(()=>!lit(onCard)),'and the card goes cold again');
 
 }catch(e){ say(false,'threw', e && (e.stack||e.message)); }
-document.title = window.__f ? ('FAIL '+window.__f) : 'PASS';
+document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
 </script></body></html>

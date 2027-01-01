@@ -31,4 +31,11 @@ for (const path of PAGES) {
 }
 out.push(`\n${bad} page(s) with problems, of ${PAGES.length}`);
 document.getElementById('r').textContent = out.join('\n');
+
+/* A FINISHED PROBE SAYS SO IN ITS TITLE.
+   probe2.sh prints the document title as the first line of its output, and
+   a probe that dies mid-file leaves the title it started with. Without this
+   line the only symptom of a dead run is the absence of failures, which
+   reads exactly like a pass. */
+document.title = bad ? ('probe:FAIL:' + bad) : 'probe:PASS';
 </script></body></html>

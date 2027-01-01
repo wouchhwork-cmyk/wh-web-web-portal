@@ -72,4 +72,9 @@ out.push(`column asked for            -> ${name(got)}  (want the button in row 2
 out.push('');
 out.push(`document.activeElement is ${name(document.activeElement)} — never <body>: ${document.activeElement !== document.body ? 'correct' : 'FAIL'}`);
 document.getElementById('r').textContent = out.join('\n');
+
+/* A MEASUREMENT DUMP, NOT AN ASSERTION PROBE: there is no verdict to give,
+   only a promise that it reached the end. probe2.sh prints the title first,
+   so a run that died part-way shows the starting title instead of this. */
+document.title = 'probe:DONE';
 </script>

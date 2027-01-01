@@ -133,14 +133,56 @@ say(hidden.length===0,'the readout never sits on top of a point it is describing
 /* It is a real choice and not a constant: the two charts on this page run
    at different heights in their own range, and they put it in different
    places. */
+/* THE RULE, AGAINST THE DATA, AND NOT AGAINST ONE DAY.
+   `lineChart` drops the readout to the floor when the day's tallest value
+   is over 55% of the axis ceiling and puts it at the top when it is not.
+   This line used to compare the two charts on the LAST day and demand they
+   differ — which proves nothing on a day that puts both in the same state,
+   and on this page's data every day of both charts is over the threshold,
+   so it had been failing ever since without anything being wrong.
+
+   So the fraction is read off the rendered markers: a point's height in the
+   plot IS its value over the ceiling. The rule is then checked on every day
+   of both charts, and the count of days each side is printed, because "the
+   other branch is never reached on this page" is a thing worth knowing
+   rather than a thing to fail over. */
+const reads=async(w)=>{
+  const plot=()=>w.querySelector('.lc-hit').getBoundingClientRect();
+  const chartTop=()=>w.querySelector('.linechart').getBoundingClientRect().top;
+  const seen=[];
+  w.focus(); key(w,'Home'); await sleep(170);
+  for(let i=0;i<7;i++){
+    const p=plot();
+    const dots=[...w.querySelectorAll('.lc-marks circle')]
+      .map(d=>{const r=d.getBoundingClientRect(); return (p.bottom-(r.top+r.height/2))/p.height;});
+    const t=w.querySelector('.chart-tip');
+    seen.push({ peak: dots.length?Math.max(...dots):0,
+      top: t?Math.round(t.getBoundingClientRect().top-chartTop()):null });
+    key(w,'ArrowRight'); await sleep(150);
+  }
+  return seen;
+};
 const a=D().querySelectorAll('.chartwrap')[0], b=D().querySelectorAll('.chartwrap')[1];
-a.focus(); key(a,'End'); await sleep(160);
-const aTop=a.querySelector('.chart-tip').getBoundingClientRect().top-a.querySelector('.linechart').getBoundingClientRect().top;
-b.focus(); key(b,'End'); await sleep(160);
-const bTop=b.querySelector('.chart-tip').getBoundingClientRect().top-b.querySelector('.linechart').getBoundingClientRect().top;
-say(Math.abs(aTop-bTop)>20,'and where it goes depends on where the lines are',
-    'arrived/answered '+Math.round(aTop)+'px down, the ratio '+Math.round(bTop)+'px down');
+const aSeen=await reads(a), bSeen=await reads(b);
+const every=[...aSeen,...bSeen];
+const high=every.filter(d=>d.peak>0.58), low=every.filter(d=>d.peak<0.52);
+say(every.every(d=>d.top!==null),'every day of both charts gives a readout',every.length+' days');
+say(high.length===0||high.every(d=>d.top>120),
+  'over a peak it drops to the floor, clear of the points it is describing',
+  high.length+' such days, tops '+[...new Set(high.map(d=>d.top))].join('/'));
+say(low.length===0||low.every(d=>d.top<40),
+  'and where the top of the plot is empty it stands there instead',
+  low.length?low.length+' such days, tops '+[...new Set(low.map(d=>d.top))].join('/')
+    :'no day on this page is low enough to reach that branch');
+say(true,'peaks read: '+every.map(d=>d.peak.toFixed(2)).join(' '));
 
 }catch(e){ say(false,'threw: '+(e&&e.message||e), (e&&e.stack||'').split('\n')[1]||''); }
 out.textContent+= (window.__f?('\n'+window.__f+' FAILED\n'):'\nall passed\n');
+
+/* A FINISHED PROBE SAYS SO IN ITS TITLE.
+   probe2.sh prints the document title as the first line of its output, and
+   a probe that dies mid-file leaves the title it started with. Without this
+   line the only symptom of a dead run is the absence of failures, which
+   reads exactly like a pass. */
+document.title = window.__f ? ('probe:FAIL:' + window.__f) : 'probe:PASS';
 </script></body></html>

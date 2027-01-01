@@ -28,5 +28,5 @@ say('main children: ' + kids.join('  '));
 const card = g('.page-stack') && [...g('.page-stack').children][0];
 if (card) { const b = card.getBoundingClientRect(); say(`card top ${Math.round(b.top)} bottom ${Math.round(b.bottom)} h ${Math.round(b.height)} — viewport 900, slack below ${900 - Math.round(b.bottom)}`); }
 say(`document scrollHeight ${doc.documentElement.scrollHeight}`);
-document.title = 'done';
+document.title = 'probe:DONE';
 </script></body></html>

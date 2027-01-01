@@ -2249,10 +2249,38 @@ function lastOutbound(conversationRefId) {
   return sent.length ? sent[sent.length - 1] : null;
 }
 
+/*
+ * NOTHING HAPPENS AT THE SAME MILLISECOND, AND A TRAIL THAT SAYS IT DOES
+ * COMES OUT IN WHATEVER ORDER IT WAS WRITTEN IN.
+ *
+ * Every seeded event fell back to `row.at` when it had no time of its own,
+ * so a mention that arrived, was handed over, was answered and was closed
+ * carried THREE identical timestamps. Sorted newest-first — which is the
+ * rule everywhere in this portal — the tie keeps the order the array was
+ * built in, and the dialog read "Closed, Arrived, Given to, Replied": the
+ * ending at the top, correctly, and then the whole story forwards beneath
+ * it, which is the one order it must never be in.
+ *
+ * So a seeded event that has no time of its own is placed AFTER the one
+ * before it rather than on top of it. A minute is enough to break the tie
+ * and small enough that no relative stamp on any screen changes.
+ */
+const STEP = 60 * 1000;
+
 function seedHistory(row, { repliedInDm = false } = {}) {
+  const arrivedAt = new Date(row.at).getTime();
+  let last = arrivedAt;
+  /* Its own timestamp when it has one and that timestamp is not before
+   * what already happened; otherwise a minute after the previous event. */
+  const after = (stamp) => {
+    const want = stamp ? new Date(stamp).getTime() : NaN;
+    last = Number.isFinite(want) && want > last ? want : last + STEP;
+    return new Date(last).toISOString();
+  };
+
   const trail = [{ at: row.at, what: 'arrived', by: null }];
   if (row.assignedTo) {
-    trail.push({ at: row.at, what: 'assigned', by: null, to: row.assignedTo.name });
+    trail.push({ at: after(null), what: 'assigned', by: null, to: row.assignedTo.name });
   }
   if (row.replied ?? row.answered) {
     /*
@@ -2278,7 +2306,7 @@ function seedHistory(row, { repliedInDm = false } = {}) {
      */
     const said = repliedInDm ? lastOutbound(row.conversationRefId) : null;
     trail.push({
-      at: said?.sentAt ?? row.handledAt ?? row.at,
+      at: after(said?.sentAt ?? row.handledAt ?? null),
       what: 'replied',
       by: said?.authorName ?? row.answeredBy ?? row.handledBy ?? null,
       body: said?.body ?? null,
@@ -2287,7 +2315,7 @@ function seedHistory(row, { repliedInDm = false } = {}) {
   }
   if (CLOSED_STATES.includes(row.handled) || row.handled === 'reopened') {
     trail.push({
-      at: row.handledAt ?? row.at,
+      at: after(row.handledAt ?? null),
       what: 'closed',
       by: row.handledBy ?? null,
       /* A reopened row kept its old ending in `closedAs` once it had one; on
@@ -2298,7 +2326,7 @@ function seedHistory(row, { repliedInDm = false } = {}) {
   }
   if (row.handled === 'reopened') {
     trail.push({
-      at: row.reopenedAt ?? row.at,
+      at: after(row.reopenedAt ?? null),
       what: 'reopened',
       by: row.reopenedBy ?? null,
       reason: row.reopenReason ?? null,

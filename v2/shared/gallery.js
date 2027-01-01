@@ -3314,7 +3314,21 @@ const TRAIL_TONE = {
  */
 export function historyTrail(items) {
   if (!items?.length) return note('info', 'Nothing has happened to this one yet.');
-  const latestFirst = [...items].sort((a, b) => new Date(b.at) - new Date(a.at));
+  /*
+   * NEWEST FIRST, AND A TIE IS BROKEN BACKWARDS.
+   *
+   * Two events at the same instant keep the order they arrived in, because
+   * `sort` is stable — and the order they arrive in is the order they
+   * happened. So a tie inside a newest-first list comes out forwards, which
+   * is the one order this list may not be in: a mention whose arrival,
+   * handover and reply all carried one timestamp read "Closed, Arrived,
+   * Given to, Replied". The index breaks it the other way, so the worst a
+   * tie can do is put the later-recorded event on top.
+   */
+  const latestFirst = items
+    .map((entry, i) => ({ entry, i }))
+    .sort((a, b) => (new Date(b.entry.at) - new Date(a.entry.at)) || (b.i - a.i))
+    .map((seat) => seat.entry);
   return el('ol.trail', latestFirst.map(trailRow));
 }
 
@@ -3459,7 +3473,12 @@ export async function showDealHistory(refId) {
 }
 
 export function standingBar(item, { meRefId = null, onHistory = null } = {}) {
-  const history = [...(item.history || [])].reverse();
+  /* COUNTED, NOT ORDERED. This copied the trail and reversed it, back when
+   * the block printed the last three steps inline; the inline rows went
+   * behind a button and only the length is read now. A reversal nobody
+   * reads is worse than no reversal: it reads as a second place that
+   * decides the order of a trail, and there is exactly one — `historyTrail`. */
+  const history = item.history || [];
   const closed = CLOSED.includes(item.handled);
 
   const state = item.handled === 'reopened' ? { word: 'Reopened', tone: 'warn' }

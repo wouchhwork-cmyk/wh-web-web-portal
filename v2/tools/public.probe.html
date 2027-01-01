@@ -12,5 +12,5 @@ async function visit(u){const f=document.createElement('iframe');f.style.cssText
  const crashed=[...(d?.querySelectorAll('.note.failed')||[])].map(n=>n.textContent.trim());
  f.remove();const p=[];if(errs.length)p.push('JS: '+errs.join('|'));if(txt.length<150)p.push('thin '+txt.length);if(crashed.length)p.push('CRASHED '+crashed.join('|'));
  if(p.length)fails++;return `${p.length?'FAIL':'ok  '} ${u}${p.length?'  '+p.join('; '):''}`}
-(async()=>{for(const u of PUBLIC)say(await visit(u));say(`\nDONE — ${fails}`);document.title=fails?`p3:FAIL:${fails}`:'p3:PASS'})();
+(async()=>{for(const u of PUBLIC)say(await visit(u));say(`\nDONE — ${fails}`);document.title=fails?`probe:FAIL:${fails}`:'probe:PASS'})();
 </script></body></html>

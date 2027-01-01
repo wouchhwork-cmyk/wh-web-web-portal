@@ -1,5 +1,9 @@
 <!doctype html><html><head><meta charset="utf-8"><title>p3:running</title></head><body><pre id="out">…</pre>
 <script type="module">
+/* RUN THIS ONE ON 5175, THE STAFF PORT. On 5174 every page is a 404 and
+   the probe reports a wall of failures that say nothing about the product.
+   A sweep that runs everything on one port produces exactly that. */
+
 const out=document.getElementById('out');const log=[];const say=t=>{log.push(t);out.textContent=log.join('\n')};
 let fails=0;const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const PUBLIC=['/index.html','/app/overview.html','/app/businesses.html','/app/ai-credentials.html','/app/platform-ai.html','/app/model-health.html','/app/rate-limits.html','/app/staff.html','/app/permissions.html','/app/profile.html'];
@@ -47,5 +51,5 @@ async function palette(){
  if(/no person, no conversation/.test(none))bad.push('it named a place staff cannot look: '+none);
  if(bad.length)fails++;
  return `${bad.length?'FAIL':'ok  '} the palette offers staff no audience${bad.length?'  '+bad.join('; '):''}`}
-(async()=>{for(const u of PUBLIC)say(await visit(u));say(await palette());say(`\nDONE — ${fails}`);document.title=fails?`p3:FAIL:${fails}`:'p3:PASS'})();
+(async()=>{for(const u of PUBLIC)say(await visit(u));say(await palette());say(`\nDONE — ${fails}`);document.title=fails?`probe:FAIL:${fails}`:'probe:PASS'})();
 </script></body></html>

@@ -46,7 +46,13 @@ await go('/app/inbox.html?lane=all&c=cnv-0102','[role="row"][data-ref]');
 say(await until(()=>!!D().querySelector('[role="row"][data-ref]')),'the inbox draws');
 await until(()=>!!D().querySelector('.chatfoot, .chathead'),60,150);
 const mod=await W().eval("import('/shared/data/index.js')");
-const histBtn=()=>[...D().querySelectorAll('button')].find(b=>txt(b)==='History');
+/* THE HEADER'S History, NOT THE MENU'S. Both say the word, and the probe
+   was finding the one inside the overflow menu — a `menuAction`, which is
+   a plain <button class="menu-item"> with no busy state and no reason to
+   have one: the menu closing IS the acknowledgement, and the section below
+   covers that case. Everything here is about what `button()` does for an
+   async press, so it has to be a button `button()` made. */
+const histBtn=()=>[...D().querySelectorAll('button:not(.menu-item)')].find(b=>txt(b)==='History');
 say(await until(()=>!!histBtn(),40,150),'the thread offers its history');
 
 /* ── IT FAILS, AND SAYS SO ───────────────────────────────────────────── */
@@ -58,28 +64,49 @@ say(await until(()=>!!bad(),50,120),'a history that cannot be fetched says so',t
 say(/history|not go through/i.test(txt(bad())),'in the words the failure came with',txt(bad()));
 say(!D().querySelector('dialog[open]'),'and does not leave an empty dialog behind');
 
-/* ── THE PRESS IS HEARD WHILE IT IS OUT ──────────────────────────────── */
-mod.data.inbox.history=async(...a)=>{await sleep(700); return realHist(...a);};
+/* -- THE PRESS IS HEARD WHILE IT IS OUT -----------------------------------
+   HELD OPEN BY HAND, NOT BY A TIMER. This used to stub `history` with
+   `await sleep(700)` and read the button 150ms later. Headless runs on
+   VIRTUAL TIME and fast-forwards timers whenever the page is idle, so the
+   700ms and the 150ms resolved in whatever order the scheduler liked and
+   the "slow" call was usually over before the read. Three assertions had
+   been failing on that and on `.disabled`, which `button()` deliberately
+   stopped setting. A promise this probe resolves itself cannot be
+   fast-forwarded past. */
+let release=null;
+let calls=0;
+mod.data.inbox.history=(...a)=>{calls++; return new Promise((done)=>{release=()=>done(realHist(...a));});};
 clearToasts();
 const b=histBtn();
+calls=0;
 press(b);
-await sleep(150);
-say(b.disabled,'a slow press disables the button while the work is out');
-say(b.getAttribute('aria-busy')==='true','and marks it busy, which is the only thing saying it was heard');
+await sleep(40);
+say(await until(()=>b.getAttribute('aria-busy')==='true',60,50),
+  'a slow press marks the button busy, which is the only thing saying it was heard');
+/* NOT `.disabled`. `button()` in shared/ui.js says why at length: the
+   property takes the keyboard off the control the moment it is pressed and
+   the browser puts it on <body>, and re-enabling does not undo that.
+   Nothing needed it — the `running` flag already swallows a second press
+   before the handler is reached. */
+say(b.getAttribute('aria-disabled')==='true','and blocks it while the work is out',
+  'disabled='+b.disabled+' aria-disabled='+b.getAttribute('aria-disabled'));
+say(b.classList.contains('inactive'),'wearing the class the house styles for it');
+say(b.disabled===false,'and never the property that would move the keyboard');
+say(b.tabIndex>=0,'so it is still reachable, which is the whole reason for the change');
 
 /* AND IT CANNOT BE PRESSED INTO THE SAME REQUEST TWICE. */
-let calls=0;
-const counting=mod.data.inbox.history;
-mod.data.inbox.history=(...a)=>{calls++; return counting(...a);};
+const before=calls;
 press(b); press(b); press(b);
-say(calls===0,'three more presses while it is out ask for nothing',calls+' extra calls');
+say(calls===before,'three more presses while it is out ask for nothing',(calls-before)+' extra calls');
 
+release();
 say(await until(()=>!!D().querySelector('dialog[open]'),60,150),'and the slow one still opens when it lands');
 const dlg=D().querySelector('dialog[open]');
 if(dlg){[...dlg.querySelectorAll('button')].find(x=>/close/i.test(txt(x)))?.click(); await sleep(300);}
 mod.data.inbox.history=realHist;
 await until(()=>!D().querySelector('dialog[open]'),30,100);
-say(histBtn() && !histBtn().disabled,'and the button comes back afterwards');
+say(await until(()=>histBtn()&&histBtn().getAttribute('aria-busy')===null,40,100),
+  'and the button comes back afterwards');
 
 /* ── A SYNCHRONOUS HANDLER IS UNTOUCHED ──────────────────────────────── */
 /* Nearly every button here is synchronous. No await, no disable, no change
@@ -115,5 +142,11 @@ say(!D().querySelector('.menu.open'),'and the menu really did close');
 
 out.textContent+='DONE — '+(window.__f||0)+'\n';
 }catch(e){ out.textContent+='FAIL threw: '+(e&&e.stack||e)+'\n'; }
-const pre=document.createElement('pre'); pre.id='r'; pre.textContent=out.textContent; document.body.appendChild(pre);
+/* ONE COPY, AND A TITLE THAT SAYS IT FINISHED.
+   This used to append a SECOND <pre> holding the same text, so every line
+   of every run printed twice and a reader counting failures counted them
+   twice too. And with no final title, a probe that died mid-file left
+   `probe` as its first output line and nothing else said so. */
+out.id='r';
+document.title=(window.__f||0)?('probe:FAIL:'+window.__f):'probe:PASS';
 </script></body></html>

@@ -2416,7 +2416,7 @@ page({
              * what is it worth" has to be answerable without opening
              * anything.
              */
-            partnerBar(c.refId, { me, after: () => refresh(c) }),
+            partnerBar(c.refId, { me, can: hasAccount(c), after: () => refresh(c) }),
           ]),
 
           /* Warnings sit ABOVE the conversation, never inside it. A note

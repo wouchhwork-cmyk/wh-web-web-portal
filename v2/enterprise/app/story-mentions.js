@@ -361,7 +361,7 @@ page(
                * times, which is the point at which "it is one press away"
                * stops being a defence.
                */
-              partnerBar(story.refId, { me, after: reload }),
+              partnerBar(story.refId, { me, can: hasAccount(story), after: reload }),
             ].filter(Boolean)),
 
             /*
