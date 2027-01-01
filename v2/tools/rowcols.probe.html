@@ -1,0 +1,116 @@
+<!doctype html><meta charset="utf-8"><title>row columns</title>
+<style>html,body{margin:0}iframe{width:1440px;height:1000px;border:0;position:absolute;left:-99999px}</style>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * A ROW GETS AS MANY TRACKS AS IT APPENDS CELLS.
+ *
+ * The inbox row is a CSS grid whose column list used to be five literal
+ * tracks in the stylesheet, while `inbox.js` appends between four and six
+ * cells depending on two permissions. An employee holding
+ * `conversations.assign` therefore got a sixth cell with nowhere to go: it
+ * wrapped onto an implicit second grid line, 18px below a row whose height
+ * is held at 56px, and came to rest inside the NEXT row's tick column.
+ *
+ * NOBODY SAW IT AND EVERYBODY COULD PRESS IT. The overflow menu is
+ * `opacity: 0` until its row is hovered, so the misplacement was invisible
+ * — and a transparent button still takes a press, so the top of every tick
+ * box belonged to the previous row's menu. That is the combination this
+ * probe exists for: a layout fault that is silent AND reachable.
+ *
+ * It checks the two things a five-track list could never promise — that
+ * every cell is inside its own row, and that the number of tracks matches
+ * the number of cells — at both widths and in both reading states.
+ */
+import { makeSession } from '/shared/session.js';
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const out = [];
+let bad = 0;
+const fail = (line) => { bad++; out.push('  FAIL ' + line); };
+
+async function look(width, label, open) {
+  const f = document.createElement('iframe');
+  f.style.width = width + 'px';
+  f.src = '/app/inbox.html';
+  document.body.appendChild(f);
+  await new Promise(res => { f.onload = res; setTimeout(res, 4000); });
+  await new Promise(res => setTimeout(res, 900));
+  const d = f.contentDocument, w = f.contentWindow;
+  if (open) {
+    /* Reading a conversation collapses the accessories column — a second
+       track list, and the one the narrow breakpoint used to copy. */
+    const opener = d.querySelector('[role=row] [data-open]');
+    if (opener) { opener.click(); await new Promise(res => setTimeout(res, 800)); }
+  }
+  const rows = [...d.querySelectorAll('[role=row]')];
+  out.push(`${label} — ${rows.length} rows`);
+  if (!rows.length) { fail(`${label}: no rows`); f.remove(); return; }
+  let worst = 0, mismatch = 0, laid = 0;
+  for (const row of rows) {
+    const rr = row.getBoundingClientRect();
+    /*
+     * ONLY A ROW THAT IS LAID OUT CAN BE COUNTED. Under the breakpoint,
+     * opening a conversation hides the list pane outright, and
+     * `gridTemplateColumns` on a `display: none` element gives back the
+     * SPECIFIED value — `minmax(0, 1fr)` with its comma and space intact —
+     * rather than the used track sizes. Counting tokens in that reports
+     * seven tracks for six cells, which is this probe being wrong about a
+     * row nobody can see. The reading state is still worth visiting at
+     * this width: it is where the narrow breakpoint and the reading rule
+     * have to agree, and when the list IS shown the check below runs.
+     */
+    if (!rr.width || !rr.height) continue;
+    laid++;
+    const tracks = w.getComputedStyle(row).gridTemplateColumns.split(/\s+/).filter(Boolean).length;
+    const cells = row.querySelectorAll(':scope > [role=gridcell]').length;
+    if (tracks !== cells) {
+      mismatch++;
+      if (mismatch === 1) fail(`${label}: ${cells} cells into ${tracks} tracks`);
+    }
+    for (const cell of row.querySelectorAll(':scope > [role=gridcell]')) {
+      const cr = cell.getBoundingClientRect();
+      const spill = Math.max(cr.bottom - rr.bottom, rr.top - cr.top);
+      if (spill > worst) worst = spill;
+    }
+  }
+  if (worst > 0.5) {
+    fail(`${label}: a cell leaves its row by ${worst.toFixed(1)}px`);
+  } else if (laid) {
+    out.push(`  ok — ${laid} rows laid out, every cell inside its row, tracks match cells`);
+  } else {
+    out.push('  (the list is not on screen in this state)');
+  }
+  /*
+   * AND THE CONSEQUENCE, TESTED WHERE IT BIT. The menu button must answer
+   * a hit-test at its own centre. If it has wandered under another row's
+   * control, something else answers there — which is exactly what made the
+   * press land on the wrong row.
+   */
+  for (const menu of d.querySelectorAll('button.menu-open')) {
+    const b = menu.getBoundingClientRect();
+    if (b.top < 4 || b.bottom > f.clientHeight - 4) continue;
+    const hit = d.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    if (hit !== menu && !menu.contains(hit)) {
+      fail(`${label}: the menu at ${b.top.toFixed(0)} is covered by `
+        + `<${hit?.tagName.toLowerCase()} class="${hit?.className}">`);
+      break;
+    }
+  }
+  f.remove();
+}
+
+await look(1440, 'wide', false);
+await look(1440, 'wide, reading', true);
+await look(700, 'narrow (under the 720px breakpoint)', false);
+await look(700, 'narrow, reading', true);
+
+out.push('', `${bad} failures`);
+document.getElementById('r').textContent = out.join('\n');
+document.title = bad ? 'probe:FAIL:' + bad : 'probe:PASS';
+</script>

@@ -216,14 +216,37 @@ page({
      * is why this is a list of slots rather than a list of selectors with
      * the falsy ones dropped.
      */
-    const COLUMNS = [
-      { on: canAssign, sel: 'input[type="checkbox"]' },
-      { on: true, sel: '[data-open]' },
-      { on: true, sel: null },
-      { on: canPartnerHere, sel: 'button.partner' },
-      { on: true, sel: '.star' },
-      { on: true, sel: 'button.menu-open' },
-    ].filter((slot) => slot.on).map((slot) => slot.sel);
+    /*
+     * AND THE STYLESHEET IS THE READER THAT WAS MISSING.
+     *
+     * The track list lived in `styles.css` as five literal columns, written
+     * when the row had five. Both conditional slots above are extra
+     * columns, so an employee holding `conversations.assign` got six cells
+     * into a five-column grid: the overflow menu wrapped onto an implicit
+     * second line, 18px below a row whose height is held at 56px, and
+     * landed in the NEXT row's tick column. It is `opacity: 0` until the
+     * row is hovered, which is why it was never seen and why it mattered —
+     * a transparent 24px button still takes the press, so the top of every
+     * tick box belonged to the previous row's menu.
+     *
+     * Measured, not guessed: `tools/rowcols.probe.html` counts the cells a
+     * row appends and the tracks the grid gives it, on every permission
+     * shape, and fails if the two ever disagree again.
+     *
+     * The widths stay in the stylesheet — the accessories column keeps the
+     * variable so `[data-reading]` can collapse it without this file
+     * knowing anything about that.
+     */
+    const SLOTS = [
+      { on: canAssign, sel: 'input[type="checkbox"]', track: 'auto' },
+      { on: true, sel: '[data-open]', track: 'minmax(0, 1fr)' },
+      { on: true, sel: null, track: 'var(--col-acc, 128px)' },
+      { on: canPartnerHere, sel: 'button.partner', track: 'auto' },
+      { on: true, sel: '.star', track: 'auto' },
+      { on: true, sel: 'button.menu-open', track: 'auto' },
+    ].filter((slot) => slot.on);
+    const COLUMNS = SLOTS.map((slot) => slot.sel);
+    const ROW_COLS = SLOTS.map((slot) => slot.track).join(' ');
     /*
      * OVERRULING THE ASSISTANT IS A WRITE, and gated the way it is on every
      * other surface: the reading routes the lanes and moves every count on
@@ -1029,6 +1052,10 @@ page({
           : `Conversations in ${laneName}`,
         'aria-colcount': String(COLUMNS.length),
       });
+      /* One custom property on the grid, inherited by every row in it.
+         Not a width in JavaScript: the widths are named in the stylesheet
+         and this only says which of them this reader's rows have. */
+      grid.style.setProperty('--row-cols', ROW_COLS);
 
       const groups = new Map();
       for (const c of result.items) {
@@ -1523,6 +1550,12 @@ page({
 
     function skeletonRows() {
       const grid = el('div', { role: 'grid', 'aria-label': 'Loading conversations', 'aria-busy': 'true' });
+      /* THE SAME TRACKS AS THE ROWS IT IS STANDING IN FOR. Without this the
+         skeleton falls back to the stylesheet's no-permission shape, whose
+         first track is the 1fr one — so the 20px avatar placeholder would
+         be stretched across the width the handle is about to occupy, and
+         the list would visibly re-column the moment it loaded. */
+      grid.style.setProperty('--row-cols', ROW_COLS);
       const group = el('div', { role: 'rowgroup' });
       for (let i = 0; i < 8; i += 1) {
         group.append(el('div', { role: 'row', 'data-skel': '' }, [

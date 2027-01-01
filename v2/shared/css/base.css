@@ -170,8 +170,23 @@ a:hover { text-decoration-color: currentColor; }
   border-radius: var(--radius-xs);
 }
 
-/* Inside a dense list a 2px offset collides with the row above; these opt
-   into a tight ring that sits on the control's own edge instead. */
+/*
+ * Inside a dense list a 2px offset collides with the row above; these opt
+ * into a tight ring that sits on the control's own edge instead.
+ *
+ * NOTHING OPTS IN, AND THAT IS NOW A MEASUREMENT RATHER THAN AN OVERSIGHT.
+ * A rule written for a real problem that no caller ever reached for is
+ * usually one of two things: dead, or a fix nobody remembered to apply. So
+ * the rings were measured — every focusable control inside a row, tile or
+ * list item on the inbox, mentions, person, posts and audit, against the
+ * box of the row it belongs to. One control's ring left its row, and it
+ * was not an offset problem: the inbox's overflow menu was in the wrong
+ * grid row entirely. With that fixed, no ring on any dense surface reaches
+ * its neighbour, and this rule correctly has no users. It stays because
+ * the next dense list may need it and the technique is worth keeping
+ * written down — but if you are about to add it to something, measure
+ * first: last time, the collision was a symptom of something else.
+ */
 .focus-inset:focus-visible { outline-offset: -2px; }
 
 /* The browser's own ring on an element we have already ringed. */

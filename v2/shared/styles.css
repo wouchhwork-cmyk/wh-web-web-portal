@@ -2602,7 +2602,25 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    * compares. 128px holds the widest honest contents; anything past it is
    * clipped at the left, which is the least valuable end.
    */
-  grid-template-columns: var(--row-cols, auto minmax(0, 1fr) 128px auto auto);
+  /*
+   * THE TRACKS COME FROM `inbox.js`, WHICH IS THE ONLY THING THAT KNOWS HOW
+   * MANY CELLS IT APPENDED.
+   *
+   * Two of the row's columns are conditional on permissions, and this was
+   * five literal tracks written when the row had five — so an employee who
+   * could assign got a sixth cell with nowhere to go: the overflow menu
+   * wrapped onto an implicit second line and landed in the NEXT row's tick
+   * column, invisible at `opacity: 0` and still taking the press.
+   *
+   * Only the accessories WIDTH varies from here now, through `--col-acc`.
+   * It used to be restated as a whole new track list in three places — the
+   * reading variant and both halves of the narrow breakpoint — which is
+   * three more copies of a count only `inbox.js` can get right.
+   *
+   * The fallback is the shape for a reader with neither permission, which
+   * is also what the loading skeleton wants.
+   */
+  grid-template-columns: var(--row-cols, minmax(0, 1fr) var(--col-acc, 128px) auto auto);
   align-items: center;
   gap: var(--space-3);
   height: 56px;
@@ -2776,7 +2794,11 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * second every time somebody pressed an arrow key.
  */
 .inboxgrid [role='grid'][data-reading] [data-acc] { display: none; }
-.inboxgrid [role='grid'][data-reading] [role='row'] { --row-cols: auto minmax(0, 1fr) 0 auto auto; }
+/* Reading a conversation collapses the accessories column rather than
+   restating the whole track list. It scores (0,4,0) against the narrow
+   breakpoint's (0,3,0), so it carries at every width and the breakpoint
+   needs no copy of it. */
+.inboxgrid [role='grid'][data-reading] [role='row'] { --col-acc: 0; }
 
 /* ─── THE TWO CONTROLS ───────────────────────────────────────────────────
  *
@@ -2942,12 +2964,11 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * the colour it carries everywhere else.
  */
 @media (max-width: 720px) {
-.inboxgrid [role='grid'] [role='row'] { --row-cols: auto minmax(0, 1fr) 40px auto auto; }
+.inboxgrid [role='grid'] [role='row'] { --col-acc: 40px; }
 .inboxgrid [role='grid'] [data-acc] { grid-template-rows: 1fr; }
 .inboxgrid [role='grid'] [data-acc] > [data-r='1'],
 .inboxgrid [role='grid'] [data-acc] .waitclock,
 .inboxgrid [role='grid'] [data-acc] [data-reach] { display: none; }
-.inboxgrid [role='grid'][data-reading] [role='row'] { --row-cols: auto minmax(0, 1fr) 0 auto auto; }
 .inboxgrid [data-head] { padding-inline: var(--space-5); }
 .inboxgrid [data-body] { padding-inline: var(--space-5); }
 }
