@@ -1,0 +1,160 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+/*
+ * THE NAV RAIL, AT THE WIDTH WHERE IT STOPS BEING WORDS.
+ *
+ * Below 1180px the sidebar collapses to 56px and the labels go away. They
+ * used to go with `display: none`, which takes a thing out of the
+ * accessibility tree as well as off the screen — and every icon in the rail
+ * is `aria-hidden`, on purpose, because a reader saying "inbox tray, Inbox"
+ * has read the same word twice. So the rail became seventeen links whose
+ * accessible name was the empty string, on every screen in both portals, at
+ * every width a 13" laptop actually uses. Nothing in the source says so:
+ * the markup was always right and one line of CSS decided it.
+ *
+ * This holds what a reviewer cannot:
+ *
+ *  1. The name survives the collapse — at 1180, 1100, 900, 861 — and is
+ *     still the word, not an `aria-label` bolted on beside it.
+ *  2. The label is off the screen while it is in the tree: a pixel, clipped,
+ *     out of flow, so the 56px row does not grow round it.
+ *  3. The sighted half is answered too: while the words are clipped the row
+ *     carries its word as a `title`, and at full width it does not, because
+ *     a tooltip repeating a word printed beside it is the same fault as the
+ *     icon that announces its own name.
+ *  4. "Sign out" is one line again. It was two, in a 43px box.
+ *
+ * WHAT THIS CANNOT HOLD, and where it is covered instead. Headless Chrome
+ * does not dispatch media-query changes or `resize` into an iframe when the
+ * iframe element is resized — `innerWidth` updates, the CSS reflows, and no
+ * event is fired. So the listener in shell.js that re-marks the rows when
+ * somebody DRAGS a window narrower cannot be exercised here; each width
+ * below is a fresh load. That one is a live-test step in the backlog.
+ *
+ * And the transitions are killed on every load: the icon's ink moves
+ * through a `transition: color`, and headless fast-forwards timers but not
+ * transitions, so a computed colour read without this is the value the
+ * property had before the rule applied.
+ */
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe');
+f.style.cssText='width:1440px;height:940px;border:0;position:absolute;left:-6000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentWindow.localStorage.setItem('wh.theme','light');
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+
+const D=()=>f.contentDocument;
+const CS=(n)=>f.contentWindow.getComputedStyle(n);
+const at=async(px)=>{
+  f.style.width=px+'px';
+  await sleep(300);
+  f.contentWindow.location.href='/app/today.html';
+  await new Promise(r=>{f.onload=r});
+  for(let i=0;i<140;i++){await sleep(130); if(D().querySelector('.navlink')) break;}
+  D().head.insertAdjacentHTML('beforeend','<style>*{transition:none !important;animation:none !important}</style>');
+  await sleep(500);
+};
+/*
+ * The accessible name, the way a reader builds it: an `aria-label` if there
+ * is one, otherwise the text of the children that are neither hidden from
+ * the tree nor hidden from layout. `display: none` and `visibility: hidden`
+ * take a node out of the tree; a clip-path does not, which is the point.
+ */
+const name=(a)=>{
+  if (a.getAttribute('aria-label')) return a.getAttribute('aria-label').trim();
+  return [...a.childNodes].map((n)=>{
+    if (n.nodeType===3) return n.textContent;
+    if (n.getAttribute?.('aria-hidden')==='true') return '';
+    const cs=CS(n);
+    if (cs.display==='none' || cs.visibility==='hidden') return '';
+    return n.textContent;
+  }).join('').replace(/\s+/g,' ').trim();
+};
+const links=()=>[...D().querySelectorAll('.navlink')];
+const foot=()=>[...D().querySelectorAll('.side .foot a')];
+const sideW=()=>Math.round(D().querySelector('.side').getBoundingClientRect().width);
+const railInk=()=>CS(D().querySelector('.navlink:not([aria-current]) .navlink-i')).color;
+
+/* ── full width: the word is the link, and nothing repeats it ───────── */
+await at(1440);
+const wideInk=railInk();
+{
+  const L=links();
+  say(L.length>10, 'the rail has its full set of rows', String(L.length));
+  say(sideW()===240, 'and it is the full sidebar at 1440', sideW()+'px');
+  say(L.every((a)=>name(a).length>1), 'every row has an accessible name', name(L[0]));
+  say(L.every((a)=>!a.getAttribute('aria-label')),
+      'and it is the word on the screen, not a label bolted on beside it');
+  say(L.every((a)=>!a.title), 'none of them repeats it as a tooltip');
+  say(foot().every((a)=>CS(a.querySelector('.footlink-i')).display==='none'),
+      'the foot is words only, with its marks held back');
+}
+
+/* ── the rail: clipped, not removed ─────────────────────────────────── */
+for (const px of [1180, 1100, 900, 861]) {
+  await at(px);
+  const L=links();
+  const nameless=L.filter((a)=>!name(a));
+  say(sideW()===56, 'at '+px+' the sidebar is the 56px rail', sideW()+'px');
+  say(nameless.length===0, 'and not one row has lost its name at '+px,
+      nameless.length+' nameless of '+L.length);
+  say(L.every((a)=>a.title===name(a)),
+      'each row carries its word as a tooltip at '+px, JSON.stringify(L[0].title));
+}
+
+/* ── the label is off the screen even though it is in the tree ──────── */
+{
+  const t=D().querySelector('.navlink-t');
+  const r=t.getBoundingClientRect();
+  say(CS(t).display!=='none', 'the label is still a rendered node');
+  say(r.width<=2 && r.height<=2, 'clipped to a pixel, so it takes no room',
+      Math.round(r.width)+'x'+Math.round(r.height));
+  say(CS(t).position==='absolute', 'and out of flow, so the row does not grow round it');
+  const g=D().querySelector('.nav-group');
+  say(g && CS(g).display!=='none' && g.getBoundingClientRect().width<=2,
+      'the group headings go the same way, so the nav keeps its structure');
+  const row=D().querySelector('.navlink').getBoundingClientRect();
+  say(row.height>=24 && row.width>=24, 'and the row is still a target you can hit',
+      Math.round(row.width)+'x'+Math.round(row.height));
+}
+
+/* ── the row that started it ────────────────────────────────────────── */
+{
+  const outRow=foot().find((a)=>name(a)==='Sign out');
+  say(!!outRow, 'Sign out is still on the rail');
+  const r=outRow.getBoundingClientRect();
+  say(r.height<=36, 'on ONE line, not two in a 43px box', Math.round(r.width)+'x'+Math.round(r.height));
+  say(CS(outRow.querySelector('.footlink-i')).display!=='none',
+      'because the mark does the row\u2019s work here');
+  say(outRow.title==='Sign out', 'and the word is a tooltip away');
+}
+
+/* ── the icon is no longer the faint ink, because it is all there is ── */
+say(railInk()!==wideInk, 'the mark comes up when it stops being decoration',
+    'rail '+railInk()+' / wide '+wideInk);
+
+/* ── the drawer, below 861, is words again ──────────────────────────── */
+await at(800);
+{
+  const L=links();
+  say(L.every((a)=>name(a).length>1), 'the drawer still names every row');
+  say(L.every((a)=>!a.title), 'and drops the tooltips, because the words are back');
+  const t=D().querySelector('.navlink-t').getBoundingClientRect();
+  say(t.width>20, 'the label is a real box again', Math.round(t.width)+'px');
+  say(foot().every((a)=>CS(a.querySelector('.footlink-i')).display==='none'),
+      'and the foot is words only again');
+  say(railInk()===wideInk, 'and the mark is decoration again, beside its word');
+}
+
+
+}catch(e){say(false,'threw: '+e.message+' '+(e.stack||'').split('\n')[1]);}
+out.textContent+= (window.__f? window.__f+' FAILURES\n' : 'all ok\n');
+document.title='done';
+</script></body></html>

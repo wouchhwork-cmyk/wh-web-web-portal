@@ -250,6 +250,19 @@
   margin: var(--space-2) var(--space-4) var(--space-4);
 }
 
+/*
+ * THE TWO WAYS OUT CARRY A MARK THAT ONLY THE RAIL EVER SHOWS.
+ *
+ * At full width the foot is words and nothing else, on purpose: it is the
+ * quiet end of the column and a second set of icons down there competes
+ * with the seventeen above it. On the 56px rail there is no room for the
+ * words at all, and "Sign out" was wrapping onto two lines inside a 43px
+ * box. So the mark is rendered always and shown only in the one band where
+ * the word cannot be.
+ */
+.footlink-i { display: none; }
+.footlink-t { white-space: nowrap; }
+
 /* The two ways out sit like nav rows, because that is what they are. */
 .side .foot a {
   display: flex;
@@ -377,7 +390,7 @@
   .side { padding-inline: var(--space-4); align-items: center; }
   .side nav { width: 100%; }
   .navlink { justify-content: center; padding-inline: 0; }
-  .navlink-t, .nav-group, .side .foot .who { display: none; }
+  .side .foot .who { display: none; }
   .side .foot a { justify-content: center; }
   /* Three 24px segments plus the padding do not fit a 56px rail, and a
    * control that overflows its own sidebar is worse than one that is one
@@ -399,6 +412,60 @@
   .reach { margin-inline: calc(var(--space-9) * -1); }
 }
 
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ *  THE RAIL'S WORDS: OFF THE SCREEN, STILL IN THE ACCESSIBILITY TREE
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * Between 861 and 1180 the side collapses to 56px and the labels go. They
+ * went with `display: none`, which takes a thing out of the accessibility
+ * tree as well as off the screen — and the icon beside each label is
+ * `aria-hidden` on purpose, because a reader announcing "inbox tray, Inbox"
+ * has read the same word twice. With the word gone there was nothing left
+ * to announce: TWELVE LINKS WHOSE ACCESSIBLE NAME WAS THE EMPTY STRING, on
+ * every screen in both portals, at every width a 13" laptop actually uses.
+ *
+ * Measured before the fix: twelve `.navlink`s, accessible name "" at 1100px
+ * and at 900px, correct at 1440px. No source check can see this; it needs a
+ * ruler held against the rendered page.
+ *
+ * Clipped to a pixel instead, the name survives. This is `.sr-only`'s body
+ * written out rather than applied as a class, because the class is put on
+ * by markup and this has to switch on the width — and it is scoped to the
+ * rail band alone so the drawer below 861, where the words come back, has
+ * nothing to undo.
+ *
+ * The sighted half of the same bug — twelve unlabelled marks — is answered
+ * in `shell.js`, which hangs the word on the row as a `title` while the
+ * rail is narrow and takes it off again when the word is back on screen.
+ */
+@media (min-width: 861px) and (max-width: 1180px) {
+  .navlink-t, .nav-group, .footlink-t {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  /* And with the word gone, the mark is what is left to aim at. */
+  .footlink-i { display: block; }
+
+  /*
+   * THE MARK TAKES OVER THE WORD'S JOB, SO IT TAKES THE WORD'S INK.
+   *
+   * At full width the icon is deliberately the faint ink: seventeen marks
+   * at full strength compete with the seventeen words beside them and the
+   * eye reads the column twice. Here there are no words. A column of
+   * seventeen faint marks is the same column, read once, badly.
+   */
+  .navlink-i { color: var(--ink-soft); }
+  .navlink:hover .navlink-i { color: var(--ink); }
+}
+
 @media (max-width: 860px) {
   .app-body { grid-template-columns: minmax(0, 1fr); }
   .side {
@@ -416,7 +483,7 @@
   }
   .side[data-open='1'] { transform: none; }
   .navlink { justify-content: flex-start; padding-inline: var(--space-4); }
-  .navlink-t, .nav-group, .side .foot .who { display: revert; }
+  .side .foot .who { display: revert; }
   .side .foot .themeseg-group { display: inline-flex; }
   .side .foot a { justify-content: flex-start; }
   .main { padding: var(--space-9) var(--space-8) var(--space-13); }

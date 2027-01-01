@@ -522,10 +522,27 @@ export function renderShell({ portal, me, title, subtitle, eyebrow, actions, not
        */
       themeControl(),
       el('div.who', me?.enterprise?.name || (portal === 'staff' ? 'Platform console' : 'Not signed in')),
-      /* In-portal, like the one in the account menu — a Help link inside the
-       * product should not drop you out of it. */
-      portal === 'enterprise' ? el('a', { href: '/app/help.html', text: 'Help' }) : null,
-      el('a', { href: `${SIGN_IN[portal]}?signout=1`, text: 'Sign out' }),
+      /*
+       * In-portal, like the one in the account menu — a Help link inside the
+       * product should not drop you out of it.
+       *
+       * EACH CARRIES A MARK IT ALMOST NEVER SHOWS. At full width the foot is
+       * words only and the icons are `display: none`; on the 56px rail the
+       * words are clipped away and the marks are all there is, because
+       * "Sign out" in a 43px box is two lines of text in a column built for
+       * one. The span is here at every width so the accessible name is the
+       * same word at every width — see the rail band in shell.css.
+       */
+      portal === 'enterprise'
+        ? el('a', { href: '/app/help.html' }, [
+            icon('circle-help', { size: 16, cls: 'footlink-i' }),
+            el('span.footlink-t', 'Help'),
+          ])
+        : null,
+      el('a', { href: `${SIGN_IN[portal]}?signout=1` }, [
+        icon('log-out', { size: 16, cls: 'footlink-i' }),
+        el('span.footlink-t', 'Sign out'),
+      ]),
     ]),
   ]);
 
@@ -554,6 +571,36 @@ export function renderShell({ portal, me, title, subtitle, eyebrow, actions, not
    * head doing one job: what this screen is and what you can do on it.
    */
   /* Built before the bar, because the bar holds the button that opens it. */
+  /*
+   * ══════════════════════════════════════════════════════════════════════
+   *  THE WORD, WHILE THE RAIL HAS NO ROOM FOR IT
+   * ══════════════════════════════════════════════════════════════════════
+   *
+   * Between 861 and 1180 the side is 56px and every label is clipped away
+   * (see the rail band in shell.css). The accessibility tree still has the
+   * words; the person looking at it has twelve marks and no names.
+   *
+   * So the word is hung on the row as a `title` FOR THAT BAND ONLY, and
+   * taken off again the moment the words are back on the screen. Not left
+   * on at every width: a tooltip that repeats a word already printed beside
+   * it is the same fault as an icon that announces its own name, and this
+   * file rejects that one two hundred lines up.
+   *
+   * It listens rather than reading the width once, because the failing case
+   * is somebody dragging a window narrower — the state that would otherwise
+   * be decided at load and then be wrong for the rest of the session.
+   */
+  const railOnly = matchMedia('(min-width: 861px) and (max-width: 1180px)');
+  const markRail = () => {
+    for (const row of side.querySelectorAll('.navlink, .foot a')) {
+      const word = row.querySelector('.navlink-t, .footlink-t')?.textContent?.trim();
+      if (railOnly.matches && word) row.setAttribute('title', word);
+      else row.removeAttribute('title');
+    }
+  };
+  markRail();
+  railOnly.addEventListener('change', markRail);
+
   const sideToggle = drawer(side);
 
   const topbar = el('header.appbar', [
