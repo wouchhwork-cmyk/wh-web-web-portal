@@ -3224,7 +3224,16 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * they sit on top of each other.
  */
 .linechart:has(.lc-read.on) .lc-gaplab { opacity: 0; }
-.lc-read { opacity: 0; }
+/*
+ * THE READOUT IS NEVER A TARGET.
+ *
+ * `.lc-read` is the crosshair and its dots. It is `aria-hidden` because it
+ * reports what the pointer is already on, and it follows the pointer, so
+ * it is permanently directly underneath it — which made it the one thing
+ * guaranteed to steal a hover from the line being hovered once the hit
+ * rect stopped covering everything. It draws; it does not receive.
+ */
+.lc-read { opacity: 0; pointer-events: none; }
 .lc-read.on { opacity: 1; }
 .lc-cross { stroke: var(--line-strong); stroke-width: 1; }
 /* The whole plot is the target. Aiming at a 2px stroke is not a target. */

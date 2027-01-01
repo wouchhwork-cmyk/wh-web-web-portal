@@ -2693,11 +2693,29 @@ export function lineChart(series, { days = [], unit = '', gap = null, onPick = n
    * ONE TRANSPARENT RECT OVER THE PLOT. Hit-testing the lines themselves
    * would mean aiming at a 2px stroke, which is not a target — anywhere
    * above a day is a press on that day.
+   *
+   * IT GOES UNDER THE LINES, NOT OVER THEM, AND THAT IS THE WHOLE BUG.
+   *
+   * This was appended last, so it covered every `.lc-grab` on the chart. A
+   * transparent FILL still takes pointer events (unlike `fill: none`), so
+   * the 16px grab stroke lying along each line never received a single one:
+   * its `pointerenter` never lifted a line and its `click` never opened
+   * one. The block above it promises "hovering it lifts that line and drops
+   * the others back; pressing it opens what the line is about", and the
+   * panel's own hint promises "press either to see what it has done" — the
+   * legend half worked and the line half had never worked at all.
+   *
+   * Putting it under the lines costs the readout nothing, because the
+   * readout is not driven from this rect. `pointermove` is bound to `root`
+   * below and catches the event bubbling up from whatever is actually
+   * under the pointer — the rect over empty plot, a grab over a line. The
+   * rect is still what gives the plot its crosshair cursor and still makes
+   * every column pressable where no line is in the way.
    */
   const hit = svg('rect', {
     class: 'lc-hit', x: PAD.left, y: PAD.top, width: plotW, height: plotH, fill: 'transparent',
   });
-  root.appendChild(hit);
+  root.insertBefore(hit, lines);
 
   const indexAt = (clientX) => {
     const box = root.getBoundingClientRect();
