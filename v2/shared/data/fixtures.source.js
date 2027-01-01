@@ -6558,6 +6558,33 @@ export const source = {
     },
 
     /**
+     * HOW THE READER UNDERSTOOD ONE INTERACTION, whatever kind it is.
+     *
+     * `inbox.topics` and `inbox.goals` already served this for a thread and
+     * for nothing else, which is why the two panels existed on one screen.
+     * They are the same question about a mention or a story mention — what
+     * subjects did this raise, what was the assistant trying to achieve —
+     * and the fixtures are keyed by interaction ref, so one endpoint covers
+     * all of them.
+     *
+     * ONE CALL RETURNING BOTH, not two. They are always drawn together,
+     * always by the same gate, and two awaits for two tables that share a
+     * heading is a round trip spent on nothing.
+     *
+     * AN EMPTY ANSWER IS AN ANSWER. A ref we hold nothing for returns two
+     * empty arrays rather than a 404: "the reader recorded nothing here" is
+     * a fact the panel prints, and is not the same as "that interaction
+     * does not exist".
+     */
+    async reading(refId) {
+      await wait();
+      return clone({
+        topics: F.TOPICS[refId] || [],
+        goals: F.GOALS[refId] || [],
+      });
+    },
+
+    /**
      * THE FILTER VOCABULARY, SERVED RATHER THAN TYPED INTO EACH SCREEN.
      *
      * It comes through the seam like everything else because it is a contract

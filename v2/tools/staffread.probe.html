@@ -1,0 +1,167 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+/*
+ * THE TWO READING TABLES, ON EVERY INTERACTION, FOR STAFF AND NOBODY ELSE.
+ *
+ * What this holds that a reviewer cannot:
+ *
+ *  1. The SAME band is on all three interaction details — conversation,
+ *     mention, story mention — because it used to be on exactly one and
+ *     nothing stopped the next screen from forgetting it.
+ *  2. An employee sees NONE of it, on any of the three. This is the half
+ *     that matters: the tables print our model's guesses in the business's
+ *     own type, and the failure is somebody quoting one back to a customer.
+ *  3. The band is drawn EVEN WHEN BOTH TABLES ARE EMPTY. For a customer an
+ *     empty table is clutter; on a staff diagnostic "we recorded nothing"
+ *     and "this screen does not show it" are different facts.
+ *  4. The noun in the heading is the screen's own word. "What we read in
+ *     this conversation" on a story mention is the inbox's wording leaking.
+ *  5. On the two dialog screens it is in the LEFT column. The right column
+ *     is the reply; our reading belongs with the thing, not the answer.
+ *
+ * The staff session is forged here by rewriting the stored session into
+ * `F.ME.staffInEnterprise` — platform actor, no employeeRefId. There is no
+ * front door for it yet (the staff account holds no employment) and the way
+ * in is a decision still to come; that is exactly why the gate needs a test
+ * that does not depend on the door.
+ */
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1100px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+f.contentWindow.localStorage.setItem('wh.theme','light');
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+const all=()=>txt(D().body);
+
+const KEY='wouchh.enterprise.session';
+const beStaff=(on)=>{
+  const s=JSON.parse(f.contentWindow.sessionStorage.getItem(KEY));
+  s.me.actorKind = on ? 'staff' : 'employee';
+  s.me.isPlatformAdmin = on;
+  s.me.employeeRefId = on ? null : 'emp-0001-aaaa';
+  s.me.person = on ? { name:'Platform Admin', email:'staff@a.com' }
+                   : { name:'Alex Mehta', email:'a@a.com' };
+  f.contentWindow.sessionStorage.setItem(KEY, JSON.stringify(s));
+};
+
+/* The three screens wait on different things, so each says its own. */
+const WAIT = {
+  '/app/mentions.html':      '.postleft',
+  '/app/story-mentions.html':'.postleft',
+  '/app/inbox.html':         '.chatpane',
+};
+const go=async(url)=>{
+  f.contentWindow.location.href=url;
+  await new Promise(r=>{f.onload=r});
+  const sel=WAIT[url.split('?')[0]];
+  for(let i=0;i<160;i++){await sleep(130); if(D().querySelector(sel)) break;}
+  await sleep(1400);
+};
+
+const M='/app/mentions.html?i=mnt-0009';
+const S='/app/story-mentions.html?i=stm-0001';
+const C='/app/inbox.html?c=cnv-0001';
+
+/* ── an employee sees none of it, anywhere ──────────────────────────── */
+beStaff(false);
+for (const [url,name] of [[M,'a mention'],[S,'a story mention'],[C,'a conversation']]) {
+  await go(url);
+  say(!D().querySelector('.staffonly'), 'no staff band on '+name+' for an employee');
+  say(!/What we read in this/.test(all()),
+      'and not the tables under another name either, on '+name);
+  say(!/What it was trying to do/.test(all()),
+      'nor the goals table, on '+name);
+}
+
+/* ── staff: the band is on all three, in the screen's own words ─────── */
+beStaff(true);
+const band=()=>D().querySelector('.staffonly');
+const heads=()=>[...D().querySelectorAll('.staffonly .panel-h h2, .staffonly .panel-h h3')].map(txt);
+
+for (const [url,name,noun] of [[M,'a mention','mention'],[S,'a story mention','story mention'],[C,'a conversation','conversation']]) {
+  await go(url);
+  say(!!band(), 'the band is on '+name+' for staff');
+  say(/Wouch staff only/.test(txt(band())), 'and it says whose it is', txt(band()?.querySelector('.badge')));
+  const h=heads();
+  say(h.length===2, 'two panels on '+name, h.join(' | '));
+  say(h[0]===`What we read in this ${noun}`,
+      'the first is named with this screen\u2019s own word', h[0]);
+  say(h[1]==='What it was trying to do', 'and the second is the goals', h[1]);
+}
+
+/* ── where it sits: with the thing, not with the reply ──────────────── */
+await go(M);
+say(!!D().querySelector('.postleft .staffonly'), 'on a mention it is in the left column, with what was said');
+say(!D().querySelector('.postright .staffonly'), 'and not in the right, which is the reply');
+{
+  const col=D().querySelector('.postleft').getBoundingClientRect();
+  const b=band().getBoundingClientRect();
+  say(b.width>200 && b.width<=col.width+1, 'and it fits the column it is in',
+      Math.round(b.width)+' in '+Math.round(col.width));
+  say(b.height>120, 'with the tables actually drawn', Math.round(b.height)+'px');
+}
+/* The one assertion that catches a silent `display:none` or a zero-size
+ * band: a thing that is in the DOM and invisible passes every other check
+ * on this page. */
+{
+  const cs=getComputedStyle(band());
+  say(cs.display!=='none' && cs.visibility!=='hidden', 'it is actually visible');
+  say(cs.backgroundColor!=='rgba(0, 0, 0, 0)',
+      'and it is a band, not loose panels', cs.backgroundColor);
+}
+
+await go(S);
+say(!!D().querySelector('.postleft .staffonly'), 'on a story mention it is in the left column too');
+say(!D().querySelector('.postright .staffonly'), 'and not beside the DM reply');
+
+/* ── the tables say what the fixtures hold ──────────────────────────── */
+await go(C);
+{
+  const rows=[...D().querySelectorAll('.staffonly table tbody tr')];
+  say(rows.length===4, 'the conversation shows both its subjects and both its goals', String(rows.length));
+  say(/Milk alternatives/.test(txt(band())), 'the subject it opened with is there');
+  say(/Offer a booking/.test(txt(band())), 'and the objective that is still open');
+  say(/Pending/.test(txt(band())), 'which is said as pending, not as a broken promise');
+}
+
+/* ── nothing recorded is a finding, not a reason to hide ────────────── */
+await go('/app/mentions.html?i=mnt-0001');
+{
+  const b=band();
+  say(!!b, 'a mention the reader produced nothing for still gets the band');
+  say(b && !b.querySelector('table'), 'with no tables in it');
+  say(b && /recorded no subjects against this one/.test(txt(b)),
+      'and it says so in words', txt(b?.querySelector('.panel .hint')));
+  say(b && /Most interactions that are not a thread carry none/.test(txt(b)),
+      'including why the goals half is usually empty');
+}
+
+/* ── and the gate is one predicate, not three ───────────────────────── */
+{
+  /* Comments stripped first: the file EXPLAINS the gate as well as holding
+     it, and a note quoting the predicate is not a second place to change. */
+  const strip=(t)=>t.replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
+  const src = strip(await (await fetch('/shared/reading.js')).text());
+  say((src.match(/actorKind === 'staff'/g)||[]).length===1,
+      'the gate is written once, in reading.js',
+      String((src.match(/actorKind === 'staff'/g)||[]).length));
+  const screens = await Promise.all(['/app/inbox.js','/app/mentions.js','/app/story-mentions.js']
+    .map(p=>fetch(p).then(r=>r.text()).then(strip)));
+  say(screens.every(s=>/canSeeReading\(me\)/.test(s) && !/actorKind === 'staff'/.test(s)),
+      'and every screen asks it rather than re-deciding');
+  say(screens.every(s=>/canSeeReading\(me\) \? data\.interactions\.reading/.test(s)),
+      'and none of them fetches the table it is not going to draw');
+}
+
+}catch(e){say(false,'threw: '+e.message+' '+(e.stack||'').split('\n')[1]);}
+out.textContent+= (window.__f? window.__f+' FAILURES\n' : 'all ok\n');
+document.title='done';
+</script></body></html>

@@ -5859,3 +5859,53 @@ label.inline input[type='checkbox'] { margin: 0; }
  */
 .retry { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
 .retry > .note { align-self: stretch; }
+
+/* ═════════════════════════════════════════════════════════════════════════
+   A BAND ONLY WE SEE
+   ═════════════════════════════════════════════════════════════════════════
+
+   WHY IT IS PURPLE AND WHY IT IS BOXED AT ALL.
+
+   Everything else on these panels is the business's: their mention, their
+   reply, their decision. This is ours — how the assistant classified the
+   thing and what it was aiming at — and it is being drawn inside their
+   portal, on their screen, in their type. The failure this guards against
+   is not somebody seeing it who should not; the gate does that. It is
+   somebody who SHOULD see it forgetting which of the two it is, and quoting
+   "resolved_by_customer" back to a customer as the business's own record.
+
+   So it wears the staff console's own accent, which is the one colour in
+   the system that never appears in the enterprise portal for any other
+   reason. Somebody who has both products open learns in one glance that
+   purple means "this is the platform, not the tenant".
+
+   IT IS A BOX, AND ON A SCREEN OF BORDERLESS SECTIONS THAT IS THE POINT.
+   The house style is a heading and a hairline, because a page of boxes is
+   furniture. Here the edge is doing real work: it says where the band
+   starts and stops, which is the one thing a reader has to be certain of
+   before they copy anything out of it. */
+.staffonly {
+  margin-top: var(--space-11);
+  padding: var(--space-8) var(--space-9) var(--space-9);
+  border: 1px solid var(--staff-7);
+  border-left: 3px solid var(--staff-9);
+  border-radius: var(--radius);
+  background: var(--staff-1);
+}
+.staffonly-head { margin-bottom: var(--space-8); }
+/* The one badge in the product that is not one of the four tones. It is
+   not a status — nothing about this band is good, bad or waiting — it is
+   an audience, and it takes the colour of the audience. */
+.staffonly-head .badge {
+  background: var(--staff-3);
+  border-color: var(--staff-7);
+  color: var(--staff-12);
+}
+.staffonly-head .hint { margin: var(--space-5) 0 0; max-width: var(--measure); }
+/* The panels inside take the band's ground rather than the page's, or each
+   one reads as a white card floating on a tinted slab. */
+.staffonly .panel { background: none; }
+.staffonly > .panel + .panel { margin-top: var(--space-10); }
+/* A hairline in the band's own hue, so the rule under a heading in here
+   does not borrow the page's and read as part of the page. */
+.staffonly .panel-h { border-bottom-color: var(--staff-7); }

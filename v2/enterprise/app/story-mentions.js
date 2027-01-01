@@ -29,6 +29,7 @@
  * marking says what it means: gone from Instagram, still here.
  */
 import { page, param } from '/shared/page.js';
+import { canSeeReading, readingPanels } from '/shared/reading.js';
 import { liveSection } from '/shared/live.js';
 import { data } from '/shared/data/index.js';
 import {
@@ -302,18 +303,21 @@ page(
         label: 'A story mention, and the reply to it',
         onClose: () => { view.open = null; push(); },
         load: async () => {
-          const [detail, reply] = await Promise.all([
+          /* Fetched only for staff — an employee must not pay a round trip
+             for a table they are never shown. See `canSeeReading`. */
+          const [detail, reply, reading] = await Promise.all([
             data.interactions.storyMention(refId),
             data.interactions.replyTargets(refId),
+            canSeeReading(me) ? data.interactions.reading(refId) : null,
           ]);
-          return { ...detail, reply };
+          return { ...detail, reply, reading };
         },
         /* Every panel carries the bar, so the close sits in the same place
          * on all of them. A story has no level above it; the bar says what
          * you are looking at instead. */
         bar: ({ story }) => placeHere(`${story.handle}\u2019s story`,
           story.expired ? 'gone from Instagram' : 'live on Instagram'),
-        render: ({ story, conversation, messages, reply }, close, reload) => [
+        render: ({ story, conversation, messages, reply, reading }, close, reload) => [
           /* `.tall` because a story is portrait. The shared shell is built
            * for a feed post and crops to 4:3, which is the wrong shape for
            * the one kind of media that is never that shape. */
@@ -359,7 +363,19 @@ page(
                */
               partnerBar(story.refId, { me, after: reload }),
             ].filter(Boolean)),
-          ]),
+
+            /*
+             * HOW WE READ IT, UNDER WHAT WE READ — left column, last.
+             *
+             * The right column is the reply somebody came here to write.
+             * The left is what the thing is. Our own reading belongs with
+             * the thing, at the bottom, because it is the last question
+             * anybody asks and the first one they should not be distracted
+             * by. A story is portrait, so this column is already tall and
+             * scrolls; the band sits below the fold on purpose.
+             */
+            reading ? readingPanels({ ...reading, noun: 'story mention' }) : null,
+          ].filter(Boolean)),
 
           el('div.postright', [
             /*

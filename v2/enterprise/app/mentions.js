@@ -37,6 +37,7 @@
  * broken. The grid does not need it seven times.
  */
 import { page, param } from '/shared/page.js';
+import { canSeeReading, readingPanels } from '/shared/reading.js';
 import { liveSection } from '/shared/live.js';
 import { data } from '/shared/data/index.js';
 import {
@@ -494,11 +495,15 @@ page(
         label: 'A mention, and the reply to it',
         onClose: () => { view.open = null; push(); },
         load: async () => {
-          const [detail, reply] = await Promise.all([
+          /* The staff band's data is only fetched for staff — see
+             `canSeeReading`. An employee opening a mention must not pay a
+             round trip for a table they are not shown. */
+          const [detail, reply, reading] = await Promise.all([
             data.interactions.mention(refId),
             data.interactions.replyTargets(refId),
+            canSeeReading(me) ? data.interactions.reading(refId) : null,
           ]);
-          return { ...detail, reply };
+          return { ...detail, reply, reading };
         },
         /*
          * The bar says WHERE YOU ARE. The way up out of here is under the
@@ -510,7 +515,7 @@ page(
             : mention.mediaOwnerHandle ? `On ${mention.mediaOwnerHandle}\u2019s post`
             : 'In a post',
           mention.kind === 'post' ? 'tagged in the caption' : 'tagged in a comment'),
-        render: ({ mention, reply, room, onPost }, close, reload) => [
+        render: ({ mention, reply, room, onPost, reading }, close, reload) => [
           el('div.postleft', [
             /*
              * THE WAY BACK UP, and it only exists where there is something
@@ -621,7 +626,20 @@ page(
               }),
               postHref: room?.postRefId ? `/app/posts.html?p=${room.postRefId}` : null,
             }),
-          ]),
+
+            /*
+             * HOW WE READ IT, UNDER WHAT WE READ — and in the left column,
+             * not the right.
+             *
+             * The right column is the reply somebody came here to write.
+             * The left is what the thing is: the post, the words, the
+             * comment section around it. Our own reading of it belongs with
+             * the thing and not with the answer, and it sits at the bottom
+             * because it is the last question anybody asks and the first
+             * one they should not be distracted by.
+             */
+            reading ? readingPanels({ ...reading, noun: 'mention' }) : null,
+          ].filter(Boolean)),
 
           el('div.postright', [
             /* The same menu as the card, for the same reason it is on the

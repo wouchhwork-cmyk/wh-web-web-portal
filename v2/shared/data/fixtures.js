@@ -531,6 +531,23 @@ export const MESSAGES = {
 
 /** What the assistant understood, per thread. */
 export const TOPICS = {
+  /*
+   * ══════════════════════════════════════════════════════════════════════
+   *  KEYED BY INTERACTION, NOT BY THREAD
+   * ══════════════════════════════════════════════════════════════════════
+   *
+   * These were `cnv-` only, because the two panels that read them lived on
+   * the inbox and nowhere else. The question they answer — what subjects
+   * did this raise, and where did each one get to — is the same question
+   * about a mention or a story mention, so the keys are interaction refs
+   * and `interactions.reading` serves any of them.
+   *
+   * MOST REFS ARE DELIBERATELY ABSENT. A praise tag with four words in it
+   * raises no subject worth tracking, and inventing one for every row so
+   * the table is never empty would make the table meaningless. The panel
+   * prints "the reader recorded no subjects against this one", which on a
+   * staff-only diagnostic is a finding rather than an empty state.
+   */
   'cnv-0001': [
     { refId: 'top-1', subject: 'Milk alternatives', category: 'product_question', status: 'closed', openedAt: ago(22), closedAt: ago(18), outcome: 'answered' },
     { refId: 'top-2', subject: 'Bank holiday opening hours', category: 'opening_hours', status: 'open', openedAt: ago(4), closedAt: null, outcome: null },
@@ -539,12 +556,77 @@ export const TOPICS = {
     { refId: 'top-3', subject: 'Refund for the 12th', category: 'billing', status: 'closed', openedAt: ago(3000), closedAt: ago(300), outcome: 'resolved_by_customer' },
     { refId: 'top-4', subject: 'Lost property', category: 'other', status: 'open', openedAt: ago(3000), closedAt: null, outcome: null },
   ],
+
+  /* ── mentions ──────────────────────────────────────────────────────────
+     The damaged-delivery pair is the case worth having: one tag raises two
+     separate subjects that end at different times, under somebody else's
+     post, which is exactly the shape a single category stamped on the row
+     gets wrong. */
+  'mnt-0009': [
+    { refId: 'top-5', subject: 'Box arrived damaged', category: 'delivery', status: 'open', openedAt: ago(130), closedAt: null, outcome: null },
+    { refId: 'top-6', subject: 'Asking for a replacement, not a refund', category: 'billing', status: 'open', openedAt: ago(130), closedAt: null, outcome: null },
+  ],
+  'mnt-0012': [
+    { refId: 'top-7', subject: 'Box arrived damaged', category: 'delivery', status: 'open', openedAt: ago(118), closedAt: null, outcome: null },
+  ],
+  'mnt-0010': [
+    { refId: 'top-8', subject: 'Are the liners sold separately', category: 'product_question', status: 'open', openedAt: ago(250), closedAt: null, outcome: null },
+  ],
+  'mnt-0004': [
+    { refId: 'top-9', subject: 'Opening hours on the 26th', category: 'opening_hours', status: 'open', openedAt: ago(210), closedAt: null, outcome: null },
+  ],
+  'mnt-0003': [
+    { refId: 'top-10', subject: 'Listed in a round-up', category: 'other', status: 'closed', openedAt: ago(2880), closedAt: ago(2875), outcome: 'no_action_needed' },
+  ],
+  'mnt-0002': [
+    /* THE ONE THE READER GOT WRONG AND THEN PUT RIGHT. A gig listing for a
+       band with the same name: the first pass read it as the business, and
+       the outcome records that it was not. Staff need to be able to find
+       these, which is most of why this band exists. */
+    { refId: 'top-11', subject: 'Not about this business', category: 'other', status: 'closed', openedAt: ago(700), closedAt: ago(690), outcome: 'not_about_us' },
+  ],
+
+  /* ── story mentions ───────────────────────────────────────────────────
+     A story is gone in a day, so its subject is closed by the platform
+     rather than by anybody here. `outcome: 'expired_unanswered'` is the
+     honest word for that and is the one staff need to be able to count. */
+  'stm-0001': [
+    { refId: 'top-12', subject: 'The compostable liner', category: 'product_question', status: 'closed', openedAt: ago(44), closedAt: ago(40), outcome: 'answered' },
+  ],
+  'stm-0007': [
+    { refId: 'top-13', subject: 'Box does not fit a letterbox', category: 'delivery', status: 'open', openedAt: ago(300), closedAt: null, outcome: null },
+  ],
+  'stm-0008': [
+    { refId: 'top-14', subject: 'Wrong tag, different business', category: 'other', status: 'closed', openedAt: ago(800), closedAt: ago(790), outcome: 'not_about_us' },
+  ],
 };
 
 export const GOALS = {
   'cnv-0001': [
     { definitionKey: 'capture_contact', label: 'Capture a contact', status: 'satisfied', satisfiedAt: ago(18), evidence: 'Instagram handle on file' },
     { definitionKey: 'offer_booking', label: 'Offer a booking', status: 'pending', satisfiedAt: null, evidence: null },
+  ],
+  /*
+   * A MENTION CARRIES OBJECTIVES TOO, and far fewer of them, which is the
+   * honest shape rather than a gap in the fixtures. A thread is a
+   * conversation the assistant is steering; a tag under somebody else's
+   * post is one sentence it can do almost nothing with. Two goals on a
+   * thread and one on a mention, often unsatisfied, is what this actually
+   * looks like — and the panel saying "no objectives were carried here" on
+   * most of them is the most common true answer, not an empty state.
+   */
+  'mnt-0009': [
+    { definitionKey: 'recover_order', label: 'Get the order put right', status: 'pending', satisfiedAt: null, evidence: null },
+    { definitionKey: 'take_public_heat', label: 'Move it out of the comments', status: 'pending', satisfiedAt: null, evidence: null },
+  ],
+  'mnt-0010': [
+    { definitionKey: 'answer_question', label: 'Answer what was asked', status: 'pending', satisfiedAt: null, evidence: 'Ops confirmed liners are not sold separately; nobody has said so yet' },
+  ],
+  'mnt-0003': [
+    { definitionKey: 'flag_opportunity', label: 'Flag it as worth money', status: 'satisfied', satisfiedAt: ago(2875), evidence: '2.1M following, favourable, unprompted' },
+  ],
+  'stm-0001': [
+    { definitionKey: 'flag_opportunity', label: 'Flag it as worth money', status: 'satisfied', satisfiedAt: ago(40), evidence: '184k following, posts about this account most weeks' },
   ],
 };
 

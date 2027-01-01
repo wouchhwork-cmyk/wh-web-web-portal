@@ -67,6 +67,7 @@ import {
 /* `replyBox`, `resolveAction` and `handAction` are one composer and one pair
    of verbs for the whole product — the person page mounts the same three.
    See the block at the foot of gallery.js for why they are shared. */
+import { canSeeReading, readingPanels } from '/shared/reading.js';
 import { hasDraft, onDraftChange } from '/shared/drafts.js';
 import { liveSection } from '/shared/live.js';
 import {
@@ -2275,10 +2276,20 @@ page({
         el('div', { 'data-panescroll': '' }, el('div.card', el('div.skel.skel-block')))]);
       let loaded = null;
       try {
-        const [thread, topics, goals] = await Promise.all([
-          data.inbox.thread(refId), data.inbox.topics(refId), data.inbox.goals(refId),
+        /*
+         * ONE CALL FOR BOTH, AND ONLY WHEN SOMEBODY CAN SEE THEM.
+         *
+         * These were two endpoints fetched on every thread open, for two
+         * tables that only Wouch staff are shown. Every employee in every
+         * business was paying two round trips for a band they are not
+         * allowed to look at. `interactions.reading` returns both, and it
+         * is not called at all unless the gate is open.
+         */
+        const [thread, reading] = await Promise.all([
+          data.inbox.thread(refId),
+          canSeeReading(me) ? data.interactions.reading(refId) : { topics: [], goals: [] },
         ]);
-        loaded = { thread, topics, goals };
+        loaded = { thread, reading };
       } catch (error) {
         const failed = note('bad', error?.message || 'This conversation did not load.');
         failed.classList.add('failed');
@@ -2293,7 +2304,7 @@ page({
       }
       if (selected !== refId) return;   /* they walked on while this was out */
 
-      const { thread, topics, goals } = loaded;
+      const { thread, reading } = loaded;
       const c = thread.conversation;
       const customer = c.customer || {};
       const flagged = customer.flagged;
@@ -2448,34 +2459,34 @@ page({
         ].filter(Boolean)),
 
         /*
-         * ONLY WHEN THERE IS SOMETHING TO READ. This rendered five column
-         * headings over the words "Nothing recorded for this thread", which
-         * is an empty table reading as a finding rather than as an absence.
+         * ══════════════════════════════════════════════════════════════════
+         *  THE TWO READING TABLES ARE OURS NOW, NOT THE BUSINESS'S.
+         * ══════════════════════════════════════════════════════════════════
+         *
+         * They were drawn here for everybody, as two `card()`s, hidden when
+         * empty. Three things changed and all three are deliberate.
+         *
+         * THEY ARE STAFF-ONLY. Both tables are the assistant's own
+         * internals — how it classified, what it was aiming at, what it
+         * accepted as proof — printed in the business's own type on the
+         * business's own screen. `resolved_by_customer` is a word from our
+         * schema, it arrives with no way to argue with it, and the failure
+         * is somebody reading it back to a customer as their record.
+         *
+         * THEY ARE NOT HIDDEN WHEN EMPTY. For a customer an empty table is
+         * clutter. On a staff diagnostic it is the finding: "the reader
+         * recorded nothing here" and "this screen does not show it" are
+         * different facts and have to be distinguishable without opening a
+         * console.
+         *
+         * AND THEY ARE NOT DRAWN HERE. The same two tables belong on every
+         * interaction detail in the product, so they live in
+         * `shared/reading.js` and this screen composes them — which is what
+         * stops the next one being added to the inbox and forgotten on
+         * mentions, the way these two were.
          */
-        topics.length
-          ? card('What we read in this conversation', 'The subjects it raised, and where each one got to.',
-              table(
-                [
-                  { head: 'Subject', cell: (t) => t.subject },
-                  { head: 'Category', cell: (t) => label(t.category) },
-                  { head: 'State', cell: (t) => badge(t.status) },
-                  { head: 'Outcome', cell: (t) => label(t.outcome) },
-                  { head: 'Opened', cell: (t) => time(t.openedAt) },
-                ],
-                topics,
-              ))
-          : null,
-
-        goals.length
-          ? card('What it was trying to do', null,
-              table(
-                [
-                  { head: 'Goal', cell: (g) => g.label },
-                  { head: 'State', cell: (g) => badge(g.status === 'satisfied' ? 'done' : 'pending') },
-                  { head: 'Evidence', cell: (g) => g.evidence || '—' },
-                ],
-                goals,
-              ))
+        canSeeReading(me)
+          ? readingPanels({ ...reading, noun: 'conversation' })
           : null,
         ].filter(Boolean)),
       ]);
