@@ -634,6 +634,34 @@ page(
                 /* The same control as the card, because deciding to keep
                  * something is what reading it leads to. */
                 starButton(mention.refId, { starred: starred.has(mention.refId) }),
+                /*
+                 * AND THE HANDSHAKE, FOR EXACTLY THE SAME REASON — which
+                 * the strip in the left column was relying on and nobody
+                 * had put here.
+                 *
+                 * `partnerBar` draws nothing at all when the account is not
+                 * in the pipeline, and the comment over that decision says
+                 * why it is safe to draw nothing: “the same control sits on
+                 * the row in the list and in the header beside the star, lit
+                 * when the account is in the pipeline and quiet when it
+                 * is not.” On this panel that was not true. The card in the
+                 * grid carried the control, the panel you open from the card
+                 * did not, and for every account not yet in the pipeline
+                 * — which is nearly all of them — opening a mention LOST
+                 * the one control that puts it in. Reading the thing is when
+                 * somebody decides it is worth a partnership; that decision
+                 * was one close away from where it is made.
+                 *
+                 * The rule, stated once: WHEREVER THERE IS A STAR THERE IS
+                 * A HANDSHAKE. They are the same kind of act — this is
+                 * worth keeping, this is worth money — and a surface that
+                 * offers one without the other is a surface somebody has to
+                 * leave to finish a thought.
+                 */
+                partnerControl(mention.refId, {
+                  tags, me,
+                  after: async () => { await reload(); await draw({ keepPage: true }); },
+                }),
               menuButton(handleActions(mention, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
                 moderate: mention.ours === true,

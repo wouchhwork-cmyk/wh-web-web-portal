@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id=out></pre>
+<script type="module">
+const out=document.getElementById('out');
+const say=(ok,m,x='')=>{out.textContent+=(ok?'ok   ':'FAIL ')+m+(x?'  '+x:'')+'\n'; if(!ok) window.__f=(window.__f||0)+1;};
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+try{
+const f=document.createElement('iframe'); f.style.cssText='width:1400px;height:1000px;border:0;position:absolute;left:-5000px';
+document.body.appendChild(f); f.src='/signin.html';
+await new Promise(r=>{f.onload=r});
+f.contentDocument.querySelector('input[name=email]').value='a@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname.includes('signin'))break}
+const D=()=>f.contentDocument;
+f.contentWindow.localStorage.setItem('wh.theme','light');
+const go=async(url,sel)=>{f.contentWindow.location.href=url; await new Promise(r=>{f.onload=r});
+  for(let i=0;i<120;i++){await sleep(150); if(D().querySelector(sel)) break;} };
+const txt=(n)=>n?n.textContent.replace(/\s+/g,' ').trim():'';
+
+for (const [url,sel,what] of [
+  ['/app/mentions.html?i=mnt-0008','.postpanel, .postleft','mention mnt-0008'],
+  ['/app/mentions.html?i=mnt-0001','.postpanel, .postleft','mention mnt-0001'],
+  ['/app/story-mentions.html?i=stm-0001','.postpanel, .postleft','story stm-0001'],
+]) {
+  await go(url,sel);
+  for(let i=0;i<60;i++){await sleep(150); if(D().querySelector('.parbar:not(.wait)')) break;}
+  const bar=D().querySelector('.parbar');
+  const head=D().querySelector('.headacts');
+  say(!!bar && !bar.classList.contains('wait'), `${what}: the partnership strip is on the panel`,
+      bar? (bar.className+' | '+txt(bar).slice(0,90)) : 'no .parbar at all');
+  say(!!head, `${what}: head acts`, head? txt(head)+' | buttons '+head.querySelectorAll('button,a').length : '—');
+  if (head) {
+    const titles=[...head.querySelectorAll('button,a')].map(n=>n.getAttribute('aria-label')||n.title||txt(n));
+    say(titles.some(t=>/partner/i.test(t)), `${what}: a partnership control sits beside the star`, titles.join(' / '));
+  }
+}
+}catch(e){say(false,'threw',e&&e.stack||String(e));}
+out.textContent+= (window.__f?`\n${window.__f} FAILURES\n`:'\nall ok\n');
+</script></body></html>

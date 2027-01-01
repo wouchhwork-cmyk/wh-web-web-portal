@@ -379,6 +379,16 @@ page(
             detailHead(story.replied ? 'The conversation' : 'The conversation · not answered',
               el('div.headacts', [
                 starButton(story.refId, { starred: starred.has(story.refId) }),
+                /* WHEREVER THERE IS A STAR THERE IS A HANDSHAKE. The same
+                 * hole this panel's sibling had: the strip in the left
+                 * column draws nothing until the account is already in the
+                 * pipeline, on the stated grounds that the header carries
+                 * the control — and the header did not. See the longer note
+                 * in mentions.js, which is where the rule is written down. */
+                partnerControl(story.refId, {
+                  tags, me,
+                  after: async () => { await reload(); await draw({ keepPage: true }); },
+                }),
               menuButton(handleActions(story, {
                 people: people.items, canAssign, canHandle, vocab: filterSet,
                 /* Both, and in this order: the panel is redrawn in place so
