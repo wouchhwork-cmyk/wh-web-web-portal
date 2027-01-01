@@ -1701,19 +1701,59 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 }
 .moment.good { border-left-color: var(--good-ink); }
 .moment.bad { border-left-color: var(--bad-ink); }
+/*
+ * A WATCHED WORD KEEPS THE NEUTRAL EDGE, and that is the whole rule.
+ *
+ * The left border on this row carries the Eye's verdict — green for good
+ * news, red for bad, neutral where it has none. A word has no verdict: the
+ * count went up, and whether that is good news depends entirely on the word.
+ * More "bristol" is a win and more "refund" is a fire, and nothing on this
+ * screen can tell which it is holding. So the rail stays `--ink-faint` —
+ * the same colour a moment wears when the Eye could not call it either —
+ * and the tag, not the colour, is what separates the two kinds of row.
+ * Explicit rather than inherited so the next person reading this list does
+ * not "fix" the missing tone.
+ */
+.moment.word { border-left-color: var(--ink-faint); }
 .moment:hover { border-color: var(--accent-ink); }
 .moment-head { display: flex; align-items: center; gap: 9px; }
 .moment-head strong { font-size: var(--text-lg); }
 .moment p { margin: 5px 0 6px; font-size: var(--text-base); color: var(--ink-soft); }
 .moment-n { font-size: var(--text-sm); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 
-.backlink { margin: 0 0 12px; font-size: var(--text-md); }
+/*
+ * A BACK LINK IS NOT A SECTION OF THE PAGE.
+ *
+ * `.page-stack` is a flex column with `gap: var(--stack-gap)` — 64px, the
+ * largest empty space on the page, and deliberately so: it is the thing
+ * that says where one section ends. The backlink is a 28px line and a
+ * direct child of that stack, so it was collecting the full section gap on
+ * both sides and its own `margin-bottom: 12px` ADDED to the one below
+ * rather than replacing it. Measured on the business detail screen: 145px
+ * of vertical space between the page title and the status row, holding one
+ * link. The 12px was written for a margin-collapsing stack that no longer
+ * exists.
+ *
+ * Pulled up tight to what follows, using the same negative-subtraction
+ * idiom `.statusrow` and `.panel > .panel-h + .hint` already use — and
+ * subtracting `--stack-gap` by name, because it is named precisely so the
+ * pull-ups do not have to repeat its value.
+ */
+.backlink { margin: 0; font-size: var(--text-md); }
+.page-stack > .backlink { margin-bottom: calc((var(--stack-gap) - var(--space-9)) * -1); }
 .backlink a { text-decoration: none; }
 .momenthead {
   background: var(--surface); border: 1px solid var(--line);
   border-top: 3px solid var(--ink-faint);
   border-radius: var(--radius); padding: 18px 20px; margin-bottom: var(--gap);
 }
+
+/* A section that is one sentence and the control it argues for. The prose
+   keeps the page's measure; the button sits under it rather than beside it,
+   because at 1136px a button beside 56ch of text is a button a third of the
+   way across the page from the full stop that introduces it. */
+.wordgo { display: grid; justify-items: start; gap: var(--space-8); }
+.wordgo p { margin: 0; max-width: var(--measure); }
 .momenthead.good { border-top-color: var(--good-ink); }
 .momenthead.bad { border-top-color: var(--bad-ink); }
 .momenthead-top { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }

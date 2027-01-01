@@ -58,7 +58,7 @@ import { openDetail, historyTrail } from '/shared/gallery.js';
 import {
   el, mount, panel, count, delta, columns, loading, button, badge,
   form, input, toast, note, confirmDialog, dayLabel, time, lineChart,
-  calendarRange, focusAfterRemoval,
+  focusAfterRemoval, rangeControl, windowLabel, rangeDay,
 } from '/shared/ui.js';
 
 /**
@@ -93,16 +93,9 @@ const MATCH_WORDS = {
  * The window becomes a number of days in the data layer, which also decides
  * whether the axis is read in days or in weeks — 365 points across 900px is
  * four pixels a point, which is a texture and not a reading. See
- * `watchSeries` in the fixtures for both.
- *
- * Custom is last because it is the one that asks a question back.
+ * `watchSeries` in the fixtures for both. The control itself is
+ * `rangeControl` in ui.js — three screens draw it now.
  */
-const RANGES = [
-  { key: 'week', label: 'Week' },
-  { key: 'month', label: 'Month' },
-  { key: 'year', label: 'Year' },
-  { key: 'custom', label: 'Custom' },
-];
 
 /**
  * THE MARK A WATCHED WORD WEARS, FOR AS LONG AS IT IS ON THE LIST.
@@ -122,52 +115,6 @@ const SERIES_SLOTS = 4;
 function seriesMark(slot) {
   const at = ((slot % (SERIES_SLOTS * 2)) + SERIES_SLOTS * 2) % (SERIES_SLOTS * 2);
   return { tone: `s${(at % SERIES_SLOTS) + 1}`, dash: at >= SERIES_SLOTS };
-}
-
-/**
- * A day as a `<input type="date">` wants it, in the READER'S timezone.
- *
- * `toISOString().slice(0, 10)` is the obvious way to write this and it is
- * wrong for half the planet for part of every day: it formats in UTC, so
- * anybody east of Greenwich after their own midnight gets yesterday, and the
- * "last 30 days" they then ask for is 31. The whole chart is built on local
- * days — see the same note over `startOfDay` in the fixtures — so this one
- * has to be as well.
- */
-function isoDay(date) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-/**
- * THE END OF A RANGE IS A DATE, NOT "15h AGO".
- *
- * `time()` is right on a row, where the question is how fresh something is,
- * and it turns the far end of a date range into nonsense: "counted between
- * 29 Dec 2025 and 15h ago" is one sentence with two different clocks in it.
- * `dayLabel()` drops the year, which a range spanning one does need. So:
- * the same shape as `dayLabel`, with the year, parsed as UTC and printed as
- * UTC — a bare `YYYY-MM-DD` has no zone and nothing may invent one for it.
- */
-/**
- * The stretch a panel covers, said once: "29 Nov – 28 Dec 2026". The year
- * is printed once when both ends share one and twice when they do not,
- * which is the only time anybody needs it said twice.
- */
-function windowLabel(from, to) {
-  const a = String(from).slice(0, 4);
-  const b = String(to).slice(0, 4);
-  const short = (value) => rangeDay(value).replace(/ \d{4}$/, '');
-  return a === b
-    ? `${short(from)} \u2013 ${rangeDay(to)}`
-    : `${rangeDay(from)} \u2013 ${rangeDay(to)}`;
-}
-
-function rangeDay(value) {
-  const [year, month, date] = String(value).slice(0, 10).split('-').map(Number);
-  if (!year || !month || !date) return String(value);
-  return new Date(Date.UTC(year, month - 1, date))
-    .toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 function matchLine(match, words) {
@@ -276,16 +223,48 @@ page(
             el('ul.signals', signals.topics.map((topic) => signalRow(topic, signals.days))),
           ),
 
+          /*
+           * ═════════════════════════════════════════════════════════════
+           *  ONE LIST, TWO KINDS OF THING, AND EVERY ROW SAYS WHICH.
+           * ═════════════════════════════════════════════════════════════
+           *
+           * This panel held only what the Eye found on its own. The words
+           * somebody here typed in were a separate concern entirely —
+           * behind the masthead's configure button and on the chart above
+           * — so the one screen that exists to answer "what is moving"
+           * answered it from two places and made the reader join them up.
+           *
+           * THE TAG IS NOT DECORATION. The two are different claims and
+           * they fail in opposite directions. "Spotted" is the product
+           * asserting something moved, on its own reading, and it can be
+           * wrong about what matters. "Watched" is counted because
+           * somebody asked, whether or not it moved — so a flat line on a
+           * watched word is an answer, and a flat line the Eye raised by
+           * itself would be a bug. A reader who cannot tell them apart
+           * cannot tell which of those they are looking at. Both words
+           * carry their own sentence in chip-meanings.js, so the tag
+           * explains itself wherever it is drawn, here and on both pages
+           * it leads to.
+           *
+           * MOMENTS FIRST, then the words. Not a ranking of importance —
+           * it is the same split the panel's hint now names, and mixing
+           * them by size would put a word nobody has looked at above a
+           * spike that is still rising.
+           */
           panel(
-            'Moments',
+            'What moved',
             {
               note: windowLabel(signals.days[0], signals.days.at(-1)),
-              hint: 'A spike with the explanation attached. An alarm with no cause is just a worse mood. '
-                + 'The colour says whether it is good news or bad; the word says which way it is going.',
+              hint: 'Two kinds of thing, tagged on every row. Spotted — the Eye found it on '
+                + 'its own, and attached what it thinks caused it. Watched — a word somebody '
+                + 'here asked to be counted, which is counted whether or not it moves.',
             },
-            signals.moments.length
-              ? el('ul.moments', signals.moments.map(momentRow))
-              : el('p.hint', { style: 'margin:0' }, 'Nothing has spiked this week.'),
+            signals.moments.length || signals.words.length
+              ? el('ul.moments', [
+                  ...signals.moments.map(momentRow),
+                  ...signals.words.map(wordRow),
+                ])
+              : el('p.hint', { style: 'margin:0' }, 'Nothing has spiked this week, and no words are being counted.'),
           ),
 
           /*
@@ -332,20 +311,9 @@ page(
      */
     function chartCard() {
       const body = el('div.wlchart');
-      const ranges = el('div.periods', {
-        role: 'group', 'aria-label': 'How far back the chart goes',
-      });
-      /* Declared with the group it hangs off, not beside the functions that
-         fill it: it is mounted into `ranges` further down, and a `const`
-         below that point is a reference to a variable that does not exist
-         yet — which is a blank screen with "Cannot access 'pop' before
-         initialization" on it, not a warning. */
-      const pop = el('div.rangepop', { hidden: true });
       /* A live node rather than a string, because `panel()` takes its note
          once and this one changes every time the range does. */
       const windowNote = el('span');
-      let offClick = null;
-      let offKey = null;
 
       const load = () => loading(body, () => data.signals.watchSeries({
         range: chartView.range,
@@ -353,121 +321,22 @@ page(
         to: chartView.range === 'custom' ? chartView.to : null,
       }), paint, { skeleton: 6 });
 
-      function pick(key) {
-        if (key !== 'custom') shutCustom();
-        /*
-         * PRESSING CUSTOM AGAIN SHUTS THE CALENDAR. Every other range
-         * answers the question by being pressed; this one asks a second
-         * one, so it is a toggle, and a toggle that only opens is a trap.
-         */
-        if (key === 'custom' && chartView.range === 'custom') {
-          if (pop.hidden) openCustom(); else shutCustom({ focusBack: true });
-          return;
-        }
-        if (chartView.range === key) return;
-        chartView.range = key;
-        /* Custom opens on the last thirty days rather than on nothing: a
-           range control that answers nothing until it has been filled in
-           twice is a form wearing a button's clothes. */
-        if (key === 'custom' && !chartView.from) {
-          const today = new Date();
-          chartView.to = isoDay(today);
-          chartView.from = isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29));
-        }
-        drawRanges();
-        if (key === 'custom') openCustom();
-        void load();
-      }
-
-      const rangeButtons = RANGES.map(({ key, label: text }) => el('button', {
-        type: 'button', text, onclick: () => pick(key),
-      }));
-      mount(ranges, rangeButtons);
       /*
-       * THE CALENDAR HANGS BESIDE THE GROUP, NOT INSIDE IT.
+       * THE CONTROL IS `rangeControl` IN ui.js AND IT USED TO BE HERE.
        *
-       * It was a child of `.periods`, which is a selector that styles every
-       * `button` under it — so sixty day cells became segmented tabs, and
-       * `.periods button.on` (0,2,1) quietly beat `.calday.on` (0,2,0): the
-       * two chosen ends of the range were drawn in the SELECTED TAB style
-       * instead of the range style, which is white on white. A wrapper that
-       * owns the positioning and nothing else ends it.
+       * Two hundred lines of segmented buttons, an anchored two-month
+       * calendar, its outside-click and Escape handlers and the focus
+       * return — all of it specific to "how far back does this chart go"
+       * and none of it specific to a watchlist. The moment page and a
+       * word's own page both needed the same control, and the half that
+       * would have drifted first between three copies is the keyboard
+       * handling, which is the half nobody re-tests.
        */
-      const rangeset = el('div.rangeset', [ranges, pop]);
+      const { node: rangeset } = rangeControl({
+        view: chartView,
+        onChange: () => void load(),
+      });
 
-      /*
-       * MARKED, NOT REBUILT. The first cut re-rendered the whole group on
-       * every press, which threw away the very button somebody had just
-       * pressed — so a keyboard user chose Month and landed back at the top
-       * of the document. Four buttons that exist once and change a class is
-       * the same control with none of that.
-       */
-      function drawRanges() {
-        rangeButtons.forEach((node, i) => {
-          const on = RANGES[i].key === chartView.range;
-          node.classList.toggle('on', on);
-          node.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
-      }
-
-      /*
-       * CUSTOM OPENS A CALENDAR WHERE IT WAS PRESSED.
-       *
-       * It used to drop two `<input type="date">` boxes into the panel
-       * under the title: two controls to answer one question, in a format
-       * neither of them showed, and nothing anywhere saying which days were
-       * between the answers. `calendarRange` draws two months side by side
-       * and the range is drawn ON them — see the block over it in ui.js.
-       *
-       * ANCHORED, NOT MODAL. A scrim over the page to pick a date would put
-       * the chart the date is for behind a grey sheet. It hangs off the
-       * right-hand end of the group, closes on Escape and on a press
-       * outside it, and gives the keyboard back to the button that opened
-       * it — the same contract the overflow menus have.
-       */
-      function shutCustom({ focusBack = false } = {}) {
-        if (pop.hidden) return;
-        pop.hidden = true;
-        mount(pop);
-        document.removeEventListener('click', offClick, true);
-        document.removeEventListener('keydown', offKey, true);
-        rangeButtons[RANGES.findIndex((r) => r.key === 'custom')]
-          .setAttribute('aria-expanded', 'false');
-        if (focusBack) rangeButtons[RANGES.findIndex((r) => r.key === 'custom')].focus();
-      }
-
-      function openCustom() {
-        mount(pop, [
-          calendarRange({
-            from: chartView.from,
-            to: chartView.to,
-            onPick: (a, b) => {
-              chartView.from = a;
-              chartView.to = b;
-              shutCustom({ focusBack: true });
-              void load();
-            },
-          }),
-          el('p.hint.rangepop-hint', 'Press a day to start, and another to finish.'),
-        ]);
-        pop.hidden = false;
-        rangeButtons[RANGES.findIndex((r) => r.key === 'custom')]
-          .setAttribute('aria-expanded', 'true');
-        offClick = (event) => {
-          if (!rangeset.contains(event.target)) shutCustom();
-        };
-        /* Capture, so Escape is answered HERE and does not carry on to
-           whatever else on the page closes on it. */
-        offKey = (event) => {
-          if (event.key !== 'Escape') return;
-          event.preventDefault();
-          event.stopPropagation();
-          shutCustom({ focusBack: true });
-        };
-        document.addEventListener('click', offClick, true);
-        document.addEventListener('keydown', offKey, true);
-        pop.querySelector('.calday[tabindex="0"]')?.focus();
-      }
 
       function paint(read) {
         /* Set before the early return: a range with nothing in it still
@@ -499,9 +368,8 @@ page(
         ));
       }
 
-      rangeButtons[RANGES.findIndex((r) => r.key === 'custom')]
-        .setAttribute('aria-expanded', 'false');
-      drawRanges();
+      /* `rangeControl` draws itself on construction, so there is nothing to
+         prime here any more. */
 
       return {
         node: panel(
@@ -892,12 +760,52 @@ page(
     function momentRow(moment) {
       return el('li', el(`a.moment.${moment.tone}`, { href: `/app/moment.html?m=${moment.refId}` }, [
         el('div.moment-head', [
+          /* Whose finding this is, first and in the same slot on both kinds
+             of row, so the eye can run down one column to sort the list
+             without reading it. */
+          badge('Spotted'),
           badge(moment.status === 'rising' ? 'Rising' : moment.status === 'cooling' ? 'Cooling' : 'Settled',
             moment.tone === 'good' ? 'good' : moment.tone === 'bad' ? 'bad' : null),
           el('strong', moment.title),
         ]),
         el('p', moment.line),
         el('span.moment-n', `${count(moment.count)} against a normal of ${count(moment.baseline)}`),
+      ]));
+    }
+
+    /**
+     * ONE WATCHED WORD, AS A ROW IN THE SAME LIST.
+     *
+     * DELIBERATELY THE SAME SHAPE AS A MOMENT and deliberately not the same
+     * claim. It wears `.moment` because it is a row in that list and has to
+     * read as one; it carries no tone class, because a word has no mood —
+     * colouring it by whether the count went up would assert that more of a
+     * word is bad news, which is true of "refund" and false of "bristol",
+     * and the screen has no way to tell which it is holding.
+     *
+     * THE SENTENCE UNDER IT IS THE MATCH, not a summary. A moment's line is
+     * the Eye's explanation of what happened; a word has no explanation, and
+     * the nearest honest thing is what it is actually matching on — which is
+     * also the thing somebody misreads a count over.
+     */
+    function wordRow(word) {
+      const hasPrevious = word.previous !== null && word.previous !== undefined;
+      return el('li', el('a.moment.word', { href: `/app/word.html?w=${encodeURIComponent(word.key)}` }, [
+        el('div.moment-head', [
+          badge('Watched'),
+          badge(MATCH_WORDS[word.match] ?? word.match),
+          el('strong', [
+            el('span.watchquote', '\u201c'), word.term, el('span.watchquote', '\u201d'),
+          ]),
+        ]),
+        el('p', `Counted because ${word.addedBy} asked for it.`),
+        el('span.moment-n', hasPrevious
+          /* No `goodWhen`: see above — the screen cannot know which
+             direction is good for an arbitrary word, and a green arrow that
+             guesses is worse than a plain number. */
+          ? [`${count(word.count)} this week against ${count(word.previous)} the week before `,
+             delta(word.count, word.previous, { goodWhen: null })]
+          : `${count(word.count ?? 0)} this week \u00b7 no earlier week to compare`),
       ]));
     }
 

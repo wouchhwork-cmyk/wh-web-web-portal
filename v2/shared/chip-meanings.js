@@ -115,6 +115,17 @@ export const CHIP_MEANINGS = {
   'no role yet': 'Signed in and allowed to do nothing until somebody says otherwise.',
   'gone from instagram \u00b7 we kept it': 'Deleted on Instagram. We hold what we were given before it went.',
 
+  /* --- who put it on the list ---------------------------------------------
+   * The one list on Signals holds two kinds of thing and they are NOT the
+   * same claim. "Spotted" is the product asserting something moved, on its
+   * own reading, and it can be wrong about what matters. "Watched" is a
+   * word somebody here typed in, so it is counted whether or not it moved —
+   * a flat line on a watched word is an answer, and a flat line the Eye
+   * raised by itself would be a bug. Somebody who cannot tell the two apart
+   * cannot tell which of those they are reading. */
+  spotted: 'The Eye found this on its own. Nobody asked it to look for it.',
+  watched: 'A word somebody here put on the list. It is counted because you asked, whether or not it moves.',
+
   /* --- how a watched term is read ----------------------------------------- */
   'the exact phrase': 'Those words together and in that order, and nothing else.',
   'all the words': 'Every word somewhere in the same message, in any order.',

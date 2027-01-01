@@ -2228,6 +2228,203 @@ export function calendarRange({ from = null, to = null, max = null, onPick = nul
   return node;
 }
 
+/**
+ * ════════════════════════════════════════════════════════════════════════
+ *  HOW FAR BACK A CHART GOES — the control, once.
+ * ════════════════════════════════════════════════════════════════════════
+ *
+ * Week, month, year, and two dates somebody picked. Custom is last because
+ * it is the one that asks a question back.
+ *
+ * THIS LIVED INSIDE `signals.js` AND THREE SCREENS WANTED IT. A chart whose
+ * window you cannot change is a chart that has decided for you what the
+ * interesting stretch was, and the answer is almost never "the last seven
+ * days" — a moment is opened days after it started, and a watched word is
+ * opened to find out what it has been doing for a year. Copying two hundred
+ * lines of calendar into each of them would have given the product three
+ * range controls that drift apart; the first thing to drift would have been
+ * the keyboard handling, which is the half nobody re-tests.
+ *
+ * `view` IS THE CALLER'S AND IS MUTATED IN PLACE, deliberately. It is the
+ * same object the caller passes to its own loader, so there is exactly one
+ * statement of "which window are we showing" per screen rather than one in
+ * here and a copy out there that has to be kept in step.
+ */
+export const RANGES = [
+  { key: 'week', label: 'Week' },
+  { key: 'month', label: 'Month' },
+  { key: 'year', label: 'Year' },
+  { key: 'custom', label: 'Custom' },
+];
+
+/**
+ * A LOCAL DAY, NOT A UTC ONE.
+ *
+ * `toISOString()` converts to UTC first, so west of Greenwich the last day
+ * of a range comes out as the day before and the "last 30 days" somebody
+ * then asks for is 31. The charts are built on local days — see the note
+ * over `startOfDay` in the fixtures — so this has to be too.
+ */
+export function isoDay(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * THE END OF A RANGE IS A DATE, NOT "15h AGO".
+ *
+ * `time()` is right on a row, where the question is how fresh something is,
+ * and it turns the far end of a date range into nonsense: "counted between
+ * 29 Dec 2025 and 15h ago" is one sentence with two clocks in it. A bare
+ * `YYYY-MM-DD` carries no zone, so it is parsed and printed as UTC —
+ * nothing may invent one for it.
+ */
+export function rangeDay(value) {
+  const [year, month, date] = String(value).slice(0, 10).split('-').map(Number);
+  if (!year || !month || !date) return String(value);
+  return new Date(Date.UTC(year, month - 1, date))
+    .toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+/**
+ * The stretch a panel covers, said once: "29 Nov – 28 Dec 2026". The year is
+ * printed once when both ends share one and twice when they do not, which is
+ * the only time anybody needs it said twice.
+ */
+export function windowLabel(from, to) {
+  const a = String(from).slice(0, 4);
+  const b = String(to).slice(0, 4);
+  const short = (value) => rangeDay(value).replace(/ \d{4}$/, '');
+  return a === b
+    ? `${short(from)} \u2013 ${rangeDay(to)}`
+    : `${rangeDay(from)} \u2013 ${rangeDay(to)}`;
+}
+
+/**
+ * @param {object} opts
+ * @param {{range: string, from: ?string, to: ?string}} opts.view  mutated in place
+ * @param {() => void} opts.onChange  called after `view` has been updated
+ * @param {string} [opts.label]  the group's accessible name
+ * @returns {{node: Node, redraw: () => void}}
+ */
+export function rangeControl({ view, onChange, label = 'How far back the chart goes' }) {
+  const ranges = el('div.periods', { role: 'group', 'aria-label': label });
+  /* Declared with the group it hangs off rather than beside the functions
+     that fill it: it is mounted into `ranges` below, and a `const` after
+     that point is a reference to a variable that does not exist yet —
+     which is a blank screen reading "Cannot access 'pop' before
+     initialization", not a warning. */
+  const pop = el('div.rangepop', { hidden: true });
+  let offClick = null;
+  let offKey = null;
+
+  const customButton = () => buttons[RANGES.findIndex((r) => r.key === 'custom')];
+
+  function pick(key) {
+    if (key !== 'custom') shut();
+    /*
+     * PRESSING CUSTOM AGAIN SHUTS THE CALENDAR. Every other range answers
+     * the question by being pressed; this one asks a second one, so the
+     * press that opens it has to be the press that closes it.
+     */
+    if (key === 'custom' && view.range === 'custom' && !pop.hidden) return;
+    view.range = key;
+    /* Custom lands on something rather than nothing: a range control that
+       answers nothing until it has been filled in twice is a form wearing
+       a button's clothes. */
+    if (key === 'custom' && !view.from) {
+      const today = new Date();
+      view.to = isoDay(today);
+      view.from = isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29));
+    }
+    redraw();
+    if (key === 'custom') open();
+    onChange();
+  }
+
+  const buttons = RANGES.map(({ key, label: text }) => el('button', {
+    type: 'button', text, onclick: () => pick(key),
+  }));
+  mount(ranges, buttons);
+
+  /*
+   * THE CALENDAR HANGS BESIDE THE GROUP, NOT INSIDE IT.
+   *
+   * It was a child of `.periods`, which styles every `button` under it — so
+   * sixty day cells became segmented tabs, and `.periods button.on` (0,2,1)
+   * quietly beat `.calday.on` (0,2,0): the two chosen ends of the range were
+   * drawn in the selected-tab style instead of the range style, which is
+   * white on white. A wrapper that owns the positioning and nothing else
+   * ends it.
+   */
+  const node = el('div.rangeset', [ranges, pop]);
+
+  /*
+   * MARKED, NOT REBUILT. The first cut re-rendered the whole group on every
+   * press, which threw away the very button somebody had just pressed — so
+   * a keyboard user chose Month and landed back at the top of the document.
+   */
+  function redraw() {
+    buttons.forEach((b, i) => {
+      const on = RANGES[i].key === view.range;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  /*
+   * ANCHORED, NOT MODAL. A scrim over the page to pick a date would put the
+   * chart the date is for behind a grey sheet. It hangs off the right-hand
+   * end of the group, closes on Escape and on a press outside it, and gives
+   * the keyboard back to the button that opened it — the same contract the
+   * overflow menus have.
+   */
+  function shut({ focusBack = false } = {}) {
+    if (pop.hidden) return;
+    pop.hidden = true;
+    mount(pop);
+    document.removeEventListener('click', offClick, true);
+    document.removeEventListener('keydown', offKey, true);
+    customButton().setAttribute('aria-expanded', 'false');
+    if (focusBack) customButton().focus();
+  }
+
+  function open() {
+    mount(pop, [
+      calendarRange({
+        from: view.from,
+        to: view.to,
+        onPick: (a, b) => {
+          view.from = a;
+          view.to = b;
+          shut({ focusBack: true });
+          onChange();
+        },
+      }),
+      el('p.hint.rangepop-hint', 'Press a day to start, and another to finish.'),
+    ]);
+    pop.hidden = false;
+    customButton().setAttribute('aria-expanded', 'true');
+    offClick = (event) => { if (!node.contains(event.target)) shut(); };
+    /* Capture, so Escape is answered HERE and does not carry on to whatever
+       else on the page closes on it. */
+    offKey = (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      shut({ focusBack: true });
+    };
+    document.addEventListener('click', offClick, true);
+    document.addEventListener('keydown', offKey, true);
+    pop.querySelector('.calday[tabindex="0"]')?.focus();
+  }
+
+  customButton().setAttribute('aria-expanded', 'false');
+  redraw();
+  return { node, redraw };
+}
+
+
 export function dayLabel(value) {
   if (!value) return '';
   const [year, month, date] = String(value).slice(0, 10).split('-').map(Number);

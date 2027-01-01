@@ -18,6 +18,13 @@ const DEEP = [
   'inbox.html?lane=all&assigned=none', 'inbox.html?lane=opportunities',
   'dashboard.html?period=28d', 'dashboard.html?period=90d',
   'moment.html?m=mom-0001', 'moment.html?m=mom-0002', 'moment.html?m=mom-0003',
+  /* A watched word's own page, in all three of its states: live, paused
+     and taken off the list. The two stopped ones are the interesting
+     pair — their chart window is anchored on the stop rather than on
+     today, and every figure on them is frozen. */
+  'word.html?w=wat-1', 'word.html?w=wat-5', 'word.html?w=wat-7',
+  /* And landed on cold, which is an empty state and not an error. */
+  'word.html',
   'person.html?p=cus-0101', 'partnerships.html',
 ];
 

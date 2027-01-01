@@ -3954,6 +3954,34 @@ export const source = {
         topics: [...F.SIGNALS].sort((a, b) => lift(b) - lift(a)),
         moodByDay: F.MOOD_BY_DAY,
         moments: F.MOMENTS.map(({ quotes, drivers, ...rest }) => rest),
+        /*
+         * THE WATCHED WORDS, BESIDE THE MOMENTS, because one list is what
+         * the screen wants and two lists is what the data happened to be.
+         *
+         * Only the live ones. A paused or retired word still belongs to the
+         * business and is still readable — the drawer holds both archives
+         * and its own page draws either — but this list is "what is moving
+         * now", and a word nobody is counting cannot be moving. Putting
+         * them here would also make the one list on the screen disagree
+         * with the chart above it, which draws exactly what was live in the
+         * range.
+         *
+         * `previous` RIDES ALONG so the row can state a direction. A word
+         * with no earlier week gets null and the row says "counting from
+         * today" instead of inventing a change against nothing.
+         */
+        words: state.watchlist
+          .filter((row) => row.state === 'watching')
+          .map((row) => ({
+            key: row.key,
+            term: row.term,
+            match: row.match,
+            count: row.count,
+            previous: row.previous,
+            addedBy: row.addedBy,
+            addedAt: row.addedAt,
+          }))
+          .sort((a, b) => (b.count ?? 0) - (a.count ?? 0)),
       });
     },
 
@@ -4298,6 +4326,95 @@ export const source = {
      * the thing somebody is looking for is nearly always the last thing
      * that happened.
      */
+    /**
+     * ═════════════════════════════════════════════════════════════════════
+     *  ONE WATCHED WORD, AS A PAGE.
+     * ═════════════════════════════════════════════════════════════════════
+     *
+     * A moment and a watched word are different objects and this endpoint
+     * is deliberately NOT `moments.get` with a different row behind it.
+     * A moment is a spike the product found and then explained: it knows
+     * who drove it, what they said, the post it hangs off and what was
+     * done about it. A word is a string somebody typed in, and the only
+     * things it honestly knows are how often it was said, when we were
+     * listening, and who changed that.
+     *
+     * SO THIS RETURNS FIVE FIELDS AND NOT TWELVE. Everything the moment
+     * page draws that a word cannot answer — drivers, quotes, mood, the
+     * related post, the case file — is absent here rather than empty, so
+     * the page that reads it cannot accidentally draw a heading over
+     * nothing. A word's page is shorter than a moment's because a word is
+     * a smaller thing, and that is the honest shape for it.
+     *
+     * `baseline` IS THE WEEK BEFORE, NOT AN ALL-TIME AVERAGE. The moment
+     * page divides by its baseline to get the multiple that makes a spike
+     * a spike; the watchlist has only ever recorded two windows exactly
+     * (`count` and `previous` — see `watchSeries`), so the only multiple
+     * this can state without inventing a third is this week against last.
+     */
+    async word(key) {
+      await wait();
+      const row = state.watchlist.find((w) => w.key === key);
+      if (!row) throw notFound('WATCHED_WORD');
+
+      const live = liveWindow(row);
+      /*
+       * SEVEN DAYS ENDING WHERE THE COUNTING ENDED, not seven days ending
+       * today.
+       *
+       * For a live word those are the same week and this matches the chart
+       * it was opened from, so the two cannot disagree about a day. For a
+       * paused or retired one they are not: anchored on today, every one of
+       * its seven buckets is `null` — correct, because nobody was listening,
+       * and useless, because the page would draw an empty chart under a
+       * heading promising a shape. Anchored on the stop, the same seven
+       * buckets are the last week the word was actually counted, which is a
+       * record rather than an absence. `window` says which of the two this
+       * is so the page can label it instead of letting somebody read a
+       * stopped word's last week as this one.
+       */
+      const end = live.to ? startOfDay(live.to) : startOfDay(new Date());
+      const days = [];
+      const curve = [];
+      for (let i = 6; i >= 0; i -= 1) {
+        const at = addDays(end, -i);
+        days.push(iso(at));
+        curve.push(bucketCount(row, { at: iso(at), to: iso(at) }, live, 'day'));
+      }
+
+      const counted = row.count ?? row.lastCount;
+      const baseline = row.previous ?? null;
+
+      return clone({
+        key: row.key,
+        term: row.term,
+        match: row.match,
+        state: row.state,
+        /* Frozen at the stop for a word that is no longer counted, which is
+           why the page dates it rather than calling it "this week". */
+        count: counted,
+        baseline,
+        live: row.state === 'watching',
+        startedAt: row.addedAt,
+        stoppedAt: live.to ? iso(live.to) : null,
+        addedBy: row.addedBy,
+        stoppedBy: row.state === 'paused' ? row.pausedBy
+          : row.state === 'removed' ? (row.removedBy ?? row.pausedBy)
+          : null,
+        lastCountedAt: row.lastCountedAt,
+        days,
+        curve,
+        /* 'current' — the seven days up to today, the same week the chart
+           on Signals opens on. 'final' — the last seven days this word was
+           counted, which ended when somebody stopped it. */
+        window: live.to ? 'final' : 'current',
+        /* Newest first, like every other trail in the product. */
+        history: state.watchHistory
+          .filter((entry) => entry.key === key)
+          .sort((a, b) => new Date(b.at) - new Date(a.at)),
+      });
+    },
+
     async history({ key = null } = {}) {
       await wait();
       const items = key === null
@@ -4335,6 +4452,120 @@ export const source = {
    * looking at it.
    */
   moments: {
+    /**
+     * ═══════════════════════════════════════════════════════════════════
+     *  HOW IT BUILT, OVER ANY STRETCH — not only the seven days it began in.
+     * ═══════════════════════════════════════════════════════════════════
+     *
+     * The page shipped with one hard-coded week, which is the window a
+     * moment is BORN in and almost never the window somebody reads it in:
+     * by the time a spike has a case file against it, the question has
+     * moved on from "what did it do on Tuesday" to "is it actually over".
+     * A chart that can only answer the first cannot be used to close the
+     * second, and closing it is the whole point of the screen.
+     *
+     * THE RECORDED WEEK IS EXACT AND EVERYTHING ELSE IS SHAPE, which is
+     * the same split `watchSeries` draws and for the same reason. The seven
+     * days in `curve` are the moment's own record and are returned
+     * unchanged wherever they fall inside the asked-for range. Outside
+     * them it is a deterministic drift around the moment's baseline —
+     * seeded on the refId and the date, so the same moment draws the same
+     * chart on every reload and in every screenshot.
+     *
+     * AND THERE ARE NO NULLS IN IT, which took getting wrong to see. The
+     * first cut returned `null` for every day before `startedAt`, by
+     * analogy with a watched word — where null means "nobody was
+     * listening" and is the whole design. The analogy does not hold. A
+     * word has a day it was added and genuinely no reading before it; a
+     * moment is a SPIKE IN A TOPIC THAT WAS ALREADY THERE, and
+     * `startedAt` is when we noticed the spike, not when the subject came
+     * into existence. Gating on it drew mom-0003's own recorded week as
+     * four nulls and a stub, and a year as 363 days of nothing — which
+     * would have hidden the one thing a long range is for: what this
+     * looked like BEFORE it moved. `baseline` is exactly that number, so
+     * outside the recorded week the line drifts around it.
+     */
+    async series(refId, { from = null, to = null, range = 'week' } = {}) {
+      await wait();
+      const moment = F.MOMENTS.find((m) => m.refId === refId);
+      if (!moment) throw notFound('MOMENT');
+
+      const span = WATCH_RANGES[range];
+      if (!span && range !== 'custom') {
+        throw new FixtureError('VALIDATION_FAILED', 'Pick a range this screen offers.', 422);
+      }
+      const end = startOfDay(to ?? new Date());
+      const start = range === 'custom'
+        ? startOfDay(from ?? addDays(end, -29))
+        : addDays(end, -(span.days - 1));
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+        throw new FixtureError('VALIDATION_FAILED', 'That is not a date range.', 422);
+      }
+      if (start > end) {
+        throw new FixtureError('VALIDATION_FAILED', 'The range starts after it ends.', 422);
+      }
+      const dayCount = Math.round((end - start) / 86400000) + 1;
+      if (dayCount > MAX_RANGE_DAYS) {
+        throw new FixtureError('VALIDATION_FAILED',
+          `A range can be at most ${MAX_RANGE_DAYS} days.`, 422);
+      }
+
+      /* The bucket follows the range, exactly as the watchlist chart does:
+         365 points across 900px is four pixels a point, which is a texture
+         and not a reading. */
+      const grain = dayCount > 92 ? 'week' : 'day';
+      /* The recorded week, by day, so a bucket can look itself up. */
+      const recorded = new Map(F.WEEK.map((day, at) => [day, moment.curve[at] ?? 0]));
+      const perDay = moment.baseline > 0 ? moment.baseline / 7 : 0.5;
+
+      const dayValue = (at) => {
+        const key = iso(at);
+        /* The record wins wherever it reaches, whatever else is true of
+           that day. */
+        if (recorded.has(key)) return recorded.get(key);
+        /* Shape, not record: the topic at its own normal rate. A real
+           backend replaces this with the counts it actually kept. */
+        const drift = 0.4 + wiggle(`${moment.refId}:${key}`) * 1.2;
+        return Math.max(0, Math.round(perDay * drift));
+      };
+
+      const days = [];
+      const curve = [];
+      for (let at = new Date(start); at <= end; at = addDays(at, grain === 'week' ? 7 : 1)) {
+        days.push(iso(at));
+        if (grain === 'day') {
+          curve.push(dayValue(at));
+          continue;
+        }
+        /* A week's bucket is the sum of the days in it, and it is null only
+           when every day in it is — a week the moment started midway through
+           is a week it was running. */
+        let sum = 0;
+        for (let d = 0; d < 7; d += 1) {
+          const one = addDays(at, d);
+          if (one > end) break;
+          sum += dayValue(one);
+        }
+        curve.push(sum);
+      }
+
+      return clone({
+        refId,
+        days,
+        curve,
+        grain,
+        from: iso(start),
+        to: iso(end),
+        startedAt: moment.startedAt,
+        tone: moment.tone,
+        /* WHICH DAYS ARE RECORD AND WHICH ARE SHAPE, so the page can say so
+           rather than presenting a year of drift as measurement. */
+        recordedFrom: F.WEEK[0],
+        recordedTo: F.WEEK.at(-1),
+        baseline: moment.baseline,
+      });
+    },
+
     async get(refId) {
       await wait();
       const moment = F.MOMENTS.find((m) => m.refId === refId);

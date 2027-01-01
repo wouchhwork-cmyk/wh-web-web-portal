@@ -23,7 +23,7 @@ import { MOODS } from '/shared/mood.js';
 import {
   el, mount, card, panel, count, compact, columns, meter, loading, badge, stamp, time,
   note, avatar, button, toast, form, input, confirmDialog, windowChip, select, emptyState,
-  fig, figures,
+  fig, figures, rangeControl, windowLabel,
 } from '/shared/ui.js';
 
 /**
@@ -66,6 +66,11 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
     return;
   }
 
+  /* The chart's own window, outside `draw` so changing the range does not
+     reload the case file, the drivers and the quotes under it — and so it
+     survives a redraw when somebody records an outcome. */
+  const chartView = { range: 'week', from: null, to: null };
+
   await draw();
 
   async function draw() {
@@ -79,6 +84,10 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
 
       el(`div.momenthead.${moment.tone}`, [
         el('div.momenthead-top', [
+          /* Whose finding this is, in the same slot a watched word's page
+             says the same thing about itself. One list sends people to both
+             and the tag is what says which kind of thing they opened. */
+          badge('Spotted'),
           badge(moment.status === 'rising' ? 'Still rising' : moment.status === 'cooling' ? 'Cooling off' : 'Settled',
             moment.status === 'rising' ? (moment.tone === 'good' ? 'good' : 'bad') : null),
           /* "Started 4d ago", with the exact moment on hover — the way
@@ -87,7 +96,14 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
            * nothing on this page needs. */
           el('span.hint', ['Started ', time(moment.startedAt)]),
         ]),
-        el('h2', moment.title),
+        /*
+         * THE TITLE IS NOT PRINTED TWICE. `setTitle` puts it in the
+         * masthead at 30px; this said it again 222px lower at 20px — the
+         * same string, the second time SMALLER than "How it built" and
+         * every other section heading beneath it. The card keeps the two
+         * things the masthead cannot carry: what kind of finding this is,
+         * and the Eye's one-line explanation of it.
+         */
         el('p', moment.line),
       ]),
 
@@ -131,8 +147,24 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
         }),
       ]),
 
-      panel('How it built', 'Daily count across the week. The axis starts at zero.',
-        columns(moment.curve, { days: moment.days, tone: moment.tone === 'good' ? 'good' : 'bad', unit: 'mentions' })),
+      /*
+       * ═══════════════════════════════════════════════════════════════════
+       *  IT RANGES NOW, AND THAT IS THE DIFFERENCE BETWEEN RAISING A SPIKE
+       *  AND CLOSING ONE.
+       * ═══════════════════════════════════════════════════════════════════
+       *
+       * This was one hard-coded week — the window a moment is BORN in, and
+       * almost never the window it is read in. By the time there is a case
+       * file against it the question has moved on from "what did it do on
+       * Tuesday" to "is it actually over", and a chart that can only answer
+       * the first cannot be used to settle the second. Closing it honestly
+       * is the whole point of the screen.
+       *
+       * THE RECORDED WEEK IS EXACT AND THE REST IS SHAPE, which the hint
+       * says rather than leaving somebody to assume a year of measurement.
+       * See `moments.series` in the fixtures for the split.
+       */
+      chartPanel(moment),
 
       panel('How people felt about it', null, meter(MOODS.map((m) => ({ ...m, count: moment.mood[m.key] ?? 0 })))),
 
@@ -195,6 +227,47 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host 
         : null,
     ].filter(Boolean));
   });
+  }
+
+  /** The curve, over any stretch somebody asks for. */
+  function chartPanel(moment) {
+    const body = el('div.wlchart');
+    /* A live node rather than a string: `panel()` takes its note once and
+       this one changes every time the range does. Named `windowNote` and
+       not `note`, which is the imported `note()` from ui.js — shadowing it
+       inside this function would work until somebody reached for a callout
+       in here and got a `<span>` back with no error. */
+    const windowNote = el('span');
+
+    const load = () => loading(body, () => data.moments.series(moment.refId, {
+      range: chartView.range,
+      from: chartView.range === 'custom' ? chartView.from : null,
+      to: chartView.range === 'custom' ? chartView.to : null,
+    }), (read) => {
+      windowNote.textContent = windowLabel(read.from, read.to);
+      mount(body, columns(read.curve, {
+        days: read.days,
+        tone: moment.tone === 'good' ? 'good' : 'bad',
+        unit: read.grain === 'week' ? 'mentions a week' : 'mentions',
+      }));
+    }, { skeleton: 4 });
+
+    const { node: rangeset } = rangeControl({
+      view: chartView,
+      onChange: () => void load(),
+      label: 'How far back the chart goes',
+    });
+
+    const host = panel('How it built', {
+      note: windowNote,
+      hint: 'The axis starts at zero. The seven days this was raised over are the '
+        + 'counts we kept; anything further back is this topic at its usual rate, '
+        + 'which is there to show you what it looked like before it moved.',
+      action: rangeset,
+    }, body);
+
+    void load();
+    return host;
   }
 
   /** The case file: what was done, and whether it moved. */
