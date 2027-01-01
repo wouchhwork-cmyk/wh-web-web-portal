@@ -1,0 +1,120 @@
+<!doctype html><meta charset="utf-8"><title>role fit</title>
+<style>html,body{margin:0}iframe{width:1440px;height:1000px;border:0;position:absolute;left:-99999px}</style>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * THE SAME SCREENS, SEEN BY SOMEBODY WHO HOLDS LESS.
+ *
+ * Every screen in this portal was built, screenshotted and probed as the
+ * Owner, who holds every permission — the one account for which the
+ * permission system is invisible. `shared/asrole.js` exists because three
+ * classes of fault survive that, and it lists them.
+ *
+ * This probe is about a fourth: a LAYOUT that depends on a permission. The
+ * inbox row is a grid whose cell count is conditional — the tick box needs
+ * `conversations.assign`, the handshake needs partnering — and its track
+ * list was five literal columns in the stylesheet. Six cells went in for
+ * anyone who could assign, the sixth wrapped out of the row, and it was
+ * invisible because the control is `opacity: 0` until hover. It was found
+ * by measuring, not by looking, and it could not have been found at all by
+ * looking as the Owner at a screenshot.
+ *
+ * So: three roles, three genuinely different row shapes — Owner has both
+ * conditional cells, Agent has the tick and not the handshake, Analyst has
+ * neither and is the shape the stylesheet falls back to. Each is held to
+ * the geometry every grid has to meet.
+ */
+import { makeSession } from '/shared/session.js';
+import { ROLES } from '/shared/data/fixtures.js';
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+/* The same key `asrole.js` reads. sessionStorage is shared with every
+   same-origin iframe in this tab, so setting it here is what the panel
+   would have done. */
+const KEY = 'wh.v2.viewas';
+const SCREENS = ['app/inbox.html', 'app/mentions.html', 'app/partnerships.html', 'app/today.html'];
+
+const out = [];
+let bad = 0;
+const fail = (line) => { bad++; out.push('  FAIL ' + line); };
+
+async function underRole(role) {
+  if (role) sessionStorage.setItem(KEY, JSON.stringify({ name: role.name, permissions: role.permissions }));
+  else sessionStorage.removeItem(KEY);
+  out.push(`${role ? role.name : 'no override'} — ${role ? role.permissions.length : 'all'} permissions`);
+  for (const path of SCREENS) {
+    const f = document.createElement('iframe');
+    f.src = '/' + path;
+    document.body.appendChild(f);
+    await new Promise(res => { f.onload = res; setTimeout(res, 4000); });
+    await new Promise(res => setTimeout(res, 900));
+    const d = f.contentDocument, w = f.contentWindow;
+    if (!d) { fail(`${role?.name}: ${path} did not load`); f.remove(); continue; }
+    let outside = 0;
+    for (const g of d.querySelectorAll('*')) {
+      const cs = w.getComputedStyle(g);
+      if (cs.display !== 'grid' && cs.display !== 'inline-grid') continue;
+      if (cs.overflow !== 'visible') continue;
+      const gr = g.getBoundingClientRect();
+      if (!gr.width || !gr.height) continue;
+      for (const kid of g.children) {
+        const kcs = w.getComputedStyle(kid);
+        if (kcs.position === 'absolute' || kcs.position === 'fixed' || kcs.display === 'none') continue;
+        const kr = kid.getBoundingClientRect();
+        if (!kr.width || !kr.height) continue;
+        if (kr.bottom - gr.bottom > 0.5) {
+          outside++;
+          if (outside === 1) {
+            fail(`${role?.name ?? 'owner'} on ${path}: <${kid.tagName.toLowerCase()} class="${kid.className}">`
+              + ` is ${(kr.bottom - gr.bottom).toFixed(1)}px below its grid`
+              + ` (tracks: ${cs.gridTemplateColumns.slice(0, 60)})`);
+          }
+        }
+      }
+    }
+    /* The inbox row is the one whose cell count moves, so say what it was.
+       A shape that stops changing between these three roles means the
+       conditional cells have quietly stopped being conditional. */
+    if (path === 'app/inbox.html') {
+      const row = d.querySelector('[role=row]');
+      if (!row) fail(`${role?.name ?? 'owner'}: the inbox drew no rows`);
+      else {
+        const cells = row.querySelectorAll(':scope > [role=gridcell]').length;
+        const tracks = w.getComputedStyle(row).gridTemplateColumns.split(/\s+/).filter(Boolean).length;
+        out.push(`  ${path} — ${cells} cells, ${tracks} tracks`
+          + (outside ? '' : ', nothing outside any grid'));
+        if (cells !== tracks) fail(`${role?.name ?? 'owner'}: ${cells} cells into ${tracks} tracks`);
+        shapes.add(cells);
+      }
+    } else if (!outside) {
+      out.push(`  ${path} — nothing outside any grid`);
+    }
+    f.remove();
+  }
+}
+
+const shapes = new Set();
+await underRole(null);
+for (const role of ROLES.filter((x) => ['Agent', 'Analyst'].includes(x.name))) await underRole(role);
+sessionStorage.removeItem(KEY);
+
+/*
+ * AND THE POINT OF RUNNING THREE. If every role produced the same row, this
+ * probe would be three copies of one test and the conditional columns it
+ * exists to guard would be untested.
+ */
+if (shapes.size < 3) {
+  fail(`the three roles produced ${shapes.size} row shape(s) (${[...shapes].join(', ')} cells)`
+    + ' — they are meant to differ, so either a permission stopped gating a cell'
+    + ' or the view-as override stopped narrowing');
+}
+
+out.push('', `row shapes seen: ${[...shapes].sort().join(', ')} cells — ${bad} failures`);
+document.getElementById('r').textContent = out.join('\n');
+document.title = bad ? 'probe:FAIL:' + bad : 'probe:PASS';
+</script>

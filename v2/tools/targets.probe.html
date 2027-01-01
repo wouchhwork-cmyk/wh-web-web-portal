@@ -143,7 +143,7 @@ for (const path of SCREENS) {
   kill.textContent = '*, *::before, *::after { animation: none !important;'
     + ' transition: none !important; }';
   d.head.append(kill);
-  let n = 0, bad = 0, skipped = 0, covered = 0, exempt = 0, spaced = 0;
+  let n = 0, bad = 0, skipped = 0, covered = 0, exempt = 0, spaced = 0, shadedOut = 0;
   /*
    * TILE DOWN THE PAGE. Only what is in the viewport can be hit-tested, so
    * walk the scroller a screen at a time and measure whatever is on it. A
@@ -208,15 +208,93 @@ for (const path of SCREENS) {
       const hit = d.elementFromPoint(x, y);
       return hit === el || el.contains(hit);
     };
+    /*
+     * WHAT STOPPED THE REACH MATTERS AS MUCH AS WHERE.
+     *
+     * The list has a sticky lane heading, and rows scroll UNDER it. A
+     * control caught half-way beneath one at the moment this probe tiles
+     * past measures three pixels short — not because the target is small
+     * but because the reader has not scrolled it clear yet, which they
+     * will, and then it is 24px again. Reported as a size, that is a
+     * conformance failure the product does not have, and it moves every
+     * time anything above the list changes height: the four inbox controls
+     * arrived on this list the day a row stopped overflowing, because the
+     * scroller got shorter and the stops landed elsewhere.
+     *
+     * So a reach blocked by an overlay — anything sticky or fixed, which
+     * is to say anything that moves independently of the row — is not a
+     * measurement of this control. The occurrence is skipped WITHOUT being
+     * marked seen, so the next stop down the page measures it properly.
+     */
+    /*
+     * AN OVERLAY IS SOMETHING THE CONTROL IS NOT INSIDE.
+     *
+     * The first version asked only whether the blocking point sat in a
+     * sticky or fixed box, which is true of every control in the pinned
+     * top bar and the pinned sidebar — about their own neighbours. At the
+     * ordinary threshold nothing noticed; at MIN=40, where this probe is
+     * falsified, it excused the entire product and turned a FAIL into a
+     * PASS. A probe that cannot fail is the thing this repair exists to
+     * prevent, so the test is narrowed to what was meant: a sticky box
+     * that COVERS this control, not one that contains it.
+     */
+    const overlay = (x, y) => {
+      const hit = d.elementFromPoint(x, y);
+      for (let node = hit; node && node !== d.documentElement; node = node.parentElement) {
+        const pos = f.contentWindow.getComputedStyle(node).position;
+        if (pos !== 'sticky' && pos !== 'fixed') continue;
+        return !node.contains(el);
+      }
+      return false;
+    };
+    /*
+     * AND A CONTROL HALF OUT OF ITS SCROLL PORT IS NOT A SMALL CONTROL.
+     *
+     * The list scrolls inside a 540px port, so the row at the bottom edge
+     * is cut mid-way — normal, and the reader scrolls it clear. Measured
+     * where it is cut, its 24px star reads 21 and arrives on this list as
+     * a conformance failure the product does not have. It moved here the
+     * day an unrelated change shifted the scroll stops by a few pixels,
+     * which is the tell: a number that depends on where the tiling happens
+     * to land is not a measurement of the control.
+     *
+     * So the control has to be wholly inside every ancestor that clips it.
+     * The occurrence is skipped WITHOUT being marked seen, so the stop
+     * that scrolls it clear measures it properly.
+     */
+    const outsideClip = (x, y) => {
+      for (let node = el.parentElement; node && node !== d.documentElement; node = node.parentElement) {
+        const ncs = f.contentWindow.getComputedStyle(node);
+        if (ncs.overflow === 'visible' && ncs.overflowY === 'visible'
+            && ncs.overflowX === 'visible') continue;
+        const nb = node.getBoundingClientRect();
+        if (x < nb.left || x > nb.right || y < nb.top || y > nb.bottom) return true;
+      }
+      return false;
+    };
+    /*
+     * THE POINT THAT STOPPED THE WALK IS TESTED, NOT THE BOX.
+     *
+     * The tick box is a 16px input with a 24px hit area painted by an
+     * absolutely-positioned pseudo-element, so its own rectangle says
+     * nothing about where the target ends — checking the box against the
+     * port let the checkbox through while catching the three buttons
+     * beside it. Asking where the walk actually stopped covers both, which
+     * is the same reason this probe walks outward in the first place.
+     */
+    let shaded = false;
     const reach = (dx, dy) => {
       let k = 0;
       while (k < 20 && hits(cx + dx * (k + 1), cy + dy * (k + 1))) k++;
+      const px = cx + dx * (k + 1), py = cy + dy * (k + 1);
+      if (k < 20 && (overlay(px, py) || outsideClip(px, py))) shaded = true;
       return k;
     };
     if (!hits(cx, cy)) { covered++; continue; }   // something sits on top of it
-    seen.add(el);
     const w = reach(-1, 0) + reach(1, 0) + 1;
     const h = reach(0, -1) + reach(0, 1) + 1;
+    if (shaded && (w < MIN || h < MIN)) { shadedOut++; continue; }   // not seen: measured again elsewhere
+    seen.add(el);
     if (w >= MIN && h >= MIN) continue;
     const inline = inlineInSentence(el, f.contentWindow, d);
     const clear = !inline && spacingPasses(b, all, el);
@@ -234,7 +312,8 @@ for (const path of SCREENS) {
   const total = d.querySelectorAll(SEL).length;
   if (n < total) out.push(`    scroller <${sc.tagName.toLowerCase()} class="${sc.className}"> overflow ${best}px, ${stops.length} stops`);
   out.push(`${path}  ${n} measured of ${total}, ${bad} under ${MIN}px`
-    + `  (${covered} covered, ${exempt + spaced} exempt)`);
+    + `  (${covered} covered, ${exempt + spaced} exempt`
+    + (shadedOut ? `, ${shadedOut} part-hidden at this stop, remeasured elsewhere` : '') + ')');
   f.remove();
 }
 

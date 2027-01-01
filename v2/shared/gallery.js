@@ -987,7 +987,7 @@ export const partnerMap = (rows) => new Map((rows || []).map((row) => [row.refId
  * neither implies the other.
  */
 export const canPartner = (me) => Boolean(
-  me?.features?.includes('partnerships') && me?.permissions?.includes('conversations.view'),
+  me?.features?.includes('partnerships') && me?.permissions?.includes('partnerships.manage'),
 );
 
 /**

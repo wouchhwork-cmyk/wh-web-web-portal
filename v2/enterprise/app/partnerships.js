@@ -145,7 +145,10 @@ import {
 page(
   { portal: 'enterprise', title: 'Partnerships', subtitle: 'Inbound offers, by what they are worth.' },
   async ({ host, me }) => {
-    const canMove = me.permissions.includes('conversations.view');
+    /* The WRITE code, not the read one. Moving a deal through the pipeline
+       changes what the business has promised somebody; it used to be gated
+       on `conversations.view`, which let a read-only Analyst do it. */
+    const canMove = me.permissions.includes('partnerships.manage');
     /* THE SAME RHYTHM AS THE PAGE ABOVE IT. Seven screens draw their
      * controls, then a container, then everything else into that
      * container — and the container was a bare div, so the gap the page

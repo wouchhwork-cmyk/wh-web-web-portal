@@ -52,6 +52,32 @@ export const PERMISSIONS = [
   { code: 'connections.manage', description: 'Connect and disconnect channels', scope: 'enterprise' },
   { code: 'customers.view', description: 'See the people talking about you', scope: 'enterprise' },
   /*
+   * TWO AREAS THAT HAD NO CODE OF THEIR OWN, AND WHAT THAT COST.
+   *
+   * Partnerships and the signal watchlist are both screens with writes on
+   * them — tagging an account into the pipeline, moving a deal, adding a
+   * term, writing an alert rule — and neither had a permission. All four
+   * acts were gated on `conversations.view`, the code whose description is
+   * "See the inbox and read conversations". So the Analyst role, whose
+   * description is "Sees everything, touches nothing", could do every one
+   * of them, and the role editor offered no way to say otherwise: there
+   * was no box to untick.
+   *
+   * `shared/asrole.js` named this exact fault — a write gated on a read —
+   * as the first of three it was built to find, and named these same
+   * surfaces. Finding it and giving it a name is not the same as fixing
+   * it, and for a while this portal had the first without the second.
+   *
+   * ONE CODE EACH, AND IT IS THE WRITE. Reading a pipeline or a watchlist
+   * is not the problem and keeps the gate it had; what needed its own name
+   * is the half that changes something. That also makes the refusal
+   * sayable: "you may look at the pipeline but not move anything in it" is
+   * a sentence the permissions screen can now print, because it is a
+   * sentence the model can hold.
+   */
+  { code: 'partnerships.manage', description: 'Tag accounts into the partnership pipeline and move them through it', scope: 'enterprise' },
+  { code: 'signals.manage', description: 'Add watchlist terms and write alert rules', scope: 'enterprise' },
+  /*
    * SAVED REPLIES GET TWO CODES, NOT ONE, and the split is the whole point.
    *
    * Reading the library is what an agent does forty times a day; EDITING it

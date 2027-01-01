@@ -255,7 +255,10 @@ page(
     actions: [rangeset, manualButton],
   },
   async ({ host, me }) => {
-    const canWatch = me.permissions.includes('conversations.view');
+    /* The WRITE code, not the read one. A watchlist term and an alert rule
+       both change what this business is told about, for everybody; they
+       used to be gated on `conversations.view`. */
+    const canWatch = me.permissions.includes('signals.manage');
     /* Which of the three the drawer is showing. Outside `render` because
        the drawer reloads in place after every change: pausing a word must
        not throw somebody back to Watching, where the word they just paused

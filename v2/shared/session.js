@@ -53,8 +53,22 @@ const KEY = (portal, name) => `wouchh.${portal}.${name}`;
  * chrome reads and fails if that set changed while this number did not.
  * It is in the same suite as the other checkers. Bump this, and the
  * recorded fingerprint beside it, in the SAME commit as a new key.
+ *
+ * ─── AND THE CHECKER EARNED ITS KEEP ──────────────────────────────────────
+ *
+ * 5 → 6 for `partnerships.manage` and `signals.manage`. Two areas had
+ * writes on them and no permission of their own — tagging an account into
+ * the pipeline, moving a deal, adding a watchlist term, writing an alert
+ * rule — so all four were gated on `conversations.view`, and the Analyst
+ * role, "sees everything, touches nothing", could do every one of them.
+ * Giving them codes is what fixes that, and it is exactly the change that
+ * strands a tab: an older `me` holds neither code, so the handshake, the
+ * stage picker and the watchlist controls would all be absent with nothing
+ * saying why — the same disappearance as 4 → 5, from the same direction.
+ * `tools/shape.mjs` failed the run and named the number. Nobody had to
+ * remember.
  */
-const SHAPE = 5;
+const SHAPE = 6;
 
 /*
  * How many values the chrome gates on, at the SHAPE above: feature keys plus
@@ -62,7 +76,7 @@ const SHAPE = 5;
  * fails if the two have drifted, which is what being stranded looks like
  * before anybody notices. Change both numbers together or neither.
  */
-const SHAPE_KEYS = 26;
+const SHAPE_KEYS = 28;
 
 export function makeSession(portal) {
   const read = (name) => {
