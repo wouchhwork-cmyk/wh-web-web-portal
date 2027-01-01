@@ -55,15 +55,47 @@ const PAGES = ['today', 'dashboard', 'signals', 'inbox', 'partnerships', 'accoun
  * own, or an edge on two sides or more, and only a box makes a claim about
  * how much is inside it.
  */
+/*
+ * AND A FILL IS ONLY A FILL IF IT DIFFERS FROM WHAT IS PAINTED BEHIND IT.
+ *
+ * This compared against the IMMEDIATE parent's computed background, and a
+ * parent's background is `rgba(0, 0, 0, 0)` almost everywhere — transparent
+ * is what an element has when it is letting the page show through. So any
+ * element with a background of its own counted as drawing an edge, even
+ * when that background was the page's own colour and the element painted
+ * nothing a human could see.
+ *
+ * It reported three boxes that way: `.bulkbar` on two screens, whose
+ * `background: var(--bg)` IS the page on both themes, and a `th` tinted
+ * the same `--surface` as the card it sits in. Walk up to the first
+ * ancestor that actually paints, and compare with that instead.
+ */
+const PAINTED = (c) => c && c !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(c);
+const backdrop = (node) => {
+  for (let p = node.parentElement; p; p = p.parentElement) {
+    const c = W().getComputedStyle(p).backgroundColor;
+    if (PAINTED(c)) return c;
+  }
+  return W().getComputedStyle(D().documentElement).backgroundColor;
+};
 const draws = (node, cs) => {
-  const parent = node.parentElement;
-  const pcs = parent ? W().getComputedStyle(parent) : null;
-  const filled = cs.backgroundColor !== 'rgba(0, 0, 0, 0)'
-    && cs.backgroundColor !== (pcs ? pcs.backgroundColor : '');
+  const filled = PAINTED(cs.backgroundColor) && cs.backgroundColor !== backdrop(node);
   const sides = ['Top', 'Right', 'Bottom', 'Left']
     .filter((s) => parseFloat(cs[`border${s}Width`]) > 0).length;
   return filled || sides >= 2;
 };
+
+/*
+ * AND A REGION WHOSE WIDTH IS THE TARGET IS NOT A VOID.
+ *
+ * The finished bar under the partnerships board spans the whole board on
+ * purpose: a card can be let go anywhere along it. Measured as a box it is
+ * 609px of nothing, and that nothing is the feature. `dropTarget()` used to
+ * leave no trace in the markup — only three listeners — so there was
+ * nothing here to read; it now sets `data-drop`, and this is the one
+ * exemption that asks the page rather than a list of class names.
+ */
+const placed = (node) => node.closest('[data-drop]') !== null;
 
 /*
  * AND NOT ONE CARD IN A LIST OF CARDS. A list gives every card the same
@@ -121,6 +153,7 @@ for (const p of PAGES) {
     const cs = W().getComputedStyle(node);
     if (cs.display === 'none' || cs.visibility === 'hidden') continue;
     if (!draws(node, cs)) continue;
+    if (placed(node)) continue;
     if (!alone(node)) continue;
     /* Only a box whose own children are not themselves boxes: otherwise every
      * wrapper above a narrow one is reported as well as the one at fault. */

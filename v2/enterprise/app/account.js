@@ -47,9 +47,16 @@ import { data } from '/shared/data/index.js';
 import { MOODS } from '/shared/mood.js';
 import {
   el, mount, card, loading, badge, note, count, compact, time, label,
-  meter, lineChart, delta, dayLabel, explain,
+  meter, lineChart, delta, dayLabel, explain, avatar,
 } from '/shared/ui.js';
 
+
+function siteLink(url) {
+  if (!url) return null;
+  let host;
+  try { host = new URL(url).host.replace(/^www\./, ''); } catch { return null; }
+  return el('a.btn-link', { href: url, target: '_blank', rel: 'noreferrer' }, `${host} \u2192`);
+}
 
 page(
   { portal: 'enterprise', title: 'Your account', subtitle: 'Your own Instagram, and what your posts actually attracted.' },
@@ -57,6 +64,23 @@ page(
     await loading(host, () => data.account.get(), (a) => {
       mount(host, [
         el('div.personhead', [
+          /*
+           * THE SAME MARK AS EVERY OTHER ACCOUNT IN THE PRODUCT.
+           *
+           * `.personhead` has had a 48px avatar slot since it was written,
+           * and the Team person page fills it. This call site — the
+           * business's OWN account — skipped it, so the one identity card
+           * the customer sees most often was the only one with nothing on
+           * the left of the handle. Initials, not a picture: Instagram's
+           * profile image is not a field we hold, and the rest of the
+           * product has never pretended otherwise — `profilePictureUrl` is
+           * null in the shape and nothing fills it.
+           *
+           * Both arguments, exactly as the person page calls it: the
+           * display name is what the initials come from, so "Brew & Bloom"
+           * gives BB where the handle alone gives a lonely B.
+           */
+          avatar(a.handle, a.displayName),
           el('div.personhead-main', [
             el('h2', [a.handle, a.isPublished ? badge('published', 'good') : badge('not published', 'warn')]),
             el('p.hint', [a.biography, ' · ', label(a.platform)]),
@@ -68,7 +92,24 @@ page(
            * measurements that happen to agree. The header says who the
            * account is; the tiles say how big it is.
            */
-        ]),
+
+          /*
+           * THE LINK IN THE BIO, WHICH WE HOLD AND HAD NEVER PRINTED.
+           *
+           * `ACCOUNT.website` has been in the shape since the first fixture
+           * and appeared on no screen in the product — the one outward
+           * thing an Instagram profile has, captured and then dropped. It
+           * belongs on the account's own card and nowhere else, and it is
+           * the right half of this box without repeating a number from the
+           * tiles below: a place to go, not a figure to read.
+           *
+           * The host alone, because the protocol is noise and the path is
+           * usually empty. A bad value in the field must not take the page
+           * down with it, so an unparseable URL is simply not drawn — the
+           * customer edits it on Instagram, not here.
+           */
+          siteLink(a.website),
+        ].filter(Boolean)),
 
         el('div.grid.cols-3', [
           stat(compact(a.followerCount), 'followers'),

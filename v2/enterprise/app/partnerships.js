@@ -663,6 +663,18 @@ page(
     function dropTarget(node, stage) {
       if (!canMove) return node;
       lanes.set(stage, node);
+      /*
+       * AND IT SAYS SO IN THE DOM, not only in three listeners.
+       *
+       * A drop region's width is the target — the whole point of the
+       * finished bar spanning the board is that a card can be let go
+       * anywhere along it. Nothing in the markup said that, so every tool
+       * that reads the page saw a wide box with a short sentence in it and
+       * measured the rest as waste. `tools/void.probe.html` reported it as
+       * 609px of void, and it was right about the pixels and wrong about
+       * the box.
+       */
+      node.dataset.drop = stage;
       node.addEventListener('dragover', (event) => {
         if (!dragRef || dragFrom === stage) return;
         event.preventDefault();

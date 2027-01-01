@@ -15,10 +15,40 @@ for (const cls of ['', 'sm', 'lg']) {
     + `  display=${cs.display}  border=${cs.borderWidth} ${cs.borderColor}`
     + `  box-shadow=${cs.boxShadow}  bg=${cs.backgroundColor}`);
 }
+
+/*
+ * AND WHAT THE LETTERS ARE, which used to be nobody's question.
+ *
+ * This file measured the three sizes and stopped — a dump with no verdict,
+ * while the one thing `avatar()` actually computes went unchecked. Our own
+ * business is called "Brew & Bloom", and the mark on Your account came out
+ * "B&": the split is on whitespace, so the ampersand was a word and its
+ * first character was an initial. Every avatar in the product is made by
+ * this one function, so the case was waiting for the first display name
+ * with a conjunction in it.
+ *
+ * The cases below are the shapes real handles and names come in, and the
+ * last three are the ones that were wrong.
+ */
+let bad = 0;
+const is = (got, want, why) => {
+  const ok = got === want;
+  if (!ok) bad += 1;
+  out.push(`${ok ? 'ok  ' : 'FAIL'} ${why.padEnd(34)} got "${got}"  want "${want}"`);
+};
+out.push('');
+const initials = (h, n) => avatar(h, n).textContent;
+is(initials('@slowbrewdaily', 'Slow Brew Daily'), 'SB', 'two words of a display name');
+is(initials('@kettle.and.co', null), 'KA', 'a dotted handle, no display name');
+is(initials('@dani_l', undefined), 'DL', 'an underscored handle');
+is(initials('@m.castellano', 'M. Castellano'), 'MC', 'an initial and a surname');
+is(initials('@brewandbloom', 'Brew & Bloom'), 'BB', 'an ampersand is not an initial');
+is(initials('@x', '+ + +'), '?', 'nothing but punctuation falls back');
+is(initials('', ''), '?', 'nothing at all falls back');
+
 document.getElementById('r').textContent = out.join('\n');
 
-/* A MEASUREMENT DUMP, NOT AN ASSERTION PROBE: there is no verdict to give,
-   only a promise that it reached the end. probe2.sh prints the title first,
-   so a run that died part-way shows the starting title instead of this. */
-document.title = 'probe:DONE';
+/* probe2.sh prints the title first, so a run that died part-way shows the
+   starting title instead of this one. */
+document.title = bad ? `probe:FAIL:${bad}` : 'probe:PASS';
 </script>

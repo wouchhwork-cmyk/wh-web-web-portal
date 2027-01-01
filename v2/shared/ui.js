@@ -2642,7 +2642,17 @@ export function avatar(handle, displayName) {
   const source = (displayName || handle || '?').replace(/^@/, '');
   const initials = source
     .split(/[\s._-]+/)
-    .filter(Boolean)
+    /*
+     * A WORD HAS TO HAVE A LETTER IN IT.
+     *
+     * `Boolean` alone keeps any non-empty token, and "Brew & Bloom" splits
+     * into three — so our own account's mark came out "B&". An ampersand,
+     * a plus, a pipe, a bullet: all of them are words to a split on
+     * whitespace, and none of them is an initial. Every avatar in the
+     * product is made here, so this was waiting for the first display name
+     * with a conjunction in it.
+     */
+    .filter((word) => /[\p{L}\p{N}]/u.test(word))
     .slice(0, 2)
     .map((word) => word[0].toUpperCase())
     .join('') || '?';
