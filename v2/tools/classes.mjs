@@ -66,8 +66,26 @@ const EXTENSIONS = new Set([
   'svg', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'ico', 'woff', 'woff2',
 ]);
 
+/*
+ * IT SUPPRESSES ONE COMPLAINT, NOT THE CLASS.
+ *
+ * This list used to be consulted where a written class is RECORDED, which
+ * quietly did something else entirely: a name on it never entered the
+ * written set at all, so if it ever gained a rule, that rule appeared
+ * styled-and-written-nowhere and the tool reported it as dead. `emptypane`
+ * sat here from the day it had no rule, gained `max-width: 46ch` in the
+ * inbox's empty pane some time after, and has been on the dead list ever
+ * since — listed under "written only by a probe", because the two probes
+ * that query `.emptypane` were the only mentions the tool could still see.
+ * A dead-code list with a live rule in it is the kind that stops being
+ * read, which is the one failure this file cannot afford.
+ *
+ * So it is applied to `missing` below and nowhere else. A name here is a
+ * promise that the class needs no rule — not a promise that it does not
+ * exist, and the day one of them gets a rule, it simply stops being true
+ * and belongs out of this list.
+ */
 const IGNORE = new Set([
-  'emptypane',     // holds two already-styled paragraphs in the inbox's empty pane
   'relpost',       // wrapper; .relpost-caption and .hint carry the look
   'starrow-main',  // first cell of the .starrow grid
   'viewas-list',   // groups .viewas-group, which is styled
@@ -105,7 +123,7 @@ const used = new Map(); // class -> first file that writes it
  */
 const prefixes = new Set();
 function note(cls, file) {
-  if (!cls || IGNORE.has(cls)) return;
+  if (!cls) return;
   if (cls.endsWith('-')) { prefixes.add(cls); return; }
   if (!used.has(cls)) used.set(cls, relative(root, file));
 }
@@ -146,6 +164,16 @@ for (const file of code) {
   /* className = 'a b' and the `.classed` helper, if one turns up */
   for (const m of src.matchAll(/className\s*=\s*['"]([^'"]+)['"]/g)) {
     for (const c of m[1].split(/\s+/)) note(c, file);
+  }
+  /*
+   * `{ className: 'facets-search' }` — the SAME attribute as an object
+   * property rather than an assignment, which the reader above cannot see
+   * because it is looking for an `=`. One place in the product writes it
+   * this way (`shared/gallery.js`, the search box on every facet bar), and
+   * that was enough to put a live rule on the dead list.
+   */
+  for (const m of src.matchAll(/\bclassName\s*:\s*(['"])([\w\s.-]+)\1/g)) {
+    for (const c of m[2].split(/[\s.]+/)) note(c, file);
   }
   /*
    * `{ class: 'num' }` — el()'s second argument, and every `table()` column
@@ -196,6 +224,48 @@ for (const file of code) {
    * returns. The name is never written after a dot anywhere. */
   for (const m of src.matchAll(/\bcls\s*:\s*(['"`])([\w\s.-]*)/g)) {
     for (const c of m[2].split(/[\s.]+/)) note(c, file);
+  }
+  /*
+   * `el(side ? 'div.postone' : 'div.postcols', …)` — A SPEC THAT IS CHOSEN
+   * RATHER THAN WRITTEN.
+   *
+   * The reader at the top of this loop wants a quote immediately after
+   * `el(`, so a first argument that is any expression at all is invisible
+   * to it: both `.postone` and `.postcols` were on the dead list, and one
+   * of them is the two-column layout of every opened post. The argument is
+   * taken through the bracket counter so the ternary's two arms come back
+   * whole, and only strings that are ENTIRELY a tag-and-class chain count —
+   * which is what keeps `'fixtures.source.js'` from being read as a class
+   * called `source` somewhere else in the file.
+   */
+  for (const call of callsTo(src, 'el')) {
+    const spec = (call[0] ?? '').trim();
+    if (!spec) continue;
+    if (spec.startsWith('`')) {
+      /*
+       * A TEMPLATE SPEC WHOSE FIRST CHARACTER IS COMPUTED.
+       *
+       * `` el(`${href ? 'a' : 'div'}.fig${tone ? '.' + tone : ''}`) `` — the
+       * reader at the top of this loop wants the chain to follow the quote,
+       * and here an interpolation does. That is `fig()` in shared/ui.js,
+       * which draws every headline number on every dashboard in the
+       * product, and its rule has been on the dead list the whole time.
+       *
+       * The computed spans come out first and the literal `.name` runs left
+       * behind are read — the same bargain as everywhere else in this file:
+       * what the program computes stays invisible, what it spells out does
+       * not.
+       */
+      const literal = spec.replace(/\$\{[^}]*\}/g, ' ');
+      for (const m of literal.matchAll(/(?:\.[\w-]+)+/g)) {
+        for (const c of m[0].slice(1).split('.')) note(c, file);
+      }
+      continue;
+    }
+    if (/^['"]/.test(spec)) continue;   // the plain form, read above
+    for (const m of spec.matchAll(/(['"`])([a-zA-Z][\w-]*)?((?:\.[\w-]+)+)\1/g)) {
+      for (const c of m[3].slice(1).split('.')) note(c, file);
+    }
   }
   /* The variant arguments: button(text, onclick, 'quiet.sm') dot-joins its
    * third onto `button`, badge(value, 'warn') its second onto `badge`. */
@@ -260,7 +330,7 @@ for (const file of sheets) {
   for (const m of src.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)) styled.add(m[1]);
 }
 
-const missing = [...used].filter(([c]) => !styled.has(c));
+const missing = [...used].filter(([c]) => !styled.has(c) && !IGNORE.has(c));
 
 /*
  * A PROBE IS A CALLER, AND THE ONLY ONE A RULE MAY HAVE THAT NO SCREEN DOES.
