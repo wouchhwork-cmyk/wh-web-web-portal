@@ -87,5 +87,10 @@ if(dark){
 }
 
 say(''); say(ok+' ok, '+bad+' bad');
-document.title='probe:DONE';
+/* THE VERDICT, NOT A FULL STOP. This counted failures and then set the
+   title to `probe:DONE` whatever the count was — and the title is what
+   the sweep reads, so every assertion on this page was unreadable from
+   outside. `DONE` is honest only for a probe that measures and does not
+   judge. This one judges. */
+document.title = bad ? 'probe:FAIL:'+bad : 'probe:PASS';
 </script></body></html>

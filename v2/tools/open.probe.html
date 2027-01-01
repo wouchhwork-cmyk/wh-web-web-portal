@@ -38,5 +38,10 @@ for (const ref of [best.ref, 'cnv-0102']) {
 }
 say('');
 say(bad?('FAIL '+bad+' pane(s) did not open at the newest message'):'ok   every pane opened at its newest message');
-document.title='probe:DONE';
+/* THE VERDICT, NOT A FULL STOP. This counted failures and then set the
+   title to `probe:DONE` whatever the count was — and the title is what
+   the sweep reads, so every assertion on this page was unreadable from
+   outside. `DONE` is honest only for a probe that measures and does not
+   judge. This one judges. */
+document.title = bad ? 'probe:FAIL:'+bad : 'probe:PASS';
 </script></body></html>

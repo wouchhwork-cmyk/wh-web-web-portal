@@ -80,6 +80,11 @@ for (const name of SCREENS) {
 say(`\nchecked ${checked} section boundaries across ${SCREENS.length} screens — ${fails} problem(s)`);
 say(fails ? 'STACK GAP PROBE FAILED'
           : 'every section boundary is 64px, or a documented pull-up to --gap');
-document.title = 'probe:DONE';
+/* THE VERDICT, NOT A FULL STOP. This counted failures and then set the
+   title to `probe:DONE` whatever the count was — and the title is what
+   the sweep reads, so every assertion on this page was unreadable from
+   outside. `DONE` is honest only for a probe that measures and does not
+   judge. This one judges. */
+document.title = fails ? 'probe:FAIL:'+fails : 'probe:PASS';
 </script>
 </body></html>
