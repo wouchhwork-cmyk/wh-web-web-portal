@@ -27,6 +27,7 @@
  */
 import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
+import { canSeeReading, readingPanels } from '/shared/reading.js';
 import {
   el, mount, card, panel, count, compact, loading, badge, note, button, toast, stamp,
   searchBox, pageState, pager, showingLine,
@@ -306,11 +307,27 @@ page(
       let brought = false;
       openDetail({
         label: 'A post of yours, and its comments',
-        load: () => data.interactions.post(refId, { filters: view.filters, sort: view.sort, here: view.here }),
+        /*
+         * TWO CALLS, NOT ONE, AND THE SECOND ONLY FOR US.
+         *
+         * The reading is keyed by interaction, and on this screen the
+         * interaction is a COMMENT, not the post — so it is asked for only
+         * when a link named one. A business never makes this call at all:
+         * the gate is in front of the request, not in front of the markup,
+         * so nothing about the assistant's internals crosses the seam for
+         * somebody who is not allowed to see it.
+         */
+        load: async () => {
+          const [detail, reading] = await Promise.all([
+            data.interactions.post(refId, { filters: view.filters, sort: view.sort, here: view.here }),
+            canSeeReading(me) && view.here ? data.interactions.reading(view.here) : null,
+          ]);
+          return { ...detail, reading };
+        },
         /* Names the place. There is no level above our own post. */
         bar: ({ post }) => placeHere('A post of yours',
           post.publishedAt ? stamp(post.publishedAt) : null),
-        render: ({ post, comments, stats, hiddenByFilter, hereMissing }, close, reload) => {
+        render: ({ post, comments, stats, hiddenByFilter, hereMissing, reading }, close, reload) => {
           /*
            * BRING THE NAMED COMMENT INTO VIEW, once.
            *
@@ -392,7 +409,54 @@ page(
                     ].filter(Boolean))
                   : null,
               ].filter(Boolean)),
-            ]),
+
+              /*
+               * ──────────────────────────────────────────────────────────
+               * THE READING BAND, AND WHY THIS SCREEN NEEDED A SECOND SHAPE
+               * OF IT.
+               *
+               * Same band as the inbox, mentions and story mentions, same
+               * gate, same placement — the foot of the left column, under
+               * the thing and not beside the work.
+               *
+               * What is different is the unit. Those three screens show one
+               * interaction at a time, so "this mention" is unambiguous. A
+               * post panel is one post and every comment under it, and the
+               * reading is recorded per COMMENT. So the band is about the
+               * comment a link named, and says which one; opened at post
+               * level there is no single comment to read and it says THAT
+               * instead of drawing two empty tables.
+               *
+               * Two empty tables would have been the worst of the options:
+               * the module draws them empty on purpose, because "the reader
+               * recorded nothing" is a finding, and here that is not what
+               * happened — nothing was asked.
+               */
+              canSeeReading(me)
+                ? (() => {
+                    const one = view.here
+                      ? comments.find((c) => c.refId === view.here)
+                      : null;
+                    if (!view.here) {
+                      return readingPanels({
+                        noun: 'comment',
+                        unresolved: 'Recorded per comment, not per post. This panel '
+                          + 'opened on the post, so there is no one comment to read '
+                          + '— arrive from a link that names one, or open it on '
+                          + 'Mentions.',
+                      });
+                    }
+                    return readingPanels({
+                      ...(reading || {}),
+                      noun: 'comment',
+                      /* Named by its author rather than by its ref: the ref is
+                       * in the URL that got here and the handle is what the row
+                       * itself is headed with. */
+                      about: one?.handle || view.here,
+                    });
+                  })()
+                : null,
+            ].filter(Boolean)),
 
             el('div.postright', [
               /*

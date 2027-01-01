@@ -62,8 +62,30 @@ export function canSeeReading(me) {
  * conversation, a mention, a story mention — because "What we read in this
  * conversation" on a story mention is the inbox's wording leaking onto a
  * screen where it is not true.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * `about` AND `unresolved`, BOTH FOR ONE SCREEN THAT HOLDS MANY OF THESE.
+ *
+ * The first three screens this band went on each show exactly one
+ * interaction at a time, so "this mention" could only mean the one in front
+ * of you. Our posts does not: a post panel is one post and every comment
+ * under it, and every one of those comments is an interaction with its own
+ * reading. Two things follow.
+ *
+ * `about` names WHICH ONE, in the head, because on a post with forty
+ * comments a band headed "what we read in this comment" is a sentence with
+ * no subject. It is only passed where the screen can say.
+ *
+ * `unresolved` is for when it cannot — the post was opened at post level
+ * and no comment is in focus. The band is still drawn, because the whole
+ * reason it is drawn empty is that "nothing was recorded" and "this screen
+ * is not showing you one" are different facts and staff have to be able to
+ * tell them apart. `unresolved` is the second of those, said out loud,
+ * instead of two tables that would both be lying by omission.
  */
-export function readingPanels({ topics = [], goals = [], noun = 'conversation' }) {
+export function readingPanels({
+  topics = [], goals = [], noun = 'conversation', about = null, unresolved = null,
+}) {
   return el('section.staffonly', [
     el('div.staffonly-head', [
       badge('Wouch staff only', null),
@@ -71,9 +93,19 @@ export function readingPanels({ topics = [], goals = [], noun = 'conversation' }
         'How the assistant read this, which is our machinery and not this '
         + 'business\u2019s. Nobody at the business sees this band, and nothing in it '
         + 'should be quoted to a customer as if it were their record.'),
-    ]),
+      about ? el('p.hint.under', ['Reading ', el('strong', about), '.']) : null,
+    ].filter(Boolean)),
 
-    topics.length
+    /* NOT `What we read in this ${noun}`. It stands in for BOTH panels, so
+       it is headed with both; and the screen's own noun in a heading over a
+       sentence explaining there is no such thing to read is the band
+       contradicting itself in two lines. */
+    unresolved
+      ? panel('What we read, and what it was trying to do', null,
+          el('p.hint', unresolved))
+      : null,
+
+    unresolved ? null : topics.length
       ? panel(`What we read in this ${noun}`,
           'The subjects it raised, and where each one got to. A thing usually '
           + 'raises more than one, and they finish at different times.',
@@ -91,7 +123,7 @@ export function readingPanels({ topics = [], goals = [], noun = 'conversation' }
           el('p.hint', 'The reader recorded no subjects against this one. That is '
             + 'not the same as it having none \u2014 it is what we hold.')),
 
-    goals.length
+    unresolved ? null : goals.length
       ? panel('What it was trying to do',
           'Each objective the assistant was carrying, and the evidence that '
           + 'settled it either way.',
@@ -107,5 +139,5 @@ export function readingPanels({ topics = [], goals = [], noun = 'conversation' }
           el('p.hint', 'No objectives were carried here. Most interactions that are '
             + 'not a thread carry none, which is why this says so rather than '
             + 'disappearing.')),
-  ]);
+  ].filter(Boolean));
 }

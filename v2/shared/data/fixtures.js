@@ -599,6 +599,32 @@ export const TOPICS = {
   'stm-0008': [
     { refId: 'top-14', subject: 'Wrong tag, different business', category: 'other', status: 'closed', openedAt: ago(800), closedAt: ago(790), outcome: 'not_about_us' },
   ],
+
+  /* ── comments under our own posts ─────────────────────────────────────
+     A `cmt-` ref is an interaction like any other, and the posts panel now
+     draws this band for the one a link named. Two of them, because these
+     are the two shapes a comment takes that a single category on the row
+     gets wrong.
+
+     A SENTENCE THAT IS PRAISE AND A COMPLAINT AT ONCE. "lovely box but it
+     does not fit my letterbox any more" is stamped `complaint` on the row,
+     which is the right single word and loses half the sentence. Two
+     subjects, and they end at different times: the praise closes the
+     moment it is read, the box does not. */
+  'cmt-1002': [
+    { refId: 'top-15', subject: 'Likes the new box', category: 'praise', status: 'closed', openedAt: ago(520), closedAt: ago(520), outcome: 'no_action_needed' },
+    { refId: 'top-16', subject: 'It no longer fits a letterbox', category: 'delivery', status: 'open', openedAt: ago(520), closedAt: null, outcome: null },
+  ],
+
+  /* AND A QUESTION WITH A SAFETY FLAG UNDER IT. "is the liner nut free?
+     severe allergy here" is `enquiry` on the row. The allergen answer is
+     the question; that somebody with a severe allergy is relying on it is
+     the reason the answer cannot be a guess, and it is a subject of its
+     own with its own ending. */
+  'cmt-1003': [
+    { refId: 'top-17', subject: 'Is the liner nut free', category: 'product_question', status: 'closed', openedAt: ago(640), closedAt: ago(600), outcome: 'answered' },
+    { refId: 'top-18', subject: 'Declared a severe allergy', category: 'other', status: 'closed', openedAt: ago(640), closedAt: ago(600), outcome: 'answered' },
+  ],
 };
 
 export const GOALS = {
@@ -627,6 +653,20 @@ export const GOALS = {
   ],
   'stm-0001': [
     { definitionKey: 'flag_opportunity', label: 'Flag it as worth money', status: 'satisfied', satisfiedAt: ago(40), evidence: '184k following, posts about this account most weeks' },
+  ],
+
+  /* ── comments under our own posts ─────────────────────────────────────
+     A comment carries fewer objectives than a thread and more than a tag,
+     which is what these two show. The nut-free question had one and it was
+     met — Jo answered it, and the evidence is the reply, not the fact that
+     a reply exists. The wholesale enquiry has one and it is still open,
+     because a comment is the wrong place to take an order and moving it
+     somewhere it can be taken has not happened. */
+  'cmt-1003': [
+    { definitionKey: 'answer_allergen', label: 'Answer the allergen question definitively', status: 'satisfied', satisfiedAt: ago(600), evidence: 'Jo Mara confirmed the liner is nut free' },
+  ],
+  'cmt-3003': [
+    { definitionKey: 'move_to_channel', label: 'Move a wholesale enquiry somewhere it can be taken', status: 'pending', satisfiedAt: null, evidence: null },
   ],
 };
 

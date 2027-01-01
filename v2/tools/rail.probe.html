@@ -156,5 +156,10 @@ await at(800);
 
 }catch(e){say(false,'threw: '+e.message+' '+(e.stack||'').split('\n')[1]);}
 out.textContent+= (window.__f? window.__f+' FAILURES\n' : 'all ok\n');
-document.title='probe:DONE';
+/* THE VERDICT, NOT A FULL STOP. This said `probe:DONE` while counting
+   failures into `window.__f` — and the sweep reads the title, so every
+   assertion on this page was unreadable from outside: it would have
+   reported green with every one of them red. `DONE` is for a probe that
+   measures and does not judge. This one judges. */
+document.title = window.__f ? 'probe:FAIL:'+window.__f : 'probe:PASS';
 </script></body></html>

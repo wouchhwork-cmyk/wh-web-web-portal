@@ -57,6 +57,7 @@ const WAIT = {
   '/app/mentions.html':      '.postleft',
   '/app/story-mentions.html':'.postleft',
   '/app/inbox.html':         '.chatpane',
+  '/app/posts.html':         '.postleft',
 };
 const go=async(url)=>{
   f.contentWindow.location.href=url;
@@ -69,10 +70,18 @@ const go=async(url)=>{
 const M='/app/mentions.html?i=mnt-0009';
 const S='/app/story-mentions.html?i=stm-0001';
 const C='/app/inbox.html?c=cnv-0001';
+/*
+ * THE FOURTH SCREEN, AND THE ONLY ONE WHOSE PANEL HOLDS MANY OF THESE.
+ * `P` opens the post with a comment named; `PBARE` opens the same post with
+ * none, which is the case the other three screens cannot have.
+ */
+const P='/app/posts.html?p=pst-0001&c=cmt-1003';
+const PBARE='/app/posts.html?p=pst-0001';
 
 /* ── an employee sees none of it, anywhere ──────────────────────────── */
 beStaff(false);
-for (const [url,name] of [[M,'a mention'],[S,'a story mention'],[C,'a conversation']]) {
+for (const [url,name] of [[M,'a mention'],[S,'a story mention'],[C,'a conversation'],
+                          [P,'a comment under our post'],[PBARE,'a post opened bare']]) {
   await go(url);
   say(!D().querySelector('.staffonly'), 'no staff band on '+name+' for an employee');
   say(!/What we read in this/.test(all()),
@@ -86,7 +95,9 @@ beStaff(true);
 const band=()=>D().querySelector('.staffonly');
 const heads=()=>[...D().querySelectorAll('.staffonly .panel-h h2, .staffonly .panel-h h3')].map(txt);
 
-for (const [url,name,noun] of [[M,'a mention','mention'],[S,'a story mention','story mention'],[C,'a conversation','conversation']]) {
+for (const [url,name,noun] of [[M,'a mention','mention'],[S,'a story mention','story mention'],
+                               [C,'a conversation','conversation'],
+                               [P,'a comment under our post','comment']]) {
   await go(url);
   say(!!band(), 'the band is on '+name+' for staff');
   say(/Wouch staff only/.test(txt(band())), 'and it says whose it is', txt(band()?.querySelector('.badge')));
@@ -144,6 +155,51 @@ await go('/app/mentions.html?i=mnt-0001');
       'including why the goals half is usually empty');
 }
 
+/* ── the posts panel: which comment, and what happens without one ───── */
+/*
+ * THE CASE THE OTHER THREE SCREENS CANNOT HAVE. A conversation panel is one
+ * conversation; a post panel is one post and every comment under it, and the
+ * reading is recorded per comment. So the band has to name WHICH, and it has
+ * to behave when the panel was opened without one — where two empty tables
+ * would read as "the reader recorded nothing" about a question nobody asked.
+ */
+await go(P);
+{
+  const b=band();
+  say(!!D().querySelector('.postleft .staffonly'),
+      'on a comment it is in the left column, with the post and not the comments');
+  say(!D().querySelector('.postright .staffonly'), 'and not in the column of comments');
+  say(b && /@dani\.l/.test(txt(b)), 'and it names the comment it is reading',
+      txt(b?.querySelector('.staffonly-head .hint.under')));
+  const rows=[...D().querySelectorAll('.staffonly table tbody tr')];
+  say(rows.length===3, 'both subjects it raised and the one objective', String(rows.length));
+  say(b && /Is the liner nut free/.test(txt(b)), 'the question it asked');
+  say(b && /Declared a severe allergy/.test(txt(b)),
+      'and the second subject under it, which the row\u2019s single category loses');
+  say(b && /Jo Mara confirmed the liner is nut free/.test(txt(b)),
+      'with the evidence that settled the objective');
+}
+await go(PBARE);
+{
+  const b=band();
+  say(!!b, 'the band is still drawn when the post was opened with no comment named');
+  say(b && !b.querySelector('table'), 'with no tables in it');
+  say(b && /Recorded per comment, not per post/.test(txt(b)),
+      'saying nothing was asked, which is not the same as nothing being held',
+      txt(b?.querySelector('.panel .hint')));
+  /* The heading cannot name the screen's noun here: "What we read in this
+     comment" over a sentence saying there is no comment is the band
+     arguing with itself. One panel stands in for two, so it is headed with
+     both. */
+  const ph=[...D().querySelectorAll('.staffonly .panel-h h2, .staffonly .panel-h h3')].map(txt);
+  say(ph.length===1 && ph[0]==='What we read, and what it was trying to do',
+      'under one heading that names both halves and no comment', ph.join(' | '));
+  say(b && !/recorded no subjects against this one/.test(txt(b)),
+      'and NOT the empty-table wording, which would be a finding it has not made');
+  say(b && !/@/.test(txt(b?.querySelector('.staffonly-head'))||''),
+      'and it names no comment, because there is not one');
+}
+
 /* ── and the gate is one predicate, not three ───────────────────────── */
 {
   /* Comments stripped first: the file EXPLAINS the gate as well as holding
@@ -153,15 +209,24 @@ await go('/app/mentions.html?i=mnt-0001');
   say((src.match(/actorKind === 'staff'/g)||[]).length===1,
       'the gate is written once, in reading.js',
       String((src.match(/actorKind === 'staff'/g)||[]).length));
-  const screens = await Promise.all(['/app/inbox.js','/app/mentions.js','/app/story-mentions.js']
+  const screens = await Promise.all(['/app/inbox.js','/app/mentions.js','/app/story-mentions.js',
+                                     '/app/posts.js']
     .map(p=>fetch(p).then(r=>r.text()).then(strip)));
   say(screens.every(s=>/canSeeReading\(me\)/.test(s) && !/actorKind === 'staff'/.test(s)),
       'and every screen asks it rather than re-deciding');
-  say(screens.every(s=>/canSeeReading\(me\) \? data\.interactions\.reading/.test(s)),
+  /* `[^?]*` because the posts screen has a second condition before the `?`:
+     it also needs a comment to have been named. The thing under test is that
+     the gate comes BEFORE the request, not the exact shape of the line. */
+  say(screens.every(s=>/canSeeReading\(me\)[^?]*\? *\n? *data\.interactions\.reading/.test(s)),
       'and none of them fetches the table it is not going to draw');
 }
 
 }catch(e){say(false,'threw: '+e.message+' '+(e.stack||'').split('\n')[1]);}
 out.textContent+= (window.__f? window.__f+' FAILURES\n' : 'all ok\n');
-document.title='probe:DONE';
+/* THE VERDICT, NOT A FULL STOP. This said `probe:DONE` while counting
+   failures into `window.__f` — and the sweep reads the title, so every
+   assertion on this page was unreadable from outside: it would have
+   reported green with every one of them red. `DONE` is for a probe that
+   measures and does not judge. This one judges. */
+document.title = window.__f ? 'probe:FAIL:'+window.__f : 'probe:PASS';
 </script></body></html>
