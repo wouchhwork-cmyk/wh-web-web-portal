@@ -152,7 +152,7 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
                   : e.name) },
               { head: 'Email', cell: (e) => el('span.mono', e.email) },
               { head: 'Roles', cell: (e) => (e.roles.length ? e.roles.join(', ') : el('span', { text: 'none', style: 'color:var(--ink-faint)' })) },
-              { head: 'State', cell: (e) => badge(e.status) },
+              { head: 'State', class: 'tight', cell: (e) => badge(e.status) },
               { head: 'Last active', cell: (e) => time(e.lastActiveAt) },
               /*
                * An invitation that was never taken up is WITHDRAWN, not
@@ -165,7 +165,15 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
                * as an action nobody here may take. The note under the table
                * says which of the two it is.
                */
-              canManage || canManageRoles ? { head: '', cell: (e) => rowActions(e) } : null,
+              /*
+               * `tight` SO THE COLUMN TAKES ITS CONTENT AND NOTHING MORE.
+               * The rule is `td.tight` in display.css, whose comment names
+               * this exact bug — and it had thirteen call sites in the staff
+               * console and none in this half of the product, so every
+               * unlabelled action column here was taking an equal share of
+               * the table and squeezing the columns people actually read.
+               */
+              canManage || canManageRoles ? { head: '', class: 'tight', cell: (e) => rowActions(e) } : null,
             ].filter(Boolean),
             people.items,
             { empty: 'Nobody here yet.' },
@@ -196,8 +204,11 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
             [
               { head: 'Role', cell: (r) => r.name },
               { head: 'Description', cell: (r) => r.description || '—' },
-              { head: 'People', class: 'num', cell: (r) => String(r.employeeCount) },
-              { head: 'Permissions', class: 'num', cell: (r) => String(r.permissions.length) },
+              /* A two-digit count does not need a fifth of the table to be
+                 right-aligned in. `num` keeps the digits stacked; `tight`
+                 stops the column growing with the window. */
+              { head: 'People', class: 'num tight', cell: (r) => String(r.employeeCount) },
+              { head: 'Permissions', class: 'num tight', cell: (r) => String(r.permissions.length) },
               /*
                * A built-in role has no Edit to block: there is nothing to
                * ask an owner for, because nobody can change it. The badge
@@ -212,7 +223,7 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
                * thing is to fill it consistently rather than leave Owner's
                * badge sitting over two empty cells.
                */
-              { head: '', cell: (r) => (r.isSystem
+              { head: '', class: 'tight', cell: (r) => (r.isSystem
                 ? badge('built in')
                 : named(blockWhen(
                     button('Edit role', () => editRole(r, permissions, roles), 'quiet'),

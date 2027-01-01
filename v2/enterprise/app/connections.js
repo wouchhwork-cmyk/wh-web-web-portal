@@ -108,7 +108,7 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
             [
               { head: 'Account', cell: (c) => c.handle },
               { head: 'Platform', cell: (c) => badge(c.platform) },
-              { head: 'State', cell: (c) => stateCell(c) },
+              { head: 'State', class: 'tight', cell: (c) => stateCell(c) },
               /*
                * TIME LEFT, NOT A TIMESTAMP. This printed
                * "15/01/2027, 03:24:47" — seconds of precision on something
@@ -128,7 +128,15 @@ page({ portal: 'enterprise', title: 'Connected accounts', subtitle: 'The account
                * column of actions or no column, and the sentence underneath
                * says which of the two this is and what to ask for.
                */
-              canManage ? { head: '', cell: (c) => actionCell(c) } : null,
+              /*
+               * `tight` SO THE COLUMN TAKES ITS CONTENT AND NOTHING MORE.
+               * The rule is `td.tight` in display.css, whose comment names
+               * this exact bug — and it had thirteen call sites in the staff
+               * console and none in this half of the product, so every
+               * unlabelled action column here was taking an equal share of
+               * the table and squeezing the columns people actually read.
+               */
+              canManage ? { head: '', class: 'tight', cell: (c) => actionCell(c) } : null,
             ].filter(Boolean),
             channels,
             { empty: 'No accounts connected yet.' },
