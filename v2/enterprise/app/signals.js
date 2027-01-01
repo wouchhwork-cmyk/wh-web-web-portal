@@ -532,10 +532,58 @@ page(
       openDetail({
         label: `${line.term}, and what has been done to it`,
         load: () => data.signals.history({ key: line.key }),
-        bar: (result, close) => button('Configure manual signals', () => {
-          close();
-          openManual();
-        }, 'quiet.sm'),
+        /*
+         * ───────────────────────────────────────────────────────────────
+         *  THE WAY THROUGH TO WHAT ACTUALLY SAID IT.
+         *
+         * This panel answers "how often" and "what was done to the word".
+         * It does not answer "who said it" — which is the question
+         * somebody who just pressed a spike is holding — and until now the
+         * only way out of it was back to the chart that raised it.
+         *
+         * IT SEARCHES; IT DOES NOT FILTER BY SIGNAL, and that distinction
+         * is the whole reason this one line took reading to write.
+         * `?signal=` names a TOPIC — the Eye's own reading, `packaging`,
+         * `delivery` — and the topic strip further down THIS VERY SCREEN
+         * links that way. A watched word is a different object with its
+         * own keys (`wat-1`), and handing one of those to `?signal=` is a
+         * 422: "There is no signal called wat-1." The fixture's words and
+         * its topics happen to overlap in wording — "new packaging" and
+         * "The new packaging", "refund" and "Refunds" — which is exactly
+         * how that mistake would have survived being looked at.
+         *
+         * `lane=all` IS LOAD-BEARING. The inbox defaults to `needs_you`,
+         * so a bare `?q=` would search one lane and call it the answer.
+         *
+         * THE INBOX IS NOT EVERYTHING, AND THE LABEL SAYS WHERE IT LOOKS.
+         * It holds direct messages and story tags; a word is counted
+         * wherever it appears. "Find it in the inbox" names the place, so
+         * a shorter list than the count one line above is an answer rather
+         * than a contradiction — the same split `signal.counted` versus
+         * `signal.holding` is already drawn over in the fixtures.
+         *
+         * An `<a>`, not a button: it goes to another page, so the middle
+         * click, the new tab and the status bar all have to work. `.btn` so
+         * it does not read as the lighter of the two — it is the one this
+         * panel was missing, and `Configure manual signals` beside it is a
+         * second copy of a control already in the page masthead. Both quiet,
+         * with first position carrying the difference: a solid fill in a
+         * panel's chrome bar shouts over the panel.
+         */
+        bar: (result, close) => el('div.row', [
+          el('a.btn.quiet.sm', {
+            href: `/app/inbox.html?lane=all&q=${encodeURIComponent(line.term)}`,
+            /* The visible words stay short and fixed because a term can be
+               sixty characters and `.btn-link` does not wrap. The spoken
+               label carries the word, since the heading naming it is below
+               this bar and "it" has nothing to point at yet. */
+            'aria-label': `Find \u201c${line.term}\u201d in the inbox`,
+          }, 'Find it in the inbox'),
+          button('Configure manual signals', () => {
+            close();
+            openManual();
+          }, 'quiet.sm'),
+        ]),
         render: ({ items }) => [
           el('div.postleft', el('div.postmeta', [
             el('h3.deepterm', [

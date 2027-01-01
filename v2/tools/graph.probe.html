@@ -164,6 +164,16 @@ say(D().querySelectorAll('.calday:disabled').length>0,'days past today cannot be
 say(D().querySelectorAll('.calday[tabindex="0"]').length===1,
     'exactly one day is tabbable, so the grid is one stop and the arrows walk it');
 /* picking a new range closes the panel and redraws the chart */
+/*
+ * THE MONTH COMES FROM THE CALENDAR, NOT FROM THE CALENDAR THIS WAS
+ * WRITTEN IN. These three lines asserted "5 Nov" and "20 Nov", which were
+ * the right answer on the day they were typed and a false alarm every day
+ * after the calendar's first visible month stopped being November. Two
+ * assertions went red on a new year's day with nothing wrong underneath
+ * them — and a probe that cries on the wall clock is a probe that gets
+ * read as noise, which is how the real failure gets through next time.
+ */
+const m1=txt([...D().querySelectorAll('.calmonth')][0].querySelector('.calhead strong')).split(' ')[0].slice(0,3);
 const novCells=[...D().querySelectorAll('.calmonth')][0].querySelectorAll('.calday');
 [...novCells].find(n=>txt(n)==='5').click();
 await sleep(150);
@@ -172,9 +182,10 @@ say(D().querySelectorAll('.calday.on').length===1&&D().querySelectorAll('.calday
 [...[...D().querySelectorAll('.calmonth')][0].querySelectorAll('.calday')].find(n=>txt(n)==='20').click();
 for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('.rangepop[hidden]')) break;}
 say(!!D().querySelector('.rangepop[hidden]'),'the second press finishes it and shuts the panel');
-for(let i=0;i<80;i++){await sleep(150); if(/5 Nov/.test(xlabs())) break;}
-say(/5 Nov/.test(xlabs())&&/20 Nov/.test(xlabs()),'and the chart is drawn on exactly those days',xlabs());
-say(/5 Nov/.test(chartNote())&&/20 Nov/.test(chartNote()),
+for(let i=0;i<80;i++){await sleep(150); if(xlabs().includes(`5 ${m1}`)) break;}
+say(xlabs().includes(`5 ${m1}`)&&xlabs().includes(`20 ${m1}`),
+    'and the chart is drawn on exactly those days',`${xlabs()}   (pressed 5 and 20 ${m1})`);
+say(chartNote().includes(`5 ${m1}`)&&chartNote().includes(`20 ${m1}`),
     'and the header says the two days that were pressed',chartNote());
 say(txt(D().activeElement)==='Custom','with the keyboard handed back to the button that opened it',
     txt(D().activeElement));
@@ -209,6 +220,84 @@ say(stamps.join()===[...stamps].sort((a,b)=>b-a).join(),'latest at the top, like
     stamps.map(n=>new Date(n).toDateString()).join(' | '));
 say(/Configure manual signals/.test(txt(D().querySelector('.postbar'))),
     'and the way to change it is one press away, where it always is');
+
+/* ════════════════════════════════════════════════════════════════════════
+   AND A WAY THROUGH TO WHAT SAID IT.
+
+   The panel answers "how often" and "what was done to the word". The one
+   question it cannot answer is "who said it", and before this link the only
+   way out of the panel was back to the chart that raised the question.
+   ════════════════════════════════════════════════════════════════════════ */
+const thru=D().querySelector('.postbar a.btn');
+say(!!thru,'the panel offers a way through to the conversations');
+if(thru){
+  say(thru.tagName==='A' && !!thru.getAttribute('href'),
+      'as a real link, so the middle click and the new tab work',
+      `${thru.tagName} href=${thru.getAttribute('href')}`);
+  const href=thru.getAttribute('href')||'';
+  const u=new URL(href,'http://x/');
+  /* `?signal=` NAMES A TOPIC, NOT A WORD. The watchlist's keys are `wat-N`
+     and the inbox 422s on them — "There is no signal called wat-1". The
+     overlap in wording between the fixture's words and its topics is
+     exactly how that would survive being glanced at. */
+  say(u.searchParams.get('signal')===null,
+      'by searching for the word, not by claiming it is a signal key',
+      href);
+  say(u.searchParams.get('q')===picked||u.searchParams.get('q')?.toLowerCase()===picked.toLowerCase(),
+      'carrying the word that was pressed',`q=${u.searchParams.get('q')} / ${picked}`);
+  /* The inbox defaults to `needs_you`. A bare `?q=` would search one lane
+     and call that the answer. */
+  say(u.searchParams.get('lane')==='all','across every lane, not the one the inbox happens to open on',
+      `lane=${u.searchParams.get('lane')}`);
+  say(/Find\s/.test(thru.getAttribute('aria-label')||'') && (thru.getAttribute('aria-label')||'').includes(picked),
+      'and named with the word for anybody who cannot see the heading below it',
+      thru.getAttribute('aria-label'));
+
+  /* ── IT IS ACTUALLY PRESSABLE, which is the bug this panel just had ──
+     A synthetic click cannot fail: `.click()` passes on a control painted
+     over by something else. Hit-test the middle of it and press whatever
+     is genuinely there. */
+  const tb=box(thru);
+  say(tb.width>0&&tb.height>0,'it is drawn',`${Math.round(tb.width)}x${Math.round(tb.height)}`);
+  say(tb.height>=24,'at a size a finger can find',`${Math.round(tb.height)}px tall`);
+  const at=D().elementFromPoint(tb.left+tb.width/2,tb.top+tb.height/2);
+  say(at===thru||thru.contains(at),'with nothing painted over it',
+      at?`${at.tagName}.${at.getAttribute('class')||''}`:'nothing');
+  /* The close stays at the right-hand end: the new wrapper is one flex item
+     and `.postbar .x { margin-left: auto }` has to survive it. */
+  const x=D().querySelector('.postbar .x'), bar=D().querySelector('.postbar');
+  if(x&&bar){
+    say(box(bar).right-box(x).right<20,'and the way out is still at the right-hand end of the bar',
+        `bar right ${Math.round(box(bar).right)} vs close right ${Math.round(box(x).right)}`);
+  }
+
+  const press=(n)=>{const b=n.getBoundingClientRect();
+    const o={bubbles:true,cancelable:true,composed:true,
+      clientX:b.left+b.width/2,clientY:b.top+b.height/2,button:0,buttons:1,
+      pointerId:1,pointerType:'mouse',isPrimary:true};
+    const t=D().elementFromPoint(o.clientX,o.clientY)||n;
+    t.dispatchEvent(new (W().PointerEvent)('pointerdown',o));
+    t.dispatchEvent(new (W().MouseEvent)('mousedown',o));
+    t.dispatchEvent(new (W().PointerEvent)('pointerup',{...o,buttons:0}));
+    t.dispatchEvent(new (W().MouseEvent)('mouseup',{...o,buttons:0}));
+    t.dispatchEvent(new (W().MouseEvent)('click',{...o,buttons:0}));};
+  press(thru);
+  for(let i=0;i<90;i++){await sleep(150); if(W().location.pathname.includes('inbox')) break;}
+  say(W().location.pathname.includes('inbox'),'pressing it with a pointer lands on the inbox',
+      W().location.pathname+W().location.search);
+  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('[data-nothing-here], .inbox-row, tr[data-lane]')) break;}
+  const search=D().querySelector('input[type=search], .searchbox input, input[name=q]');
+  say(search?.value?.toLowerCase()===picked.toLowerCase(),
+      'with the word already in the search box, so it can be cleared',
+      `box=${search?.value} / ${picked}`);
+  /* Either it found some, or it says in words that it did not — both are
+     answers. A blank list with no sentence would not be. */
+  const nothing=D().querySelector('[data-nothing-here]');
+  const rows=D().querySelectorAll('.inbox-grid [data-ref], tbody tr').length;
+  say(rows>0||!!nothing,'and either rows or a sentence saying there are none',
+      `rows=${rows} nothing=${nothing?txt(nothing):'—'}`);
+  if(nothing) say(txt(nothing).includes(picked),'which names the word it looked for',txt(nothing));
+}
 
 }catch(e){ say(false,'threw: '+(e&&e.message||e)); }
 out.textContent+=(window.__f?`\n${window.__f} FAIL\n`:'\nall ok\n');
