@@ -124,13 +124,42 @@ export function findingFigures(finding, { countLabel, countDetail = null, liftLa
     ? Math.round((finding.count / finding.baseline) * 10) / 10
     : null;
   return figures([
-    fig({ n: count(finding.count ?? 0), k: countLabel, d: countDetail }),
+    fig({
+      n: count(finding.count ?? 0),
+      k: countLabel,
+      d: countDetail,
+      /*
+       * THE BREAKDOWN BELONGS TO THE FIGURE IT BREAKS DOWN.
+       *
+       * "64 mentions · 38 story mentions · 38 direct messages" used to sit
+       * on its own line a hundred and sixty pixels BELOW this row, in 12px
+       * grey, attached to nothing. It is the lead figure's own detail — the
+       * three numbers sum to it exactly — and three things went wrong by
+       * printing it apart.
+       *
+       * It read as a fourth, smaller statistic rather than as the inside of
+       * the first one. The lead column, which is the widest on the row by
+       * design, had NOTHING under its number while both of its neighbours
+       * carried a sentence, so the row ran a hundred pixels of white down
+       * its left third and the whole card sat lopsided to the right. And
+       * the sum was unverifiable at a glance: nobody checks 64+38+38
+       * against a number that is not beside it.
+       *
+       * Underneath it, all three of those fix themselves.
+       */
+      extra: madeOf(finding),
+    }),
     fig({ n: lift ? `${lift}\u00d7` : '\u2014', k: liftLabel, d: liftDetail }),
     fig({
       n: finding.reach ? compact(finding.reach) : '\u2014',
       k: 'estimated reach',
-      d: 'The combined following of the accounts behind it, counted once each \u2014 '
-        + 'an estimate of how many people could have seen it, not how many did.',
+      /* TRIMMED, NOT SOFTENED. The caveat is the reason this figure is
+         allowed on the page at all, so every word of it that carries
+         meaning stays; what went is the words that did not. Three lines of
+         small print under one of three figures makes the row bottom-heavy
+         at the end a reader arrives at last. */
+      d: 'Combined following of the accounts behind it, counted once each \u2014 '
+        + 'a ceiling on who could have seen it, not a count of who did.',
     }),
   ]);
 }
@@ -145,7 +174,7 @@ export function findingFigures(finding, { countLabel, countDetail = null, liftLa
  * the thing happened — "0 story mentions" on a refunds finding is the
  * reason somebody stops looking for it in stories.
  */
-export function madeOf(finding) {
+function madeOf(finding) {
   const made = finding.made;
   if (!made) return null;
   const kinds = [
@@ -261,6 +290,22 @@ function driverNote(drivers) {
 }
 
 /*
+ * AND WHAT THIS TABLE IS NOT, said once, under it.
+ *
+ * The section below lists places — somebody else's post, somebody's whole
+ * account — and for a while it listed these same accounts instead, sorted
+ * by volume rather than by reach. Two headings, one table. The fix was in
+ * the data, but the line survives it: "who" and "where" are genuinely
+ * different questions and a reader arriving at a page of lists is owed one
+ * sentence saying which one they are looking at.
+ */
+function driverAside() {
+  return el('p.hint.drivers-aside',
+    'Who is saying it. Where it is landing is a different question \u2014 that is '
+    + 'the section below, and the two rarely have the same answer at the top.');
+}
+
+/*
  * SIX ON THE PAGE AND THE REST A PRESS AWAY.
  *
  * The table used to print every account behind a finding, which was four
@@ -295,6 +340,7 @@ export function driversPanel(finding) {
   return panel('Who drove it', driverNote(all), el('div', [
     el('ul.drivers', head.map(driverRow)),
     rest ? driverRest(all, rest) : null,
+    driverAside(),
   ].filter(Boolean)));
 }
 
@@ -396,16 +442,42 @@ const PLACES_PAGE = 4;
 export function placesPanel(finding) {
   const places = finding.places;
   const posts = places?.posts ?? [];
-  const accounts = places?.accounts ?? [];
-  if (!posts.length && !accounts.length) return null;
+  const elsewhere = places?.elsewhere ?? [];
+  const dm = finding.made?.dm ?? 0;
+  if (!posts.length && !elsewhere.length) return null;
 
   const host = el('div.findinggrids');
   mount(host, [
-    posts.length ? placeGroup('Our posts', postsNote(posts), posts, postCard, 'posts') : null,
-    accounts.length ? placeGroup('Accounts', accountsNote(accounts), accounts, accountCard, 'accounts') : null,
+    posts.length
+      ? placeGroup('On your posts', postsNote(posts), posts, postCard, 'posts')
+      : null,
+    elsewhere.length
+      ? placeGroup('Off your posts', elseNote(elsewhere), elsewhere, elseCard, 'elsewhere')
+      : null,
+    /*
+     * THE PART WITH NO PLACE, SAID IN A SENTENCE.
+     *
+     * On the collaboration finding ten of twelve are direct messages and on
+     * refunds it is twenty-four of twenty-eight, so a section called "where
+     * it is piling up" that only lists posts is, on those findings, leaving
+     * out almost all of it. A message has no post to go and read, which is
+     * a fact and not a gap — so it is a line, not an invented card, and it
+     * says where the rest of it actually is.
+     */
+    dm ? placesRemainder(dm) : null,
   ].filter(Boolean));
 
   return panel('Where it is piling up', placesNote(places), host);
+}
+
+function placesRemainder(dm) {
+  return el('p.hint.places-rest', [
+    `${count(dm)} of these came in as ${dm === 1 ? 'a direct message' : 'direct messages'}. `
+    + `${dm === 1 ? 'It has' : 'They have'} no post behind `
+    + `${dm === 1 ? 'it' : 'them'} — `,
+    el('a', { href: '/app/inbox.html?lane=all' }, 'the inbox'),
+    ` is where ${dm === 1 ? 'it is' : 'they are'}.`,
+  ]);
 }
 
 /**
@@ -415,14 +487,20 @@ export function placesPanel(finding) {
  * blindly or ignores, and both are worse than not showing it. It is one
  * clause and it is exact, so nobody has to guess whether it is against
  * last week, against the account's own normal, or against a model.
+ *
+ * AND THE FIRST CLAUSE SAYS WHAT THIS SECTION IS NOT. Directly above it is
+ * a table of accounts, and for a while this one was that table again under
+ * a second heading. Saying "where, not who" in the first six words is the
+ * cheapest possible guard against anybody reading it that way again.
  */
 function placesNote(places) {
-  const base = 'Expected is an even share — if this landed on three posts, each would '
-    + 'be expected to carry about a third of it. Anything well past that is a place to '
-    + 'go rather than a number to read.';
+  const base = 'Where it is collecting \u2014 which is not the same question as who is '
+    + 'saying it. Expected is an even share: if this landed on four places, each would '
+    + 'be expected to carry about a quarter of it. Anything well past that is a place '
+    + 'to go rather than a number to read.';
   if (!places?.hot) return base;
   return `${base} ${places.hot === 1 ? 'One place is' : `${count(places.hot)} places are`} `
-    + 'carrying more than their share right now.';
+    + 'past it right now.';
 }
 
 function postsNote(posts) {
@@ -433,14 +511,26 @@ function postsNote(posts) {
     + 'so that is a floor and not a verdict.';
 }
 
-function accountsNote(accounts) {
-  const loudest = accounts[0];
-  if (!loudest?.hot) {
-    return 'Ranked by how many times each one said it. Nobody here is far out of line '
-      + 'with the rest.';
-  }
-  return `Ranked by how many times each one said it. ${loudest.handle} said it `
-    + `${count(loudest.count)} times, ${loudest.times}× what an even share would be.`;
+/**
+ * THE NOTE THAT CARRIES THE WHOLE POINT OF THE SECTION.
+ *
+ * `voices` is in it deliberately and in words, because the number on the
+ * card is meaningless without it: twenty-two mentions from one account is
+ * that account having a day, and twenty-two from nine is a room. The first
+ * is a person to answer and the second is a place to go, and they are told
+ * apart nowhere else in this product.
+ */
+function elseNote(rows) {
+  const top = rows[0];
+  const lead = 'Posts and accounts that are not yours. Ranked by how much of this '
+    + 'landed on each.';
+  if (!top?.hot) return `${lead} Nothing out here is far out of line with the rest.`;
+  const who = top.kind === 'account'
+    ? `spread across ${count(top.across ?? 0)} of ${top.handle}\u2019s own posts and stories`
+    : `under one post of ${top.handle}\u2019s, from `
+      + `${count(top.voices ?? 0)} different ${top.voices === 1 ? 'account' : 'accounts'}`;
+  return `${lead} ${count(top.count)} of them landed ${who} \u2014 `
+    + `${top.times}\u00d7 what an even share would be, and nothing you publish moves it.`;
 }
 
 function placeGroup(head, line, rows, card, kind) {
@@ -455,9 +545,9 @@ function placeGroup(head, line, rows, card, kind) {
 function placeRest(head, rows, rest, card, kind) {
   const open = el('button.link', { type: 'button' }, `See all ${count(rows.length)} →`);
   open.onclick = () => allPlaces(head, rows, card);
+  const noun = kind === 'posts' ? 'of yours' : (rest === 1 ? 'place' : 'places');
   return el('p.drivers-rest', [
-    el('span.hint', `${count(rest)} more ${kind === 'posts' ? 'of ours' : 'accounts'} `
-      + 'behind these, each carrying less.'),
+    el('span.hint', `${count(rest)} more ${noun} behind these, each carrying less.`),
     open,
   ]);
 }
@@ -517,11 +607,16 @@ function allPlaces(head, rows, card) {
  * over the word it is a number of. The multiple sits beside it only when
  * the place is over the line, because "1×" on every row in a flat
  * distribution is noise that makes the one row at 3.9× harder to see.
+ *
+ * `under` is the second line, and on an outside place it is the one that
+ * stops the card reading as a person: "from 9 accounts" under a count of
+ * 22 is the difference between a place and somebody having a day.
  */
-function placeCount(row, noun) {
+function placeCount(row, noun, under = null) {
   return el(`div.place-n${row.hot ? '.hot' : ''}`, [
     el('strong', count(row.count)),
     el('span', noun),
+    under ? el('span.place-by', under) : null,
     row.hot && row.times !== null ? el('span.place-x', `${row.times}× expected`) : null,
   ].filter(Boolean));
 }
@@ -529,15 +624,19 @@ function placeCount(row, noun) {
 function postCard(post) {
   return el(`div.placetile${post.hot ? '.hot' : ''}`, [
     el('div.placetile-head', [
-      el('span.placekind', post.mediaType === 'reel' ? 'Our reel' : 'Our post'),
+      el('span.placekind', post.mediaType === 'reel' ? 'Your reel' : 'Your post'),
       time(post.publishedAt),
     ]),
     /* The caption is the only way anybody recognises which post this is,
        so it is the line the card is read by and it is a way in, not a label. */
     el('p.placetile-cap.said.quoted',
       el('a.wholink', { href: `/app/posts.html?p=${post.refId}` }, `“${post.caption}”`)),
-    el('p.hint.placetile-stats',
-      `${count(post.likeCount)} likes · ${count(post.commentCount)} comments`),
+    /* LIKES ONLY. The comment count was on this line AND in the figure at
+       the foot of the same card, nine lines apart — the same number twice
+       on a card 280px wide, which makes a reader check whether they are
+       the same number. The figure is the one the ranking is by, so the
+       figure keeps it. */
+    el('p.hint.placetile-stats', `${count(post.likeCount)} likes`),
     /*
      * UNANSWERED IS A CHIP AND NOT THE ALARM, deliberately.
      *
@@ -561,30 +660,55 @@ function postCard(post) {
   ].filter(Boolean));
 }
 
-function accountCard(account) {
-  return el(`div.placetile${account.hot ? '.hot' : ''}`, [
+/**
+ * A PLACE WE DO NOT OWN.
+ *
+ * One card shape for both kinds, because they answer the same question and
+ * splitting them into two grids would put a three-card row above a two-card
+ * row for no reason a reader could name. What differs is the middle: a post
+ * is recognised by its caption, an account by how much of their stuff it is
+ * spread over.
+ *
+ * NO "SEE IT ON INSTAGRAM". The platform hands over a mention under
+ * somebody else's media without a link to that media, so the button would
+ * have nowhere to go. The way in is the mentions we actually hold, and the
+ * owner's page.
+ */
+function elseCard(place) {
+  const post = place.kind === 'post';
+  return el(`div.placetile${place.hot ? '.hot' : ''}`, [
     el('div.placetile-head', [
-      avatar(account.handle),
+      avatar(place.handle),
       el('span.placetile-who', [
-        whoLink(account.handle, el('strong', account.handle)),
-        account.isVerified ? badge('verified', null) : null,
+        whoLink(place.handle, el('strong', place.handle)),
+        place.isVerified ? badge('verified', null) : null,
       ].filter(Boolean)),
     ]),
-    el('p.hint.placetile-stats', `${compact(account.followerCount)} followers`),
+    el('div.placetile-head.placetile-sub', [
+      el('span.placekind', post ? 'Their post' : 'Their account'),
+      post && place.publishedAt ? time(place.publishedAt) : null,
+    ].filter(Boolean)),
+    post
+      ? el('p.placetile-cap.said.quoted', `“${place.caption}”`)
+      : el('p.placetile-cap.placetile-across',
+          `Across ${count(place.across ?? 0)} of their own posts and stories — `
+          + 'no single one of them is carrying it.'),
+    el('p.hint.placetile-stats', place.followerCount
+      ? `${compact(place.followerCount)} followers`
+      : 'Following not shown by the platform'),
+    place.unanswered
+      ? badge(`${count(place.unanswered)} with no reply from here`, 'warn')
+      : null,
     el('div.placetile-foot', [
-      placeCount(account, account.count === 1 ? 'time said' : 'times said'),
-      /*
-       * ONE WAY OUT AND IT IS THE PERSON'S PAGE, not a second copy of every
-       * act. Starring, the partnership handshake, handing work over and the
-       * history all already exist on `person.html` and on the cards further
-       * down, against a real interaction. Rebuilding them here against a
-       * bare handle would be a second set of controls to keep in step, and
-       * the half of them that need an interaction id could not be built at
-       * all.
-       */
+      placeCount(place, place.count === 1 ? 'landed here' : 'landed here',
+        post
+          ? `from ${count(place.voices ?? 0)} ${place.voices === 1 ? 'account' : 'accounts'}`
+          : null),
       menuButton([
-        { label: `Everything from ${account.handle}`,
-          href: `/app/person.html?h=${encodeURIComponent(account.handle)}` },
+        { label: 'Read what landed here',
+          href: `/app/mentions.html?q=${encodeURIComponent(place.handle)}` },
+        { label: `Everything from ${place.handle}`,
+          href: `/app/person.html?h=${encodeURIComponent(place.handle)}` },
       ], { drop: 'up' }),
     ]),
   ].filter(Boolean));
@@ -940,7 +1064,35 @@ export function interactionsPanel(finding, ctx) {
   drawBar();
   drawBody();
   mount(host, [bar, body]);
-  return panel('What it is made of', ctx.madeLine, host);
+  return panel('What it is made of', madeLine(finding, ctx.noun), host);
+}
+
+/**
+ * THE TWO NUMBERS ON THIS PAGE THAT DO NOT MATCH, RECONCILED IN THE FIRST
+ * CLAUSE.
+ *
+ * The figure at the top of the page says 140. The bar at the top of this
+ * section says 5. Both are true — 140 were counted, and five of them are
+ * held here as things with a card, a star and somebody's name on them —
+ * and the page said neither of those things anywhere, so a reader's first
+ * reaction to this section was that one of its numbers was broken. That is
+ * the worst possible thing for the section whose entire job is to be the
+ * evidence behind the number above it.
+ *
+ * It is stated as a ratio and in that order, because the small number is
+ * the one being explained. "5 of the 140" is a sentence; "140, of which we
+ * hold 5" buries it.
+ */
+function madeLine(finding, noun = 'spike') {
+  const held = finding.held ?? 0;
+  const whole = finding.count ?? 0;
+  const gap = whole > held
+    ? `${count(held)} of the ${count(whole)} behind this ${noun} are held here as `
+      + 'things you can act on; the rest were counted and are not in the grids. '
+    : `Everything behind this ${noun} that we hold. `;
+  return `${gap}They are the cards they wear on every other screen — narrow them by `
+    + 'mood, by what they are, or down to what is still on nobody, and hand any of '
+    + 'them over without leaving the page.';
 }
 
 function section(head, line, rows, tile) {

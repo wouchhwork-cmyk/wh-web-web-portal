@@ -2626,8 +2626,28 @@ export function windowChip(w) {
  * point is the SIZE of the gap, and a cropped axis flatters it. Drawn as SVG
  * rather than divs because a line is a line.
  */
-export function lineChart(series, { days = [], unit = '', gap = null, onPick = null } = {}) {
-  const W = 840;
+export function lineChart(series, {
+  days = [], unit = '', gap = null, onPick = null,
+  /*
+   * THE BOX IS DRAWN AT THE SIZE IT WILL BE SHOWN AT, AND THAT IS WHY THIS
+   * IS AN OPTION RATHER THAN A STYLESHEET RULE.
+   *
+   * Everything inside an SVG viewBox is in viewBox units, type included. A
+   * chart authored at 840 and shown at 1,100 is not a bigger chart — it is
+   * the same chart magnified 1.31×, with its 11px axis labels arriving at
+   * 14.4px and its 2px strokes at 2.6px, running a type scale of its own a
+   * step and a third above the token it was written with. The dashboard
+   * capped the rendered width at 840 to stop that, which fixed the type and
+   * left 285px of empty column beside the one thing on that page anybody
+   * came to look at.
+   *
+   * Passing the width through instead means the viewBox IS the rendered
+   * box, so one unit is one pixel whatever the caller asks for and the type
+   * never moves.
+   */
+  width = 840,
+} = {}) {
+  const W = width;
   /*
    * THE BOX IS 3.4:1, NOT 4.8:1. The plot used to be 784x162 — wide enough
    * that a real day-to-day swing arrived at the eye as a nearly flat line,
@@ -2641,7 +2661,12 @@ export function lineChart(series, { days = [], unit = '', gap = null, onPick = n
    * Everything else here is derived from H and PAD, so this is the only
    * number that moves.
    */
-  const H = 270;
+  /* DERIVED FROM THE WIDTH, because the note above is about the RATIO and
+     not about 270. A wider box at a fixed height is a flatter box, and a
+     flatter box is the failure that note describes: the same day-to-day
+     swing arriving at the eye as a nearly straight line. 3.11:1 is the
+     shape that was measured; it is what travels, not the pixel count. */
+  const H = Math.round(W / 3.11);
   const PAD = { top: 12, right: 12, bottom: 26, left: 44 };
   const plotW = W - PAD.left - PAD.right;
   const plotH = H - PAD.top - PAD.bottom;

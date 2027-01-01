@@ -33,7 +33,7 @@ import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import { MOODS, moodTone } from '/shared/mood.js';
 import {
-  el, mount, card, panel, count, compact, delta, loading, badge, note, table,
+  el, mount, panel, count, compact, delta, loading, badge, note, table,
   money, pct, hours, lineChart, stacked, label, fig, figures,
 } from '/shared/ui.js';
 
@@ -82,7 +82,17 @@ import {
  * It also takes the chart's right edge from x=1397 to x=1112, which is what
  * stops the fixed "Dummy data" pill sitting on top of the last date label.
  */
-const CHART_W = 840;
+/*
+ * 1,100 AND NOT 840, NOW THAT THE BOX TRAVELS WITH THE NUMBER.
+ *
+ * The cap was 840 because that is the width `lineChart` was authored at and
+ * anything wider magnified its type. `lineChart` takes a width now and
+ * draws its viewBox to match, so one unit is one pixel at any size and the
+ * 11px labels stay 11px — which means the only question left is how wide
+ * the column is. It is 1,125 at this breakpoint; 1,100 fills it and still
+ * keeps the fixed "Dummy data" pill off the last date label.
+ */
+const CHART_W = 1100;
 
 /**
  * One trend chart, at its design size. The colour is `s1`, threaded through
@@ -91,7 +101,7 @@ const CHART_W = 840;
  * their own rules now, so there is nothing to override here.
  */
 function trend(series, options) {
-  const node = lineChart(series, options);
+  const node = lineChart(series, { ...options, width: CHART_W });
   node.style.maxWidth = `${CHART_W}px`;
   return node;
 }
@@ -327,9 +337,20 @@ page(
             stat(pct(d.coverage.flaggedCorrectly), 'of flagged conversations really needed a person', null, null, 'up'),
           ]),
 
-          /* Per lane, because the lanes are not equally urgent and one
-           * blended SLA is a number nobody believes. */
-          card('Speed, by lane', 'Each lane sets its own target. An hour is right for a complaint and theatre for praise.',
+          /*
+           * Per lane, because the lanes are not equally urgent and one
+           * blended SLA is a number nobody believes.
+           *
+           * A PANEL AND NOT A CARD. `card()` is for a thing somebody would
+           * call one item — a notification, a person, a post — and this is
+           * a section of a page, which is what `panel()` is for. Drawn as a
+           * card it was the only boxed object on a screen of seven
+           * borderless sections, with its heading set at 15px while every
+           * heading above and below it was 24px, so the one table on the
+           * page read as an embedded widget from somewhere else rather than
+           * as the next thing to read.
+           */
+          panel('Speed, by lane', 'Each lane sets its own target. An hour is right for a complaint and theatre for praise.',
             el('div.slatable', table(
               [
                 { head: 'Lane', cell: (l) => el('strong', l.name) },
@@ -393,7 +414,10 @@ page(
           panel('What you did about it', 'Every moment opened in this period, and what came of it.',
             el('ul.findings', d.responses.map(outcomeRow))),
 
-          card('Who carried it', null, table(
+          /* A panel, for the same reason as "Speed, by lane" above: these
+             are sections of one page, and the page's other seven say so
+             with a 24px heading and a hairline rather than a box. */
+          panel('Who carried it', 'Open work, the oldest thing in each queue, and what was finished today.', table(
             [
               { head: 'Person', cell: (p) => el('strong', p.name) },
               { head: 'Open now', class: 'num', cell: (p) => String(p.open) },

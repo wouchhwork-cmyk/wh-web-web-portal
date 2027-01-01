@@ -85,43 +85,85 @@ say([...seeAll().querySelectorAll('.pager button')][1].disabled,'and stops at th
 await sleep(400);
 say(!D().querySelector('dialog[open]'),'and closes on Done');
 
-/* ── where it is piling up ────────────────────────────── */
+/* ── where it is piling up ──────────────────────────────
+ *
+ * REBUILT, AND THE OLD ASSERTIONS REPAIRED RATHER THAN DROPPED.
+ *
+ * The second half of this section used to be the driver table again, sorted
+ * by volume instead of by following — eighteen identical handles under a
+ * second heading. It is a list of PLACES now: somebody else's post, or
+ * somebody's whole account. So the assertions about "times said" and about
+ * @slowbrewdaily leading are gone, and in their place are the two that say
+ * the section is not the table above it: an outside place carries how many
+ * DIFFERENT accounts did the landing, and the leader here is not the
+ * leader there.
+ */
 const piles=[...D().querySelectorAll('.placetile')];
-say(piles.length===8,'the places it landed on, as cards — three posts and five accounts',
+say(piles.length===8,'the places it landed on, as cards — three of ours and five not',
     String(piles.length));
 say([...D().querySelectorAll('.findinggrids > .panel > .panel-h > h2')].map(txt).join('|')
-    .startsWith('Our posts (3)|Accounts (18)'),'split by what kind of place it is',
+    .startsWith('On your posts (3)|Off your posts (6)'),'split by whose place it is',
     [...D().querySelectorAll('.findinggrids > .panel > .panel-h > h2')].map(txt).join('|'));
 const post=piles[0];
-say(/Our post/.test(txt(post)) && /Same coffee/.test(txt(post)),
-    'a post is a card with the caption it is recognised by', txt(post).slice(0,60));
+say(/Your post/.test(txt(post)) && /Same coffee/.test(txt(post)),
+    'one of ours is a card with the caption it is recognised by', txt(post).slice(0,60));
 say(/612\s*comments/.test(txt(post)),'the figure it is ranked by', txt(post.querySelector('.place-n')));
+say(!/612 comments/.test(txt(post.querySelector('.placetile-stats'))),
+    'and the same number is not also on the stats line above it',
+    txt(post.querySelector('.placetile-stats')));
 say(/84 with no reply from here/.test(txt(post)),'and what has not been answered on it');
 say(!!post.querySelector('a[href*="/app/posts.html?p=pst-0001"]'),'the caption goes to the post');
 
-const acct=piles.find(n=>/times said/.test(txt(n)));
-say(/@slowbrewdaily/.test(txt(acct)),'the busiest account leads the account list', txt(acct).slice(0,40));
-say(/184k followers/.test(txt(acct)),'an account card carries its following', txt(acct));
-say(/9\s*times said/.test(txt(acct)),'and how many times it said this');
-say(/3\.9\u00d7 expected/.test(txt(acct)),'with how far past an even share that is',
-    txt(acct.querySelector('.place-x')));
-say(acct.classList.contains('hot'),'and the card is marked as one to go to');
-const flat=piles.find(n=>/@thecoffeearchive/.test(txt(n)));
+/* ── the half that is NOT the driver table ───────────────────────────── */
+const away=[...D().querySelectorAll('.placetile')].filter(n=>/landed here/.test(txt(n)));
+say(away.length===5,'five places that are not ours stand on the page', String(away.length));
+const hotspot=away[0];
+say(/@benj_makes/.test(txt(hotspot)),'the busiest one leads', txt(hotspot).slice(0,40));
+/* THE ASSERTION THAT KEEPS THE TWO SECTIONS APART. The driver table is
+   ordered by following and is led by a 2.1M account; this one is ordered by
+   what landed and is led by one with 2.4k. If these ever agree at the top,
+   one of them has gone back to reading the other's data. */
+const topDriver=txt([...D().querySelectorAll('.driver-who strong')][0]);
+say(topDriver==='@thecoffeearchive' && /@benj_makes/.test(txt(hotspot)),
+    'and it is not who leads the driver table — where is not who',
+    `drivers: ${topDriver} / places: ${txt(hotspot.querySelector('.placetile-who strong'))}`);
+say(/Their post/.test(txt(hotspot)),'it says whose place it is', txt(hotspot.querySelector('.placekind')));
+say(/22\s*landed here/.test(txt(hotspot)),'how much of this landed there',
+    txt(hotspot.querySelector('.place-n')));
+/* `voices` is the field that makes a place a place. Without it this card is
+   a person having a day. */
+say(/from 9 accounts/.test(txt(hotspot)),'and how many different accounts did the landing',
+    txt(hotspot.querySelector('.place-by')));
+say(/2\.6\u00d7 expected/.test(txt(hotspot)),'with how far past an even share that is',
+    txt(hotspot.querySelector('.place-x')));
+say(hotspot.classList.contains('hot'),'and the card is marked as one to go to');
+say(getComputedStyle(hotspot).boxShadow!=='none',
+    'visibly, not by one step of border colour', getComputedStyle(hotspot).boxShadow);
+const acct=away.find(n=>/Their account/.test(txt(n)));
+say(/@slowbrewdaily/.test(txt(acct)) && /Across 5 of their own posts and stories/.test(txt(acct)),
+    'an account spread over several of their own things says so rather than quoting one',
+    txt(acct).slice(0,80));
+const flat=away.find(n=>/@thecoffeearchive/.test(txt(n)));
 say(flat && !flat.classList.contains('hot') && !/expected/.test(txt(flat)),
-    'while the biggest account by reach, at its share, carries no multiple at all',
-    txt(flat));
+    'while the place at its share carries no multiple at all', txt(flat));
+/* A direct message has no post to go and read. Said, rather than drawn as a
+   card that promises one. */
+say(/38 of these came in as direct messages/.test(txt(D().querySelector('.places-rest'))),
+    'and what has no place at all is a sentence, not an invented card',
+    txt(D().querySelector('.places-rest')));
+
 /* ── all the places, a page at a time, and where the keyboard lands ──── */
 /* `a?.click() ?? b.click()` opens TWO of them — click() returns undefined,
    so the right-hand side always runs. One opener, named. */
-const openAccounts=[...D().querySelectorAll('.drivers-rest button')]
+const openAway=[...D().querySelectorAll('.drivers-rest button')]
   .filter(b=>/See all/.test(txt(b)))
-  .find(b=>/times said|Accounts/.test(b.closest('.panel')?.textContent || ''));
-say(!!openAccounts,'the account list has its own way in');
-openAccounts.click();
+  .find(b=>/Off your posts/.test(b.closest('.panel')?.textContent || ''));
+say(!!openAway,'the outside list has its own way in');
+openAway.click();
 for(let i=0;i<60;i++){await sleep(120); if(D().querySelector('dialog[open]')) break;}
 await sleep(500);
 const pd=()=>D().querySelector('dialog[open]');
-say(!!pd(),'the account list opens in a dialog of its own');
+say(!!pd(),'it opens in a dialog of its own');
 say(pd().querySelectorAll('.placetile').length===4,'four cards to a page, which is two rows of two',
     String(pd().querySelectorAll('.placetile').length));
 /* A dialog taller than the window loses its own heading and its way out,
@@ -130,7 +172,7 @@ const dlgBox=pd().getBoundingClientRect();
 say(dlgBox.top>=0 && dlgBox.bottom<=f.contentWindow.innerHeight,
     'and the whole of it is on the screen, heading and pager included',
     `top ${Math.round(dlgBox.top)} bottom ${Math.round(dlgBox.bottom)} of ${f.contentWindow.innerHeight}`);
-say(/1\u20134 of 18/.test(txt(pd().querySelector('.pager-at'))),'saying where in the list it is',
+say(/1\u20134 of 6/.test(txt(pd().querySelector('.pager-at'))),'saying where in the list it is',
     txt(pd().querySelector('.pager-at')));
 const turn=[...pd().querySelectorAll('.pager button')][1];
 turn.focus(); turn.click(); await sleep(500);
@@ -143,11 +185,11 @@ say(D().activeElement && D().activeElement.closest('.pager'),
 await sleep(400);
 say(!D().querySelector('dialog[open]'),'and it closes on Done');
 
-const amenu=acct.querySelector('.menu-open');
+const amenu=hotspot.querySelector('.menu-open');
 amenu.click(); await sleep(400);
-say([...acct.querySelectorAll('.menu-list a')].some(a=>/person\.html/.test(a.getAttribute('href')||'')),
-    'and one way out, to everything that account has ever said',
-    [...acct.querySelectorAll('.menu-list a')].map(a=>txt(a)).join(' / '));
+say([...hotspot.querySelectorAll('.menu-list a')].some(a=>/person\.html/.test(a.getAttribute('href')||'')),
+    'and a way out, to everything that account has ever said',
+    [...hotspot.querySelectorAll('.menu-list a')].map(a=>txt(a)).join(' / '));
 D().body.click(); await sleep(250);
 
 /* ── the interactions, as the product's own cards ───────────────────── */

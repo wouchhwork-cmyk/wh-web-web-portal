@@ -2958,7 +2958,24 @@ export function filterBar(options, groups, active, counts, onChange, {
 
   const facets = groups
     .map((g) => ({ ...g, items: shown.filter((o) => o.group === g.key) }))
-    .filter((g) => g.items.length);
+    .filter((g) => g.items.length)
+    /*
+     * A WHOLE GROUP OF NOUGHTS IS NOT A CONTROL, it is a row of furniture.
+     *
+     * One dead chip among live ones is information — "no complaints in
+     * this" is worth knowing, and it is why a single chip reading nought
+     * is disabled rather than hidden. A group where EVERY chip reads
+     * nought says nothing the group's own absence would not say, and it
+     * costs a label, a row and about 140px. On a finding holding five
+     * interactions that was "Waiting: 6h+ 0, 12h+ 0" — two dead chips and
+     * a heading to announce that nothing had been waiting.
+     *
+     * A group with something pressed in it always stays, whatever its
+     * counts, or there would be no way back off the filter that emptied it.
+     */
+    .filter((g) => g.items.some((o) => on.has(o.key)
+      || !Number.isFinite(counts?.[o.key])
+      || counts[o.key] > 0));
 
   const primary = facets.filter((f) => f.primary);
   const rest = facets.filter((f) => !f.primary);
@@ -2973,13 +2990,15 @@ export function filterBar(options, groups, active, counts, onChange, {
      * an empty list to find out what the chip could have told them. One
      * already pressed stays live, or there is no way back off it.
      */
-    const empty = n === 0 && !on.has(option.key);
+    const nil = n === 0 && !on.has(option.key);
     /* Tone rides the COUNT and only when there is something to be alarmed
      * about. A chip reading nought is not bad news whatever it is called. */
     const tone = option.tone && n ? `.n-${option.tone}` : '';
-    const node = el(`button.filterchip${on.has(option.key) ? '.on' : ''}${empty ? '.empty' : ''}${option.apart ? '.apart' : ''}`, {
+    /* `.nil`, never `.empty`: `.empty` is the product's empty-state block
+       and the chip inherited its column flex. See the note in styles.css. */
+    const node = el(`button.filterchip${on.has(option.key) ? '.on' : ''}${nil ? '.nil' : ''}${option.apart ? '.apart' : ''}`, {
       type: 'button',
-      disabled: empty ? 'disabled' : null,
+      disabled: nil ? 'disabled' : null,
       'aria-pressed': on.has(option.key) ? 'true' : 'false',
     }, [
       el('span', option.label),

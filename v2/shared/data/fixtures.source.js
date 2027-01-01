@@ -3620,20 +3620,38 @@ function concentration(rows, value) {
 /**
  * THE PLACES ONE FINDING LANDED ON.
  *
- * Our posts come from `POSTS`, joined by `momentRefId` for a spotted topic
- * and by `watchKeys` for a watched word — both directions of the join live
- * on the post, because that is where the relationship is. Accounts come
- * from the finding's own driver table rather than a second list of the same
- * accounts with a second set of numbers: one table, two questions asked of
- * it. `drivers[].posts` is how many times that account said it, which is
- * the count this section needs, and `followerCount` is the one the driver
- * table is ordered by.
+ * TWO LISTS, AND THE SECOND ONE IS NOT THE DRIVER TABLE AGAIN.
+ *
+ * It was. `accounts` came out of `drivers`, counted by `driver.posts` and
+ * sorted by that instead of by following, which made "Who drove it" and
+ * "Accounts" the same eighteen handles under two headings. The second one
+ * taught nobody anything and quietly cost the first one its credibility:
+ * a reader who notices that two sections are one table stops believing
+ * either of them.
+ *
+ * So the off-our-posts half now comes from `ELSEWHERE`, which is a table of
+ * PLACES — somebody else's post, or somebody's whole account when it is
+ * spread over several of their things. It carries `voices`, how many
+ * different accounts did the landing, which is the number that can never be
+ * confused with a driver row.
+ *
+ *   ours      — our own media, joined by `momentRefId` for a spotted topic
+ *               and by `watchKeys` for a watched word, because that is
+ *               where the relationship lives. Measured in comments, which
+ *               is a figure the business can see in the Instagram app.
+ *   elsewhere — media and accounts we do not own, joined the same two ways.
+ *               Measured in how many of this landed there.
+ *
+ * ONE BASELINE EACH, NEVER A MERGED RANKING. Six hundred comments under our
+ * post and twenty-two mentions under somebody else's are both real and are
+ * not the same unit; ranking them against each other would put every one of
+ * our posts above every outside place forever.
  */
-function placesFor({ momentRefId = null, watchKey = null, drivers = [] }) {
-  const ours = F.POSTS.filter((post) => (momentRefId && post.momentRefId === momentRefId)
-    || (watchKey && (post.watchKeys ?? []).includes(watchKey)));
+function placesFor({ momentRefId = null, watchKey = null } = {}) {
+  const mine = (row) => (momentRefId && row.momentRefId === momentRefId)
+    || (watchKey && (row.watchKeys ?? []).includes(watchKey));
 
-  const posts = concentration(ours.map((post) => ({
+  const posts = concentration(F.POSTS.filter(mine).map((post) => ({
     refId: post.refId,
     mediaType: post.mediaType,
     caption: post.caption,
@@ -3647,18 +3665,33 @@ function placesFor({ momentRefId = null, watchKey = null, drivers = [] }) {
     mood: post.mood ?? null,
   })), (post) => post.commentCount);
 
-  const accounts = concentration(drivers.map((driver) => ({
-    handle: driver.handle,
-    followerCount: driver.followerCount,
-    isVerified: driver.isVerified === true,
-  })), (_, index) => drivers[index].posts);
+  const elsewhere = concentration(F.ELSEWHERE.filter(mine).map((place) => ({
+    refId: place.refId,
+    kind: place.kind,
+    handle: place.ownerHandle,
+    name: place.ownerName,
+    /* Named `followerCount` because `concentration` breaks ties on it, and
+       a place on somebody else's account is broken by how big they are. */
+    followerCount: place.ownerFollowerCount,
+    isVerified: place.ownerVerified === true,
+    caption: place.caption,
+    publishedAt: place.publishedAt,
+    across: place.across,
+    voices: place.voices,
+    unanswered: place.unanswered ?? 0,
+    landed: place.landed ?? 0,
+  })), (place) => place.landed);
 
   return {
     posts: posts.rows,
-    accounts: accounts.rows,
-    expected: { posts: posts.expected, accounts: accounts.expected },
+    elsewhere: elsewhere.rows,
+    expected: { posts: posts.expected, elsewhere: elsewhere.expected },
+    /* What arrived with no place behind it at all: a direct message has no
+       post to go and read, and on some findings it is most of the count.
+       Said as a sentence under the lists rather than faked as a card. */
+    landed: elsewhere.whole,
     hot: posts.rows.filter((row) => row.hot).length
-      + accounts.rows.filter((row) => row.hot).length,
+      + elsewhere.rows.filter((row) => row.hot).length,
   };
 }
 
@@ -5045,7 +5078,7 @@ export const source = {
         /* Where it is piling up. A watched word joins to our posts
            through `watchKeys`; a spotted topic through `momentRefId`.
            Same section, same derivation, two ways in. */
-        places: placesFor({ watchKey: row.key, drivers: byFollowing(row.drivers) }),
+        places: placesFor({ watchKey: row.key }),
         /* The same loop the moment page runs, against the same store. */
         response: caseFileFor(row.key),
         ...splitSample(row.sample, filters),
@@ -5261,9 +5294,11 @@ export const source = {
         made: topic?.made ?? null,
         reach: topic?.reach ?? null,
         signalKey: topic?.key ?? null,
-        /* The table, and the same accounts asked a different question — see
-           `byFollowing` and `placesFor`. Both read one list of drivers, so
-           a handle cannot be in one and missing from the other. */
+        /* WHO IS SAYING IT, ordered by how far each one carries. `placesFor`
+           no longer reads this list — it used to, and printing the same
+           eighteen handles under a second heading sorted differently is
+           what made two sections read as one. Where it is landing is its
+           own table now. */
         drivers: byFollowing(moment.drivers),
         /*
          * WHERE IT IS PILING UP, LOOKED UP RATHER THAN COPIED.
@@ -5280,7 +5315,7 @@ export const source = {
          * campaign is three posts and the one worth opening is not always
          * the one the moment was filed against.
          */
-        places: placesFor({ momentRefId: refId, drivers: byFollowing(moment.drivers) }),
+        places: placesFor({ momentRefId: refId }),
         ...splitSample(moment.sample, filters),
       });
     },

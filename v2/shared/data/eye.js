@@ -3878,6 +3878,270 @@ export const POSTS = [
 
 
 /*
+ * ══════════════════════════════════════════════════════════════════════════
+ *  EVERYWHERE THIS IS LANDING THAT WE DO NOT OWN
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * WHY THIS TABLE HAD TO EXIST AT ALL.
+ *
+ * "Where it is piling up" was built out of `POSTS` and the finding's own
+ * driver list, and the driver half of it was wrong in a way that is worth
+ * writing down, because it is a mistake anybody would make twice.
+ *
+ * Having one list of accounts already in hand, it got asked a second
+ * question — "how many times did each of these say it?" — sorted by the
+ * answer, and printed under a different heading. Two sections, one table,
+ * two sort orders. Everybody who read the page said the same thing: these
+ * are the same thing. They were. "Who drove it" and "Accounts" were
+ * eighteen identical handles, once by following and once by volume, and a
+ * reader who spotted that stopped trusting the second one.
+ *
+ * A PLACE IS NOT A PERSON. The question this section exists to answer is
+ * not who is talking, which the table above already answers. It is WHERE
+ * the talking is collecting — and the answer is almost never one of our
+ * own posts. It is somebody else's: a review, a round-up, a list, a
+ * comparison, under which thirty different people are arguing about us. We
+ * do not own that post, we cannot see its like count, we get no permalink
+ * for it, and it may be carrying more of this week than anything we
+ * published. Nothing in the product could show it.
+ *
+ * `voices` IS THE FIELD THAT MAKES THIS A PLACE. Twenty-two mentions from
+ * one account is that account; twenty-two from nine is a room. One number
+ * on the card keeps the two sections from ever collapsing into each other
+ * again, and it is the number somebody actually needs: a post nine people
+ * are arguing under is where to go this morning.
+ *
+ * TWO SHAPES.
+ *   post    — one piece of media, recognisable by its caption. Where this
+ *             is collecting under one thing somebody else published.
+ *   account — a whole account, for when it is spread across several of
+ *             their posts and stories and no single one of them carries
+ *             it. `across` says how many. The way in is their profile.
+ *
+ * NO PERMALINKS, ON PURPOSE. The platform hands over a mention under
+ * somebody else's media without a resolvable link to that media, so a
+ * "See it on Instagram" here would be a button that cannot be built. The
+ * way in is the mentions we hold, which is a thing this product can
+ * actually open.
+ */
+export const ELSEWHERE = [
+  /* ═══ The packaging reveal — mom-0001, and the word wat-1 ═══
+     The hotspot is a 2.4k-follower post, which is the entire argument for
+     this section: it is carrying more than any of ours and it would never
+     have surfaced in a list ordered by reach. */
+  {
+    refId: 'med-ben-01', kind: 'post',
+    ownerHandle: '@benj_makes', ownerName: 'Ben J',
+    ownerFollowerCount: 2_400, ownerVerified: false,
+    caption: 'genuinely the only compostable liner i have used that composts',
+    publishedAt: ago(260), across: null,
+    momentRefId: 'mom-0001', watchKeys: ['wat-1'],
+    landed: 22, voices: 9, unanswered: 5,
+  },
+  {
+    refId: 'med-arch-01', kind: 'post',
+    ownerHandle: '@thecoffeearchive', ownerName: 'The Coffee Archive',
+    ownerFollowerCount: 2_100_000, ownerVerified: true,
+    caption: 'six roasters we are watching this spring',
+    publishedAt: days(2), across: null,
+    momentRefId: 'mom-0001', watchKeys: ['wat-1'],
+    landed: 9, voices: 7, unanswered: 3,
+  },
+  {
+    refId: 'acc-slowbrewdaily', kind: 'account',
+    ownerHandle: '@slowbrewdaily', ownerName: 'Slow Brew Daily',
+    ownerFollowerCount: 184_000, ownerVerified: false,
+    caption: null, publishedAt: null, across: 5,
+    momentRefId: 'mom-0001', watchKeys: ['wat-1'],
+    landed: 7, voices: 1, unanswered: 2,
+  },
+  {
+    refId: 'med-pack-01', kind: 'post',
+    ownerHandle: '@packaginglove', ownerName: 'Packaging Love',
+    ownerFollowerCount: 140_000, ownerVerified: true,
+    caption: 'unboxing the new brew & bloom box \u2014 the liner is the whole story',
+    publishedAt: days(3), across: null,
+    momentRefId: 'mom-0001', watchKeys: ['wat-1'],
+    landed: 5, voices: 4, unanswered: 1,
+  },
+  {
+    refId: 'acc-the.unboxing.edit', kind: 'account',
+    ownerHandle: '@the.unboxing.edit', ownerName: 'The Unboxing Edit',
+    ownerFollowerCount: 76_000, ownerVerified: false,
+    caption: null, publishedAt: null, across: 3,
+    momentRefId: 'mom-0001', watchKeys: ['wat-1'],
+    landed: 4, voices: 1, unanswered: 0,
+  },
+  {
+    refId: 'med-design-01', kind: 'post',
+    ownerHandle: '@designforbreakfast', ownerName: 'Design for Breakfast',
+    ownerFollowerCount: 98_000, ownerVerified: false,
+    caption: 'three rebrands that actually said something this year',
+    publishedAt: days(5), across: null,
+    momentRefId: 'mom-0001', watchKeys: ['wat-1'],
+    landed: 3, voices: 3, unanswered: 0,
+  },
+
+  /* ═══ Delivery delays — mom-0002, and the word wat-2 ═══
+     Mostly a direct-message finding, so there are few places and the
+     section's closing line is doing most of the work. The one post that
+     exists is a public complaint thread, which is exactly the one somebody
+     needs to know about. */
+  {
+    refId: 'med-list-01', kind: 'post',
+    ownerHandle: '@the.bristol.list', ownerName: 'The Bristol List',
+    ownerFollowerCount: 47_000, ownerVerified: false,
+    caption: 'anyone else still waiting on orders from the 28th?',
+    publishedAt: days(2), across: null,
+    momentRefId: 'mom-0002', watchKeys: ['wat-2'],
+    landed: 12, voices: 10, unanswered: 6,
+  },
+  {
+    refId: 'acc-dani.l', kind: 'account',
+    ownerHandle: '@dani.l', ownerName: 'Dani L.',
+    ownerFollowerCount: 11_400, ownerVerified: false,
+    caption: null, publishedAt: null, across: 3,
+    momentRefId: 'mom-0002', watchKeys: ['wat-2'],
+    landed: 3, voices: 1, unanswered: 2,
+  },
+  {
+    refId: 'acc-priyacooks', kind: 'account',
+    ownerHandle: '@priyacooks', ownerName: 'Priya',
+    ownerFollowerCount: 33_000, ownerVerified: false,
+    caption: null, publishedAt: null, across: 2,
+    momentRefId: 'mom-0002', watchKeys: ['wat-2'],
+    landed: 2, voices: 1, unanswered: 1,
+  },
+
+  /* ═══ Brigading — mom-0003 ═══
+     One post on somebody else's account is more than half of the whole
+     finding, which is what a brigade looks like from the outside and is
+     unreadable from an inbox. */
+  {
+    refId: 'med-gw-01', kind: 'post',
+    ownerHandle: '@greenwash_watch_', ownerName: 'Greenwash Watch',
+    ownerFollowerCount: 3_100, ownerVerified: false,
+    caption: 'thread: what \u201ccarbon neutral\u201d actually means on a coffee bag',
+    publishedAt: days(3), across: null,
+    momentRefId: 'mom-0003', watchKeys: [],
+    landed: 13, voices: 6, unanswered: 0,
+  },
+  {
+    refId: 'acc-real_truth_2026', kind: 'account',
+    ownerHandle: '@real_truth_2026', ownerName: null,
+    ownerFollowerCount: 212, ownerVerified: false,
+    caption: null, publishedAt: null, across: 2,
+    momentRefId: 'mom-0003', watchKeys: [],
+    landed: 3, voices: 1, unanswered: 0,
+  },
+  {
+    refId: 'acc-acct_8821', kind: 'account',
+    ownerHandle: '@acct_8821', ownerName: null,
+    ownerFollowerCount: 64, ownerVerified: false,
+    caption: null, publishedAt: null, across: 2,
+    momentRefId: 'mom-0003', watchKeys: [],
+    landed: 2, voices: 1, unanswered: 0,
+  },
+
+  /* ═══ The Bristol shop \u2014 mom-0004, and the word wat-3 ═══ */
+  {
+    refId: 'med-bfs-01', kind: 'post',
+    ownerHandle: '@bristolfoodscene', ownerName: 'Bristol Food Scene',
+    ownerFollowerCount: 62_000, ownerVerified: true,
+    caption: 'the ten best flat whites in Bristol, argued about properly',
+    publishedAt: days(4), across: null,
+    momentRefId: 'mom-0004', watchKeys: ['wat-3'],
+    landed: 11, voices: 8, unanswered: 2,
+  },
+  {
+    refId: 'med-aisha-01', kind: 'post',
+    ownerHandle: '@aisha.noor', ownerName: 'Aisha Noor',
+    ownerFollowerCount: 9_400, ownerVerified: false,
+    caption: 'my Bristol coffee map, finally finished',
+    publishedAt: days(6), across: null,
+    momentRefId: 'mom-0004', watchKeys: ['wat-3'],
+    landed: 6, voices: 4, unanswered: 1,
+  },
+  {
+    refId: 'acc-cliftonlarder', kind: 'account',
+    ownerHandle: '@cliftonlarder', ownerName: 'Clifton Larder',
+    ownerFollowerCount: 14_000, ownerVerified: false,
+    caption: null, publishedAt: null, across: 2,
+    momentRefId: 'mom-0004', watchKeys: ['wat-3'],
+    landed: 3, voices: 1, unanswered: 0,
+  },
+  {
+    refId: 'med-list-02', kind: 'post',
+    ownerHandle: '@the.bristol.list', ownerName: 'The Bristol List',
+    ownerFollowerCount: 47_000, ownerVerified: false,
+    caption: 'where to drink coffee in Bristol in January',
+    publishedAt: days(9), across: null,
+    momentRefId: 'mom-0004', watchKeys: ['wat-3'],
+    landed: 2, voices: 2, unanswered: 0,
+  },
+
+  /* ═══ Oat milk \u2014 mom-0006, and the word wat-4 ═══ */
+  {
+    refId: 'med-ben-02', kind: 'post',
+    ownerHandle: '@benj_makes', ownerName: 'Ben J',
+    ownerFollowerCount: 2_400, ownerVerified: false,
+    caption: 'the oat milk test: nine brands, one week, one very tired man',
+    publishedAt: days(4), across: null,
+    momentRefId: 'mom-0006', watchKeys: ['wat-4'],
+    landed: 12, voices: 8, unanswered: 3,
+  },
+  {
+    refId: 'med-label-01', kind: 'post',
+    ownerHandle: '@the.label.lab', ownerName: 'The Label Lab',
+    ownerFollowerCount: 21_000, ownerVerified: false,
+    caption: 'reading the back of the carton so you do not have to',
+    publishedAt: days(7), across: null,
+    momentRefId: 'mom-0006', watchKeys: ['wat-4'],
+    landed: 5, voices: 4, unanswered: 1,
+  },
+  {
+    refId: 'acc-kettle.and.co', kind: 'account',
+    ownerHandle: '@kettle.and.co', ownerName: 'Kettle & Co',
+    ownerFollowerCount: 8_900, ownerVerified: false,
+    caption: null, publishedAt: null, across: 2,
+    momentRefId: 'mom-0006', watchKeys: ['wat-4'],
+    landed: 4, voices: 1, unanswered: 1,
+  },
+  {
+    refId: 'acc-r.castellanos', kind: 'account',
+    ownerHandle: '@r.castellanos', ownerName: 'Rafa Castellanos',
+    ownerFollowerCount: 4_800, ownerVerified: false,
+    caption: null, publishedAt: null, across: 2,
+    momentRefId: 'mom-0006', watchKeys: ['wat-4'],
+    landed: 3, voices: 1, unanswered: 0,
+  },
+
+  /* ═══ Refunds easing off \u2014 mom-0007 ═══
+     A flat distribution, deliberately. Nothing here is hot, and a section
+     that says so is doing its job — the alternative is a product that
+     finds a hotspot in every finding and is therefore never believed. */
+  {
+    refId: 'med-mc-01', kind: 'post',
+    ownerHandle: '@m.castellano', ownerName: 'Marco Castellano',
+    ownerFollowerCount: 15_000, ownerVerified: false,
+    caption: 'update: the refund did come through, three days like they said',
+    publishedAt: days(5), across: null,
+    momentRefId: 'mom-0007', watchKeys: [],
+    landed: 4, voices: 3, unanswered: 0,
+  },
+  {
+    refId: 'acc-s.ferreira', kind: 'account',
+    ownerHandle: '@s.ferreira', ownerName: 'Sofia Ferreira',
+    ownerFollowerCount: 6_200, ownerVerified: false,
+    caption: null, publishedAt: null, across: 2,
+    momentRefId: 'mom-0007', watchKeys: [],
+    landed: 3, voices: 1, unanswered: 1,
+  },
+];
+
+
+
+/*
  * WHAT COLLEAGUES HAVE WRITTEN ABOUT A PERSON, keyed by handle in lower case.
  *
  * Two of them on one customer, by two different people, days apart — which

@@ -47,7 +47,7 @@ import { setTitle } from '/shared/shell.js';
 import { data } from '/shared/data/index.js';
 import { historyTrail, partnerTags } from '/shared/gallery.js';
 import {
-  findingHead, findingFigures, findingChart, madeOf, caseFilePanel,
+  findingHead, findingFigures, findingChart, caseFilePanel,
   driversPanel, placesPanel, interactionsPanel, tileBuilders, workStrip,
 } from '/shared/finding.js';
 import {
@@ -185,8 +185,6 @@ page({ portal: 'enterprise', title: 'A watched word', subtitle: null }, async ({
             : `It was ${count(word.baseline)} then.`,
         }),
 
-        madeOf(word),
-
         chartPanel(word),
 
         caseFilePanel({ ...word, name: word.term }, {
@@ -206,9 +204,7 @@ page({ portal: 'enterprise', title: 'A watched word', subtitle: null }, async ({
           filterSet,
           strip,
           tile,
-          madeLine: 'Everything we hold that said it, as the cards it wears on every other '
-            + 'screen. Narrow it by mood, by what it is, or down to what is still on '
-            + 'nobody \u2014 and hand any of it over without leaving the page.',
+          noun: 'word',
           emptyLine: null,
           /*
            * A STOPPED WORD'S INTERACTIONS ARE NOT HERE AND THE PAGE SAYS WHY.

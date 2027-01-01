@@ -106,8 +106,15 @@ const subject=nameOf(target);
 target.querySelector('.pipecard-handle').click();
 say(await until(()=>!!D().querySelector('.parfacts')),'the panel holds the record', subject);
 const facts=txt(D().querySelector('.parfacts'));
-say(/Stage/.test(facts)&&/Owner/.test(facts)&&/Reach/.test(facts)&&/First asked/.test(facts),
-  'stage, owner, reach and when they first asked — the four things a decision needs', facts.slice(0,90));
+/* "Followers", not "Reach". This row is ONE account's own following, which
+   is a number the platform reports and we can print flat. "Reach" is the
+   word for the estimate — a sum of followings, counted once each, standing
+   in for people who might have seen something — and the repo-wide copy pass
+   took it off every figure that is not one. The probe was still asserting
+   the old word and failing on correct copy. */
+say(/Stage/.test(facts)&&/Owner/.test(facts)&&/Followers/.test(facts)&&/First asked/.test(facts),
+  'stage, owner, following and when they first asked — the four things a decision needs',
+  facts.slice(0,90));
 /* TWO HALVES NOW, and the second one is ours. A single `.parv-n` would
    pick whichever came first, which is the other side's offer. */
 /* SCOPED TO THE PANEL. The board's own cards grew the same two-halves

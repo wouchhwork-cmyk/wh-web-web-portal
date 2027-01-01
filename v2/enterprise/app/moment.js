@@ -34,7 +34,7 @@ import { setTitle } from '/shared/shell.js';
 import { data } from '/shared/data/index.js';
 import { partnerTags } from '/shared/gallery.js';
 import {
-  findingHead, findingFigures, findingChart, madeOf, caseFilePanel,
+  findingHead, findingFigures, findingChart, caseFilePanel,
   driversPanel, placesPanel, interactionsPanel, tileBuilders, workStrip,
 } from '/shared/finding.js';
 import {
@@ -157,8 +157,6 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host,
           liftDetail: `Normally ${count(moment.baseline)} a week.`,
         }),
 
-        madeOf(moment),
-
         /*
          * ═══════════════════════════════════════════════════════════════════
          *  IT RANGES, AND THAT IS THE DIFFERENCE BETWEEN RAISING A SPIKE AND
@@ -191,9 +189,7 @@ page({ portal: 'enterprise', title: 'A moment', subtitle: null }, async ({ host,
           filterSet,
           strip,
           tile,
-          madeLine: 'Everything behind this spike that we hold, as the cards it wears on '
-            + 'every other screen. Narrow it by mood, by what it is, or down to what is '
-            + 'still on nobody \u2014 and hand any of it over without leaving the page.',
+          noun: 'spike',
           emptyLine: null,
           emptyBody: 'Nothing from this spike is held here. The count above is what was '
             + 'measured; what arrives in the inbox and the grids is a subset of it.',

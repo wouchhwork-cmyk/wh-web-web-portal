@@ -166,7 +166,7 @@ page(
               ? `${count(h.waiting.count)} ${h.waiting.count === 1 ? 'conversation' : 'conversations'}, the oldest waiting ${hours(h.waiting.longestHours)}. `
                 + (h.waiting.overdueCount
                   ? `${count(h.waiting.overdueCount)} of them ${h.waiting.overdueCount === 1 ? 'has' : 'have'} been waiting more than `
-                    + `${hours(h.waiting.overdueHours)}, reaching ${compact(h.waiting.overdueReach)} people between them `
+                    + `${hours(h.waiting.overdueHours)}, with ${compact(h.waiting.overdueReach)} followers between them `
                     + '\u2014 the point most people stop expecting an answer at all.'
                   : `About ${pct(h.waiting.expectWithinHour)} of people expect an answer inside the hour, `
                     + 'and most of the rest do not ask twice.')
@@ -181,7 +181,7 @@ page(
             count(h.unowned.count),
             h.unowned.count === 1 ? 'conversation nobody owns' : 'conversations nobody owns',
             h.unowned.count
-              ? `No name against them, reaching ${compact(h.unowned.reach)} people between them. `
+              ? `No name against them, and ${compact(h.unowned.reach)} followers between them. `
                 + 'Assign them to somebody and they stop being everybody’s problem.'
               : 'Everything still open has somebody’s name against it.',
             '/app/inbox.html?lane=all&assigned=none',
@@ -212,7 +212,7 @@ page(
             count(h.topQuestion.count),
             'asked the same thing, unanswered',
             h.topQuestion.label
-              ? `“${h.topQuestion.label}” — reaching ${compact(h.topQuestion.reach)} people between them. `
+              ? `“${h.topQuestion.label}” — asked by accounts with ${compact(h.topQuestion.reach)} followers between them. `
                 + 'Most of these are a fact somebody already knows and nobody wrote down.'
               : 'Nothing is being asked repeatedly and left. The week one question starts repeating, '
                 + 'it appears here and one saved reply answers all of it.',
@@ -259,8 +259,17 @@ page(
          * person with four open items is four threads and one
          * disappointment. It is the useful half of a customer directory this
          * product deliberately does not offer: knowing there are ten of
-         * them, and how far they reach, is the part that changes what you do
-         * this morning. A browsable list of everybody who has ever spoken to
+         * them, and how big they are between them, is the part that changes
+         * what you do this morning.
+         *
+         * AND IT IS A SUM OF FOLLOWER COUNTS, SO IT SAYS FOLLOWERS. Every
+         * one of these lines used to read "reaching 2.4M people between
+         * them", which is a claim about who saw something and is not a
+         * thing anybody can know — not us, and not Instagram's reporting on
+         * somebody else's post. What we hold is how many people follow each
+         * of these accounts, added up. Saying that is both shorter and
+         * true, and it keeps the word "reach" for the one figure in the
+         * product that is honestly named an estimate. A browsable list of everybody who has ever spoken to
          * you is not.
          *
          * THE REACH IS A FLOOR and says so. Instagram tells us nothing about
@@ -270,14 +279,14 @@ page(
          */
         lede([
           el('strong', `${count(h.people.count)} ${h.people.count === 1 ? 'person' : 'people'}`),
-          ' have come to you, reaching ',
+          ' have come to you, with ',
           el('strong', `${compact(h.people.reach)}+`),
           ' followers between them. ',
           h.people.waitingCount
             ? el('span', [
                 el('strong', String(h.people.waitingCount)),
                 h.people.waitingCount === 1 ? ' is waiting on an answer' : ' of them are waiting on an answer',
-                `, reaching ${compact(h.people.waitingReach)}+ between them.`,
+                `, with ${compact(h.people.waitingReach)}+ followers between them.`,
               ])
             : el('span', 'None of them is waiting on an answer.'),
         ].filter(Boolean)),
@@ -309,7 +318,11 @@ page(
          */
 
         panel('What we found', null,
-          el('ul.findings', brief.findings.map(finding))),
+          /* `.spread`, which is what turns this into two columns — see the
+             note at it. The list of outcomes below is NOT spread: it is two
+             rows, and a two-column grid holding a full-width lead and one
+             half-width row beside a hole is worse than a column. */
+          el('ul.findings.spread', brief.findings.map(finding))),
 
         /* THE LOOP, ON THE FIRST SCREEN. The published post-mortems on this
          * category all land in the same place: tools raise alarms and never
