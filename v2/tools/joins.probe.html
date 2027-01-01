@@ -11,6 +11,22 @@
  * Posts printed the comment count twice, 400px apart, once with the caveat
  * and once without. This checks that the join is a join and that each fact
  * is said once.
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * REPAIRED, AND THE REPAIR IS THE SAME STORY ONE STEP ON.
+ *
+ * `related` — one post, copied beside the moment — is gone. `places` took
+ * its job and did it properly: every post the finding landed on, looked up
+ * through `POSTS.momentRefId`, ranked by where the comments actually are.
+ * A campaign is three posts and the one worth opening is not always the one
+ * the moment was filed against.
+ *
+ * This probe never noticed. `m1.related?.refId` read undefined, the next
+ * line read `.caption` off it and threw, and the module stopped — taking
+ * the comment-count section and the partnerships wording with it. It had
+ * been reporting one failure and thirteen silent skips, and the title left
+ * at "joins" was the only thing that said so.
+ * ──────────────────────────────────────────────────────────────────────────
  */
 import { makeSession } from '/shared/session.js';
 const out = [];
@@ -31,14 +47,28 @@ session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, 
 
 say('── the join, in the data layer ──');
 const m1 = await data.moments.get('mom-0001');
-is('a moment has its post', m1.related?.refId, 'pst-0001');
-is('and the caption is the post\u2019s own', m1.related.caption,
+is('nothing carries a second copy of a post any more', m1.related, 'undefined');
+is('a moment reaches its posts by reference', m1.places.posts[0]?.refId, 'pst-0001');
+is('and the caption is the post\u2019s own', m1.places.posts[0].caption,
   'Same coffee. New box. Ninety per cent less plastic.');
-is('counts come with it', `${m1.related.likeCount}/${m1.related.commentCount}`, '18400/612');
+is('counts come with it',
+  `${m1.places.posts[0].likeCount}/${m1.places.posts[0].commentCount}`, '18400/612');
+/* THE POINT OF THE REWRITE: all of them, not the one it was filed against. */
+is('and it finds every post the thing landed on, not one',
+  m1.places.posts.map((p) => p.refId).join(','), 'pst-0001,pst-0006,pst-0005');
+is('ranked by where the comments are',
+  m1.places.posts.map((p) => p.commentCount).join(','), '612,388,143');
 const m2 = await data.moments.get('mom-0002');
-is('a moment with no post of its own gets null', m2.related, 'null');
+is('a moment with one post gets one', m2.places.posts.length, 1);
 const m3 = await data.moments.get('mom-0003');
-is('and the brigading one finds its post', m3.related?.refId, 'pst-0002');
+is('and the brigading one finds its post', m3.places.posts[0]?.refId, 'pst-0002');
+/* The other half of the same join: places we do NOT own, which is where a
+   brigade actually lives. A finding whose posts are quiet and whose
+   elsewhere is loud is the case the single `related` block could not say. */
+is('and the places that are not ours come through the same call',
+  m3.places.elsewhere.length > 0, 'true');
+is('with what arrived behind no place at all said as a number',
+  typeof m3.places.landed, 'number');
 
 const frame = document.createElement('iframe');
 frame.width = 1440; frame.height = 1400;
@@ -49,14 +79,50 @@ const d = () => frame.contentDocument;
 
 say('\n── and on the screen ──');
 await load('/app/moment.html?m=mom-0001');
-const rel = d().querySelector('.relpost');
-is('the post it hangs off is drawn', !!rel, 'true');
-const link = rel?.querySelector('a');
-is('its caption is a link', !!link, 'true');
-is('and it opens that post', (link?.getAttribute('href') || '').endsWith('?p=pst-0001'), 'true');
+const tiles = [...d().querySelectorAll('.placetile')];
+is('the posts it landed on are drawn', tiles.length >= 3, 'true');
+/* THE WHOLE ORIGINAL COMPLAINT, in one line: a post the screen can name
+   and cannot open. The caption IS the way in. */
+const ours = tiles.filter((t) => /^Your /.test(t.querySelector('.placekind')?.textContent || ''));
+const theirs = tiles.filter((t) => /^Their /.test(t.querySelector('.placekind')?.textContent || ''));
+is('some of them are ours and some are not', `${ours.length>0}/${theirs.length>0}`, 'true/true');
+/* THE WHOLE ORIGINAL COMPLAINT, in one line: a post the screen can name
+   and cannot open. On OUR posts the caption is the way in. */
+const caps = ours.map((t) => t.querySelector('.placetile-cap a'));
+is('every post of ours is opened by the caption that names it',
+  caps.every(Boolean), 'true');
+is('and the first opens the post it names',
+  (caps[0]?.getAttribute('href') || '').endsWith('?p=pst-0001'), 'true');
+/* And the caption on screen is the one the data layer served, rather than
+   a second copy that can drift from it. */
+is('the drawn caption is the post\u2019s own',
+  caps[0]?.textContent.includes('Ninety per cent less plastic'), 'true');
+/*
+ * A PLACE WE DO NOT OWN HAS NO CAPTION LINK, AND THAT IS NOT THE OLD BUG.
+ *
+ * Instagram gives us no permalink for somebody else's post or story — every
+ * route to one has been tried and closed — so a caption link there would be
+ * a door that goes nowhere, which is worse than no door. What it must still
+ * have is a way ON: the handle, and the menu under the count.
+ */
+is('no caption of somebody else\u2019s is dressed as a link',
+  theirs.some((t) => t.querySelector('.placetile-cap a')), 'false');
+is('but every one of them still has a way on',
+  theirs.every((t) => t.querySelector('.placetile-who a') && t.querySelector('.placetile-foot button')),
+  'true');
 
-await load('/app/moment.html?m=mom-0002');
-is('the moment with no post draws none', !!d().querySelector('.relpost'), 'false');
+/* The complementary case. Every finding lands on at least one post of
+   ours; mom-0005 is the one that landed NOWHERE ELSE, and the group for
+   places we do not own has to be absent rather than drawn empty. */
+await load('/app/moment.html?m=mom-0005');
+const text5 = d().body.textContent.replace(/\s+/g, ' ');
+is('a finding that went nowhere but our own posts still draws them',
+  !!d().querySelector('.placekind'), 'true');
+is('and draws no empty group for the places it never reached',
+  /Off your posts/.test(text5), 'false');
+is('while the one that did reach them names that group',
+  await load('/app/moment.html?m=mom-0001')
+    .then(() => /Off your posts/.test(d().body.textContent)), 'true');
 
 say('\n── the comment count, said once ──');
 await load('/app/posts.html?p=pst-0001');

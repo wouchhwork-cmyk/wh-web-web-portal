@@ -924,12 +924,31 @@ export function panel(title, o, body) {
    * title because the section is the whole page and the masthead already
    * named it; drawing the header anyway leaves a rule with nothing above
    * it, which reads as a heading that failed to load. */
-  const head = title || opts.note || opts.action
+  /*
+   * ONE SPACER, AND ONLY WHEN THERE IS SOMETHING FOR IT TO PUSH.
+   *
+   * This drew two: one standing in for a missing title and one after it,
+   * unconditionally. A panel with a title and nothing on the right — which
+   * is most panels in the product — got an empty flex child it had no use
+   * for, on every section of every screen. And a panel with no title but a
+   * note got both of them, one behind the other.
+   *
+   * Nothing moved because of it: `.spacer` is `flex: 1` and absorbs what it
+   * is given, so two of them split the gap the same way one does. It was
+   * dead markup rather than a layout fault — which is why it survived, and
+   * why it is worth taking out rather than explaining.
+   */
+  const tail = [
+    opts.note ? el('span.panel-note', opts.note) : null,
+    opts.action || null,
+  ].filter(Boolean);
+  const head = title || tail.length
     ? el('div.panel-h', [
-        title ? el('h2', title) : el('div.spacer'),
-        el('div.spacer'),
-        opts.note ? el('span.panel-note', opts.note) : null,
-        opts.action || null,
+        title ? el('h2', title) : null,
+        /* Leading when there is no title, trailing when there is: either
+         * way it is the one thing holding the right-hand side apart. */
+        tail.length ? el('div.spacer') : null,
+        ...tail,
       ].filter(Boolean))
     : null;
   return el('section.panel', [

@@ -514,7 +514,22 @@ a.fig:focus-visible { outline-offset: -3px; }
   .lede { font-size: var(--text-xl); }
   .figures > .fig,
   .figures > .fig.lead { flex-basis: 100%; }
-  .figures > .fig { border-left: 0; }
+  /*
+   * `+ .fig`, NOT `.fig`, AND THE DIFFERENCE IS THE WHOLE RULE.
+   *
+   * This was `.figures > .fig { border-left: 0 }` — two classes, (0,2,0) —
+   * against the base rule it is trying to undo, `.figures > .fig + .fig`,
+   * which is three, (0,3,0). A media query adds no specificity, so the
+   * reset lost and every figure below 680px kept a left border it had
+   * nothing to the left of.
+   *
+   * It was ragged rather than uniform, which is why it read as a rendering
+   * fault: the 1100px block's `:nth-child(odd):not(:first-child)` reset is
+   * (0,4,0) and still applies here, so in a single column the third figure
+   * lost its line and the second and fourth kept theirs. A stub of rule
+   * hanging off the left of two rows out of four.
+   */
+  .figures > .fig + .fig { border-left: 0; }
   .figures > .fig:not(:first-child) { border-top: 1px solid var(--line); }
   .figures > .fig.lead > .fig-n { font-size: var(--text-4xl); }
 }

@@ -17,9 +17,48 @@ const wait=async(sel,n=70)=>{for(let i=0;i<n;i++){await sleep(130); if(D().query
 const btn=(root,re)=>[...(root||D()).querySelectorAll('button')].find(b=>re.test(b.textContent.trim()));
 const R=(n)=>n.getBoundingClientRect();
 
+/*
+ * EVERYTHING BELOW IS INSIDE A TRY, AND THAT IS A REPAIR.
+ *
+ * This probe had no catch and printed NOTHING — not one line, not one
+ * failure — for however long the grid's button has read "Open the post"
+ * instead of "Open". `btn(..., /^Open$/)` returned undefined on the first
+ * line of real work, `.click()` threw, and the module stopped before the
+ * first `say`. The only symptom was a title left at `probe:RUN`, which the
+ * runner prints as its first line and nobody was reading.
+ *
+ * The verb-and-noun rename was deliberate and is argued for in posts.js:
+ * a bare "Open" means nothing read aloud or in a row of four identical
+ * buttons. So the probe matches the verb and lets the noun move.
+ */
+try {
+
 // ═══ A COMMENT UNDER A POST CAN BE ACTED ON AGAIN ════════════════════════
 await go('/app/posts.html','.gtile');
-btn(D().querySelector('.gtile'),/^Open$/).click();
+/*
+ * A POST WE ACTUALLY HOLD COMMENTS UNDER, chosen rather than assumed.
+ *
+ * This opened `.gtile[0]`, and the first tile in the grid is a post with
+ * 388 comments on Instagram and NOTHING under it here — the right column
+ * is the "nothing since you connected" note, not a list. Everything below
+ * is about what a comment row carries, so it has to be a post that has
+ * some.
+ *
+ * And the count on the tile's foot is the wrong thing to choose by: that
+ * is Instagram's total, which is the number we do not have. The corner
+ * label — "3 unanswered" — is the one drawn from what we hold, so it is
+ * the only per-tile signal that there are rows on the other side of the
+ * click. Chosen from what the screen says rather than from a refId the
+ * fixtures are free to reorder.
+ */
+const grid = [...D().querySelectorAll('.gtile')];
+const busy = grid.find((t) => /\d+ unanswered/.test(t.textContent));
+say(!!busy, 'the grid has a post we hold comments under',
+  grid.map((t) => (t.textContent.match(/\d+ unanswered/) || ['-'])[0]).join(' '));
+const openBtn = btn(busy, /^Open\b/);
+say(!!openBtn, 'and a tile offers a way in',
+  [...busy.querySelectorAll('button')].map((b) => b.textContent.trim()).join(' | '));
+openBtn.click();
 say(!!await wait('.postback .igc-list li'),'a post opens on its comments');
 const litter=(D().body.textContent.match(/\[object [A-Za-z]+\]/g)||[]).length;
 say(litter===0,'and no row prints an action object as text',litter+' found');
@@ -84,34 +123,91 @@ say(!!head,'on the panel, not on a grid to search again',head?.textContent.trim(
 await go('/app/person.html?p=cus-0103','.gtile');
 const cmt=[...D().querySelectorAll('.gtile')].find(t=>/on our post/i.test(t.textContent));
 if (cmt) {
-  cmt.querySelector('.gtile-media').click();
-  await new Promise(r=>{f.onload=r});
-  for(let i=0;i<90;i++){await sleep(150); if(D().querySelector('.postback')) break;}
+  /*
+   * THE WAY IN, WHATEVER IT IS MADE OF.
+   *
+   * This clicked `.gtile-media` and that element is not on this tile any
+   * more; `null.click()` threw and took the rest of the file with it. What
+   * the assertion is actually about is that the tile leads to the POST the
+   * comment sits under rather than to the grid of all of them, so it takes
+   * whichever way in the tile offers and then checks where it arrived.
+   */
+  const way = cmt.querySelector('.gtile-media, a[href*="posts.html"], button');
+  say(!!way, 'a comment tile on a person has a way into the post it sits under',
+    [...cmt.querySelectorAll('a,button')].map((n) => n.tagName).join(',') || cmt.className);
+  const before = W().location.href;
+  way.click();
+  /* It may navigate or it may open in place, so wait for either and do not
+     block on an `onload` that a same-page panel never fires. */
+  for(let i=0;i<120;i++){await sleep(150);
+    if (W().location.href !== before || D().querySelector('.postback')) break;}
+  await sleep(600);
   const u2=new URL(W().location.href);
   say(u2.pathname.includes('posts.html')&&!!u2.searchParams.get('p'),
-    'a comment of theirs names the post it sits under',u2.search);
-  say(!!await wait('.postback .igc-list'),'and that post opens, rather than the grid of all of them');
+    'a comment of theirs names the post it sits under',u2.pathname+u2.search);
+  say(!!await wait('.postback .igc-row'),'and that post opens, rather than the grid of all of them');
 } else say(true,'(no comment tile on this person \u2014 untested)');
 
-// ═══ THE THREADS BEHIND A SIGNAL ═════════════════════════════════════════
-await go('/app/signals.html','.card');
-const read=[...D().querySelectorAll('a')].find(a=>/Read them/.test(a.textContent));
-say(!!read && /signal=/.test(read.getAttribute('href')),'Signals offers the threads behind a topic',read?.getAttribute('href'));
-await go(read.getAttribute('href'),'.listhead');
-const h2=D().querySelector('.listhead h2').textContent.trim();
-say(!/Needs you|Everything/.test(h2),'and the inbox opens on that topic, not the default lane',h2);
-const rows=D().querySelectorAll('.threadlist .thread');
-say(rows.length>0,'with the conversations behind it',rows.length+' of them');
-const sub=D().querySelector('.listhead .hint').textContent;
-say(/mentions this week/.test(sub)&&/conversations in the inbox/.test(sub),
-  'saying what was counted and what is held, apart',sub.trim());
-const n=D().querySelector('.listhead-n strong').textContent.trim();
-say(Number(n.replace(/[^0-9]/g,''))===rows.length,'the number over the list is the list',n+' vs '+rows.length);
-say(!D().querySelector('.lanetab.on'),'no lane claims these rows, because they cross every lane');
-const back=btn(D(),/Back to the whole inbox/);
+// ═══ THE CONVERSATIONS BEHIND A SIGNAL ══════════════════════════════════
+/*
+ * REPAIRED, AND BOTH ENDS OF IT HAD MOVED.
+ *
+ * The route: "Read them in the inbox" is no longer an anchor lying on the
+ * Signals page. The chart is the page now, and the link lives inside the
+ * panel a line opens — which is the point of the chart being pressable.
+ *
+ * The destination: `.threadlist .thread`, `.listhead`, `.lanetab` were the
+ * inbox's old list and are gone; it is an ARIA grid with a lane `select`.
+ * Every assertion here was passing on nought rows.
+ *
+ * A WATCHED WORD IS NOT A TOPIC, which is why this tries the keys in turn
+ * rather than taking the first. `?signal=` names a topic; handing it a
+ * word's key is a 422, and signals.js says so over the two `bar()`s that
+ * differ because of it. So the probe looks for the panel that offers the
+ * link, which is the spotted one.
+ */
+await go('/app/signals.html','.wlchart');
+const picks=[...D().querySelectorAll('.wlchart .legend-pick')];
+say(picks.length>0,'the names under the chart are controls, not a key',
+  picks.map(p=>p.dataset.key).join(' '));
+let read=null, pickedLabel='';
+for (const pick of picks.slice(0,8)) {
+  pickedLabel=pick.textContent.replace(/\s+/g,' ').trim();
+  pick.click();
+  await wait('.postback');
+  await sleep(500);
+  read=[...D().querySelectorAll('.postback a')].find(a=>/Read them in the inbox/.test(a.textContent));
+  if (read) break;
+  D().querySelector('.postback .x')?.click();
+  await sleep(400);
+}
+say(!!read && /signal=/.test(read.getAttribute('href')),
+  'opening a spotted topic offers the conversations behind it',read?read.getAttribute('href'):pickedLabel);
+say(/lane=all/.test(read.getAttribute('href')),
+  'into every lane, because a topic crosses them',read.getAttribute('href'));
+
+await go(read.getAttribute('href'),'[role="row"][data-ref]');
+const body=()=>D().body.textContent.replace(/\s+/g,' ');
+const rows=()=>[...D().querySelectorAll('[role="row"][data-ref]')];
+say(rows().length>0,'the inbox opens with the conversations behind it',rows().length+' of them');
+say(!/Needs you/.test(D().querySelector('[data-axes]')?.textContent||''),
+  'and not in a lane, because a topic is not one',
+  (D().querySelector('[data-axes]')?.textContent||'').replace(/\s+/g,' ').trim().slice(0,60));
+const showing=D().querySelector('.listshowing')?.textContent.replace(/\s+/g,' ').trim()||'';
+say(/of \d+ conversation/.test(showing),'saying what is on screen against what the cohort holds',showing);
+/* "Showing 1\u201320 of 26" when there are several, "Showing 1 of 1" when
+   there is one — both forms, because a cohort of one is the common case
+   behind a topic and is exactly where an off-by-one would hide. */
+const n=Number((showing.match(/Showing 1(?:\u2013(\d+))? of/)||[])[1]||1);
+say(n===rows().length,'the number over the list is the list',n+' vs '+rows().length);
+/* THE WAY OUT, NAMED. A filtered list with no visible way back is how
+   somebody concludes the inbox has emptied. */
+const back=btn(D(),/The whole inbox/);
 say(!!back,'and there is a named way out');
-back.click(); await sleep(900);
-say(!!D().querySelector('.lanetab.on'),'which puts you back in a lane');
+back.click();
+for(let i=0;i<60;i++){await sleep(140); if(D().querySelector('[data-axes] select')) break;}
+say(!!D().querySelector('[data-axes] select'),'which puts the lane picker back');
+say(!/signal=/.test(W().location.search),'and takes the cohort out of the address',W().location.search);
 
 // ═══ THE THREAD YOU ARE READING CAN BE HANDED ON ═════════════════════════
 // The window warning says only what it is about. This lane is direct
@@ -132,7 +228,33 @@ if(warn){
   say(!/\bthread/i.test(warn),'in the vocabulary the rest of the inbox now uses');
 } else say(true,'(nothing near the window right now — warning untested)');
 
-await go('/app/inbox.html','.chatpane');
+/*
+ * A CONVERSATION HAS TO BE OPEN FOR THE THREAD HEADER TO EXIST.
+ *
+ * This waited on `.chatpane`, which is the pane and is there whether or
+ * not anything is in it — so every assertion below was reading a header
+ * that had never been drawn. Named in the address rather than clicked, so
+ * the probe is not also testing the list's ordering.
+ */
+await go('/app/inbox.html?c=cnv-0001','.chathead-who');
+say(!!D().querySelector('.chathead-who'),'naming a conversation in the address opens it');
+/*
+ * AND NOT EVERY CUSTOMER HAS A HANDLE. cnv-0001 is the one that does not:
+ * a display name and nothing to link at. The header must fall back to the
+ * name rather than print a door with nothing behind it.
+ */
+say(!D().querySelector('.chathead-who a'),
+  'a customer with no handle gets a name, not a dead link',
+  D().querySelector('.chathead-who strong')?.textContent.trim());
+
+/* The handle case, picked off the list rather than hard-coded, because
+   which conversations carry one is the fixtures' business. */
+await go('/app/inbox.html?lane=all','[role="row"][data-ref]');
+const handled=[...D().querySelectorAll('[role="row"][data-ref]')]
+  .find(r=>/@[a-z0-9._]+/i.test(r.textContent));
+say(!!handled,'the list holds a conversation with a handle on it',
+  handled?handled.dataset.ref:'(none)');
+await go('/app/inbox.html?c='+handled.dataset.ref,'.chathead-who');
 say(!/Hide comment/.test(D().body.textContent),'the inbox no longer offers to hide a comment on a direct message');
 say(!/not wired in the prototype/i.test(D().body.textContent),'and says nothing about what we have built');
 // The handle in the header is a door, as it is on every card and in every
@@ -187,5 +309,9 @@ if (box) {
   say(/Alex Mehta/.test(last),'but with the same name every other screen writes',last.trim());
 } else say(true,'(thread cannot be replied to \u2014 byline untested)');
 
+} catch (e) {
+  say(false, 'threw, so everything after this line never ran: ' + e.message,
+    (e.stack || '').split('\n')[1] || '');
+}
 document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
 </script></body></html>
