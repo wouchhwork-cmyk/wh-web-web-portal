@@ -8678,6 +8678,25 @@ export const source = {
       await wait();
       const employee = state.employees.find((e) => e.refId === refId);
       if (!employee) throw notFound('EMPLOYEE');
+      /*
+       * THE ENUM IS CHECKED HERE, NOT ONLY IN THE BUTTON THAT CALLS IT.
+       *
+       * The screen only ever sends 'active' or 'disabled' because it only
+       * has two buttons. That is a fact about today's caller, not about the
+       * endpoint — and the one beside it, `conversations.setStatus`, has
+       * checked its own pair since the day it was written. Anything else
+       * would have been stored verbatim: an employee in a status no screen
+       * knows how to draw and no list filters on.
+       *
+       * It also matters that 'invited' cannot be written here. Invitations
+       * are withdrawn, not disabled, and they have no account behind them;
+       * reaching that state through this door would make a row that offers
+       * Revoke for something that has already been accepted.
+       */
+      if (status !== 'active' && status !== 'disabled') {
+        throw new FixtureError('VALIDATION_FAILED',
+          'Somebody\u2019s access is either on or off. Invitations are revoked, not disabled.', 422);
+      }
       const was = employee.status;
       employee.status = status;
       /* Turning somebody's access off is the event an incident review opens

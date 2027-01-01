@@ -22,6 +22,23 @@ const hasText=(re)=>re.test(D().body.textContent);
    to the body — see shared/ui.js. */
 const clearToasts=()=>[...D().querySelectorAll('.toast')].forEach(n=>n.remove());
 
+/*
+ * EVERYTHING BELOW IS INSIDE A TRY, AND THAT IS A REPAIR, NOT TIDINESS.
+ *
+ * This probe had no catch. `btn(owner,'Roles')` stopped matching when the
+ * button was renamed to "Change roles" — `btn` returned undefined, `.click()`
+ * threw, the module died, and the page was left holding 67 passing lines and
+ * no failures. Every run after that reported a clean 67 while the last third
+ * of the file — the last-owner invariant and the whole pager section — had
+ * not executed at all.
+ *
+ * The only thing that ever said so was the TITLE: it stayed `probe:RUN`
+ * instead of flipping to PASS or FAIL, and the runner strips tags before
+ * printing, so the one visible symptom was thrown away. A probe that cannot
+ * fail is worse than no probe, because it is counted.
+ */
+try {
+
 // ═══ WORKLOAD: picking threads out of somebody's queue ═══════════════════
 await go('/app/workload.html','tbody tr');
 const sam=rowFor('Sam Okafor');
@@ -220,7 +237,8 @@ say(cell.split(',').length===ticked+1,'and the Roles column on the row agrees',c
 await go('/app/team.html','tbody tr');
 const owner=[...D().querySelectorAll('tbody tr')].find(r=>/Owner/.test(r.querySelectorAll('td')[2]?.textContent||''));
 if (owner) {
-  btn(owner,'Roles').click();
+  /* "Change roles", not "Roles" — the rename is what killed this probe. */
+  btn(owner,'Change roles').click();
   await wait('.field input[type=checkbox]');
   const ownerBox=[...D().querySelectorAll('.field label')].find(l=>/^Owner/.test(l.textContent.trim()))
     ?.querySelector('input');
@@ -245,16 +263,33 @@ if (owner) {
    somebody's work to a colleague. The count above it went stale on the
    first click.
    ═════════════════════════════════════════════════════════════════════════ */
-await go('/app/inbox.html?lane=all','.thread');
+/*
+ * REPAIRED SELECTORS, AND THE REPAIR IS THE FINDING.
+ *
+ * This section was written against `.threadlist > li` and `.thread`. The
+ * inbox list has since become an ARIA layout grid — `role="grid"` /
+ * `role="row"` / `role="gridcell"` — and styles.css says so at length in
+ * the block that retired those class names. Nothing in this file noticed:
+ * `wait('.thread')` simply timed out and carried on, every row query
+ * returned an empty list, and "no conversation is listed twice on a page"
+ * passed on nought rows. `data-ref` is the row's refId and is what the
+ * screen's own keyboard handling matches on, so it cannot drift silently
+ * again without the page breaking first.
+ */
+await go('/app/inbox.html?lane=all','[role="row"][data-ref]');
 await wait('.pager');
-const rows1=()=>[...D().querySelectorAll('.threadlist > li')];
-const ids=()=>rows1().map(r=>r.querySelector('strong')?.textContent).join('|');
+const rows1=()=>[...D().querySelectorAll('[role="row"][data-ref]')];
+const ids=()=>rows1().map(r=>r.dataset.ref).join('|');
 const showing=()=>D().querySelector('.listshowing')?.textContent.replace(/\s+/g,' ').trim()||'';
 say(!!D().querySelector('.pager'),'a lane longer than a page has a pager');
 say(/Showing 1\u201320 of 26/.test(showing()),'and says what is on screen against what the lane holds', showing());
-say(!D().querySelector('.threadlist ~ button, .listcontrols ~ button.quiet[data-more]'),'no appending button');
+/* The appending button by its word, not by a class that can be renamed
+   out from under the assertion — which is how this one went quiet. */
+say(![...D().querySelectorAll('button')].some((b)=>/show more|load more|more of this lane/i.test(b.textContent)),
+  'no appending button',
+  [...D().querySelectorAll('button')].map((b)=>b.textContent.trim()).filter((t)=>/more/i.test(t)).join(' | '));
 const page1=ids();
-const page1set=rows1().map(r=>r.textContent.replace(/\s+/g,' ').trim());
+const page1set=rows1().map(r=>r.dataset.ref);
 const nPage1=rows1().length;
 const older=[...D().querySelectorAll('.pager button')].find(b=>/Older/.test(b.textContent));
 const newer=[...D().querySelectorAll('.pager button')].find(b=>/Newer/.test(b.textContent));
@@ -292,5 +327,91 @@ if(sortBox){
   say(/Showing 1\u2013/.test(showing()),'asking a different question starts at page one', showing());
 } else say(true,'(no sort control \u2014 reset untested)');
 
+// ═══ TEAM: the heavier of the two verbs asks first ═══════════════════════
+/*
+ * Revoking an invitation — a code nobody has used, for somebody who has
+ * never signed in — asked before it did anything. Disabling a working
+ * colleague, which takes their access away mid-shift, was one press and a
+ * toast reading "Updated." The two were the wrong way round, and nothing in
+ * source says so: both are a `button()` with an async handler.
+ *
+ * Enable is deliberately NOT guarded. It is the undo for this very button,
+ * and a dialog in front of an undo teaches people to clear dialogs — which
+ * is how the one that matters gets cleared too.
+ */
+await go('/app/team.html','tbody tr');
+await sleep(400);
+const target=()=>rowFor('Sam Okafor');
+const verbOf=(row)=>[...row.querySelectorAll('button')].map(b=>b.textContent.trim())
+  .find(t=>t==='Disable'||t==='Enable');
+const ask=()=>D().querySelector('dialog.modal[open]');
+const dbtn=(label)=>[...(ask()?.querySelectorAll('button')||[])].find(b=>b.textContent.trim()===label);
+/* The table is rebuilt after a change, so the row is GONE for a frame or
+   two. Reading it straight after the press read `undefined.querySelectorAll`
+   — which is the probe racing the screen, not the screen being wrong. */
+const settle=async(want)=>{for(let i=0;i<90;i++){await sleep(140);
+  const r=target(); if(r&&verbOf(r)===want) return r;} return target();};
+
+say(verbOf(target())==='Disable','Sam Okafor starts with access', verbOf(target()));
+btn(target(),'Disable').click();
+await wait('dialog.modal[open]');
+say(!!ask(),'pressing Disable asks before it does anything');
+{
+  const t=ask().textContent.replace(/\s+/g,' ');
+  say(/Disable Sam Okafor\?/.test(t),'naming the person, not "this user"', t.slice(0,40));
+  say(/stays assigned/.test(t),'and saying their queue does not move with them');
+  say(/turn it back on/.test(t),'and that it is reversible');
+  say(!!dbtn('Disable them')&&!!dbtn('Leave it'),'with both ways out named as acts',
+    [...ask().querySelectorAll('button')].map(b=>b.textContent.trim()).join(' | '));
+}
+dbtn('Leave it').click();
+await sleep(500);
+say(!ask(),'Leave it closes it');
+say(verbOf(target())==='Disable','and nothing happened — they still have access', verbOf(target()));
+
+clearToasts();
+btn(target(),'Disable').click();
+await wait('dialog.modal[open]');
+dbtn('Disable them').click();
+{
+  const row=await settle('Enable');
+  say(!!row&&verbOf(row)==='Enable','confirming turns the access off and the row flips its verb',
+    row?verbOf(row):'(row gone)');
+}
+{
+  const t=D().querySelector('.toast');
+  say(!!t&&/can no longer sign in/.test(t.textContent),
+    'and the toast says what changed, not "Updated."', t?.textContent.trim().slice(0,50));
+}
+
+/* THE UNDO DOES NOT ASK. */
+clearToasts();
+btn(target(),'Enable').click();
+await sleep(600);
+say(!ask(),'Enable goes straight through — it is the undo, and guarding an undo '
+  +'teaches people to clear dialogs');
+{
+  const row=await settle('Disable');
+  say(!!row&&verbOf(row)==='Disable','and the access is back', row?verbOf(row):'(row gone)');
+}
+
+/* AND YOUR OWN ROW EXPLAINS ITSELF RATHER THAN GOING MISSING. */
+{
+  const mine=rowFor('Alex Mehta');
+  const own=mine&&btn(mine,'Disable');
+  say(!!own,'your own row carries the button too, rather than a gap');
+  clearToasts();
+  own?.click();
+  await sleep(500);
+  say(!ask(),'and pressing it opens no dialog, because it does not get that far');
+  const t=D().querySelector('.toast');
+  say(!!t&&/own access/i.test(t.textContent),'it says why instead', t?.textContent.trim().slice(0,60));
+  say(verbOf(mine)==='Disable','and you still have your access', verbOf(mine));
+}
+
+} catch (e) {
+  say(false, 'threw, so everything after this line never ran: '+e.message,
+    (e.stack||'').split('\n')[1]||'');
+}
 document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
 </script></body></html>

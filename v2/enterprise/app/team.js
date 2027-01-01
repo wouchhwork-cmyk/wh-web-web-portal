@@ -335,11 +335,55 @@ page({ portal: 'enterprise', title: 'Team', subtitle: 'Who can do what.' }, asyn
       }, 'quiet'), `Revoke invite to ${e.email}`);
     }
 
-    const verb = e.status === 'disabled' ? 'Enable' : 'Disable';
+    /*
+     * ────────────────────────────────────────────────────────────────────
+     * AND THE HEAVIER OF THE TWO WAS THE ONE WITHOUT A QUESTION.
+     *
+     * Revoking an invitation — a code that has not been used, for somebody
+     * who has never signed in — asked first. Disabling a colleague, which
+     * takes a working person's access away mid-shift, was one press and a
+     * toast reading "Updated." The two were the wrong way round.
+     *
+     * ONLY THE OFF DIRECTION ASKS. Enable gives access back and is the
+     * undo for this very button; putting a dialog in front of it would
+     * teach people to clear dialogs, which is how the one that matters
+     * gets cleared too.
+     *
+     * The body says the thing the screen cannot show: their queue does not
+     * move. `team.workload` counts open conversations by who they are
+     * assigned to and does not ask whether that person can still sign in,
+     * so a disabled colleague's pile sits exactly where it was, waiting,
+     * under a name that cannot answer it.
+     *
+     * And it is wrapped now, which the revoke beside it always was. A
+     * failed call used to reject into nothing: no toast, no error, and the
+     * row redrawing unchanged — which reads as "the button does not work".
+     * ────────────────────────────────────────────────────────────────────
+     */
+    const off = e.status !== 'disabled';
+    const verb = off ? 'Disable' : 'Enable';
     return named(blockWhen(button(verb, async () => {
-      await data.team.setStatus(e.refId, e.status === 'disabled' ? 'active' : 'disabled');
-      toast('Updated.');
-      void draw();
+      if (off) {
+        const ok = await confirmDialog({
+          title: `Disable ${e.name}?`,
+          body: [
+            'They keep their account and lose their way in. Nothing they have '
+            + 'already done is touched — their name stays on every reply, note '
+            + 'and handover in the trail.',
+            'Anything assigned to them stays assigned. Move it on Workload if '
+            + 'somebody else needs to pick it up.',
+            'You can turn it back on from this row whenever you like.',
+          ],
+          confirmText: 'Disable them',
+          cancelText: 'Leave it',
+        });
+        if (!ok) return;
+      }
+      try {
+        await data.team.setStatus(e.refId, off ? 'disabled' : 'active');
+        toast(off ? `${e.name} can no longer sign in.` : `${e.name} is back on.`);
+        void draw();
+      } catch (err) { toast(err.message, 'bad'); }
     }, 'quiet'), e.refId === me.employeeRefId ? NOT_YOURSELF : null), `${verb} ${e.name}`);
   }
 
