@@ -955,6 +955,14 @@ export const CHANNELS = [
 
 /* --- the platform console ------------------------------------------------- */
 
+/*
+ * `enterprises` AND `failedCalls` ARE NOT READ FROM HERE. The endpoint
+ * counts them off `PLATFORM_ENTERPRISES` and `MODEL_HEALTH`, because both
+ * are things this console can change and a stored copy goes stale the
+ * moment somebody suspends a business. They are left in place as the
+ * shape the real endpoint returns; the three below it are the only values
+ * this object actually supplies.
+ */
 export const PLATFORM_OVERVIEW = {
   enterprises: { total: 3, active: 2, suspended: 1 },
   conversationsToday: 182,
@@ -1016,8 +1024,28 @@ export const CHAT_SETTINGS = {
   updatedAt: ago(7000),
 };
 
+/*
+ * THREE ROWS FOR THREE OF THE FOUR STATES, which is what this table is for.
+ *
+ * `modelState` in the console reads the SHARE of calls that failed, not the
+ * count — so these have to differ in their shares and not only in their
+ * totals, or the fixture proves nothing the old `failures > 0` rule did not
+ * already prove.
+ *
+ *   flash    2 of 311   0.6%  healthy   — a Tuesday, and it has failures
+ *   pro      4 of 96    4.2%  degraded  — above normal, nothing is down
+ *   4o-mini  0 of 0           idle      — untested, which is not healthy
+ *
+ * `failing` (a tenth or more) is deliberately NOT here. The console's story
+ * is a calm platform with a wobble on it, and the notice bar says so in
+ * words — "nothing is down, but the error rate is above where it normally
+ * sits". A fixture row in the red band would make that notice a lie on its
+ * own screen. The red branch is in the backlog to be read on a real
+ * platform instead.
+ */
 export const MODEL_HEALTH = [
   { provider: 'gemini', model: 'gemini-2.5-flash', callsLastHour: 311, failures: 2, p50Ms: 740, p95Ms: 2180, lastFailureAt: ago(26) },
+  { provider: 'gemini', model: 'gemini-2.5-pro', callsLastHour: 96, failures: 4, p50Ms: 1310, p95Ms: 4900, lastFailureAt: ago(9) },
   { provider: 'openai', model: 'gpt-4o-mini', callsLastHour: 0, failures: 0, p50Ms: null, p95Ms: null, lastFailureAt: null },
 ];
 

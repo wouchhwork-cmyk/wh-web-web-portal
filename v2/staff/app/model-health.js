@@ -10,11 +10,13 @@
 import { page } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import { mount, card, table, badge, time, count, pct, loading, el, showingLine } from '/shared/ui.js';
-import { worstFirst } from './console.js';
+import { worstFirst, modelFailureShare, modelState, modelTone } from './console.js';
 
 page({ portal: 'staff', title: 'Model health', subtitle: 'What the providers are actually doing.' }, async ({ host }) => {
   await loading(host, () => data.platform.modelHealth(), (health) => {
-    const share = (r) => (r.callsLastHour ? r.failures / r.callsLastHour : 0);
+    /* Shared with the Overview, which paints the same fact as a figure.
+       See `modelState` in console.js for why neither judges on the count. */
+    const share = modelFailureShare;
     /* Worst first — the console's one ordering rule, applied here for the
      * same reason Rate limits applies it: the row somebody came to find is
      * the one going wrong. A model nobody called has a failure share of zero
@@ -52,10 +54,20 @@ page({ portal: 'staff', title: 'Model health', subtitle: 'What the providers are
           {
             head: 'State',
             class: 'tight',
-            cell: (r) => badge(
-              r.failures > 0 ? 'degraded' : r.callsLastHour === 0 ? 'idle' : 'healthy',
-              r.failures > 0 ? 'warn' : undefined,
-            ),
+            /*
+             * THE SHARE DECIDES THIS, NOT THE COUNT.
+             *
+             * It read `failures > 0 ? 'degraded'`, which badged two failures
+             * out of three hundred and eleven amber — on the one screen whose
+             * own heading says that is a Tuesday, two columns along from the
+             * share column that exists to say so. A word in a State column
+             * that contradicts the number beside it teaches people to stop
+             * reading the column.
+             */
+            cell: (r) => {
+              const state = modelState(r);
+              return badge(state, modelTone(state));
+            },
           },
           { head: 'Last failure', cell: (r) => time(r.lastFailureAt) },
         ],

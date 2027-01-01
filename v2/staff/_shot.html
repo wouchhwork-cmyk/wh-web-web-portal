@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><title>shot</title>
+<style>html,body{margin:0;padding:0}iframe{border:0;display:block}</style></head><body>
+<iframe id=f width=1440 height=2600 src="/index.html"></iframe>
+<script>{const p=new URLSearchParams(location.search);if(p.get("h"))document.getElementById("f").height=p.get("h");}</script>
+<script type="module">
+const f=document.getElementById('f');
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+const P=new URLSearchParams(location.search);
+await new Promise(r=>{f.onload=r});
+f.contentWindow.localStorage.setItem('wh.theme', P.get('theme')==='dark'?'dark':'light');
+f.contentDocument.querySelector('input[name=email]').value='staff@a.com';
+f.contentDocument.querySelector('form').requestSubmit();
+for(let i=0;i<60;i++){await sleep(120);const pw=f.contentDocument?.querySelector('input[name=password]');if(pw){pw.value='1234';f.contentDocument.querySelector('form').requestSubmit();break}}
+for(let i=0;i<80;i++){await sleep(120); if(!f.contentWindow.location.pathname === '/index.html' || location.pathname === '/')break}
+f.contentWindow.location.href = P.get('u') || '/app/signals.html';
+await new Promise(r=>{f.onload=r});
+for(let i=0;i<120;i++){await sleep(150); if(f.contentDocument.querySelector('.movers li, .grid-gallery, .panel')) break;}
+await sleep(2500);
+const d=f.contentDocument;
+d.head.insertAdjacentHTML('beforeend','<style>*{transition:none !important;animation:none !important}</style>');
+/* The app scrolls an inner container; drop what is above the list so a flat
+   screenshot reaches it. `skip` says how many leading panels to remove. */
+const skip=Number(P.get('skip')||0);
+/* THE RIGHT PAGE-STACK. Several screens have more than one — the shell
+   wraps the content region in one and the page builds another inside it —
+   and `querySelector` takes the outer, so cutting four children off it
+   deleted the entire page. The one with the most children is the page's. */
+const stack=[...d.querySelectorAll('.page-stack')]
+  .sort((a,b)=>b.children.length-a.children.length)[0];
+if (stack) for (let i=0;i<skip;i++) stack.firstElementChild?.remove();
+/* Some screens redraw after the first paint — the dashboard's range control
+   reloads every panel — so a removal that happens before that redraw is
+   undone, or worse, races it and leaves the stack empty. One more settle
+   after the cut. */
+await sleep(900);
+const scroller=[...d.querySelectorAll('*')].find(n=>n.scrollHeight>n.clientHeight+40 && getComputedStyle(n).overflowY!=='visible');
+if (scroller) scroller.style.overflow='visible';
+document.title='ready';
+</script></body></html>

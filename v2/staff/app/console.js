@@ -115,3 +115,50 @@ export function worstFirst(rows, rank, tiebreak = null) {
     return tiebreak ? tiebreak(a, b) : 0;
   });
 }
+
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ *  HOW BADLY A MODEL IS FAILING — AS A SHARE, WHICH IS THE WHOLE POINT
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * `model-health.js` opens by saying it: "Two failures out of four is an
+ * outage; two out of three hundred is a Tuesday, and the raw count reads the
+ * same either way." That is why the screen grew a Failed-share column.
+ *
+ * And then three surfaces judged on the count anyway. The State badge said
+ * `failures > 0 ? 'degraded'`. The Overview's figure painted itself `bad` on
+ * `failedCalls ? 'bad' : null`. Both called two-out-of-three-hundred an
+ * alarm, in amber and in red, on a console whose own heading says it is a
+ * Tuesday. The notice bar was the only one of the three that had it right,
+ * and it had it right by being written in words rather than in arithmetic.
+ *
+ * One rule, here, next to `worstFirst`, because a threshold that lives in a
+ * cell is a business rule in a view — and because the two screens have to
+ * agree about where the line is. Same call, same reason, as `TIGHT_SHARE`
+ * and `ROOMY_SHARE` in `rate-limits.js`.
+ *
+ * A MODEL NOBODY CALLED IS NOT HEALTHY, IT IS UNTESTED, which the existing
+ * `idle` state already said and which is checked first: a share of zero out
+ * of zero calls is not a pass mark.
+ */
+export const MODEL_FAILING_SHARE = 0.1;
+export const MODEL_DEGRADED_SHARE = 0.02;
+
+export function modelFailureShare(row) {
+  return row.callsLastHour ? row.failures / row.callsLastHour : 0;
+}
+
+export function modelState(row) {
+  if (!row.callsLastHour) return 'idle';
+  const share = modelFailureShare(row);
+  if (share >= MODEL_FAILING_SHARE) return 'failing';
+  if (share >= MODEL_DEGRADED_SHARE) return 'degraded';
+  return 'healthy';
+}
+
+/* The tone each state wears, in one place so the table badge and the
+   Overview figure cannot drift. `healthy` and `idle` take none: a state
+   that needs no action needs no colour. */
+export function modelTone(state) {
+  return state === 'failing' ? 'bad' : state === 'degraded' ? 'warn' : undefined;
+}

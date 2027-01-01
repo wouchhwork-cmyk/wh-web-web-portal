@@ -7,7 +7,7 @@ import { data } from '/shared/data/index.js';
 import {
   el, mount, card, panel, fig, figures, table, badge, time, count, loading, showingLine,
 } from '/shared/ui.js';
-import { openableRows, worstFirst } from './console.js';
+import { openableRows, worstFirst, modelState, modelTone } from './console.js';
 
 page({ portal: 'staff', title: 'Overview', subtitle: 'The platform, at a glance.', notices: true }, async ({ host }) => {
   await loading(host, async () => {
@@ -17,6 +17,15 @@ page({ portal: 'staff', title: 'Overview', subtitle: 'The platform, at a glance.
     return { overview, enterprises, health };
   }, ({ overview, enterprises, health }) => {
     const failing = health.filter((h) => h.failures > 0);
+    /* The worst state any model is in, which is what the figure's colour
+       says. `failing` above is still every model with a failure, because
+       naming which one is detail and is useful below the line as well as
+       above it. */
+    const worstModel = health.reduce((worst, h) => {
+      const state = modelState(h);
+      if (state === 'failing') return 'failing';
+      return worst === 'failing' ? worst : state === 'degraded' ? 'degraded' : worst;
+    }, 'healthy');
 
     /*
      * WHICH MODEL, ON THE FIGURE, NOT IN A SECOND BANNER.
@@ -80,7 +89,18 @@ page({ portal: 'staff', title: 'Overview', subtitle: 'The platform, at a glance.
           k: 'failed model calls',
           d: failureDetail,
           href: '/app/model-health.html',
-          tone: overview.failedCalls ? 'bad' : null,
+          /*
+           * RED FOR AN OUTAGE, NOT FOR A FAILURE.
+           *
+           * This was `overview.failedCalls ? 'bad' : null` — any failure at
+           * all, in red, under a figure that is a raw count. Two out of
+           * three hundred and eleven got the same rule as a provider that
+           * is down. The figure keeps the count, because the count is what
+           * somebody quotes; the COLOUR follows the worst share any model
+           * is running at, which is what they judge on. Same rule as the
+           * State column on the screen this links to.
+           */
+          tone: modelTone(worstModel) ?? null,
         }),
       ]),
 

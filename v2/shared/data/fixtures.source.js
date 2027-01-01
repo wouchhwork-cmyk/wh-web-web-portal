@@ -9193,9 +9193,38 @@ export const source = {
   /* --- the platform console --------------------------------------------- */
 
   platform: {
+    /*
+     * DERIVED WHERE THERE IS SOMETHING TO DERIVE IT FROM.
+     *
+     * Two of these figures had a second source and the second source won:
+     * `enterprises` was a stored {total, active, suspended} beside a list of
+     * businesses whose status this console can CHANGE, so suspending one on
+     * the Businesses screen left the Overview saying the old number until a
+     * reload of a process that never reloads it. `failedCalls` was a stored
+     * 2 beside a model-health table that adds up to 2 — right until one of
+     * them is edited.
+     *
+     * Same call, same reason, as `products()` three hundred lines up: a
+     * stored status plus the thing it describes is two sources for one fact,
+     * and the stale one always wins the argument in front of somebody.
+     *
+     * The three that stay stored — conversations, replies, drafts — have no
+     * other source here. They are a figure this fixture asserts, not a
+     * summary of something it also holds.
+     */
     async overview() {
       await wait();
-      return clone(F.PLATFORM_OVERVIEW);
+      const businesses = state.platformEnterprises;
+      const suspended = businesses.filter((e) => e.status === 'suspended').length;
+      return clone({
+        ...F.PLATFORM_OVERVIEW,
+        enterprises: {
+          total: businesses.length,
+          active: businesses.length - suspended,
+          suspended,
+        },
+        failedCalls: F.MODEL_HEALTH.reduce((sum, m) => sum + m.failures, 0),
+      });
     },
     async enterprises({ cursor = null, status = null } = {}) {
       await wait();
