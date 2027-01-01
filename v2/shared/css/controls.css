@@ -825,13 +825,17 @@ kbd, .kbd {
  *
  * WCAG 2.2 SC 2.5.8 (AA) asks for a 24×24 CSS pixel target. It offers an
  * Undersized exception when a target is small but has 24px of clear space
- * around it — and that exception is CLOSED TO US, specifically because our
- * rows are themselves clickable. Understanding 2.5.8 spells the case out:
- * where a small target sits on top of a large one, the 24px circle drawn
- * around the small target "will intersect the large target itself", and the
- * exception does not apply. A star inside a conversation row is exactly that
- * picture. So the star gets a real 24px box; there is no arrangement of
- * whitespace that saves it.
+ * around it — and that exception is closed TO THE CONTROLS IN THIS BLOCK,
+ * because the rows they sit on are themselves clickable. Understanding
+ * 2.5.8 spells the case out: where a small target sits on top of a large
+ * one, the 24px circle drawn around the small target "will intersect the
+ * large target itself", and the exception does not apply. A star inside a
+ * conversation row is exactly that picture. So the star gets a real 24px
+ * box; there is no arrangement of whitespace that saves it.
+ *
+ * It is closed HERE, not everywhere, and the difference took a wrong note
+ * below to find. Nothing in this file decides it by hand any more:
+ * `tools/targets.probe.html` draws the circle and looks for what it hits.
  *
  * THE GLYPH DOES NOT GROW. 16px is the right size for a mark beside 13–14px
  * text and stays 16px. What grows is the area that responds, which nobody
@@ -841,9 +845,25 @@ kbd, .kbd {
  * target "in a sentence, or whose size is otherwise constrained by the
  * line-height of non-target text", and padding those out to 24px would put
  * visible gaps in running prose to fix something the spec does not consider
- * broken. `.wholink` on a conversation row is the borderline case and is
- * left alone on the same ground: it sits on a line with the text beside it
- * and takes its height from that line.
+ * broken. That covers the bare `<a>` in a paragraph on Person, Billing and
+ * Help, and nothing else.
+ *
+ * IT DOES NOT COVER `.wholink`, WHICH THIS NOTE USED TO CLAIM IT DID. The
+ * old wording said the handle link "sits on a line with the text beside it
+ * and takes its height from that line". Measured, it does neither: in a
+ * gallery tile head it is a `display:block` flex item in `.gtile-line`,
+ * 45×17.5, and its height is its own line-height. The timestamp beside it
+ * is a flex sibling that constrains nothing — delete it and the link is
+ * the same height. So the sentence exemption never applied, and a control
+ * was filed as conforming under a clause it did not meet.
+ *
+ * It conforms under the OTHER clause. The nearest other target is the tile
+ * media below, clear of the 24px circle, so 2.5.8 Spacing carries it. That
+ * is a measurement, not a reading: `tools/targets.probe.html` now
+ * implements both exceptions and sorts every undersized control into the
+ * one that applies to it. A handle moved into a cell of its own, or a row
+ * tightened until a neighbour came within reach, changes the answer — and
+ * the probe says so on the next sweep instead of inheriting this note.
  *
  * MEASURED, NOT ASSERTED. `tools/targets.probe.html` hit-tests every control
  * on twenty-one screens with elementFromPoint and reports anything under 24.

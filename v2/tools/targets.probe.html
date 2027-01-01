@@ -22,6 +22,97 @@ const MIN = 24;
 const SEL = 'button, a[href], summary, [role=button], [role=menuitem], [role=option], input[type=checkbox], input[type=radio], select';
 const out = [];
 const byClass = new Map();
+const byExempt = new Map();
+const bySpacing = new Map();
+
+/*
+ * THE SPEC HAS AN EXCEPTION AND THIS PROBE NOW MEASURES IT.
+ *
+ * SC 2.5.8 exempts a target that is "in a sentence, or whose size is
+ * otherwise constrained by the line-height of non-target text". Until this
+ * function existed the probe reported those alongside real failures, so the
+ * dump ended every run with two entries that `shared/css/controls.css` had
+ * already adjudicated as exempt — and a dump whose output never changes is
+ * a dump nobody diffs. A third, genuine entry would have arrived looking
+ * exactly like the two that are fine.
+ *
+ * IT TESTS THE CONDITION, NOT A LIST OF NAMES. An allowlist of class names
+ * would go stale the moment one of those links moved out of prose into a
+ * cell of its own, and would say nothing about a new one. So: the target
+ * must be an inline box (its height comes from the line, not from a box we
+ * set), and some non-target text must share that line — which is precisely
+ * the reason the stylesheet gives for leaving `.wholink` alone. A handle
+ * sitting alone in a grid cell fails both halves and is still a failure.
+ */
+/*
+ * THE SPEC'S OTHER EXCEPTION, ALSO MEASURED.
+ *
+ * 2.5.8 Spacing: an undersized target passes anyway if a 24px-diameter
+ * circle centred on its bounding box intersects neither another target nor
+ * the circle of another undersized target. The reasoning is that what a
+ * finger actually needs is not a big control but no WRONG control within
+ * reach of it.
+ *
+ * `shared/css/controls.css` says this exception is "CLOSED TO US, because
+ * our rows are themselves clickable" — and that is true, precisely and only,
+ * where a small control sits on a large one: a star inside a conversation
+ * row. It is not true everywhere, and taking it as a blanket rule is what
+ * left a handle link in a gallery tile head filed under an inline exemption
+ * it does not qualify for. So the probe tests the condition per control
+ * instead of believing either claim.
+ *
+ * Neighbours are measured by bounding box, which is the spec's own term
+ * here — the hit-tested reach above answers a different question (how big
+ * is THIS target), and the two are not interchangeable.
+ */
+function spacingPasses(b, all, self) {
+  const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+  for (const o of all) {
+    /*
+     * ONLY THE CONTROL ITSELF IS SKIPPED, NOT ITS ANCESTORS.
+     *
+     * The first draft skipped any target that contained this one, to avoid
+     * a self-match — which would have handed the spacing exception to every
+     * star sitting inside a clickable conversation row, the one case
+     * Understanding 2.5.8 names as NOT qualifying. A target that wraps this
+     * one is still "another target": its box contains the centre, distance
+     * is zero, and the exception closes. That is the intended answer.
+     */
+    if (o.el === self) continue;
+    const r = o.rect;
+    if (o.under) {
+      // circle vs circle: centres closer than two radii
+      const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+      if (Math.hypot(cx - ox, cy - oy) < 24) return false;
+    } else {
+      // circle vs box: nearest point on the box to the centre
+      const nx = Math.max(r.left, Math.min(cx, r.right));
+      const ny = Math.max(r.top, Math.min(cy, r.bottom));
+      if (Math.hypot(cx - nx, cy - ny) < 12) return false;
+    }
+  }
+  return true;
+}
+
+function inlineInSentence(el, win, d) {
+  if (win.getComputedStyle(el).display !== 'inline') return false;
+  let p = el.parentElement;
+  while (p && win.getComputedStyle(p).display.startsWith('inline')) p = p.parentElement;
+  if (!p) return false;
+  const b = el.getBoundingClientRect();
+  const mid = b.top + b.height / 2;
+  const walk = d.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+  const range = d.createRange();
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+    if (el.contains(t) || !t.nodeValue.trim()) continue;
+    range.selectNodeContents(t);
+    for (const rect of range.getClientRects()) {
+      // a text run that straddles the target's mid-line is on its line
+      if (rect.width > 0 && rect.top < mid && rect.bottom > mid) return true;
+    }
+  }
+  return false;
+}
 
 function visibleText(el) {
   // text a sighted user reads inside the control, ignoring aria-hidden icons
@@ -52,7 +143,7 @@ for (const path of SCREENS) {
   kill.textContent = '*, *::before, *::after { animation: none !important;'
     + ' transition: none !important; }';
   d.head.append(kill);
-  let n = 0, bad = 0, skipped = 0, covered = 0;
+  let n = 0, bad = 0, skipped = 0, covered = 0, exempt = 0, spaced = 0;
   /*
    * TILE DOWN THE PAGE. Only what is in the viewport can be hit-tested, so
    * walk the scroller a screen at a time and measure whatever is on it. A
@@ -78,6 +169,16 @@ for (const path of SCREENS) {
   for (const y of stops) {
    sc.scrollTop = y;
    await new Promise(res => setTimeout(res, 120));
+   /* Every target currently on screen, for the spacing test below. Built
+      once per stop rather than per control: it is the same list each time. */
+   const all = [];
+   for (const o of d.querySelectorAll(SEL)) {
+     const r = o.getBoundingClientRect();
+     if (r.width === 0 || r.height === 0) continue;
+     const ocs = f.contentWindow.getComputedStyle(o);
+     if (ocs.visibility === 'hidden' || ocs.display === 'none') continue;
+     all.push({ el: o, rect: r, under: r.width < MIN || r.height < MIN });
+   }
    for (const el of d.querySelectorAll(SEL)) {
     if (seen.has(el)) continue;
     const b = el.getBoundingClientRect();
@@ -117,35 +218,46 @@ for (const path of SCREENS) {
     const w = reach(-1, 0) + reach(1, 0) + 1;
     const h = reach(0, -1) + reach(0, 1) + 1;
     if (w >= MIN && h >= MIN) continue;
-    bad++;
+    const inline = inlineInSentence(el, f.contentWindow, d);
+    const clear = !inline && spacingPasses(b, all, el);
+    if (inline) { exempt++; } else if (clear) { spaced++; } else { bad++; }
+    const into = inline ? byExempt : clear ? bySpacing : byClass;
     const txt = visibleText(el);
     const key = (el.tagName.toLowerCase() + '.' + (el.className?.baseVal ?? el.className ?? ''))
       .trim().replace(/\s+/g, '.') + (txt ? '' : ' [ICON-ONLY]');
-    const rec = byClass.get(key) ?? { key, w, h, n: 0, where: new Set(), txt };
+    const rec = into.get(key) ?? { key, w, h, n: 0, where: new Set(), txt };
     rec.n++; rec.where.add(path.split('?')[0]);
     rec.w = Math.min(rec.w, w); rec.h = Math.min(rec.h, h);
-    byClass.set(key, rec);
+    into.set(key, rec);
    }
   }
   const total = d.querySelectorAll(SEL).length;
   if (n < total) out.push(`    scroller <${sc.tagName.toLowerCase()} class="${sc.className}"> overflow ${best}px, ${stops.length} stops`);
   out.push(`${path}  ${n} measured of ${total}, ${bad} under ${MIN}px`
-    + `  (${covered} covered)`);
+    + `  (${covered} covered, ${exempt + spaced} exempt)`);
   f.remove();
 }
 
-out.push('', '=== DISTINCT FAILING CONTROLS (smallest box seen) ===');
-const rows = [...byClass.values()].sort((a, b) => (a.w * a.h) - (b.w * b.h));
-for (const r of rows) {
-  out.push(`${String(r.w).padStart(6)} x ${String(r.h).padEnd(6)}  n=${String(r.n).padStart(4)}  ${r.key}`
-    + (r.txt ? `  text="${r.txt.slice(0, 24)}"` : '')
-    + `\n                           on ${[...r.where].join(' ')}`);
+function report(map, heading) {
+  const rows = [...map.values()].sort((a, b) => (a.w * a.h) - (b.w * b.h));
+  out.push('', heading);
+  for (const r of rows) {
+    out.push(`${String(r.w).padStart(6)} x ${String(r.h).padEnd(6)}  n=${String(r.n).padStart(4)}  ${r.key}`
+      + (r.txt ? `  text="${r.txt.slice(0, 24)}"` : '')
+      + `\n                           on ${[...r.where].join(' ')}`);
+  }
+  return rows.length;
 }
-out.push('', `${rows.length} distinct failing controls`);
+const inline = report(byExempt, '=== EXEMPT: INLINE IN A SENTENCE (SC 2.5.8) ===');
+const clear = report(bySpacing, '=== EXEMPT: 24px OF CLEAR SPACE (SC 2.5.8 SPACING) ===');
+const failing = report(byClass, '=== DISTINCT FAILING CONTROLS (smallest box seen) ===');
+out.push('', `${failing} distinct failing controls, ${inline + clear} exempt`);
 document.getElementById('r').textContent = out.join('\n');
 
-/* A MEASUREMENT DUMP, NOT AN ASSERTION PROBE: there is no verdict to give,
-   only a promise that it reached the end. probe2.sh prints the title first,
-   so a run that died part-way shows the starting title instead of this. */
-document.title = 'probe:DONE';
+/* IT HAS A VERDICT NOW. It used to end in DONE on the reasoning that every
+   number it printed needed a human to judge it. That was true only while it
+   printed the spec's exempt cases as failures. With those separated, what is
+   left in the failing list is by definition a control the spec asks for and
+   we did not give, so the sweep can read it without me. */
+document.title = failing ? 'probe:FAIL:' + failing : 'probe:PASS';
 </script>
