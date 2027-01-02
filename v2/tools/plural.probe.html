@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>plural</title></head>
+<body><pre id="r">running…</pre>
+<script type="module">
+/*
+ * "1 COMPLAINTS" IS THE PRODUCT TELLING YOU IT CANNOT COUNT.
+ *
+ * This codebase already agrees: there are thirty hand-written `=== 1 ?`
+ * guards in it, on posts, accounts, places, comments, messages, likes and
+ * people. So the rule is settled and the only question is where it leaks.
+ *
+ * Grepping the source finds the guards, not the gaps — a gap is an absence,
+ * and the shapes that produce one are not alike. `${n} complaints` in a
+ * template literal and `el('strong', n), el('span', 'complaints')` in a
+ * tally strip read identically on the screen and share no syntax at all.
+ *
+ * So this reads the SCREEN. Every text node on every page is joined with a
+ * single space — which is what the eye does with two adjacent spans — and
+ * the joined run is scanned for a bare 1 followed by a word ending in s.
+ * A word that is not a countable noun is listed below and skipped.
+ */
+const out = [];
+const line = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+
+const f = document.createElement('iframe');
+f.width = 1440; f.height = 1200;
+f.style.cssText = 'position:fixed;left:-9999px;top:0;border:0';
+document.body.appendChild(f);
+const D = () => f.contentDocument;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const go = async (p) => { f.contentWindow.location.href = p; await new Promise((r) => { f.onload = r; });
+  for (let i = 0; i < 70; i++) { await sleep(130);
+    if (D().querySelector('.card,.panel,.note,.gtile') && !D().querySelector('.spinner,.loading')) break; }
+  await sleep(500); };
+
+f.src = '/signin.html';
+await new Promise((r) => { f.onload = r; });
+D().querySelector('input[name=email]').value = 'a@a.com';
+D().querySelector('form').requestSubmit();
+for (let i = 0; i < 70; i++) { await sleep(120);
+  const pw = D().querySelector('input[name=password]');
+  if (pw) { pw.value = '1234'; D().querySelector('form').requestSubmit(); break; } }
+for (let i = 0; i < 90; i++) { await sleep(120);
+  if (!f.contentWindow.location.pathname.includes('signin')) break; }
+line('signed in');
+
+/*
+ * NOT COUNTABLE NOUNS. Verbs and possessives that happen to end in s, and
+ * the mass nouns this product genuinely counts things in — you have one
+ * praise the same way you have one abuse, and "1 praises" would be the bug.
+ */
+const NOT_A_NOUN = new Set([
+  'is','was','has','as','its','this','thus','yes','plus','less','across','us',
+  'gets','goes','says','does','lets','needs','stays','sits','his','hers',
+  'theirs','yours','ours','always','perhaps','unless','versus','towards',
+  'press','address','business','access','progress','status','success',
+  'praise','abuse','news','series','focus',
+]);
+
+const textRun = (root) => {
+  const w = D().createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const parts = [];
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const t = n.nodeValue.replace(/\s+/g, ' ').trim();
+    if (t) parts.push(t);
+  }
+  return parts.join(' ');
+};
+
+const PAGES = ['today', 'dashboard', 'signals', 'inbox', 'partnerships', 'account',
+  'connections', 'replies', 'team', 'audit', 'billing', 'settings', 'help',
+  'workload', 'mentions', 'story-mentions', 'posts', 'starred', 'person'];
+
+let bad = 0;
+for (const p of PAGES) {
+  await go(`/app/${p}.html`);
+  const run = textRun(D().body);
+  const hits = [];
+  /* A bare 1 — not 21, not 1.5, not 1st — then a word ending in s. */
+  const RE = /(^|[^\d.,])1 ([a-z]+s)\b/g;
+  for (const m of run.matchAll(RE)) {
+    const word = m[2];
+    if (NOT_A_NOUN.has(word)) continue;
+    const at = m.index + m[1].length;
+    hits.push(`"…${run.slice(Math.max(0, at - 42), at + word.length + 18)}…"`);
+  }
+  if (hits.length) { bad += hits.length; line(`${p}: ${hits.length}`); for (const h of hits) line(`    ${h}`); }
+  else line(`${p}: ok`);
+}
+
+line(bad ? `\n${bad} place(s) said "1 <plural>"` : 'no page said "1 <plural>"');
+
+/*
+ * AND THE SWEEP ABOVE CANNOT FAIL ON ITS OWN.
+ *
+ * It passed before any of this was fixed, because no fixture happens to
+ * hold exactly one complaint. A check that only ever reports ok is not
+ * evidence that the screens read correctly — it is evidence that the
+ * data never asked them to. The leak was found by forcing a count to 1 by
+ * hand and watching twenty-two of them appear.
+ *
+ * So the things that print a count are called here, directly, at one. This
+ * half fails the moment a word stops agreeing with its number, whatever the
+ * fixtures happen to contain that day.
+ */
+const { plural, counted } = await import('/shared/ui.js');
+const { kindStrip, wayUp } = await import('/shared/gallery.js');
+
+let unit = [];
+const is = (got, want, what) => { if (got !== want) unit.push(`${what}: "${got}" should be "${want}"`); };
+
+is(plural(1, 'complaint'), 'complaint', 'plural at one');
+is(plural(0, 'complaint'), 'complaints', 'plural at nought');
+is(plural(2, 'complaint'), 'complaints', 'plural at two');
+/* The irregular pair, which no trailing-s rule gets right. */
+is(plural(1, 'question', 'questions'), 'question', 'irregular at one');
+is(plural(3, 'question', 'questions'), 'questions', 'irregular at three');
+/* And the mass nouns, which must not gain one. */
+is(plural(1, 'praise', 'praise'), 'praise', 'mass noun at one');
+is(plural(4, 'praise', 'praise'), 'praise', 'mass noun at four');
+is(counted(1, 'follower'), '1 follower', 'counted at one');
+is(counted(1200, 'follower'), '1,200 followers', 'counted, grouped');
+
+/* The tally strip, whose number and word live in separate elements. */
+const strip1 = kindStrip({ complaint: 1, enquiry: 1, praise: 1, abuse: 1, unhappy: 1, happy: 1 });
+const strip3 = kindStrip({ complaint: 3, enquiry: 3, praise: 3, abuse: 3, unhappy: 3, happy: 3 });
+const words = (node) => [...node.querySelectorAll('.tally')].map((t) => t.textContent);
+is(words(strip1).join(' '), '1complaint 1question 1praise 1abuse 1unhappy 1happy', 'the strip at one');
+is(words(strip3).join(' '), '3complaints 3questions 3praise 3abuse 3unhappy 3happy', 'the strip at three');
+
+/* The way up, where one tag breaks the sentence and not only the noun. */
+const up1 = wayUp({ tags: 1, open: 1 }, () => {});
+const up4 = wayUp({ tags: 4, open: 2 }, () => {});
+is(up1.querySelector('.wayup-what').textContent, 'The only tag on this post', 'way up, one tag');
+is(up1.querySelector('.wayup-why').textContent, 'still open', 'way up, one tag, open');
+is(up4.querySelector('.wayup-what').textContent, 'All 4 tags on this post', 'way up, four tags');
+is(up4.querySelector('.wayup-why').textContent, '2 of them still open', 'way up, four tags, open');
+
+line('');
+if (unit.length) { for (const u of unit) line(`UNIT  ${u}`); }
+else line(`unit: all ${17} counted words agree with their number`);
+
+const fails = bad + unit.length;
+document.title = fails ? `probe:FAIL:${fails}` : 'probe:PASS';
+</script></body></html>

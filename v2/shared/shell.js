@@ -15,7 +15,7 @@
  * This is presentation only. The server decides; the screen agrees with it.
  */
 
-import { el, mount, badge, when } from './ui.js';
+import { el, mount, badge, when, plural } from './ui.js';
 import { icon } from './icons.js';
 import { themeControl, followBrowserChrome } from './theme.js';
 import { commandBar, commandTrigger } from './command.js';
@@ -820,7 +820,8 @@ function whoLine(me) {
   if (!me) return '';
   if (me.actorKind === 'staff' && me.enterprise) return 'platform staff · reaching in';
   if (me.actorKind === 'staff') return 'platform staff';
-  return `${(me.permissions || []).length} permissions`;
+  const held = (me.permissions || []).length;
+  return `${held} ${plural(held, 'permission')}`;
 }
 
 /**

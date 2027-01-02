@@ -28,7 +28,7 @@
  * callbacks for anything that writes.
  */
 import {
-  el, mount, stacked, meter, count, compact, panel, explain, badge, time,
+  el, mount, stacked, meter, count, compact, plural, panel, explain, badge, time,
   button, form, input, toast, confirmDialog, fig, figures, avatar,
 } from '/shared/ui.js';
 import { MOODS } from '/shared/mood.js';
@@ -636,7 +636,7 @@ function postCard(post) {
        on a card 280px wide, which makes a reader check whether they are
        the same number. The figure is the one the ranking is by, so the
        figure keeps it. */
-    el('p.hint.placetile-stats', `${count(post.likeCount)} likes`),
+    el('p.hint.placetile-stats', `${count(post.likeCount)} ${plural(post.likeCount, 'like')}`),
     /*
      * UNANSWERED IS A CHIP AND NOT THE ALARM, deliberately.
      *
@@ -694,7 +694,7 @@ function elseCard(place) {
           `Across ${count(place.across ?? 0)} of their own posts and stories — `
           + 'no single one of them is carrying it.'),
     el('p.hint.placetile-stats', place.followerCount
-      ? `${compact(place.followerCount)} followers`
+      ? `${compact(place.followerCount)} ${plural(place.followerCount, 'follower')}`
       : 'Following not shown by the platform'),
     place.unanswered
       ? badge(`${count(place.unanswered)} with no reply from here`, 'warn')

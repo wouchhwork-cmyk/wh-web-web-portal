@@ -6934,7 +6934,7 @@ export const source = {
       if (done.length) {
         recordAudit(
           verb === 'assign' ? 'Handed several to somebody' : 'Closed several at once',
-          verb === 'assign' ? employee.name : `${done.length} items`,
+          verb === 'assign' ? employee.name : `${done.length} item${done.length === 1 ? '' : 's'}`,
           {
             kind: verb === 'assign' ? 'assigned' : 'closed',
             detail: `${done.length} item${done.length === 1 ? '' : 's'}`

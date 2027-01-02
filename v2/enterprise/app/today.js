@@ -40,7 +40,7 @@ import { data } from '/shared/data/index.js';
 import { MOODS } from '/shared/mood.js';
 import { liveSection } from '/shared/live.js';
 import {
-  el, mount, panel, count, compact, delta, meter, loading, badge, note, button,
+  el, mount, panel, count, compact, plural, delta, meter, loading, badge, note, button,
   money, hours, pct, fig, figures, lede, well, landOn,
 } from '/shared/ui.js';
 
@@ -166,7 +166,7 @@ page(
               ? `${count(h.waiting.count)} ${h.waiting.count === 1 ? 'conversation' : 'conversations'}, the oldest waiting ${hours(h.waiting.longestHours)}. `
                 + (h.waiting.overdueCount
                   ? `${count(h.waiting.overdueCount)} of them ${h.waiting.overdueCount === 1 ? 'has' : 'have'} been waiting more than `
-                    + `${hours(h.waiting.overdueHours)}, with ${compact(h.waiting.overdueReach)} followers between them `
+                    + `${hours(h.waiting.overdueHours)}, with ${compact(h.waiting.overdueReach)} ${plural(h.waiting.overdueReach, 'follower')} between them `
                     + '\u2014 the point most people stop expecting an answer at all.'
                   : `About ${pct(h.waiting.expectWithinHour)} of people expect an answer inside the hour, `
                     + 'and most of the rest do not ask twice.')

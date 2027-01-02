@@ -26,7 +26,7 @@
  * is a prototype somebody screenshots into a deck.
  */
 import {
-  el, mount, time, label, badge, compact, count, note, button, toast, confirmDialog, avatar,
+  el, mount, time, label, badge, compact, count, plural, note, button, toast, confirmDialog, avatar,
   caretTracker, explain, hours, windowChip, money, field, input, select, searchBox, holdBehind,
   blockWhen, openedFrom, heldDown,
 } from './ui.js';
@@ -161,7 +161,7 @@ export function authorHead(item, { at = null, likeCount = null } = {}) {
    */
   const parts = [
     item.displayName && item.displayName !== item.handle ? item.displayName : null,
-    item.followerCount ? `${compact(item.followerCount)} followers` : null,
+    item.followerCount ? `${compact(item.followerCount)} ${plural(item.followerCount, 'follower')}` : null,
     likeCount ? `${compact(likeCount)} ${likeCount === 1 ? 'like' : 'likes'}` : null,
   ].filter(Boolean);
 
@@ -2124,10 +2124,23 @@ export function openDetail({
  * width on a word the reader has just read.
  */
 export function wayUp(onPost, onclick) {
-  const what = `All ${onPost.tags} tags on this post`;
+  /*
+   * AT ONE TAG THE WHOLE SENTENCE COLLAPSES, not just the noun.
+   *
+   * "All 1 tags on this post — 1 of them still open" was wrong three
+   * separate ways in eleven words, and swapping `tags` for `tag` fixes the
+   * least of them. `All` and `of them` both presuppose several; at a count
+   * of one they are about a set whose only member you are already reading.
+   *
+   * And one is not a rare case here. This row is the way up from a tag to
+   * the post it is on, so the post always carries at least the tag you came
+   * in through — a post tagged once is the ordinary post, not the edge.
+   */
+  const alone = onPost.tags === 1;
+  const what = alone ? 'The only tag on this post' : `All ${onPost.tags} tags on this post`;
   const state = onPost.open
-    ? `${onPost.open} of them still open`
-    : 'all of them handled';
+    ? (alone ? 'still open' : `${onPost.open} of them still open`)
+    : (alone ? 'handled' : 'all of them handled');
   const node = el('button.wayup', {
     type: 'button',
     'aria-label': `Go up to the post: ${what}, ${state}`,
@@ -4349,27 +4362,40 @@ export function tallyStrip(stats, keys, caption = null) {
  * article — that set is written in articles all the way down — and agrees
  * with the rest anyway.
  */
+/*
+ * BOTH FORMS ON EVERY ROW, including the two that do not change.
+ *
+ * The obvious shape is a plural `label` with a singular worked out where
+ * it is needed, and it is wrong here twice over: `questions` does not come
+ * off `question` by trimming an s, and `praise` and `abuse` are the same
+ * word at any count. Written as one field with a rule, those three are all
+ * exceptions to it. Written as two fields, there is no rule to except.
+ */
 export const KIND_TALLIES = [
-  { key: 'complaint', label: 'complaints', tone: 'bad' },
-  { key: 'enquiry', label: 'questions', tone: null },
-  { key: 'praise', label: 'praise', tone: 'good' },
+  { key: 'complaint', one: 'complaint', many: 'complaints', tone: 'bad' },
+  { key: 'enquiry', one: 'question', many: 'questions', tone: null },
+  { key: 'praise', one: 'praise', many: 'praise', tone: 'good' },
   /* ABUSE IS A CATEGORY, not a mood — it is `category: 'abuse'` in the data
    * and the comments carrying it are read as `mood: 'unhappy'`. Counted as a
    * mood it was counted twice: a post with three comments reported five. */
-  { key: 'abuse', label: 'abuse', tone: 'bad' },
+  { key: 'abuse', one: 'abuse', many: 'abuse', tone: 'bad' },
 ];
 
+/* Adjectives, so they read the same at one as at ten. */
 export const MOOD_TALLIES = [
-  { key: 'unhappy', label: 'unhappy', tone: 'bad' },
-  { key: 'happy', label: 'happy', tone: 'good' },
+  { key: 'unhappy', one: 'unhappy', many: 'unhappy', tone: 'bad' },
+  { key: 'happy', one: 'happy', many: 'happy', tone: 'good' },
 ];
 
 /** What came in: what each comment was, then how it sounded. */
 export function kindStrip(stats, caption = null) {
   const group = (keys) => keys
     .filter(({ key }) => stats?.[key])
-    .map(({ key, label, tone }) => el(`span.tally${tone ? '.' + tone : ''}`, [
-      el('strong', String(stats[key])), el('span', label),
+    .map(({ key, one, many, tone }) => el(`span.tally${tone ? '.' + tone : ''}`, [
+      /* The figure is its own element so it can be set in the tabular face,
+       * which is why the word beside it cannot be chosen by the template
+       * that prints the figure. It is chosen here, from the same number. */
+      el('strong', String(stats[key])), el('span', plural(stats[key], one, many)),
     ]));
   const was = group(KIND_TALLIES);
   const sounded = group(MOOD_TALLIES);

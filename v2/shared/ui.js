@@ -364,6 +364,37 @@ export function count(n) {
   return typeof n === 'number' ? n.toLocaleString() : '—';
 }
 
+/*
+ * A COUNT AND THE WORD IT COUNTS, AGREEING.
+ *
+ * "1 complaints" is a small thing that does a large amount of damage: it is
+ * the product saying, in passing, that nobody looked. There are thirty
+ * hand-written `=== 1 ?` ternaries in this codebase already, so the rule was
+ * never in doubt — what was missing was somewhere to put it.
+ *
+ * Grepping for the rule finds the thirty that have it, never the eight that
+ * do not, because an absence has no syntax. The shapes are not even alike:
+ * `${n} complaints` in a sentence and `el('strong', n), el('span', label)`
+ * in a tally strip read the same on the screen and share no characters at
+ * all. That is why this comes in two pieces.
+ *
+ * `plural` picks the word, for when the number is set in its own element
+ * and only the noun beside it is in question.
+ * `counted` sets the pair, for when it is one run of prose.
+ *
+ * Both take the plural as `${one}s` by default and let the caller say
+ * otherwise, because the irregular ones here are irregular in both
+ * directions — enquiry/questions is a different word, not a different
+ * ending, and praise and abuse do not change at all.
+ */
+export function plural(n, one, more = `${one}s`) {
+  return n === 1 ? one : more;
+}
+
+export function counted(n, one, more) {
+  return `${count(n)} ${plural(n, one, more)}`;
+}
+
 /* --- primitives ---------------------------------------------------------- */
 
 /* --- paging ---------------------------------------------------------------- */
