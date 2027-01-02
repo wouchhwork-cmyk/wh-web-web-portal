@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>phone-staff</title></head>
+<body><pre id="r">running…</pre>
+<script type="module">
+/*
+ * THE SAME WIDTH, ON THE OTHER ORIGIN.
+ *
+ * `phone.probe.html` cannot reach this. The staff console is :5175 and the
+ * portal is :5174, and a probe on one origin cannot read the other's
+ * documents — which is the whole reason the reach-in handoff exists. So
+ * the console needs its own pass at 360px rather than an extra section
+ * over there.
+ *
+ * Nothing was wrong here when this was written, and it is here anyway. The
+ * enterprise side was clean at 420px too; what made it look fine was that
+ * nothing had ever measured it lower, and that is equally true of these
+ * nine screens. A probe written the day a surface is correct is the only
+ * kind that can report the day it stops being.
+ */
+const out = []; const line = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+const fails = [];
+const check = (ok, what) => { if (!ok) fails.push(what); return ok; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+window.onerror = (m, src, l) => { line(`UNCAUGHT ${m} @${l}`); fails.push(`the probe threw: ${m}`); };
+
+const { makeSession } = await import('/shared/session.js');
+const { data } = await import('/shared/data/index.js');
+const session = makeSession('staff');
+session.clear();
+const r = await data.auth.login({ email: 'staff@a.com', password: '1234' });
+check(r.outcome === 'authenticated', `signing in as staff returned ${r.outcome}`);
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+line(`signed in as ${r.me?.person?.name ?? 'staff'}`);
+
+const W = 360;
+const f = document.createElement('iframe');
+f.style.cssText = `width:${W}px;height:900px;border:0;position:fixed;left:-9999px;top:0`;
+document.body.append(f);
+const D = () => f.contentDocument;
+const go = async (p) => {
+  if (f.contentWindow?.location) f.contentWindow.location.href = p; else f.src = p;
+  await new Promise((res) => { f.onload = res; setTimeout(res, 8000); });
+  for (let i = 0; i < 80; i++) { await sleep(140);
+    if (D().querySelector('.card,.panel,.note,table')) break; }
+  await sleep(450);
+  /* Virtual time does not advance a transition — see phone.probe.html. */
+  const kill = D().createElement('style');
+  kill.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}';
+  D().head.append(kill);
+  await sleep(120);
+  return D();
+};
+
+/* ── 1. NOTHING IS WIDER THAN THE PHONE ─────────────────────────────────── */
+const PAGES = ['overview', 'businesses', 'staff', 'model-health', 'ai-credentials',
+  'rate-limits', 'permissions', 'profile', 'platform-ai'];
+const wide = [];
+for (const p of PAGES) {
+  const d = await go(`/app/${p}.html`);
+  const sw = d.documentElement.scrollWidth;
+  if (sw > W + 1) wide.push(`${p} is ${sw}px wide in a ${W}px window`);
+}
+line(wide.length ? `${wide.length} screen(s) wider than the phone:` : `all ${PAGES.length} console screens fit in ${W}px`);
+for (const s of wide) line(`    ${s}`);
+check(wide.length === 0, `${wide.length} console screen(s) make the page scroll sideways on a phone`);
+
+/* ── 2. THE CONSOLE'S TABLES SCROLL THEMSELVES ──────────────────────────── */
+/*
+ * The console is mostly tables, and thirteen of its columns are `td.tight`
+ * — `white-space: nowrap` — so their floors are set by their contents and
+ * not by the window. A table wider than its card must scroll inside its
+ * own box; if it pushes the page instead, section 1 is what catches it,
+ * and this says which box failed.
+ */
+{
+  const d = await go('/app/businesses.html');
+  const wrap = d.querySelector('.table-wrap');
+  check(Boolean(wrap), 'the businesses list has no table wrapper to scroll in');
+  if (wrap) {
+    const cs = f.contentWindow.getComputedStyle(wrap);
+    check(cs.overflowX === 'auto' || cs.overflowX === 'scroll',
+      `the table wrapper's overflow-x is "${cs.overflowX}", so a wide table has nowhere to go but the page`);
+    const tbl = wrap.querySelector('table');
+    line(`businesses table: ${tbl.getBoundingClientRect().width.toFixed(0)}px in a ${wrap.clientWidth}px box`
+      + ` — ${wrap.scrollWidth > wrap.clientWidth + 1 ? 'scrolls' : 'fits'}`);
+  }
+}
+
+/* ── 3. THE NAV DRAWER OPENS HERE TOO ───────────────────────────────────── */
+{
+  const d = await go('/app/overview.html');
+  const toggle = d.querySelector('.side-toggle');
+  check(Boolean(toggle), 'there is no menu button on the console at phone width');
+  if (toggle) {
+    const side = d.querySelector('.side');
+    check(side.getBoundingClientRect().right <= 1, 'the console drawer is open before anybody pressed anything');
+    toggle.click();
+    await sleep(600);
+    const after = side.getBoundingClientRect();
+    line(`console drawer: → ${after.left.toFixed(0)}..${after.right.toFixed(0)}`);
+    check(after.left >= -1 && after.width > 100, 'pressing the menu did not bring the console drawer on screen');
+    check(side.contains(d.activeElement), 'the console drawer opened and the keyboard stayed behind it');
+    const rows = [...side.querySelectorAll('.navlink')];
+    const off = rows.filter((a) => { const b = a.getBoundingClientRect(); return b.right > after.right + 1 || b.left < after.left - 1; });
+    line(`${rows.length} console nav rows, ${off.length} outside the drawer`);
+    /*
+     * AGAINST THE NAV, NOT AGAINST THE SCREEN COUNT. This first asked for
+     * one row per screen and reported 7 for 9, which is correct: `profile`
+     * is reached from the account menu and `permissions` from Staff, the
+     * same way the business portal keeps those two off its sidebar. The
+     * question worth asking is whether the drawer holds everything the nav
+     * declares, so ask the nav.
+     */
+    const { STAFF_NAV } = await import('/shared/shell.js');
+    check(rows.length === STAFF_NAV.length,
+      `the console drawer holds ${rows.length} rows and STAFF_NAV declares ${STAFF_NAV.length}`);
+    check(off.length === 0, `${off.length} console nav row(s) are drawn outside the drawer`);
+  }
+}
+
+/* ── 4. AND THE PLATFORM NOTICE IS STILL THERE ──────────────────────────── */
+/*
+ * "Platform console — changes here affect every business." There is one
+ * band, not two — the duplicate that used to ring the same alarm twice was
+ * removed when the reach-in band was written — so if this one is gone at
+ * phone width there is nothing left saying it.
+ */
+{
+  const d = await go('/app/overview.html');
+  const reach = d.querySelector('.reach');
+  check(Boolean(reach) && f.contentWindow.getComputedStyle(reach).display !== 'none',
+    'the platform-console notice is not drawn at phone width');
+  if (reach) {
+    const rr = reach.getBoundingClientRect();
+    check(rr.right <= W + 1 && rr.left >= -1,
+      `the platform notice runs ${rr.left.toFixed(0)}..${rr.right.toFixed(0)} in a ${W}px window`);
+  }
+}
+
+line('');
+line(fails.length ? 'FAILURES:\n  ' + fails.join('\n  ') : 'no failures');
+document.title = fails.length ? `probe:FAIL:${fails.length}` : 'probe:PASS';
+</script></body></html>
