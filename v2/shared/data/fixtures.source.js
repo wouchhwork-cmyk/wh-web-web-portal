@@ -5910,6 +5910,24 @@ export const source = {
         items: withSavedReplies(rows),
         sort,
         total: rows.reduce((sum, q) => sum + q.count, 0),
+        /*
+         * THIS SUM DOUBLE-COUNTS AND NOTHING READS IT. BOTH HALVES MATTER.
+         *
+         * A row here is a TOPIC, not a person, and `q.reach` is the reach of
+         * whoever asked about that topic. One customer asking about delivery
+         * and about allergens is in two rows, so adding the rows adds them
+         * twice — the same fault `reachOfPeople()` exists to prevent, and the
+         * same one that was fixed on the mentions and inbox headers. A topic
+         * list cannot be de-duplicated from here: these rows carry counts,
+         * not the handles the counts came from.
+         *
+         * It is left in place because this method mirrors an API shape and
+         * deleting a served field is a contract change, not a cleanup. It is
+         * marked because `questions.list()` has NO CALLER today: the first
+         * screen to print `reach` off it would print a number that is too
+         * big, and would have no reason to suspect it. Print `total`, or give
+         * the rows handles first and sum them through `reachOfPeople()`.
+         */
         reach: rows.reduce((sum, q) => sum + q.reach, 0),
         benchmark: F.SLA.benchmark,
       });
