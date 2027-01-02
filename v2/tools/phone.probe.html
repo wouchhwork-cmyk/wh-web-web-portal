@@ -350,6 +350,7 @@ for (const [page, what] of [['posts.html', 'a post'], ['mentions.html', 'a menti
     });
     await sleep(200);
     const over = [];
+    const cut = [];
     for (const pk of picks) {
       const pb = pk.getBoundingClientRect();
       for (const c of pk.children) {
@@ -357,12 +358,35 @@ for (const [page, what] of [['posts.html', 'a post'], ['mentions.html', 'a menti
         if (cs.position === 'absolute' || cs.position === 'fixed') continue;
         const cb = c.getBoundingClientRect();
         if (cb.width && cb.right > pb.right + 1) over.push(`${name(c)} by ${(cb.right - pb.right).toFixed(0)}px`);
+        /*
+         * AND THE LINE INSIDE THE BOX, WHICH IS A SEPARATE QUESTION.
+         *
+         * The check above measures a child's BORDER BOX against its
+         * button's, and `.targetpick > *` is capped at `max-width: 100%`
+         * — so the box is obedient whatever the text does. The base
+         * `button` rule sets `white-space: nowrap`; inherited, it made
+         * every explanation a single line that the capped box then cut.
+         * Measured at 320px: a hint box 208px wide holding 347px of text.
+         * Nothing was outside anything. Each option simply stopped
+         * mid-sentence — `Drop what you are holding. Somebody is waiting`
+         * — which reverses the sense of the one it explains.
+         *
+         * So: does the text fit the box it was given, as well as the box
+         * fitting the button.
+         */
+        if (cb.width && c.scrollWidth > c.clientWidth + 1) {
+          cut.push(`${name(c)} by ${c.scrollWidth - c.clientWidth}px`);
+        }
       }
     }
     for (const [h, was] of back) { if (h) h.textContent = was; }
     if (over.length) line(`    ${over.length} past the pick's edge: ${[...new Set(over)].slice(0, 3).join(', ')}`);
     check(over.length === 0,
       `${what}: a long reply-target line runs outside its own button — ${[...new Set(over)].slice(0, 3).join(', ')}`);
+    if (cut.length) line(`    ${cut.length} cut off inside the box: ${[...new Set(cut)].slice(0, 3).join(', ')}`);
+    check(cut.length === 0,
+      `${what}: a long reply-target line is cut off inside its own box rather than wrapping — `
+      + `${[...new Set(cut)].slice(0, 3).join(', ')}`);
   }
 
   /* The way out of a panel has to be on the screen, same as the way out

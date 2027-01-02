@@ -811,6 +811,28 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * the same fault and only wide columns had been hiding it.
  */
 .targetpick > * { max-width: 100%; }
+/*
+ * AND `white-space`, WHICH IS WHY `max-width` ALONE WAS NOT ENOUGH.
+ *
+ * The base `button` rule sets `nowrap`, and it is right to: a label that
+ * breaks across two lines inside a 32px control is a broken control. This
+ * button is not that button — it is a paragraph with a border, and the
+ * sentence under the name is the whole reason the option is explained
+ * rather than named.
+ *
+ * Inherited `nowrap` makes that sentence one line forever, and `max-width:
+ * 100%` then caps the BOX without shortening the LINE: measured at 320px,
+ * a hint box 208px wide holding 347px of text, inside a 252px button whose
+ * own `scrollWidth` was 379. The dialog around it was 296px wide and
+ * scrolled to 400. Every option read `Drop what you are holding. Somebody
+ * is waiting` and stopped — which reverses the sense of the one it was
+ * explaining, and the other three lost their qualifier the same way.
+ *
+ * It is not a phone bug. The sentences are 244–347px at this size, so any
+ * picker column under ~360px cuts at least one of them; the three-option
+ * column this started as was wide enough, and that is all.
+ */
+.targetpick { white-space: normal; }
 .targetpick strong { font-size: var(--text-md); color: var(--ink); }
 /* 11px at --ink-faint is 3.2:1, under the 4.5 small text is held to, and
    this is the line that says where a reply will be published. */
