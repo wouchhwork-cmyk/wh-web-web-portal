@@ -5192,6 +5192,13 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
  * edge shadows that say it is one; it simply only became one on a phone.
  * For these two tables it becomes one at every width, which puts the
  * scroll box immediately around the thing that overflows.
+ *
+ * AND THAT IS NOW THE RULE FOR EVERY TABLE, so the declarations that used
+ * to sit here have gone. Connected accounts had the same bug in the rail
+ * band, which is what showed that two named tables was the wrong scope for
+ * a fix whose cause — a `td.tight` column that cannot wrap — belongs to
+ * the table primitive. `.table-wrap` scrolls at every width in
+ * `css/display.css` now; `.slatable` keeps only what is its own.
  */
 /*
  * FIVE COLUMNS OF CONTENT, NOT FIVE COLUMNS SPREAD OVER A MONITOR.
@@ -5204,10 +5211,6 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
  * between to carry the eye across.
  */
 .slatable { max-width: 860px; }
-.slatable > .table-wrap {
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-}
 .slatable thead th { white-space: normal; line-height: var(--leading-snug); vertical-align: bottom; padding-block: var(--space-3); }
 /*
  * AND THE BAR IS 92px BECAUSE IT HAS TO BE A NUMBER.

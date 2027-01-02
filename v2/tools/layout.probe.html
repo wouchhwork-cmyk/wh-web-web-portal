@@ -100,6 +100,27 @@ for(const p of PAGES){ await go('/app/'+p+'.html'); scan(p); n++; }
 /* And the one width where a five-column board has least room to work. */
 f.style.width='1280px';
 for(const p of ['partnerships','workload','inbox']){ await go('/app/'+p+'.html'); scan(p+' @1280'); n++; }
+/*
+ * AND THE RAIL BAND, WHICH IS THE NARROWEST THE DESKTOP FRAME EVER GETS.
+ *
+ * Between 861px and 1180px the sidebar is a 56px rail; under 861px it
+ * becomes a drawer and the main column gets the whole window back. So the
+ * tightest the content column is ever squeezed is just above the drawer
+ * break, and nothing had ever been measured there — this walked 1440 and
+ * 1280 and went home.
+ *
+ * Connected accounts is the screen that showed it. Its table has six
+ * columns, two of them `td.tight`, which is `white-space: nowrap`, so its
+ * floor is 976px whatever the window does. In a 762px card that is a table
+ * drawn 117px outside a wrapper that did not scroll above 860px, and what
+ * gave way was THE PAGE: a horizontal scrollbar under every screen in the
+ * portal. `Disconnect` sat 101px past the right edge with nothing to say
+ * it was there.
+ */
+f.style.width='900px';
+for(const p of ['connections','workload','dashboard','team','audit','billing','permissions','replies']){
+  await go('/app/'+p+'.html'); scan(p+' @900'); n++;
+}
 f.style.width='1440px';
 line('measured '+n+' screens');
 

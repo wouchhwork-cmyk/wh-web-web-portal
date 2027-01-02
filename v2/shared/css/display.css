@@ -410,12 +410,40 @@ td.tight, th.tight { width: 1%; white-space: nowrap; }
  * on every table that does not scroll sideways at all. A shadow cast from
  * under the header band is what a header casting it would look like anyway. */
 
+/*
+ * AND IT SCROLLS AT EVERY WIDTH, NOT ONLY ON A PHONE.
+ *
+ * This was inside `@media (max-width: 860px)`, which reads as "tables are
+ * a phone problem". They are not. A table's minimum is the sum of what its
+ * columns cannot give up, and `td.tight` above sets `white-space: nowrap`
+ * on exactly the columns a state or an action lives in — so a table with
+ * two tight columns has a floor that has nothing to do with the viewport.
+ *
+ * Connected accounts has six columns and a floor of 976px. Between 861px
+ * and 999px — the whole of the rail band, which is where a laptop window
+ * at 900 and an iPad in landscape both sit — it was 115px wider than the
+ * card, so THE PAGE scrolled sideways instead of the table. Every screen
+ * in the portal inherits that scrollbar, on a screen whose subject is
+ * whether your accounts are still working.
+ *
+ * `styles.css` already carries this bug's twin, found at 1280px on the
+ * workload and dashboard tables, and fixed the same way for those two
+ * alone. This is the general form of it.
+ *
+ * Nothing changes for a table that fits. The edge shadows above are drawn
+ * with `local` against `scroll` backgrounds, which agree exactly when
+ * there is nothing to scroll, and a scroll container with nothing
+ * overflowing it has no scrollbar and no shadow.
+ */
+.table-wrap {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
 @media (max-width: 860px) {
-  .table-wrap {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-gutter: stable;
-  }
+  /* The gutter is reserved only where a scrollbar is likely, so a table
+   * that fits on a laptop does not carry a permanent strip of nothing. */
+  .table-wrap { scrollbar-gutter: stable; }
   /* Inside the scroller the table takes the width its columns ask for
    * rather than being squeezed to the card, which is the whole point. */
   .table-wrap > table { width: max-content; }
