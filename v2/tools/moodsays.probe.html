@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>running…</title>
+<!--
+  THE WORDS UNDER A CHART MUST AGREE WITH THE CHART.
+
+  "Could not tell is ... the biggest slice in almost every week" was fixed
+  copy printed under a bar where it was third of four at 16%, with Happy
+  more than three times its size. A sentence the chart beside it contradicts
+  does not cost you the sentence, it costs you the chart: the reader has no
+  way to tell which of the two is wrong.
+
+  So the share is measured three ways and all three must agree:
+    the number in the sentence,
+    the count in the key beside the bar,
+    and the WIDTH OF THE SEGMENT ON THE SCREEN.
+
+  The third is the one that cannot be faked by reading the same variable
+  twice, which is how the sentence and the data agreed with each other for
+  as long as they did while disagreeing with the picture.
+-->
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+const lines = [];
+let fails = 0;
+const say = (t) => { lines.push(t); document.getElementById('out').textContent = lines.join('\n'); };
+const die = (t) => { fails += 1; say('FAIL  ' + t); };
+const ok = (t) => say('ok    ' + t);
+const done = () => { document.title = fails ? `probe:FAIL:${fails}` : 'probe:PASS'; };
+window.onerror = (m, s, l) => { die(`threw: ${m} @${l}`); done(); };
+addEventListener('unhandledrejection', (e) => { die('rejected: ' + (e.reason?.message ?? e.reason)); done(); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const { makeSession } = await import('/shared/session.js');
+const { data } = await import('/shared/data/index.js');
+const session = makeSession('enterprise');
+session.clear();
+const signedIn = await data.auth.login({ email: 'a@a.com', password: '1234' });
+session.set({
+  me: signedIn.me,
+  enterpriseRefId: signedIn.enterprise?.enterpriseRefId ?? null,
+  accessToken: signedIn.accessToken,
+});
+
+const frame = document.createElement('iframe');
+frame.style.cssText = 'width:1440px;height:1200px;border:0';
+frame.src = '/app/today.html';
+document.body.appendChild(frame);
+await new Promise((r) => { frame.onload = r; });
+const doc = frame.contentDocument;
+doc.head.append(Object.assign(doc.createElement('style'), {
+  textContent: '*,*::before,*::after{animation:none!important;transition:none!important}',
+}));
+for (let i = 0; i < 160 && !doc.querySelector('.meter-bar'); i += 1) await sleep(50);
+
+const bar = doc.querySelector('.meter-bar');
+if (!bar) { die('no mood bar on Today'); done(); } else {
+
+/* ── what the key says ─────────────────────────────────────────────────── */
+const key = [...doc.querySelectorAll('.meter-key li')].map((li) => ({
+  label: li.querySelector('.meter-label')?.textContent?.trim() ?? '',
+  count: Number(li.querySelector('.meter-count')?.textContent?.replace(/[^0-9]/g, '') ?? 0),
+}));
+const total = key.reduce((sum, k) => sum + k.count, 0);
+const unclear = key.find((k) => /could not tell/i.test(k.label));
+if (!unclear) { die('no "Could not tell" row in the key'); done(); } else {
+say(`key: ${key.map((k) => `${k.label} ${k.count}`).join(', ')}  (total ${total})`);
+
+/* ── what the bar is actually drawing ──────────────────────────────────── */
+const segs = [...bar.querySelectorAll('.meter-seg')];
+const widths = segs.map((s) => s.getBoundingClientRect().width);
+const drawn = widths.reduce((a, b) => a + b, 0);
+if (drawn <= 0) { die('the bar has no width on the screen'); } else {
+  /*
+   * Segments are drawn for non-zero counts only, in key order, so the nth
+   * drawn segment is the nth non-zero key row. Matching them up is what
+   * makes the width check about THIS category rather than about some
+   * category.
+   */
+  const shown = key.filter((k) => k.count > 0);
+  if (shown.length !== segs.length) {
+    die(`${shown.length} non-zero counts in the key but ${segs.length} segments drawn`);
+  } else {
+    const at = shown.findIndex((k) => /could not tell/i.test(k.label));
+    const byCount = unclear.count / total;
+    const byWidth = widths[at] / drawn;
+    const gap = Math.abs(byCount - byWidth) * 100;
+    /*
+     * A segment is a flex item with a border between neighbours, so the
+     * rendered share is never the arithmetic one to the last decimal. One
+     * point of percentage is far tighter than any mistake worth catching
+     * and far looser than the spacers.
+     */
+    if (gap > 1) {
+      die(`the bar draws "Could not tell" at ${(byWidth * 100).toFixed(1)}% of its width `
+        + `but the key says ${(byCount * 100).toFixed(1)}% — the picture and the numbers disagree`);
+    } else {
+      ok(`the segment is ${(byWidth * 100).toFixed(1)}% of the bar and the key says `
+        + `${(byCount * 100).toFixed(1)}% — drawn to scale`);
+    }
+  }
+}
+
+/* ── what the sentence claims ──────────────────────────────────────────── */
+const line = [...doc.querySelectorAll('p.hint')]
+  .map((p) => p.textContent.trim())
+  .find((t) => /could not tell/i.test(t) && /confidence/i.test(t));
+if (!line) { die('the sentence under the mood bar is gone'); } else {
+  say(`says: ${line}`);
+
+  const claimed = line.match(/(\d+(?:\.\d+)?)\s*%/);
+  if (!claimed) {
+    die('the sentence states no share — it used to assert "the biggest slice in almost '
+      + 'every week" instead, beside a bar where it was third of four, and a claim with '
+      + 'no number in it is one nothing can check');
+  } else {
+    const gap = Math.abs(Number(claimed[1]) - (unclear.count / total) * 100);
+    if (gap > 1) {
+      die(`the sentence says ${claimed[1]}% and the key works out at `
+        + `${((unclear.count / total) * 100).toFixed(1)}%`);
+    } else {
+      ok(`the sentence says ${claimed[1]}% and the key agrees`);
+    }
+  }
+
+  /*
+   * AND THE SUPERLATIVE IS ONLY THERE WHEN IT IS TRUE. This is the defect
+   * itself: the claim must track the data rather than sit in the copy.
+   */
+  const biggestHere = key.every((k) => k.count <= unclear.count);
+  const claimsBiggest = /biggest/i.test(line);
+  if (claimsBiggest && !biggestHere) {
+    const top = key.reduce((a, b) => (b.count > a.count ? b : a));
+    die(`the sentence calls it the biggest slice, and "${top.label}" is bigger `
+      + `(${top.count} against ${unclear.count})`);
+  } else if (!claimsBiggest && biggestHere) {
+    die('"Could not tell" IS the biggest slice this week and the sentence does not say so');
+  } else {
+    ok(claimsBiggest
+      ? 'it calls itself the biggest slice, and it is'
+      : `it makes no size claim it cannot keep (largest here is `
+        + `"${key.reduce((a, b) => (b.count > a.count ? b : a)).label}")`);
+  }
+
+  /* The reason is the part that has to survive any amount of rewording. */
+  if (/confidence/i.test(line)) ok('the reason is still there: hiding it would claim a confidence we do not have');
+  else die('the sentence no longer says why the category is shown at all');
+}
+
+say('');
+say(`${lines.filter((l) => l.startsWith('ok')).length} ok, ${fails} failed`);
+done();
+}}
+</script>
+</body>
+</html>

@@ -43,7 +43,39 @@ import {
   el, mount, panel, count, compact, plural, delta, meter, loading, badge, note, button,
   money, hours, pct, fig, figures, lede, well, landOn,
 } from '/shared/ui.js';
+import { questionRow } from '/shared/finding.js';
 
+
+/**
+ * THE SENTENCE UNDER THE MOOD BAR SAYS WHAT THE BAR SAYS.
+ *
+ * It used to assert, in fixed copy, that “Could not tell” was “the biggest
+ * slice in almost every week” — printed directly beneath a bar where it was
+ * THIRD OF FOUR at 16%, with Happy more than three times its size.
+ *
+ * A sentence the chart beside it contradicts does not cost you the sentence,
+ * it costs you the chart. Somebody who notices has no way to tell which of
+ * the two is wrong, and the only safe reading is to trust neither. Spending
+ * that on the one category whose whole job is to admit what we could not
+ * read is the worst trade available on this screen.
+ *
+ * THE REASON IS THE PART WORTH KEEPING, and it is true at any size: we do
+ * not hide what we could not read, because hiding it would claim a
+ * confidence this does not have. The SIZE is measured and said, so the words
+ * and the picture cannot drift apart again — and on a week where it really
+ * is the biggest slice, the sentence says that too, because it checked.
+ */
+function unclearLine(mood) {
+  const total = MOODS.reduce((sum, m) => sum + (mood[m.key] ?? 0), 0);
+  const unclear = mood.unclear ?? 0;
+  /* `>=`, so a tie reads as the biggest rather than silently as not. */
+  const biggest = total > 0 && MOODS.every((m) => m.key === 'unclear' || (mood[m.key] ?? 0) <= unclear);
+  return '“Could not tell” is the honest answer to most short messages'
+    + (total
+      ? ` — ${pct(unclear / total)} of this week’s reading${biggest ? ', and the biggest slice of it' : ''}. `
+      : '. ')
+    + 'Hiding it would claim a confidence this does not have.';
+}
 
 const VERDICT = {
   worked: { label: 'It worked', tone: 'good' },
@@ -343,9 +375,7 @@ page(
           panel('How the week felt', { hint: 'Every message read, including the ones too short to read.' },
             el('div', [
               meter(MOODS.map((m) => ({ ...m, count: brief.mood[m.key] ?? 0 }))),
-              el('p.hint', { style: 'margin:12px 0 0' },
-                '“Could not tell” is the honest answer to most short messages, and the biggest slice '
-                + 'in almost every week. Hiding it would claim a confidence this does not have.'),
+              el('p.hint', { style: 'margin:12px 0 0' }, unclearLine(brief.mood)),
             ])),
         ]),
 
@@ -497,22 +527,6 @@ function outcomeRow(response) {
  * meaningful observations surface, the tools rarely provide guidance on what
  * to do with the information."
  */
-function questionRow(q) {
-  return el('li.qrow', [
-    el('div.qrow-main', [
-      el('strong', q.label),
-      el('p', q.note),
-    ]),
-    el('div.qrow-n', [
-      el('strong', count(q.count)),
-      el('span', `asked · ${compact(q.reach)} estimated reach`),
-    ]),
-    el('div.qrow-fix', [
-      el('a.btn-link', { href: '/app/replies.html' }, 'Write one answer →'),
-      el('span.hint', `oldest ${hours(q.medianAgeHours)}`),
-    ]),
-  ]);
-}
 
 function laneRow(lane) {
   return el('li', [
