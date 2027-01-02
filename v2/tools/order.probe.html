@@ -56,8 +56,19 @@ await go('/app/mentions.html','.grid-gallery');
 say(await until(()=>cards().length>3),'the mentions grid draws its cards',cards().length+'');
 say(!!sortBox(),'and carries an ordering control');
 say(!!sortBox()?.getAttribute('aria-label'),'which says what it orders',sortBox()?.getAttribute('aria-label')||'');
+/* ASKED OF THE SERVED LIST, NOT COUNTED.
+   This asserted the four orders by name, so the day a fifth was served
+   ("most urgent first") the screen offered exactly what the data layer
+   gave it and the probe called that a failure — a guard that fires on the
+   thing it exists to confirm. The claim in its own label is "served rather
+   than typed into the screen", and the only way to check that claim is to
+   hold the two lists up against each other. */
+const served=(await import('/shared/data/index.js')).data;
+const SORTS=(await served.interactions.filters()).sorts.map(s=>s.key);
+say(SORTS.length>=4,'the data layer serves a list of orders',SORTS.join(','));
 const opts=[...(sortBox()?.options||[])].map(o=>o.value);
-say(opts.join(',')==='newest,oldest,reach,open','four orders, served rather than typed into the screen',opts.join(','));
+say(opts.join(',')===SORTS.join(','),'and the screen offers exactly that list, typing none of it itself',
+  opts.join(',')+(opts.join(',')===SORTS.join(',')?'':' vs served '+SORTS.join(',')));
 say(sortBox().value==='newest','newest first is the default, as it was before there was a control');
 say(!W().location.search.includes('sort='),'and a default order says nothing in the URL',W().location.search||'(empty)');
 
@@ -162,8 +173,9 @@ say(W().location.search.includes('sort=reach'),'while the order stays',W().locat
 await go('/app/story-mentions.html','.grid-gallery');
 say(await until(()=>cards().length>1),'story mentions draws its cards',cards().length+'');
 say(!!sortBox(),'and has the same control');
-say([...(sortBox()?.options||[])].map(o=>o.value).join(',')==='newest,oldest,reach,open',
-  'with the same four orders, from the same served list');
+say([...(sortBox()?.options||[])].map(o=>o.value).join(',')===SORTS.join(','),
+  'with the same orders as the other grid, from the same served list',
+  [...(sortBox()?.options||[])].map(o=>o.value).join(','));
 await pick('reach');
 const sr=cards().map(reachOf);
 say(sr.every((n,i)=>i===0||sr[i-1]>=n),'ordering story mentions by reach descends too',sr.join(' > '));

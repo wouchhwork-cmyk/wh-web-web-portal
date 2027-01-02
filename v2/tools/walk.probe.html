@@ -54,8 +54,13 @@ const current=()=>D().querySelector('[role="row"][aria-current="true"]');
    turned out to mean two things.) */
 const cells=(row)=>[...row.querySelectorAll('[data-focus]')];
 const stops=()=>rows().filter(r=>cells(r).some(c=>c.tabIndex===0));
-const whoOf=(row)=>txt(row?.querySelector('[data-who]'))
-  .replace('Open conversation with','').trim().split(/Verified|Champion|Critic/)[0].trim();
+/* THE HANDLE ELEMENT, NOT THE LINE IT SITS ON. This read the whole of
+   `[data-who]` and then stripped the chips it knew about by name — which
+   meant the next chip added to that line broke it, and the priority band
+   duly did: "@m.castellanoP0", searched for in a pane that says
+   "@m.castellano". The handle is its own element; reading it is both
+   simpler and immune to whatever the row learns to say next. */
+const whoOf=(row)=>txt(row?.querySelector('[data-who] b')).trim();
 
 say(await until(()=>rows().length>3),'the inbox draws a lane',rows().length+'');
 say(!!grid(),'the list says it is a grid',grid()?.getAttribute('role')||'(none)');

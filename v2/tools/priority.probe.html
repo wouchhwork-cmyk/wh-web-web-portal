@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>running…</title>
+<!--
+  HOW URGENT IT IS, AND THE FOUR WAYS A PRIORITY FIELD GOES WRONG.
+
+    1. IT LOSES THE DEFAULT. P2 is what every row reads until somebody
+       says otherwise, and the field is UNSET until then — those are two
+       different states in a history and one state on screen. A default
+       that is written rather than read turns "nobody has looked at this"
+       into "somebody decided it was ordinary", on the one screen whose
+       whole job is to be believed afterwards.
+    2. IT RECORDS THE WRONG ACT. Handing work over and saying it goes
+       first are two decisions. Folded into one call, either every raise
+       writes a handover that moved nobody, or every handover writes a
+       priority nobody set.
+    3. IT COUNTS ITSELF TWICE. A chip reading "P0 · 3" that opens onto
+       four rows is the fault nobody reports and everybody quietly stops
+       trusting. Every count here is checked against the rows it claims.
+    4. IT SHOWS ON EVERY ROW. P2 is the default, so a chip on P2 is a
+       label that appears almost everywhere and distinguishes nothing.
+       The last section opens the real screen and counts the chips.
+-->
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+const lines = [];
+let fails = 0;
+const say = (t) => { lines.push(t); document.getElementById('out').textContent = lines.join('\n'); };
+const die = (t) => { fails += 1; say('FAIL  ' + t); };
+const ok = (t) => say('ok    ' + t);
+const note = (t) => say('note  ' + t);
+const done = () => { document.title = fails ? `probe:FAIL:${fails}` : 'probe:PASS'; };
+window.onerror = (m, s, l) => { die(`threw: ${m} @${l}`); done(); };
+addEventListener('unhandledrejection', (e) => { die('rejected: ' + (e.reason?.message ?? e.reason)); done(); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const { makeSession } = await import('/shared/session.js');
+const { data } = await import('/shared/data/index.js');
+const trailOf = async (refId) => (await data.interactions.history(refId)).items;
+const session = makeSession('enterprise');
+session.clear();
+const me = await data.auth.login({ email: 'a@a.com', password: '1234' });
+session.set({ me: me.me, enterpriseRefId: me.enterprise?.enterpriseRefId ?? null, accessToken: me.accessToken });
+
+/* ── 1. The vocabulary, served ────────────────────────────────────────── */
+const vocab = await data.interactions.filters();
+const bands = vocab.priorities ?? [];
+const keys = bands.map((b) => b.key);
+if (keys.join(',') !== 'P0,P1,P2,P3') die(`the bands served are ${keys.join(',') || '(none)'}`);
+else ok('four bands, served in order: P0, P1, P2, P3');
+
+if (vocab.defaultPriority !== 'P2') die(`the default served is ${vocab.defaultPriority}, not P2`);
+else ok('P2 is the default, and it comes from the data layer rather than a screen');
+
+if (bands.some((b) => !b.line || !b.short)) die('a band is served with no words on it — the picker '
+  + 'would offer a letter with nothing saying what it means');
+else ok('every band carries its own words');
+
+const facet = vocab.items.filter((f) => f.group === 'priority').map((f) => f.key);
+if (facet.join(',') !== 'p0,p1,p2,p3') die(`the facet offers ${facet.join(',')}`);
+else ok('the facet offers all four, P2 included — "only the ordinary ones" is a real question');
+
+if (!vocab.sorts.some((s) => s.key === 'urgent')) die('there is no "most urgent first" order');
+else ok('the list can be ordered by it');
+
+/* ── 2. The default is a READ, not a write ────────────────────────────── */
+const all = await data.interactions.mentions({});
+const untouched = all.items.find((row) => row.priority === 'P2');
+if (!untouched) die('no row reads P2, so the default is not being applied on the way out');
+else ok(`every served row carries a band (${all.items.length} rows, none undefined)`);
+
+if (all.items.some((row) => !keys.includes(row.priority))) {
+  die('a served row carries a band that is not one of the four: '
+    + [...new Set(all.items.map((r) => r.priority))].join(', '));
+} else ok('no row carries a band outside the four');
+
+/*
+ * UNSET, NOT "P2". The distinction is invisible on screen and is the whole
+ * of section 1 in the note above: the trail must only ever record decisions
+ * somebody made.
+ */
+const before = await trailOf(untouched.refId);
+const alreadySaid = before.filter((e) => e.what === 'prioritised');
+if (alreadySaid.length) {
+  die(`a row nobody has touched already carries ${alreadySaid.length} priority `
+    + 'entries in its trail — the default is being written, not read');
+} else ok('a row reading P2 has no priority line in its trail: nobody decided it');
+
+/* ── 3. One act, one record ───────────────────────────────────────────── */
+const people = await data.team.employees({});
+const who = people.items.find((p) => p.status === 'active');
+
+/* A handover that says nothing about urgency must leave the band alone AND
+ * leave no trace of having considered it. */
+await data.interactions.assign(untouched.refId, who.refId, { note: 'ordinary handover' });
+const afterPlain = await trailOf(untouched.refId);
+const plainSaid = afterPlain.filter((e) => e.what === 'prioritised');
+const plainRow = (await data.interactions.mentions({})).items.find((r) => r.refId === untouched.refId);
+if (plainSaid.length) die('an ordinary handover wrote a priority line — every handover in the '
+  + 'product would claim somebody had made a decision about urgency');
+else if (plainRow.priority !== 'P2') die(`an ordinary handover moved the band to ${plainRow.priority}`);
+else ok('a handover that says nothing about urgency changes nothing and records nothing');
+
+/* And one that does say something records BOTH, in the order they happened. */
+await data.interactions.assign(untouched.refId, who.refId, { note: 'this one first', priority: 'P0' });
+const afterRaise = await trailOf(untouched.refId);
+const raised = afterRaise.filter((e) => e.what === 'prioritised');
+if (raised.length !== 1) die(`${raised.length} priority lines after one raise`);
+else if (raised[0].from !== 'P2' || raised[0].to !== 'P0') {
+  die(`the line says ${raised[0].from} → ${raised[0].to}, not P2 → P0`);
+} else ok(`the trail records the move and where it came from: ${raised[0].from} → ${raised[0].to}`);
+
+/*
+ * WHO DID IT. A band is a judgement rather than a reading, so the one
+ * control over it is that the record names a person.
+ */
+if (!raised[0].by) die('the priority line names nobody — a judgement with no name on it is the '
+  + 'one kind of entry this log exists to prevent');
+else ok(`and who made it: ${raised[0].by}`);
+
+/*
+ * ── AND THE TRAIL DRAWS THEM IN THE RIGHT ORDER ──────────────────────
+ *
+ * MEASURED ON THE RENDERED LIST, not on the array, and the first version
+ * of this check is why. It compared positions in what `history()` returns
+ * and PASSED a build that recorded the raise after the handover — because
+ * the two entries land in the same millisecond, so their relative position
+ * in a list sorted by timestamp says nothing at all. A check that cannot
+ * fail is worse than no check: it is a green tick over an untested rule.
+ *
+ * `historyTrail` draws newest first and breaks a tie BACKWARDS, so the
+ * later-recorded act goes on top. The rule is therefore observable exactly
+ * once, here, in the drawn order: handover above raise.
+ */
+/*
+ * THE SHARED TIMESTAMP IS REPORTED, NOT ASSERTED, and that is deliberate.
+ *
+ * `assign` passes one `at` to both writes on purpose, so one press is one
+ * instant. But two `new Date()` calls microseconds apart land in the same
+ * millisecond anyway on any machine this runs on — removing the shared
+ * `at` entirely leaves this green. An assertion that cannot fail is a
+ * green tick over an untested rule, which is the exact fault the block
+ * below was rewritten to fix, so this says what it saw and claims nothing.
+ * The rule that IS tested is the drawn order.
+ */
+const handEntry = afterRaise.find((e) => e.what === 'assigned');
+note(raised[0].at === handEntry?.at
+  ? 'the raise and the handover share a timestamp \u2014 observed, but not proof: two clock '
+    + 'reads a microsecond apart would agree too'
+  : `the raise and the handover are ${Math.abs(new Date(raised[0].at) - new Date(handEntry.at))}ms apart`);
+
+const { historyTrail } = await import('/shared/gallery.js');
+const drawnTrail = historyTrail(afterRaise);
+const words = [...drawnTrail.querySelectorAll('.trail-row strong')].map((n) => n.textContent.trim());
+const dRaise = words.indexOf('Priority');
+const dHand = words.indexOf('Given to');
+if (dRaise < 0 || dHand < 0) die(`the trail draws ${words.join(' / ')} — one of the two acts is missing`);
+else if (dHand > dRaise) {
+  die('the trail draws the raise above the handover, so it reads as somebody being handed '
+    + 'ordinary work and it being raised behind their back afterwards');
+} else ok(`the trail reads newest first: ${words.slice(0, 3).join(' / ')}`);
+
+/* ── 4. A no-op is not an event ───────────────────────────────────────── */
+const n1 = (await trailOf(untouched.refId)).filter((e) => e.what === 'prioritised').length;
+await data.interactions.setPriority(untouched.refId, 'P0', { note: 'again' });
+const n2 = (await trailOf(untouched.refId)).filter((e) => e.what === 'prioritised').length;
+if (n2 !== n1) die('setting a band to what it already is wrote a trail entry — a history that '
+  + 'records non-events is a history people stop reading');
+else ok('setting it to what it already is records nothing');
+
+/* ── 5. It outlives the assignment ────────────────────────────────────── */
+await data.interactions.assign(untouched.refId, null, { note: 'taking it back' });
+const orphan = (await data.interactions.mentions({})).items.find((r) => r.refId === untouched.refId);
+if (orphan.assignedTo) die('the row was not un-assigned, so this section proves nothing');
+else if (orphan.priority !== 'P0') {
+  die(`taking somebody off the work dropped it to ${orphan.priority} — "P0 and nobody has it" `
+    + 'is the most important row in the product and it would be unreachable');
+} else ok('taking somebody off it does not make it less urgent: still P0, owned by nobody');
+
+/* ── 6. A band nobody defined is refused, and refused FIRST ───────────── */
+const wasBand = orphan.priority;
+let refused = null;
+try {
+  await data.interactions.setPriority(orphan.refId, 'P9', { note: 'x' });
+} catch (error) { refused = error; }
+if (!refused) die('P9 was accepted');
+else if (!/P9/.test(refused.message)) die(`the refusal does not name the value: "${refused.message}"`);
+else ok(`a band nobody defined is refused, by name: "${refused.message}"`);
+
+const afterRefusal = (await data.interactions.mentions({})).items.find((r) => r.refId === orphan.refId);
+if (afterRefusal.priority !== wasBand) {
+  die(`a refused write still moved the band to ${afterRefusal.priority}`);
+} else ok('and nothing moved: the value is checked before anything is written');
+
+/* ── 7. The number on a chip is the number of rows it shows ───────────── */
+const counted = await data.interactions.mentions({});
+for (const band of keys) {
+  const key = band.toLowerCase();
+  const got = await data.interactions.mentions({ filters: [key] });
+  if (got.matched !== counted.counts[key]) {
+    die(`the ${band} chip says ${counted.counts[key]} and opens onto ${got.matched} rows`);
+  } else if (got.items.some((row) => row.priority !== band)) {
+    die(`the ${band} chip returned a row that is not ${band}`);
+  }
+}
+if (!fails) ok(`every chip's count is the number of rows it shows `
+  + `(${keys.map((b) => `${b}:${counted.counts[b.toLowerCase()]}`).join(' ')})`);
+
+const spread = keys.filter((b) => counted.counts[b.toLowerCase()] > 0);
+if (spread.length < 3) {
+  die(`only ${spread.length} of the four bands have anything in them, so the order and the `
+    + 'facet below are being checked against a list that cannot tell them apart');
+} else note(`${spread.length} of four bands are populated, which is what makes the rest of this real`);
+
+/* ── 8. P0 FIRST, OPEN FIRST, OLDEST FIRST ────────────────────────────── */
+const rank = Object.fromEntries(keys.map((k, i) => [k, i]));
+const urgent = await data.interactions.mentions({ sort: 'urgent' });
+const closed = (row) => ['done', 'no_action', 'not_valid'].includes(row.handled);
+let slip = null;
+for (let i = 1; i < urgent.items.length && !slip; i += 1) {
+  const a = urgent.items[i - 1];
+  const b = urgent.items[i];
+  if (closed(a) && !closed(b)) slip = `a closed row sits above an open one (${a.refId} then ${b.refId})`;
+  else if (closed(a) === closed(b)) {
+    if (rank[a.priority] > rank[b.priority]) slip = `${a.priority} sits above ${b.priority}`;
+    else if (a.priority === b.priority && !closed(a) && new Date(a.at) > new Date(b.at)) {
+      slip = `inside ${a.priority} the newer row is first — the oldest fire is the one that goes next, `
+        + 'and every other order on this screen is newest-first, so this would look consistent and be wrong';
+    }
+  }
+}
+if (slip) die(`"most urgent first" is not: ${slip}`);
+else ok(`the order is open first, then the band, then oldest: `
+  + urgent.items.slice(0, 6).map((r) => r.priority + (closed(r) ? '·closed' : '')).join(' '));
+
+/* ── 9. The inbox filters by it, and counts BEFORE it filters ─────────── */
+const lane = await data.inbox.list({ lane: 'all' });
+const seen = lane.priorityCounts;
+if (!seen) die('the inbox serves no band counts, so its control can only say the band names');
+else {
+  let wrong = 0;
+  for (const band of keys) {
+    const narrowed = await data.inbox.list({ lane: 'all', priority: band });
+    if (narrowed.sampled !== seen[band]) {
+      wrong += 1;
+      die(`the inbox says ${seen[band]} are ${band} and shows ${narrowed.sampled}`);
+    }
+    if (narrowed.items.some((c) => c.priority !== band)) die(`the ${band} filter let something else through`);
+    /* THE COUNTS MUST SURVIVE THE FILTER. Somebody inside P0 still needs to
+     * see that two P1s arrived behind them. */
+    /* Said once, not once per band: four identical lines describe our loop
+     * rather than the fault, and bury whatever else went wrong. */
+    if (narrowed.priorityCounts && JSON.stringify(narrowed.priorityCounts) !== JSON.stringify(seen)
+      && wrong === 0) {
+      wrong += 1;
+      die('the band counts change when a band is selected — inside P0 every other band reads '
+        + `zero (${JSON.stringify(narrowed.priorityCounts)}), so nothing tells you what has `
+        + 'arrived behind you');
+    }
+  }
+  if (!wrong) ok(`the inbox filters by band and its counts hold when one is picked `
+    + `(${keys.map((b) => `${b}:${seen[b]}`).join(' ')})`);
+}
+
+/* ── 10. P2 DRAWS NOTHING, on the real screen ─────────────────────────── */
+const frame = document.createElement('iframe');
+frame.style.cssText = 'width:1440px;height:1200px;border:0';
+frame.src = '/app/mentions.html';
+document.body.appendChild(frame);
+await new Promise((r) => { frame.onload = r; });
+for (let i = 0; i < 80 && !frame.contentDocument.querySelector('.gtile, .mtile, article'); i += 1) await sleep(50);
+await sleep(600);
+const page = frame.contentDocument;
+
+const drawn = [...page.querySelectorAll('.badge')]
+  .map((n) => n.textContent.trim())
+  .filter((t) => /^P[0-3]$/.test(t));
+if (!drawn.length) {
+  die('not one band is drawn on the cards — the screen knows the value and does not show it, '
+    + 'which is the half somebody works from');
+} else if (drawn.includes('P2')) {
+  die(`P2 is drawn ${drawn.filter((t) => t === 'P2').length} times. It is the default, so it `
+    + 'appears on nearly every row in the product and tells the reader nothing — a line of '
+    + 'attention spent on every card to say that this one is ordinary');
+} else ok(`${drawn.length} bands drawn on the cards, none of them P2: ${[...new Set(drawn)].join(', ')}`);
+
+/*
+ * AND THE CHIP SAYS WHAT IT MEANS. Three characters are not self-explaining
+ * on somebody's second day, which is the whole argument CHIP_MEANINGS was
+ * written for.
+ */
+const chip = [...page.querySelectorAll('.badge')].find((n) => /^P[0-3]$/.test(n.textContent.trim()));
+const told = chip?.getAttribute('title') || chip?.closest('[title]')?.getAttribute('title') || '';
+if (!told) die('the band chip carries no explanation — "P0" is three characters that mean nothing '
+  + 'to somebody reading it for the first time');
+else ok(`and it says what it means: "${told.slice(0, 60)}…"`);
+
+/*
+ * ── 11. AND THE FACET IS ON THE SURFACE ──────────────────────────────
+ *
+ * Not behind the disclosure the descriptive facets live in. The test for
+ * the front row on these screens is how many times a day a chip is
+ * pressed, and "P0 first, then the rest" is a thing somebody does at the
+ * start of every shift. A filter hidden inside a closed drawer is a
+ * filter nobody finds.
+ */
+const group = [...page.querySelectorAll('.facet')]
+  .find((n) => /^priority$/i.test(n.querySelector('.facet-name')?.textContent?.trim() ?? ''));
+if (!group) {
+  die('there is no Priority facet on the mentions screen at all');
+} else {
+  const facetChips = [...group.querySelectorAll('button.filterchip')]
+    .map((n) => n.textContent.trim());
+  if (facetChips.length !== 4) die(`${facetChips.length} band chips in the facet, not 4`);
+  else ok(`all four bands are pressable: ${facetChips.join(' / ')}`);
+
+  /* `.facet-drawer` holds the descriptive facets; `primary` ones are not
+   * inside it. Asserted by ancestry rather than by a class on the facet
+   * itself, because what matters is whether somebody can see it. */
+  const hidden = group.closest('[hidden], details:not([open])');
+  if (hidden) die('the Priority facet is behind a disclosure — the one filter somebody '
+    + 'presses at the start of every shift is the one they would have to go looking for');
+  else ok('and the facet is on the surface, not behind the Refine disclosure');
+
+  /*
+   * THE NUMBER ON THE CHIP IS THE NUMBER OF CARDS BELOW IT.
+   *
+   * Checked against the RENDERED PAGE rather than against this probe's own
+   * figures, and that is not fussiness: the iframe runs its own copy of the
+   * data layer, so the rows this probe raised a moment ago do not exist in
+   * it. Comparing the two read 'P0=3 where the data layer counted 4' — the
+   * probe measuring its own writes and calling the screen wrong.
+   *
+   * It is also the better check. Section 7 already proved the API's counts
+   * against the API's rows; this is the only thing that proves the chip
+   * somebody presses matches the cards they are looking at.
+   *
+   * P2 IS COUNTED AS WHAT IS LEFT, because P2 draws no chip on a card —
+   * which is the rule section 10 exists to enforce, so the arithmetic here
+   * depends on it and would break loudly if it ever stopped being true.
+   */
+  const shown = Object.fromEntries([...group.querySelectorAll('button.filterchip')].map((n) => [
+    n.querySelector('span')?.textContent?.trim(),
+    Number(n.querySelector('.filtern')?.textContent ?? '0'),
+  ]));
+  const cards = [...page.querySelectorAll('.gtile, article.card, li.gtile')];
+  const onCards = {};
+  for (const band of keys) onCards[band] = 0;
+  for (const card of cards) {
+    const mark = [...card.querySelectorAll('.badge')]
+      .map((n) => n.textContent.trim()).find((t) => /^P[0-3]$/.test(t));
+    onCards[mark ?? 'P2'] += 1;
+  }
+  const wrong = keys.filter((b) => shown[b] !== onCards[b]);
+  if (!cards.length) {
+    die('no cards were found on the page, so the chip counts are being compared against nothing');
+  } else if (wrong.length) {
+    die(`the chips print ${wrong.map((b) => `${b}=${shown[b]}`).join(', ')} over `
+      + `${wrong.map((b) => `${b}=${onCards[b]}`).join(', ')} cards — a chip reading 4 that `
+      + 'opens onto 3 rows is the fault nobody reports and everybody quietly stops trusting');
+  } else ok(`every chip counts the cards beneath it (${cards.length} cards: `
+    + keys.map((b) => `${b}:${shown[b]}`).join(' ') + ')');
+}
+
+say('');
+say(`${lines.filter((l) => l.startsWith('ok')).length} ok, ${fails} failed`);
+done();
+</script>
+</body>
+</html>

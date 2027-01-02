@@ -58,9 +58,22 @@ say(/waiting/.test(first.textContent)&&/@/.test(first.textContent),
   first.querySelector('span:last-child')?.textContent.trim().slice(0,60));
 
 // ── how each one sounds, on the line ─────────────────────────────────────
-const moods=[...D().querySelectorAll('.picklist .pick-line .badge')].map(n=>n.textContent.trim());
+/* TWO KINDS OF CHIP ON ONE LINE NOW. The priority band sits in front of
+   the mood — deliberately, because somebody choosing what to take off a
+   person reads the band first — so this separates them by what they say
+   rather than by position, and then checks both. Taking the first badge
+   on the line reported "P0" as a mood and failed. */
+const chips=[...D().querySelectorAll('.picklist .pick-line .badge')].map(n=>n.textContent.trim());
+const bands=chips.filter(m=>/^P[0-3]$/.test(m));
+const moods=chips.filter(m=>!/^P[0-3]$/.test(m));
 say(moods.length>0,'each row says how the thread sounds',moods.join(', '));
 say(moods.every(m=>/^(happy|unhappy|neutral|unclear)$/i.test(m)),'in words, not a bare colour',moods.join('/'));
+/* P2 is the default and draws nothing, so a band here is always one
+   somebody decided on — and the line it is on is where that decision is
+   acted on. No band at all is a legitimate answer; a band that is not one
+   of the four is not. */
+say(bands.every(b=>/^P[0-3]$/.test(b)),'and the band, where somebody set one, is a band',bands.join('/')||'(none set)');
+say(!bands.includes('P2'),'never P2 — the default would be on almost every row and say nothing');
 const unhappy=[...D().querySelectorAll('.picklist .pick-line .badge')].find(n=>/unhappy/i.test(n.textContent));
 say(!unhappy||/bad/.test(unhappy.className),'and an unhappy one is toned, not just labelled',unhappy?.className||'none present');
 const moodR=unhappy&&unhappy.getBoundingClientRect();

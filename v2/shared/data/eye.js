@@ -2724,7 +2724,7 @@ export const SAVED_REPLIES = [
 export const AUDIT_KINDS = [
   { key: 'said', label: 'Said in public', line: 'Replies and comments published under the business\u2019s name.' },
   { key: 'moderated', label: 'Hidden or deleted', line: 'Comments taken down, or put back, on your own posts.' },
-  { key: 'assigned', label: 'Work moved', line: 'Handing conversations and tags between people.' },
+  { key: 'assigned', label: 'Work moved', line: 'Handing conversations and tags between people, and saying what goes first.' },
   { key: 'decided', label: 'Closed or reopened', line: 'Saying how something ended, and bringing it back.' },
   { key: 'classified', label: 'Read differently', line: 'Somebody overruling what the assistant read something as.' },
   { key: 'noted', label: 'Written down', line: 'Notes left for colleagues. Never sent to anybody outside.' },

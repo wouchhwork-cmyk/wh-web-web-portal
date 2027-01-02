@@ -1840,6 +1840,16 @@ export function conversationTile(c, {
        * goes.
        */
       windowChip(c.window),
+      /*
+       * BEFORE THE OWNER, NOT AFTER. The two are one thought and they are
+       * read in this order — how urgent, then whose — because somebody
+       * scanning a lane is deciding what to open, and the name only matters
+       * once they have decided it is worth opening.
+       *
+       * On an open row only. A closed conversation's band is history, and a
+       * red P0 on finished work reads as a fire nobody has put out.
+       */
+      c.status === 'open' ? priorityChip(c.priority) : null,
       c.assignedTo
         ? (mine ? badge('yours', 'info') : el('span.hint', `→ ${c.assignedTo.name}`))
         : el('span.hint.unassigned', 'nobody has it'),
@@ -3292,6 +3302,11 @@ const TRAIL_WORDS = {
   noted: 'Note',
   assigned: 'Given to',
   unassigned: 'Taken off everybody',
+  /* The band is the value; the word is what kind of line this is. "Priority
+     P0 · was P2" reads as a change, which is what it is — the trail's job
+     is the sequence, and a line reading only "P0" would not say whether
+     somebody raised it or dropped it. */
+  prioritised: 'Priority',
   replied: 'Replied',
   closed: 'Closed',
   reopened: 'Reopened',
@@ -3324,6 +3339,10 @@ const TRAIL_WORDS = {
 
 const TRAIL_TONE = {
   closed: 'good', reopened: 'warn', replied: 'accent', noted: 'note',
+  /* No tone. A raise and a drop are the same kind of act and share one
+     entry, so a single colour would be wrong for half of them — and
+     colouring a raise red would say something went wrong, when somebody
+     deciding what goes first is the product working. */
   completed: 'good', valued: 'accent', moved: 'accent',
   /* `paused` has no tone on purpose: stopping a count is neither good news
      nor bad, and colouring it warn would make an ordinary housekeeping act
@@ -3390,6 +3409,11 @@ function trailRow(entry) {
         el('div.trail-head', [
           el('strong', TRAIL_WORDS[entry.what] || entry.what),
           entry.to ? el('span', entry.to) : null,
+          /* WHERE IT CAME FROM, on the acts that moved between two known
+             values. Only the priority does today, and without it the trail
+             of a row raised and dropped twice is four lines that each say
+             where it landed and none that says it moved. */
+          entry.from ? el('span.hint', `\u00b7 was ${entry.from}`) : null,
           outcome ? el('span.hint', `· ${outcome}`) : null,
           /* Who did it, except for "arrived", which nobody here did. */
           entry.by ? el('span.hint', `· ${entry.by}`) : null,
@@ -3562,6 +3586,9 @@ export function standingBar(item, { meRefId = null, onHistory = null } = {}) {
   return el(`div.standing-now.${state.tone}`, [
     el('span.standing-dot'),
     el('strong', state.word),
+    /* Open work only, for the reason the tile gives: a band on a closed row
+       is a record, not an instruction, and the trail is where records go. */
+    closed ? null : priorityChip(item.priority),
     /* WHOSE IT IS, only while that means something. On a closed item the
      * owner is history and printing it reads as work still outstanding. */
     closed && item.assignedTo?.name === item.handledBy
@@ -3610,6 +3637,8 @@ export function handledChips(item, meRefId = null) {
    * look as though something is still on her. Who it is still on only means
    * anything while it is open.
    */
+  if (!closed) parts.push(priorityChip(item.priority));
+
   const ownerSaidAlready = closed && item.assignedTo?.name === item.handledBy;
   if (!ownerSaidAlready) {
     /* Named as yours rather than by your own name: somebody scanning a grid
@@ -3680,6 +3709,138 @@ export function reopenNote(item) {
  * ASSIGNING OFFERS ONLY PEOPLE WHO CAN SIGN IN. The data layer refuses the
  * rest with a message, and this list means nobody has to read it.
  */
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ *  HOW URGENT IT IS — THE CHIP, THE PICKER AND THE ACT
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * Here rather than on a screen because five screens hand work to people —
+ * mentions, story mentions, comments under a post, the moment detail and
+ * the inbox — and the thing that goes wrong with a vocabulary spread over
+ * five screens is not that it breaks, it is that four of them get a new
+ * value and the fifth keeps offering the old one for a year.
+ */
+
+/*
+ * P2 DRAWS NOTHING, AND THAT IS THE DESIGN.
+ *
+ * Every row in the product is P2 until somebody says otherwise, so a chip
+ * on P2 would appear on almost every card and distinguish nothing — a line
+ * of attention spent on every row to tell the reader that this one is
+ * ordinary. P0 and P1 are louder than ordinary, P3 is quieter, and no chip
+ * at all is how the card says "neither".
+ *
+ * The tone is the THIRD signal, after the band and its explanation: `badge`
+ * picks the wording up from `CHIP_MEANINGS` by the chip's own text, so P0
+ * says what it means on hover wherever it is drawn and nobody has to
+ * remember to pass one.
+ */
+const PRIORITY_TONE = { P0: 'bad', P1: 'warn', P2: null, P3: null };
+
+export function priorityChip(band) {
+  if (!band || band === 'P2') return null;
+  return badge(band, PRIORITY_TONE[band] ?? null);
+}
+
+/*
+ * THE VOCABULARY, FETCHED ONCE AND HELD.
+ *
+ * Served rather than written here for the reason the filter list and the
+ * reading's categories are served: the same four values validate the write
+ * on the way in, so a picker built from a local copy could offer a band the
+ * data layer refuses and leave somebody with an error for answering a
+ * question this dialog asked them.
+ *
+ * HELD, because this is opened from a menu: a round trip between the click
+ * and the dialog appearing is a dialog that appears late, and the list it
+ * is fetching has not changed since the page loaded.
+ */
+let bandsHeld = null;
+async function priorityBands() {
+  if (!bandsHeld) {
+    const vocab = await data.interactions.filters();
+    bandsHeld = { items: vocab.priorities, fallback: vocab.defaultPriority };
+  }
+  return bandsHeld;
+}
+
+/**
+ * PICK ONE OF FOUR, in the shape this product already uses for picking one
+ * of three — the same `.targets` control as "how did these end?". Two
+ * controls doing one job in two shapes is two things to learn, and the
+ * close dialog's version was here first.
+ *
+ * THE CURRENT BAND STARTS SELECTED, so the dialog opens showing what is
+ * true rather than empty. Confirming without touching it therefore changes
+ * nothing — and the data layer writes nothing for a no-op, so a handover
+ * that leaves the band alone leaves no priority line in the trail.
+ */
+export function priorityPicker(bands, current) {
+  let chosen = current;
+  const keys = bands.map((b) => b.key);
+  const node = el('div.targets', bands.map((band) => {
+    const on = band.key === chosen;
+    const one = el(`button.targetpick${on ? '.on' : ''}`, {
+      type: 'button', 'aria-pressed': on ? 'true' : 'false',
+    }, [
+      el('strong', `${band.label} · ${band.short}`),
+      el('span.hint', band.line),
+    ]);
+    one.onclick = () => {
+      chosen = band.key;
+      [...node.children].forEach((child, i) => {
+        const lit = keys[i] === chosen;
+        child.classList.toggle('on', lit);
+        child.setAttribute('aria-pressed', lit ? 'true' : 'false');
+      });
+    };
+    return one;
+  }));
+  Object.defineProperty(node, 'value', { get: () => chosen });
+  return node;
+}
+
+/**
+ * CHANGE IT ON ITS OWN, without handing the work to anybody.
+ *
+ * A SEPARATE ACT FROM ASSIGNING, in the menu as well as in the data layer.
+ * Folding it into "Hand to…" would mean the only way to raise something is
+ * to re-assign it to whoever already has it, which writes a handover line
+ * into the trail for an act that moved nobody — and on a screen whose whole
+ * job is to be believed afterwards, a record of a handover that did not
+ * happen is worse than no record of the raise.
+ */
+export function priorityAction(item, { after = () => {}, call = null } = {}) {
+  return menuAction('Change the priority\u2026', async () => {
+    const { items } = await priorityBands();
+    const now = item.priority || 'P2';
+    const picker = priorityPicker(items, now);
+    const why = noteBox({ placeholder: 'Why now? The next person reads this.' });
+    const ok = await confirmDialog({
+      title: 'How urgent is this?',
+      body: [
+        'This is a judgement, not a reading \u2014 it changes the order everybody '
+        + 'works in and it is recorded under your name.',
+        picker,
+        why,
+      ],
+      confirmText: 'Set it',
+      cancelText: 'Leave it',
+      tone: '',
+    });
+    if (!ok) return;
+    if (picker.value === now) { toast(`Already ${now}.`); return; }
+    try {
+      const write = call ?? ((refId, band, options) => data.interactions.setPriority(refId, band, options));
+      await write(item.refId, picker.value, { note: why.value });
+      toast(`Now ${picker.value}.`);
+      await after();
+    } catch (error) {
+      toast(error.message || 'That did not go through.', 'bad');
+    }
+  });
+}
+
 /**
  * PICKING A PERSON, when there are more people than a dropdown is good for.
  *
@@ -3923,15 +4084,51 @@ export function bulkStrip({
          * Twelve things arriving in somebody's queue with no word about why
          * is the case it is most worth having. */
         const why = noteBox({ placeholder: 'Anything they should know before they pick these up?' });
+        /*
+         * ONE BAND FOR ALL OF THEM, and the default is "say nothing".
+         *
+         * Unlike the close dialog beside this one, which demands an ending
+         * because "these forty ended the same way" is a claim, this opens
+         * on the band that changes nothing. Forty rows selected for one
+         * reason do NOT share a priority — a lane holds a P0 and a P3 at
+         * the same time — and a bulk control that defaulted to P2 would
+         * quietly flatten every judgement already made across the
+         * selection, in one click, with nothing on screen saying so.
+         */
+        const { items: bands, fallback } = await priorityBands();
+        const leave = { key: '', label: 'Leave', short: 'as they are',
+          line: 'Each keeps the priority it already has. Nothing is recorded.' };
+        const bandPick = priorityPicker([leave, ...bands], '');
         const ok = await confirmDialog({
           title: `Hand ${picked.size} ${many} over?`,
-          body: ['They move into that person\u2019s queue now. Nothing is sent to anybody outside.', why],
+          body: [
+            'They move into that person\u2019s queue now. Nothing is sent to anybody outside.',
+            el('p.hint', 'And where they sit in it:'),
+            bandPick,
+            why,
+          ],
           confirmText: 'Assign them',
           cancelText: 'Not yet',
           tone: '',
         });
         if (!ok) return;
-        await run('assign', { employeeRefId: who.value, note: why.value });
+        const band = bandPick.value || null;
+        if (band && band === fallback && picked.size > 1) {
+          /* SAID OUT LOUD, because this is the one press that can undo work
+           * somebody else did. Setting a whole selection to the default is
+           * a legitimate act — clearing a day's worth of panic flags — and
+           * it is indistinguishable from not meaning to. */
+          const sure = await confirmDialog({
+            title: `Set all ${picked.size} to ${fallback}?`,
+            body: [`Anything in this selection already marked more or less urgent goes back to `
+              + `${fallback}. That is recorded against each one, under your name.`],
+            confirmText: `Yes, all ${fallback}`,
+            cancelText: 'Go back',
+            tone: 'danger',
+          });
+          if (!sure) return;
+        }
+        await run('assign', { employeeRefId: who.value, note: why.value, priority: band });
       }));
     }
 
@@ -3997,8 +4194,16 @@ export function bulkStrip({
     try {
       const result = await data.interactions.handleMany(refIds, verb, options);
       const word = result.handled === 1 ? noun.replace(/s$/, '') : noun;
+      /* THE RAISE IS COUNTED SEPARATELY AND ONLY WHERE IT HAPPENED. The
+       * data layer returns how many the band actually MOVED, which is never
+       * the selection's size: a lane handed over at P1 usually holds a few
+       * that were P1 already. Saying "40 set to P1" when 31 changed is the
+       * number nobody can reconcile against the trail. */
+      const moved = verb === 'assign' && result.raised
+        ? ` ${result.raised} raised or dropped to ${result.priority}.`
+        : '';
       const said = verb === 'assign'
-        ? `${result.handled} ${word} handed to ${result.to}.`
+        ? `${result.handled} ${word} handed to ${result.to}.${moved}`
         : `${result.handled} ${word} closed.`;
       toast(result.refused
         ? `${said} ${result.refused} were left: ${result.firstRefusal}`
@@ -4099,12 +4304,30 @@ export function handleActions(item, {
         return;
       }
       const picker = peoplePicker(people, item.assignedTo?.refId || '');
+      /*
+       * THE BAND IS ASKED IN THE SAME BREATH AS THE PERSON.
+       *
+       * "Do this one first" is the sentence anybody says while handing work
+       * over, and a product that takes the handover and makes them go back
+       * into a second menu to say the urgent half has split one act in two
+       * — which in practice means the second half does not get said.
+       *
+       * IT OPENS ON WHAT IS TRUE, not on the default: handing over a P0
+       * must not quietly demote it because the dialog reset to P2. Leaving
+       * it alone writes nothing, so an ordinary handover leaves no priority
+       * line in the trail.
+       */
+      const { items: bands } = await priorityBands();
+      const was = item.priority || 'P2';
+      const band = priorityPicker(bands, was);
       const why = noteBox({ placeholder: 'Anything they should know before they pick it up?' });
       const ok = await confirmDialog({
         title: item.assignedTo ? `Hand over from ${item.assignedTo.name}` : 'Give this to somebody',
         body: [
           'Whoever holds it sees it under their own name on Workload.',
           picker,
+          el('p.hint', 'And where it sits in their queue:'),
+          band,
           why,
         ],
         confirmText: 'Hand it over',
@@ -4112,13 +4335,23 @@ export function handleActions(item, {
       });
       if (!ok) return;
       try {
-        const row = await data.interactions.assign(item.refId, picker.value, { note: why.value });
-        toast(row.assignedTo ? `Handed to ${row.assignedTo.name}.` : 'Nobody has it now.');
+        const row = await data.interactions.assign(item.refId, picker.value, {
+          note: why.value,
+          /* Sent only when it MOVED. Passing the current band on every
+           * handover would be a write nobody asked for, and `setPriorityOn`
+           * would correctly record nothing — but the call would still be
+           * claiming a decision had been made. */
+          priority: band.value === was ? null : band.value,
+        });
+        toast(row.assignedTo
+          ? `Handed to ${row.assignedTo.name}${band.value === was ? '' : ` at ${band.value}`}.`
+          : 'Nobody has it now.');
         await after();
       } catch (error) {
         toast(error.message, 'bad');
       }
     }));
+    actions.push(priorityAction(item, { after }));
   }
 
   /*
@@ -5512,6 +5745,11 @@ export function handAction(conversation, { canAssign = true, onChanged = () => {
       return;
     }
     const picker = peoplePicker(people.items, conversation.assignedTo?.refId || '');
+    /* The same pair as every other handover in the product — see
+     * `handleActions`, where the reasoning for asking both at once is. */
+    const { items: bands } = await priorityBands();
+    const was = conversation.priority || 'P2';
+    const band = priorityPicker(bands, was);
     const why = noteBox({ placeholder: 'Anything they should know before they pick it up?' });
     const ok = await confirmDialog({
       title: conversation.assignedTo
@@ -5520,6 +5758,8 @@ export function handAction(conversation, { canAssign = true, onChanged = () => {
       body: [
         'Whoever holds it sees it under their own name on Workload. Nothing is sent to the customer.',
         picker,
+        el('p.hint', 'And where it sits in their queue:'),
+        band,
         why,
       ],
       confirmText: 'Hand it over',
@@ -5528,8 +5768,54 @@ export function handAction(conversation, { canAssign = true, onChanged = () => {
     });
     if (!ok) return;
     try {
-      const next = await data.inbox.assign(conversation.refId, picker.value, { note: why.value });
-      toast(next.assignedTo ? `Handed to ${next.assignedTo.name}.` : 'Nobody has it now.');
+      const next = await data.inbox.assign(conversation.refId, picker.value, {
+        note: why.value,
+        priority: band.value === was ? null : band.value,
+      });
+      toast(next.assignedTo
+        ? `Handed to ${next.assignedTo.name}${band.value === was ? '' : ` at ${band.value}`}.`
+        : 'Nobody has it now.');
+      await onChanged(conversation);
+    } catch (error) {
+      toast(error.message, 'bad');
+    }
+  }, 'quiet');
+}
+
+/**
+ * THE SAME ACT ON A THREAD, as a button rather than a menu entry, because
+ * the thread header is a row of buttons and has no menu to hang it off.
+ *
+ * It writes through `interactions.setPriority`, which is the one write path
+ * every interaction shares. A DM thread keeps its past in `priorityLog` and
+ * a tag keeps its in `history`; which of the two a ref is belongs to the
+ * data layer, and a button that had to know would be the second place that
+ * decision lived.
+ */
+export function priorityButton(conversation, { canAssign = true, onChanged = () => {} } = {}) {
+  if (!canAssign) return null;
+  const now = conversation.priority || 'P2';
+  return button(now === 'P2' ? 'Priority\u2026' : `Priority \u00b7 ${now}`, async () => {
+    const { items } = await priorityBands();
+    const picker = priorityPicker(items, now);
+    const why = noteBox({ placeholder: 'Why now? The next person reads this.' });
+    const ok = await confirmDialog({
+      title: 'How urgent is this conversation?',
+      body: [
+        'This is a judgement, not a reading \u2014 it changes the order everybody '
+        + 'works in and it is recorded under your name. Nothing is sent to the customer.',
+        picker,
+        why,
+      ],
+      confirmText: 'Set it',
+      cancelText: 'Leave it',
+      tone: '',
+    });
+    if (!ok) return;
+    if (picker.value === now) { toast(`Already ${now}.`); return; }
+    try {
+      await data.interactions.setPriority(conversation.refId, picker.value, { note: why.value });
+      toast(`Now ${picker.value}.`);
       await onChanged(conversation);
     } catch (error) {
       toast(error.message, 'bad');

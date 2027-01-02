@@ -45,7 +45,7 @@
 import { page } from '/shared/page.js';
 import { liveSection } from '/shared/live.js';
 import { data } from '/shared/data/index.js';
-import { MOOD_TONE } from '/shared/gallery.js';
+import { MOOD_TONE, priorityChip } from '/shared/gallery.js';
 import {
   el, mount, card, panel, count, loading, badge, hours, pct, table, button,
   select, time, toast, confirmDialog, explain, blockWhen,
@@ -299,6 +299,31 @@ page(
           },
         },
         {
+          /*
+           * WHAT IS ON FIRE, NOT HOW MUCH THERE IS.
+           *
+           * "Sam has 14 open" and "two of Sam's are P0" are different
+           * questions and the second one is the one an owner opens this
+           * screen to answer. The column to its left measures the pile; this
+           * measures the part of it somebody decided cannot wait.
+           *
+           * BOTH LISTS, counted together, which is the only figure on this
+           * screen that crosses them — see `bands` in the data layer for why
+           * that is allowed here and nowhere else.
+           *
+           * AN EMPTY CELL IS AN ANSWER. A dash, not a zero: "nothing of
+           * theirs is urgent" is good news and a column of noughts reads as
+           * a column of failures.
+           */
+          head: 'Urgent',
+          cell: (p) => {
+            const lit = ['P0', 'P1'].filter((key) => (p.bands?.[key] ?? 0) > 0);
+            if (!lit.length) return el('span.hint', '\u2014');
+            return el('span.badge-wrap', lit.map((key) =>
+              badge(`${key} \u00b7 ${count(p.bands[key])}`, key === 'P0' ? 'bad' : 'warn')));
+          },
+        },
+        {
           head: 'Oldest',
           /*
            * The number that actually matters on this screen. A big pile
@@ -530,6 +555,7 @@ page(
           el('a', { href: item.link }, item.handle || 'Someone Instagram will not name'),
           el('span.badge-wrap', [
             badge(item.story ? 'story' : 'tag', null),
+            priorityChip(item.priority),
             item.mood && MOOD_TONE[item.mood] ? badge(item.mood, MOOD_TONE[item.mood]) : null,
             item.reopened ? badge('reopened', 'warn') : null,
           ].filter(Boolean)),
@@ -691,6 +717,12 @@ page(
                  * colour is the second, redundant signal. */
                 el('span.pick-line', [
                   el('strong', thread.subject),
+                  /* BEFORE THE MOOD, and for the same reason the mood is up
+                     here rather than in the grey meta: somebody picking
+                     threads to move is choosing what to take off a person
+                     first, and the band is the answer they were given by
+                     hand. An angry P3 goes after a calm P0. */
+                  priorityChip(thread.priority),
                   thread.mood ? badge(thread.mood, MOOD_TONE[thread.mood]) : null,
                 ].filter(Boolean)),
                 el('span.pick-meta', `${laneName(thread.lane)} · ${thread.handle} · waiting ${waited(thread.waitingSince)}`),

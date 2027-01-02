@@ -26,7 +26,7 @@ import { chipMeaning } from '/shared/chip-meanings.js';
 import {
   mediaTile, readingBlock, handledChips, noteStrip, cardFoot, cardActions, when, noteBox,
   historyTrail, chatThread, handleActions, menuButton,
-  atBottom, replyBox, resolveAction, handAction,
+  atBottom, replyBox, resolveAction, handAction, priorityButton,
   starButton, partnerControl, partnerTags, canPartner, hasAccount, showThreadHistory,
 } from '/shared/gallery.js';
 
@@ -1110,6 +1110,7 @@ function messagePane(person,
             button('History', () => showThreadHistory(c.refId), 'quiet'),
             resolveAction(c, { onChanged }),
             handAction(c, { canAssign, onChanged }),
+            priorityButton(c, { canAssign, onChanged }),
           ].filter(Boolean)),
         ]),
         /* The story a story tag arrived as, inside the thread where the app

@@ -735,6 +735,18 @@ const INBOX_SORTS = {
   },
   newest: (a, b) => new Date(b.lastMessageAt ?? 0) - new Date(a.lastMessageAt ?? 0),
   waiting: (a, b) => new Date(a.waitingSince ?? a.lastMessageAt ?? 0) - new Date(b.waitingSince ?? b.lastMessageAt ?? 0),
+  /*
+   * P0 FIRST, THEN THE LONGEST WAIT INSIDE EACH BAND.
+   *
+   * Not reach inside the band, even though reach is this screen's default
+   * and its argument. Reach answers "which of these matters most", and
+   * somebody who has already sorted by priority has ANSWERED that question
+   * by hand — re-asking it inside each band overrules them with the
+   * machine's opinion. Within a band the only remaining question is which
+   * has been left longest, which is the one this list can answer.
+   */
+  urgent: (a, b) => (PRIORITY_RANK[priorityOf(a)] - PRIORITY_RANK[priorityOf(b)])
+    || (new Date(a.waitingSince ?? a.lastMessageAt ?? 0) - new Date(b.waitingSince ?? b.lastMessageAt ?? 0)),
 };
 
 /** How far above its own baseline a signal is running. */
@@ -1979,6 +1991,120 @@ try {
 }
 
 /**
+ * ══════════════════════════════════════════════════════════════════════════
+ *  HOW URGENT IT IS — FOUR VALUES, AND THE MIDDLE ONE IS FREE
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * Handing work to somebody answers WHO. It has never answered WHEN, and the
+ * two are not the same question: a person opening a queue of eleven things
+ * that are all equally theirs has been given a list, not a plan. The whole
+ * point of this field is the first sentence somebody says when they are
+ * handed work — "do this one first".
+ *
+ * ─── P2 IS THE DEFAULT AND IS NEVER A BADGE ──────────────────────────────
+ *
+ * Every row reads as P2 until somebody says otherwise, so the spread starts
+ * honest: nothing is marked urgent because nobody has looked at it yet. And
+ * because P2 is the default, P2 SHOWS NO CHIP. A label printed on every row
+ * in the product is a label that distinguishes nothing — it costs a line of
+ * attention on every card and pays back only on the rows that are ordinary.
+ * P0 and P1 are louder than ordinary, P3 is quieter, and the absence of a
+ * chip is the statement that it is neither. The facet still offers P2 as a
+ * chip, because "show me only the normal ones" is a real question even
+ * though "this one is normal" is not worth saying on a card.
+ *
+ * ─── THE DEFAULT IS A READ, NOT A WRITE ──────────────────────────────────
+ *
+ * `priorityOf()` resolves a missing field to P2; nothing backfills the rows.
+ * A stored "P2" and an unset field would otherwise be two states that look
+ * identical everywhere except in a history, where one of them is a decision
+ * somebody made and the other is the absence of one. Keeping it unset until
+ * somebody sets it means the trail only ever records real judgements.
+ *
+ * ─── IT OUTLIVES THE ASSIGNMENT ──────────────────────────────────────────
+ *
+ * Taking somebody off a piece of work does not make it less urgent, so
+ * un-assigning does not clear this. The combination that used to be
+ * unreachable — P0 AND NOBODY HAS IT — is the single most important row in
+ * the product, and it only exists because the two fields are independent.
+ */
+export const PRIORITIES = [
+  {
+    key: 'P0',
+    label: 'P0',
+    short: 'Now',
+    line: 'Drop what you are holding. Somebody is waiting and it is costing us.',
+  },
+  {
+    key: 'P1',
+    label: 'P1',
+    short: 'Today',
+    line: 'Before anything ordinary, and before the day ends.',
+  },
+  {
+    key: 'P2',
+    label: 'P2',
+    short: 'Normal',
+    line: 'The ordinary queue, in the order it arrived. Everything starts here.',
+  },
+  {
+    key: 'P3',
+    label: 'P3',
+    short: 'When there is room',
+    line: 'Worth doing, and nothing goes wrong if it waits.',
+  },
+];
+
+/** The one nobody has to choose. Written once; nothing else may spell it. */
+export const DEFAULT_PRIORITY = 'P2';
+
+const PRIORITY_KEYS = new Set(PRIORITIES.map((p) => p.key));
+
+/** Rank for sorting: P0 is 0, so "lower is sooner" matches how it reads. */
+const PRIORITY_RANK = Object.fromEntries(PRIORITIES.map((p, i) => [p.key, i]));
+
+/**
+ * WHAT A ROW'S PRIORITY IS, whether or not it has one.
+ *
+ * Every read goes through here. A screen doing `row.priority` gets
+ * `undefined` on the rows nobody has touched, which is most of them, and
+ * then prints "undefined" or silently sorts them all to one end.
+ */
+export function priorityOf(row) {
+  return PRIORITY_KEYS.has(row?.priority) ? row.priority : DEFAULT_PRIORITY;
+}
+
+/**
+ * EVERY ROW A LIST SERVES CARRIES A BAND, resolved on the way out.
+ *
+ * `priorityOf` is the rule, and every read in this file goes through it —
+ * but a row handed to a SCREEN is read by code that cannot call into here,
+ * so `row.priority` has to be a real value by the time it leaves. It was
+ * not: the field is unset until somebody sets it, so the first list this
+ * shipped on drew `undefined` on every row nobody had touched, which is
+ * most of them. The sort was right and the label was wrong, which is the
+ * pairing that takes longest to notice.
+ */
+const withBand = (rows) => rows.map((row) => ({ ...row, priority: priorityOf(row) }));
+
+/**
+ * Refuses a value nobody defined, in the one place that writes it. `null`
+ * is not "no priority" here and is not accepted: there is no such state —
+ * see the default above — and a caller passing null means it has nothing to
+ * say, which is what leaving the argument out says.
+ */
+function cleanPriority(value) {
+  if (!PRIORITY_KEYS.has(value)) {
+    throw new FixtureError(
+      'VALIDATION_FAILED',
+      `Not a priority: ${value}. Use one of ${PRIORITIES.map((p) => p.key).join(', ')}.`,
+      422,
+    );
+  }
+  return value;
+}
+
+/**
  * ONE FILTER VOCABULARY FOR EVERYTHING IN A GRID.
  *
  * Story mentions and plain mentions are different objects on different
@@ -2051,6 +2177,26 @@ export const INTERACTION_FILTERS = [
 
   { key: 'mine', label: 'Mine', group: 'who' },
   { key: 'unassigned', label: 'Nobody has it', group: 'who' },
+
+  /*
+   * HOW URGENT IT IS. A facet rather than a sort, because the two answer
+   * different questions and a person working a queue asks both: "show me
+   * only the P0s" is a filter, "P0 first, then the rest" is an order, and
+   * offering only the order makes the first question take four scrolls.
+   *
+   * IN ORDER, WORST FIRST, for the same reason the mood chips are: these
+   * ARE an order, and a row of pills that scrambles one makes the reader
+   * rebuild it every time they look.
+   *
+   * P2 IS HERE EVEN THOUGH IT IS NEVER DRAWN ON A CARD. "Only the ordinary
+   * ones" is a question somebody has — it is what is left after the fires
+   * are out — and a facet with a hole where the default sits would be the
+   * one filter combination nobody could express.
+   */
+  { key: 'p0', label: 'P0', group: 'priority' },
+  { key: 'p1', label: 'P1', group: 'priority' },
+  { key: 'p2', label: 'P2', group: 'priority' },
+  { key: 'p3', label: 'P3', group: 'priority' },
 
   /*
    * WHERE IT GOT TO. "Closed" here means somebody answered and finished it;
@@ -2133,6 +2279,12 @@ export const READING_MOODS = [
  */
 export const FILTER_GROUPS = [
   { key: 'who', label: 'Who has it', primary: true },
+  /* PRIMARY, beside "who has it". Somebody opening their own queue presses
+     this before they press anything, which is the test for the front row:
+     not how interesting the facet is, but how many times a day it is used.
+     It sits immediately after `who` because the pair is one thought —
+     mine, and of those, the ones on fire. */
+  { key: 'priority', label: 'Priority', primary: true },
   { key: 'age', label: 'Waiting', primary: true },
   { key: 'read', label: 'What it is', primary: true },
   { key: 'where', label: 'Where' },
@@ -2154,6 +2306,11 @@ export const FILTER_GROUPS = [
 for (const [key, tone] of Object.entries({
   unassigned: 'warn', waiting6: 'warn', waiting12: 'bad',
   complaint: 'bad', abuse: 'bad', unhappy: 'warn', reopened: 'warn',
+  /* P0 and P1 only. A count on P2 would be coloured on nearly every row in
+     the product, and a warning that is always on is wallpaper. P3 is good
+     news by definition and still gets no tone: there is nothing to
+     celebrate in work somebody has decided can wait. */
+  p0: 'bad', p1: 'warn',
 })) {
   const filter = INTERACTION_FILTERS.find((f) => f.key === key);
   if (filter) filter.tone = tone;
@@ -2267,6 +2424,16 @@ function matchesFilter(row, key, meRefId) {
      */
     case 'mine': return row.assignedTo?.refId === meRefId && isOpenInteraction(row);
     case 'unassigned': return !row.assignedTo && isOpenInteraction(row);
+    /*
+     * PRIORITY IS NOT FILTERED DOWN TO OPEN WORK, unlike the two chips
+     * above it. Those two are halves of one question — what is still
+     * waiting on a person — so they have to measure the same set. This one
+     * is a property of the row itself, and "what did we treat as P0 last
+     * month, and was any of it?" is a question asked of finished work.
+     * Through `priorityOf`, so the rows nobody has touched answer P2.
+     */
+    case 'p0': case 'p1': case 'p2': case 'p3':
+      return priorityOf(row) === key.toUpperCase();
     case 'open': return isOpenInteraction(row);
     case 'reopened': return row.handled === 'reopened';
     case 'closed': return isClosedInteraction(row);
@@ -2454,6 +2621,13 @@ const AUDIT_KIND_OF = {
   deleted: 'moderated',
   assigned: 'assigned',
   unassigned: 'assigned',
+  /*
+   * FILED WITH THE HANDOVERS, not under "decided". Both acts answer the
+   * same audit question — who decided what this person should be doing —
+   * and splitting them means the owner asking it has to know in advance
+   * that "Sam got it" and "and it is a P0" were recorded apart.
+   */
+  prioritised: 'assigned',
   closed: 'decided',
   reopened: 'decided',
   noted: 'noted',
@@ -2476,6 +2650,7 @@ const AUDIT_WORDS = {
   noted: 'Left a note on a mention',
   assigned: 'Handed over a mention',
   unassigned: 'Took a mention off somebody',
+  prioritised: 'Changed how urgent a mention is',
   replied: 'Replied to a mention',
   closed: 'Closed a mention',
   reopened: 'Reopened a mention',
@@ -2558,6 +2733,43 @@ function handOver(conversation, to, { note = null, at = new Date().toISOString()
 }
 
 /*
+ * THE OTHER HALF OF AN ASSIGNMENT, WRITTEN ONCE.
+ *
+ * `handOver` above answers WHO; this answers WHEN. They are written by the
+ * same acts from five different screens, so the pair lives side by side
+ * here for the reason `handOver` was pulled out in the first place: the
+ * same act performed from two places, one of which keeps no record, is the
+ * shape of an audit log that cannot be trusted, because the gap in it is
+ * invisible from inside it.
+ *
+ * A NO-OP WRITES NOTHING. Re-selecting P2 on a P2 is not an event, and a
+ * trail that records it teaches people to stop reading the trail. Returns
+ * the previous band when something changed and `null` when nothing did, so
+ * a caller can tell "set it" from "it was already".
+ *
+ * A THREAD AND A TAG KEEP THEIR PAST IN DIFFERENT PLACES — `priorityLog`
+ * and `history`, the same split `handOver` works around — but both end up
+ * in the account's Activity log, which is the record that has to be whole.
+ */
+function setPriorityOn(row, to, { note = null, thread = false, at = new Date().toISOString() } = {}) {
+  const from = priorityOf(row);
+  if (from === to) return null;
+  row.priority = to;
+  if (!thread) {
+    remember(row, { at, what: 'prioritised', from, to, detail: `${from} \u2192 ${to}`, note });
+    return from;
+  }
+  (row.priorityLog ||= []).push({ at, by: F.ME.enterprise.person.name, from, to, note });
+  recordAudit('Changed how urgent a conversation is', row.subject || row.refId, {
+    kind: 'assigned',
+    detail: `${from} \u2192 ${to}` + (note ? ` \u2014 ${note}` : ''),
+    note,
+    link: whereToSee(row),
+  });
+  return from;
+}
+
+/*
  * WHAT HAPPENED TO A THREAD, DERIVED AND NOT STORED.
  *
  * Every interaction in this product has had a trail for a while — arrived,
@@ -2595,6 +2807,16 @@ function threadTrail(conversation) {
       at: entry.at,
       what: entry.to === 'open' ? 'reopened' : 'closed',
       by: entry.by || null,
+    });
+  }
+  /* WHEN SOMEBODY SAID IT GOES FIRST. Without this a thread could be raised
+     to P0 and dropped back and the trail would show the handover with no
+     sign that the urgency had moved twice in between — which is the half a
+     person reading it back is usually arguing about. */
+  for (const entry of conversation.priorityLog || []) {
+    trail.push({
+      at: entry.at, what: 'prioritised',
+      by: entry.by || null, from: entry.from, to: entry.to, note: entry.note || null,
     });
   }
   return trail.sort((a, b) => new Date(a.at) - new Date(b.at));
@@ -2648,7 +2870,11 @@ function remember(row, entry) {
      */
     asBrand: ['replied', 'hidden', 'shown', 'deleted'].includes(entry.what),
     kind: AUDIT_KIND_OF[entry.what] ?? 'other',
-    detail: entry.to || entry.outcome || entry.reason || entry.note || null,
+    /* `detail` first, for the acts whose one-line summary is not a name:
+       a priority change reads "P2 → P0", and putting only the new value in
+       the log would make a raise and a drop indistinguishable in the one
+       place somebody audits them. */
+    detail: entry.detail || entry.to || entry.outcome || entry.reason || entry.note || null,
     /* The words that went out, where words went out. "Sam replied" is
      * bookkeeping; what Sam said is what a complaint is about. */
     body: entry.body ?? null,
@@ -2817,6 +3043,34 @@ export const TAG_SORTS = {
     }
     return tieBreak(a, b);
   },
+  /*
+   * P0 FIRST, AND WITHIN A BAND THE OLDEST FIRST.
+   *
+   *   "so i can targer P0 1st and then others"
+   *
+   * NEWEST-FIRST INSIDE A BAND WOULD BE WRONG AND IT WOULD BE INVISIBLE.
+   * Every other order on this screen is newest-first, so copying it here
+   * reads as consistent — and it would quietly bury the oldest P0, which is
+   * the single row this order exists to surface. Somebody working a band is
+   * working through it, not scanning it, and the one that has waited
+   * longest is the one that goes next.
+   *
+   * CLOSED WORK DOES NOT JUMP THE QUEUE. A finished P0 is not work, and
+   * sorting purely on the band would put a pile of dealt-with fires above
+   * every open thing on the screen. Open first, then the band, then age.
+   */
+  urgent: (a, b) => {
+    const aOpen = isOpenInteraction(a);
+    const bOpen = isOpenInteraction(b);
+    if (aOpen !== bOpen) return aOpen ? -1 : 1;
+    const band = PRIORITY_RANK[priorityOf(a)] - PRIORITY_RANK[priorityOf(b)];
+    if (band) return band;
+    if (aOpen) {
+      return (new Date(a.at) - new Date(b.at))
+        || String(a.refId).localeCompare(String(b.refId));
+    }
+    return tieBreak(a, b);
+  },
 };
 
 /** The order a screen may ask for, and what it is called on screen. */
@@ -2825,6 +3079,7 @@ export const TAG_SORT_OPTIONS = [
   { key: 'oldest', label: 'Oldest first' },
   { key: 'reach', label: 'Furthest reach first' },
   { key: 'open', label: 'Still open first' },
+  { key: 'urgent', label: 'Most urgent first' },
 ];
 
 /**
@@ -3219,6 +3474,11 @@ function mentionRoom(mention, { here = mention.refId } = {}) {
       handled: m.handled,
       handledBy: m.handledBy,
       assignedTo: m.assignedTo ?? null,
+      /* Copied beside the owner, because these two are one fact on screen:
+         a row that knows who has it and not how urgent it is draws the
+         chip off a field it was never given and prints the default for
+         everything, including the fires. */
+      priority: priorityOf(m),
       /*
        * WHAT WE SAID BACK, HERE TOO. A tag on somebody else's post has no
        * comment thread of ours to read replies out of — the reply is
@@ -3346,6 +3606,11 @@ function taggedCommentsFor(row) {
       body: m.withheld ? null : m.caption,
       replied: Boolean(m.replied),
       assignedTo: m.assignedTo ?? null,
+      /* Copied beside the owner, because these two are one fact on screen:
+         a row that knows who has it and not how urgent it is draws the
+         chip off a field it was never given and prints the default for
+         everything, including the fires. */
+      priority: priorityOf(m),
     }));
 }
 
@@ -3388,6 +3653,73 @@ for (const row of [...state.mentions, ...Object.values(state.postComments).flat(
 }
 /* Placed below CLOSED_STATES and seedHistory rather than beside `state`:
  * both are `const`, so seeding up there ran inside their dead zone. */
+
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ *  A SPREAD OF PRIORITIES, AND WHAT IT IS AND IS NOT
+ * ══════════════════════════════════════════════════════════════════════════
+ *
+ * Every row would otherwise read P2, which is correct for a product on its
+ * first day and useless for looking at one: a facet where one chip holds
+ * everything and three hold nothing cannot be judged, and neither can an
+ * order that never reorders anything.
+ *
+ * THIS IS A STAND-IN FOR JUDGEMENTS PEOPLE MADE, NOT A RULE THE PRODUCT
+ * APPLIES. Nothing in the running product derives a priority from a
+ * category or a mood, and nothing should: the whole argument for the field
+ * is that a person knows something the reading does not — that this
+ * complaint is about a refund, that this question is from a journalist. It
+ * is shaped off the reading here only so the spread looks like one a team
+ * would produce rather than a shuffle, and so the rows carrying P0 are ones
+ * a reader would agree deserve it.
+ *
+ * NO HISTORY IS WRITTEN FOR IT, deliberately. A seeded trail entry would
+ * claim somebody made this decision at a time they did not, on the one
+ * screen whose entire job is to be believed. These rows look exactly like
+ * work nobody has re-prioritised yet, which is what they are.
+ *
+ * DETERMINISTIC. Derived from the row's own fields, so it is the same on
+ * every load — a prototype where the urgent rows move between reloads is
+ * one nobody can screenshot, compare or test.
+ */
+function seededBand(row) {
+  const waiting = !isClosedInteraction(row);
+  if (!waiting) return null;
+  /* Abuse aimed at the business, and angry complaints, are the two a team
+     pulls forward first. */
+  if (row.category === 'abuse') return 'P0';
+  if (row.category === 'complaint' && row.mood === 'unhappy') return 'P0';
+  if (row.category === 'complaint') return 'P1';
+  if (row.category === 'enquiry' && (row.followerCount ?? 0) >= 50000) return 'P1';
+  /* Praise needs answering and nothing breaks if it waits a day. */
+  if (row.category === 'praise') return 'P3';
+  return null;
+}
+for (const row of [
+  ...state.storyMentions, ...state.mentions,
+  ...Object.values(state.postComments).flat(),
+]) {
+  const band = seededBand(row);
+  if (band) row.priority = band;
+}
+for (const row of [...state.conversations, ...state.eyeConversations]) {
+  if (row.status !== 'open') continue;
+  /*
+   * OFF THE READING, NOT OFF THE LANE, and the difference showed up the
+   * moment it was drawn. Seeding by lane put every band inside the three
+   * lanes nobody opens first and left `needs_you` — the lane this screen
+   * opens on — entirely P2, so the default view of the default screen
+   * showed the feature as having changed nothing.
+   *
+   * `complaints`, plural: the lane keys are in `LANES`, and the singular
+   * spelled here first matched nothing at all.
+   */
+  const reading = row.reading || {};
+  if (row.lane === 'abuse' || reading.trajectory === 'escalating') row.priority = 'P0';
+  else if (reading.mood === 'unhappy') row.priority = 'P0';
+  else if (row.lane === 'complaints' || row.lane === 'opportunities') row.priority = 'P1';
+  else if (row.lane === 'praise' || reading.trajectory === 'closing') row.priority = 'P3';
+}
 
 /**
  * WHAT A SAVED REPLY IS ALLOWED TO CARRY, CHECKED ON THE WAY IN.
@@ -6318,7 +6650,7 @@ export const source = {
       const inWindow = state.storyMentions
         .filter((m) => (includeExpired ? true : !m.expired))
         .filter((m) => saysAny(needle, [m.handle, m.displayName, m.caption, m.reading, m.handledBy]));
-      const rows = applyInteractionFilters(inWindow, filters, F.ME.enterprise.employeeRefId)
+      const rows = withBand(applyInteractionFilters(inWindow, filters, F.ME.enterprise.employeeRefId))
         .sort(order);
       return clone({
         ...page(rows, cursor),
@@ -6365,7 +6697,7 @@ export const source = {
           m.mediaOwnerHandle, m.mediaOwnerName, m.handledBy,
           ...(m.notes || []).map((n) => n.body),
         ]));
-      const rows = applyInteractionFilters(ofKind, filters, F.ME.enterprise.employeeRefId)
+      const rows = withBand(applyInteractionFilters(ofKind, filters, F.ME.enterprise.employeeRefId))
         .sort(order);
       return clone({
         ...page(rows, cursor),
@@ -6810,6 +7142,12 @@ export const source = {
       return clone({
         items: INTERACTION_FILTERS, groups: FILTER_GROUPS, outcomes: OUTCOME_LABEL,
         categories: READING_CATEGORIES, moods: READING_MOODS,
+        /* SERVED, NOT TYPED INTO THE DIALOG, for the third time and the same
+         * reason: these four validate the write on the way in, so a picker
+         * built from anything else could offer a band this layer refuses.
+         * The default comes with them, so no screen spells "P2" itself and
+         * changing the default is one edit rather than a search. */
+        priorities: PRIORITIES, defaultPriority: DEFAULT_PRIORITY,
         /* SERVED, for the same reason the filter list is: the orders a list
          * can be read in are a contract, and a screen that offers one this
          * layer will refuse leaves somebody with an error for answering a
@@ -6826,19 +7164,44 @@ export const source = {
      * state would be building the fault the other screen reports. A null
      * employee un-assigns, which is a different act and allowed.
      */
-    async assign(refId, employeeRefId, { note = null } = {}) {
+    async assign(refId, employeeRefId, { note = null, priority = null } = {}) {
       await wait();
       const { row, thread } = findInteraction(refId);
       if (!row) throw notFound('INTERACTION');
       /* Validated BEFORE anything is written, so a note over the cap cannot
        * leave the row handed over with the reason thrown away. */
       const why = cleanNote(note);
+      /*
+       * SAME RULE, AND THE SAME REASON, FOR THE PRIORITY. Both are validated
+       * before a field moves, so a rejected value cannot leave the work
+       * handed over and the urgency it was handed over WITH thrown away —
+       * which is the half somebody would act on.
+       *
+       * `null` means the caller is not saying anything about urgency, which
+       * is not the same as saying P2: handing a P0 to somebody else must not
+       * quietly demote it just because the dialog that did it had no picker.
+       */
+      const band = priority === null ? null : cleanPriority(priority);
+      /*
+       * ONE INSTANT FOR ONE ACT.
+       *
+       * Raising something and handing it over in the same dialog is one
+       * press, so both entries carry one timestamp rather than two a
+       * millisecond apart. That is not tidiness: `historyTrail` draws
+       * newest first and breaks a TIE BACKWARDS, so a shared timestamp is
+       * what puts "Given to Sam" above "Priority P0" in the trail — the
+       * order the reader needs. Two timestamps leave it to whichever
+       * millisecond the clock happened to roll over in, which is how one
+       * act reads two different ways on two different days.
+       */
+      const at = new Date().toISOString();
+      if (band) setPriorityOn(row, band, { note: why, thread: Boolean(thread), at });
       if (employeeRefId === null) {
         /* A thread keeps its handovers in `handover`, which is what the
            inbox's own trail reads \u2014 see `findInteraction`. */
-        if (thread) { handOver(row, null, { note: why }); return clone(row); }
+        if (thread) { handOver(row, null, { note: why, at }); return clone(row); }
         row.assignedTo = null;
-        remember(row, { what: 'unassigned', note: why });
+        remember(row, { at, what: 'unassigned', note: why });
         return clone(row);
       }
       const employee = state.employees.find((e) => e.refId === employeeRefId);
@@ -6850,9 +7213,37 @@ export const source = {
           422,
         );
       }
-      if (thread) { handOver(row, employee, { note: why }); return clone(row); }
+      if (thread) { handOver(row, employee, { note: why, at }); return clone(row); }
       row.assignedTo = { refId: employee.refId, name: employee.name };
-      remember(row, { what: 'assigned', to: employee.name, note: why });
+      remember(row, { at, what: 'assigned', to: employee.name, note: why });
+      return clone(row);
+    },
+
+    /**
+     * SAY WHAT GOES FIRST — on its own, without handing anything to anybody.
+     *
+     * A SEPARATE CALL, not a flag on `assign`, because raising something is
+     * not a handover and must not look like one. Routing the two through one
+     * endpoint would mean every priority change either re-asserted the
+     * current owner (an "assigned" line in the trail for an act that moved
+     * nobody) or passed `null` and took the work off them. Both are wrong in
+     * the record, and the record is the point.
+     *
+     * NOT GATED ON OWNERSHIP. Urgency is a judgement about the business, not
+     * about whoever happens to be holding the row — the person who knows a
+     * complaint has turned into a refund is usually not the person it was
+     * handed to. The trail names who changed it, which is the control that
+     * actually answers for this.
+     */
+    async setPriority(refId, priority, { note = null } = {}) {
+      await wait();
+      const { row, thread } = findInteraction(refId);
+      if (!row) throw notFound('INTERACTION');
+      /* Both validated before anything moves, for the reason `assign` gives
+       * above: a rejected note must not leave the band already changed. */
+      const why = cleanNote(note);
+      const band = cleanPriority(priority);
+      setPriorityOn(row, band, { note: why, thread: Boolean(thread) });
       return clone(row);
     },
 
@@ -6920,7 +7311,7 @@ export const source = {
      * already" rather than "it did not go through".
      * ══════════════════════════════════════════════════════════════════════
      */
-    async handleMany(refIds, verb, { employeeRefId = null, outcome = 'done', note = null } = {}) {
+    async handleMany(refIds, verb, { employeeRefId = null, outcome = 'done', note = null, priority = null } = {}) {
       await wait();
       if (!Array.isArray(refIds) || refIds.length === 0) {
         throw new FixtureError('VALIDATION_FAILED', 'Pick at least one of them.', 422);
@@ -6940,6 +7331,7 @@ export const source = {
        * two states with no record of where the line fell.
        */
       const why = cleanNote(note);
+      const band = priority === null ? null : cleanPriority(priority);
       let employee = null;
       if (verb === 'assign') {
         employee = state.employees.find((e) => e.refId === employeeRefId);
@@ -6958,10 +7350,19 @@ export const source = {
       const at = new Date().toISOString();
       const done = [];
       const refused = [];
+      /* How many the band actually MOVED, which is not how many were
+         selected — see `assignMany`, where the same distinction is the
+         difference between a toast somebody can check and one they cannot. */
+      let raised = 0;
       for (const refId of refIds) {
         const { row, thread } = findInteraction(refId);
         if (!row) { refused.push({ refId, why: 'We no longer hold that one.' }); continue; }
         if (verb === 'assign') {
+          /* BEFORE THE HANDOVER, so the trail reads in the order the acts
+             happened: somebody raised it, then gave it to Sam. Reversed, it
+             reads as Sam being handed ordinary work and then somebody
+             raising it behind their back, which is a different story. */
+          if (band && setPriorityOn(row, band, { note: why, thread: Boolean(thread), at })) raised += 1;
           /* One act, two records. See `findInteraction`. */
           if (thread) handOver(row, employee, { note: why, at });
           else {
@@ -7026,6 +7427,8 @@ export const source = {
         firstRefusal: refused[0]?.why ?? null,
         to: employee?.name ?? null,
         outcome: verb === 'close' ? outcome : null,
+        priority: band,
+        raised: band ? raised : null,
       });
     },
 
@@ -7231,7 +7634,7 @@ export const source = {
        * The replies belong where the comment is, so they come with it.
        */
       const withReplies = commentsWithReplies(refId);
-      const comments = applyInteractionFilters(withReplies, filters, F.ME.enterprise.employeeRefId)
+      const comments = withBand(applyInteractionFilters(withReplies, filters, F.ME.enterprise.employeeRefId))
         .sort(COMMENT_SORTS[sort]);
 
       /*
@@ -8133,7 +8536,7 @@ export const source = {
         ...person,
         /* Their threads, so a person page can answer "and what did we say"
          * without a second round trip. */
-        conversations: state.eyeConversations.filter((c) => c.customer.refId === refId),
+        conversations: withBand(state.eyeConversations.filter((c) => c.customer.refId === refId)),
       });
     },
   },
@@ -8159,6 +8562,7 @@ export const source = {
       status = null, kind = null, assignedToMe = false, cursor = null,
       lane = null, sort = 'reach', mood = null, unansweredOnly = false,
       assigned = null, windowState = null, signal = null, term = null,
+      priority = null,
     } = {}) {
       await wait();
       const needle = needleOf(term);
@@ -8269,13 +8673,44 @@ export const source = {
           c.subject, c.topic?.subject, c.mentionContext,
           c.topic?.category, c.reading?.mood, c.reading?.trajectory,
           c.customer?.flagged?.reason, c.assignedTo?.name,
+          /* The band, so typing "p0" finds the fires. The row advertises it
+             as a chip, and this list is what decides — a `data-keywords`
+             the filter does not read is a promise the screen breaks. */
+          priorityOf(c),
           ...(state.messages[c.refId] || []).map((m) => m.body),
         ]));
       }
 
+      /*
+       * HOW URGENT, WHICH IS THE FILTER SOMEBODY REACHES FOR FIRST.
+       *
+       * Refused rather than ignored, like every other value this endpoint
+       * takes: a band the list quietly drops shows a longer queue than the
+       * control promises, and the person reading it believes it is narrower
+       * than it is.
+       *
+       * THE COUNTS ARE TAKEN BEFORE THIS FILTER RUNS, which is the same rule
+       * the chip counts on the grid screens follow: a control saying "P0 ·
+       * 3" has to mean "pressing this gives you 3", and counting after the
+       * filter would make every band read zero except the one already
+       * selected — leaving somebody inside P0 with no way to see that two
+       * P1s had arrived behind them.
+       */
+      const perBand = Object.fromEntries(
+        PRIORITIES.map((p) => [p.key, rows.filter((c) => priorityOf(c) === p.key).length]),
+      );
+      if (priority !== null) {
+        const band = cleanPriority(priority);
+        rows = rows.filter((c) => priorityOf(c) === band);
+      }
+
       /* The window is recomputed per row on every call, never stored: the
        * only thing that changes it is the clock. */
-      rows = rows.map((c) => ({ ...c, window: F.windowFor(c) }));
+      /* `priority` is resolved here rather than left off, so every row the
+       * screen draws carries a band — see `priorityOf`: the field is unset
+       * until somebody sets it, and a row map that passed it through raw
+       * would hand the chip `undefined` on almost every conversation. */
+      rows = rows.map((c) => ({ ...c, window: F.windowFor(c), priority: priorityOf(c) }));
       if (windowState) {
         const wanted = [].concat(windowState);
         rows = rows.filter((c) => wanted.includes(c.window.state));
@@ -8311,8 +8746,12 @@ export const source = {
          * answers. */
         reachAtStake: reachOfPeople(rows.filter((c) => c.waitingSince)),
         assigned: assigned ?? null,
-        /* So the header can say what is about to be lost in THIS view rather
-         * than across the whole account. */
+        priority: priority ?? null,
+        /* Counted in the data layer rather than on the screen, for the
+         * reason every other count here is: a number worked out twice is a
+         * number that will eventually disagree with itself, and the half
+         * that is wrong is always the half somebody is reading. */
+        priorityCounts: perBand,
         closing: rows.filter((c) => c.window.state === 'closing').length,
         closed: rows.filter((c) => c.window.state === 'closed').length,
       };
@@ -8336,7 +8775,7 @@ export const source = {
      * times to hand that problem to one person is making them pay for our
      * categorisation rather than be paid by it.
      */
-    async assignMany(refIds, employeeRefId, { note = null } = {}) {
+    async assignMany(refIds, employeeRefId, { note = null, priority = null } = {}) {
       await wait();
       if (!Array.isArray(refIds) || refIds.length === 0) {
         throw new FixtureError('VALIDATION_FAILED', 'Pick at least one conversation.', 422);
@@ -8348,12 +8787,19 @@ export const source = {
       if (!employee) throw notFound('EMPLOYEE');
 
       const why = cleanNote(note);
+      const band = priority === null ? null : cleanPriority(priority);
       const wanted = new Set(refIds);
       const at = new Date().toISOString();
       const moved = [];
+      /* HOW MANY THIS ACTUALLY RAISED, not how many were selected. Handing
+       * sixty-one threads to somebody at P1 when nine of them were already
+       * P1 is eight-and-fifty raises, and a toast claiming sixty-one would
+       * be the count nobody can reconcile against the trail. */
+      let raised = 0;
       for (const list of [state.eyeConversations, state.conversations]) {
         for (const conversation of list) {
           if (!wanted.has(conversation.refId)) continue;
+          if (band && setPriorityOn(conversation, band, { note: why, thread: true, at })) raised += 1;
           handOver(conversation, employee, { note: why, at });
           moved.push(conversation.refId);
         }
@@ -8367,7 +8813,7 @@ export const source = {
         shows: { of: 'conversation', refIds: moved },
         link: `/app/workload.html?p=${employee.refId}`,
       });
-      return { assigned: moved.length, to: employee.name };
+      return { assigned: moved.length, to: employee.name, raised: band ? raised : null, priority: band };
     },
     async thread(refId, { cursor = null } = {}) {
       await wait();
@@ -8389,7 +8835,11 @@ export const source = {
         ? state.storyMentions.find((m) => m.refId === conversation.mentionContext.storyMentionRefId) ?? null
         : null;
       return {
-        conversation: clone(conversation),
+        /* The band resolved on the way out, like every other list here —
+         * see `withBand`. The thread header draws a control off this, and
+         * an unset field would have it offering to change a priority it
+         * could not name. */
+        conversation: clone({ ...conversation, priority: priorityOf(conversation) }),
         messages: clone(messages),
         story: clone(story),
         pagination: { limit: PAGE, nextCursor: null, hasMore: false },
@@ -8650,15 +9100,20 @@ export const source = {
      * handover, because it is one. Passing no employee puts it back in the
      * open queue, which is a decision somebody made and so is also recorded.
      */
-    async assign(refId, employeeRefId, { note = null } = {}) {
+    async assign(refId, employeeRefId, { note = null, priority = null } = {}) {
       await wait();
       const conversation = findConversation(refId);
       if (!conversation) throw notFound('CONVERSATION');
       const why = cleanNote(note);
+      /* Both values checked before either field moves — see the same pair in
+       * `interactions.assign`: a rejected band must not leave the thread
+       * already handed over, and a rejected note must not leave it raised. */
+      const band = priority === null ? null : cleanPriority(priority);
       const employee = employeeRefId
         ? state.employees.find((e) => e.refId === employeeRefId)
         : null;
       if (employeeRefId && !employee) throw notFound('EMPLOYEE');
+      if (band) setPriorityOn(conversation, band, { note: why, thread: true });
       const from = handOver(conversation, employee, { note: why });
       recordAudit('Handed conversations to somebody', employee ? employee.name : 'nobody', {
         kind: 'assigned',
@@ -9001,6 +9456,7 @@ export const source = {
             /* A story has no words of its own; a tag is the comment. */
             subject: r.refId.startsWith('stm-') ? null : (r.caption ?? null),
             mood: r.mood ?? null,
+            priority: priorityOf(r),
             at: r.at,
             reopened: r.handled === 'reopened',
             link: r.refId.startsWith('stm-')
@@ -9031,8 +9487,29 @@ export const source = {
              * which of these is somebody angry. The lane says what kind of
              * thing it is; the mood says how it is going. */
             mood: c.reading?.mood ?? null,
+            priority: priorityOf(c),
             waitingSince: c.waitingSince ?? c.lastMessageAt,
           }))),
+          /*
+           * HOW MUCH OF WHAT THEY ARE CARRYING IS ON FIRE.
+           *
+           * Counted over BOTH lists, which is the one figure on this screen
+           * that has to cross them. Everywhere else threads and tags are
+           * kept apart on purpose — a conversation that runs for days and a
+           * tagged story somebody glances at are not the same unit, and a
+           * total of the two is a number nobody can act on. "Four of Sam's
+           * things are P0" is not that kind of total: it is a count of
+           * decisions people made about urgency, and a decision is the same
+           * size whatever it was made about.
+           *
+           * OPEN WORK ONLY. A finished P0 is not a load on anybody.
+           */
+          bands: Object.fromEntries(PRIORITIES.map((band) => [band.key,
+            mine.filter((c) => priorityOf(c) === band.key).length
+            + [...state.storyMentions, ...state.mentions]
+              .filter((r) => r.assignedTo?.refId === row.employeeRefId
+                && isOpenInteraction(r) && priorityOf(r) === band.key).length,
+          ])),
           oldestOpenHours: mine.length
             ? Math.round(Math.max(...mine.map((c) => hoursSince(c.waitingSince ?? c.lastMessageAt))))
             : row.oldestOpenHours,
@@ -9047,6 +9524,10 @@ export const source = {
         people,
         totals: {
           open: people.reduce((sum, p) => sum + p.open, 0),
+          /* The account's whole fire, on one number. Nobody can read a
+             column of bands across nine rows and tell whether today is
+             bad. */
+          p0: people.reduce((sum, p) => sum + (p.bands?.P0 ?? 0), 0),
           resolved: people.reduce((sum, p) => sum + p.resolved, 0),
           /* Work against somebody who can no longer sign in. The number this
            * screen exists to surface, and the one nothing else would. */

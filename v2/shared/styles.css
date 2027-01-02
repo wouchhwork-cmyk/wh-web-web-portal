@@ -776,6 +776,26 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   font-family: inherit; font-weight: var(--weight-normal); }
 .targetpick:hover { border-color: var(--ink-faint); }
 /*
+ * A <button> IS SHRINK-TO-FIT EVEN AT `display: flex`.
+ *
+ * `width: auto` on a block-level element means "fill the parent"; on a
+ * button it means "as wide as the content", and `display: flex` does not
+ * change that. So a stacked column of these sized itself to each option's
+ * longest sentence: four buttons of four different widths, and the longest
+ * of them measured 393px inside a 340px dialog — 53px of a bordered
+ * control hanging outside the box it is in.
+ *
+ * It had gone unnoticed because the one place this column was used held
+ * three options whose sentences were nearly the same length, so the ragged
+ * edge read as a gap rather than as overflow. The priority picker's four
+ * are not, which is what put a button through the side of the dialog.
+ *
+ * SCOPED TO THE COLUMN. `.targets-row` is a wrapping flex row where
+ * `flex: 1 1 210px` is doing real work and a forced full width would put
+ * every option on its own line.
+ */
+.targets > .targetpick { width: 100%; }
+/*
  * `align-items: flex-start` LEFT EVERY CHILD AT MAX-CONTENT WIDTH.
  *
  * The cross-axis default is `stretch`, and stretching is what normally

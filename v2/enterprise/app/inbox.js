@@ -72,7 +72,7 @@ import { hasDraft, onDraftChange } from '/shared/drafts.js';
 import { liveSection } from '/shared/live.js';
 import {
   chatThread, conversationWord, atBottom, noteBox, showThreadHistory,
-  replyBox, resolveAction, handAction, starButton, waited, waitClock,
+  replyBox, resolveAction, handAction, priorityButton, priorityChip, starButton, waited, waitClock,
   partnerDialog, partnerControl, partnerTags, partnerBar, canPartner, hasAccount,
   menuButton, menuAction, correctReadingDialog,
 } from '/shared/gallery.js';
@@ -87,6 +87,10 @@ const SORTS = [
   { value: 'window', text: 'Closing soonest first' },
   { value: 'waiting', text: 'Waiting longest first' },
   { value: 'newest', text: 'Newest first' },
+  /* Not the same as any of the four above it: those are all the machine's
+     opinion of what matters — reach, the clock, arrival — and this is the
+     only one that reads back a judgement a person made by hand. */
+  { value: 'urgent', text: 'Most urgent first' },
 ];
 
 /*
@@ -273,6 +277,17 @@ page({
      * the board. */
     let tags = new Map();
     let lanes = [];
+    /*
+     * THE BANDS AND THEIR COUNTS. The list is SERVED — the same four values
+     * that validate the write on the way in — so this screen cannot offer a
+     * band the data layer refuses, and a fifth added next year appears here
+     * without anybody remembering to come and add it.
+     *
+     * Empty until the first load lands, which is the only time the control
+     * is not drawn; `axes()` runs inside `render()`, after the fetch.
+     */
+    let bands = [];
+    let bandCounts = null;
 
     const view = {
       lane: param('lane') || 'needs_you',
@@ -280,6 +295,17 @@ page({
       mood: param('mood') || null,
       unansweredOnly: param('unanswered') === 'true',
       assigned: param('assigned') || null,
+      /*
+       * HOW URGENT, AND IT IS NOT A REFINEMENT.
+       *
+       * It sits on the surface beside the lane rather than behind the
+       * Refine disclosure, which the other four narrowings live in. The
+       * test for the front row on this screen is how many times a day
+       * something is pressed, not how interesting it is — and the sentence
+       * this whole field exists for ("P0 first, then the others") is a
+       * thing somebody does at the start of every shift.
+       */
+      priority: param('priority') || null,
       /*
        * THE COHORT BEHIND ONE SIGNAL. Signals and the Dashboard have both
        * carried "Read them →" links into this screen since they were
@@ -756,15 +782,18 @@ page({
       listHost.setAttribute('aria-busy', 'true');
       mount(listHost, shell(skeletonRows()));
       try {
-        const [result, keys, partners, laneRows] = await Promise.all([
+        const [result, keys, partners, laneRows, vocab] = await Promise.all([
           data.inbox.list({ ...view, cursor: paging.cursor }),
           data.starred.keys(),
           partnerTags(me),
           data.inbox.lanes(),
+          data.interactions.filters(),
         ]);
         starred = new Set(keys);
         tags = partners;
         lanes = laneRows;
+        bands = vocab.priorities ?? [];
+        bandCounts = result.priorityCounts ?? null;
         render(result);
         if (focusFirst) {
           const first = allRows()[0];
@@ -901,6 +930,10 @@ page({
         row.append(picker);
       }
 
+      /* Drawn only once the vocabulary has arrived. A picker with nothing
+         in it is a control that looks broken, and the first paint of this
+         screen is a skeleton anyway. */
+      if (bands.length) row.append(bandControl());
       row.append(findControl());
 
       /*
@@ -947,6 +980,42 @@ page({
       return el('div', { 'data-refine': '' }, [
         sortControl(), moodControl(), ownerControl(), unansweredControl(),
       ]);
+    }
+
+    /**
+     * WHICH BAND, WITH THE COUNTS ON THE OPTIONS.
+     *
+     * The counts come from the data layer over the same rows the lane
+     * holds, and are taken BEFORE this filter is applied — so "P0 · 3"
+     * means "pressing this gives you 3", and somebody already inside P0 can
+     * still see that two P1s have arrived behind them. Counting them here
+     * would mean counting the same thing twice in two files, and the half
+     * that is wrong is always the half somebody is reading.
+     *
+     * BANDS WITH NOTHING IN THEM ARE STILL OFFERED, unlike the lane picker
+     * above, which lists only lanes that exist. A band reading 0 is an
+     * answer — "nothing is on fire" is the thing somebody most wants to
+     * know — whereas a band that vanishes when it empties makes the control
+     * change shape under the hand and leaves no way to confirm it.
+     */
+    function bandControl() {
+      const node = select('priority', [
+        { value: '', text: 'Any priority' },
+        ...bands.map((band) => ({
+          value: band.key,
+          text: bandCounts
+            ? `${band.label} \u00b7 ${count(bandCounts[band.key] ?? 0)}`
+            : band.label,
+        })),
+      ], view.priority || '');
+      node.setAttribute('aria-label', 'Filter by priority');
+      node.onchange = () => {
+        view.priority = node.value || null;
+        picked.clear();
+        push();
+        void drawList();
+      };
+      return node;
     }
 
     function sortControl() {
@@ -1202,6 +1271,31 @@ page({
           el('span', { 'data-who': '' }, [
             el('span.sr-only', 'Open conversation with '),
             title,
+            /*
+             * HOW URGENT, BESIDE THE NAME AND NOT IN THE ACCESSORIES.
+             *
+             * It was on the accessory line first, in front of the owner,
+             * and the accessory cell ellipsises: on a row carrying a band,
+             * a closed window AND an owner, "Sam" came out as "S…". That is
+             * the SAME fault the window chip's own note two functions down
+             * describes, found the same way — by reading a screenshot — and
+             * the answer is the same: when the line is full, the thing that
+             * does not fit goes where there is room.
+             *
+             * Here is not a consolation prize. This line holds what the row
+             * IS — the handle, what we make of the person, whether the
+             * conversation is getting worse — and the band is of that kind:
+             * a standing property, not a state that changes what you can do
+             * today. It also reads first, which is right, because on a
+             * queue being scanned the band decides whether the name beside
+             * it is worth reading at all.
+             *
+             * `priorityChip` draws nothing for P2, so this costs no width
+             * on the rows nobody has touched — which is most of them.
+             * Open work only: a red P0 on a finished row reads as a fire
+             * nobody has put out, and the record of it is in the trail.
+             */
+            c.status === 'open' ? priorityChip(c.priority) : null,
             standingBadge(customer),
             c.reading?.trajectory === 'escalating' ? badge('escalating', 'bad') : null,
             c.status && c.status !== 'open' ? badge(c.status) : null,
@@ -1314,6 +1408,11 @@ page({
         c.subject !== c.topic?.subject ? c.subject : null,
         c.customer?.flagged?.reason,
         c.assignedTo?.name,
+        /* So typing "p0" finds the fires. The band is on the row as a chip,
+           and this screen's own rule is that everything a row says it is,
+           it is findable by — five of the seven above were a promise the
+           search did not keep once already. */
+        c.priority,
       ].filter(Boolean).join(' ').toLowerCase();
     }
 
@@ -1516,6 +1615,17 @@ page({
           void drawList({ focusFirst: true });
         }, 'quiet.sm'));
       }
+      /* Its own way out rather than one of the refinements, because it is
+         not one: it sits on the surface, and a button offering to drop
+         "3 refinements" that also silently cleared a band showing on the
+         toolbar would be undoing something the person can see. */
+      if (view.priority) {
+        outs.push(button(`Show every priority, not just ${view.priority}`, () => {
+          view.priority = null;
+          push();
+          void drawList({ focusFirst: true });
+        }, 'quiet.sm'));
+      }
       const refined = refineCount();
       if (refined) {
         outs.push(button(`Drop the ${count(refined)} ${refined === 1 ? 'refinement' : 'refinements'}`, () => {
@@ -1530,6 +1640,8 @@ page({
       return el('div', { 'data-nothing-here': '' }, [
         el('p.empty', view.term
           ? `No conversation in ${laneName} says “${view.term}”.`
+          : view.priority
+          ? `Nothing in ${laneName} is ${view.priority}.`
           : `Nothing in ${laneName} matches what is set.`),
         outs.length ? el('div.row', outs) : null,
       ].filter(Boolean));
@@ -1996,6 +2108,7 @@ page({
       if (view.mood) url.searchParams.set('mood', view.mood);
       if (view.unansweredOnly) url.searchParams.set('unanswered', 'true');
       if (view.assigned) url.searchParams.set('assigned', view.assigned);
+      if (view.priority) url.searchParams.set('priority', view.priority);
       if (view.signal) url.searchParams.set('signal', view.signal);
       if (view.term) url.searchParams.set('q', view.term);
       if (selected) url.searchParams.set('c', selected);
@@ -2404,6 +2517,7 @@ page({
                 button('History', () => showThreadHistory(c.refId), 'quiet'),
                 resolveAction(c, { onChanged: refresh }),
                 handAction(c, { canAssign, onChanged: refresh }),
+                priorityButton(c, { canAssign, onChanged: refresh }),
                 readings
                   ? menuButton([menuAction('Change what it was read as\u2026', () => {
                       void correctReadingDialog(c, readings, () => refresh(c), {

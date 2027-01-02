@@ -49,6 +49,19 @@ export const CHIP_MEANINGS = {
   'cannot tell': 'Not enough in the words to tell how they feel. Not the same as neutral.',
   hostile: 'Abusive rather than angry. Worth nobody having to read twice.',
 
+  /* --- how urgent somebody decided it is --------------------------------- */
+  /*
+   * A BAND IS A DECISION SOMEBODY MADE, not a reading of the message, and
+   * these lines say so — every other chip above is the assistant's opinion
+   * and these four are a colleague's. P2 is here even though no card ever
+   * draws it, because the filter chips do, and a chip in a facet with no
+   * explanation beside three that have one reads as the unfinished option.
+   */
+  p0: 'Somebody decided this goes before everything. Drop what you are holding.',
+  p1: 'Somebody decided this goes before anything ordinary, and before the day ends.',
+  p2: 'Nobody has said it is urgent. The ordinary queue — this is where everything starts.',
+  p3: 'Somebody decided it can wait. Worth doing, and nothing goes wrong if it does not go today.',
+
   /* --- where a conversation is going ------------------------------------- */
   escalating: 'Getting worse as it goes: shorter replies, longer waits, or a harder tone.',
   closing: 'Reading as finished. Nothing left open in it.',

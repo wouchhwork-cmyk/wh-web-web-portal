@@ -24,7 +24,36 @@ say(!!bar.querySelector('.facets-total'), 'bar carries the total', bar.querySele
 say(!D().querySelector('.summary'), 'no duplicate summary strip');
 const primaryChips = bar.querySelectorAll('.facets-rows .filterchip').length;
 const toggle = bar.querySelector('.facets-toggle');
-say(primaryChips>0 && primaryChips<=10, 'primary tier is small', primaryChips+' chips');
+/*
+ * ─────────────────────────────────────────────────────────────────────
+ * THE FRONT ROW STAYS SCANNABLE — MEASURED, THEN COUNTED.
+ *
+ * This was a bare ceiling of ten, and when a fourth primary facet landed
+ * (Priority, four chips, 9 → 13) there was no way to tell from the failure
+ * whether the bar had actually become unreadable or whether a number
+ * somebody picked had been passed. A ceiling is a proxy; the thing it
+ * stands for is that the eye gets groups rather than "one undifferentiated
+ * run of pills", which is the fault the whole tiering was built to fix.
+ *
+ * So the rule is measured first: every primary facet is LABELLED, and the
+ * tier wraps to at most two rows at 1400px. 13 chips in four labelled
+ * groups measured 2 rows; the original 20 ungrouped measured 2 as well and
+ * read as a wall, which is why the labels are asserted and not just the
+ * height.
+ *
+ * The count ceiling stays as the coarse guard, at 14 — one facet's worth of
+ * headroom above where it now sits, so a fifth facet cannot be added to
+ * the front row without somebody coming back to this comment.
+ * ─────────────────────────────────────────────────────────────────────
+ */
+const primaryGroups=[...bar.querySelectorAll('.facets-rows .facet')];
+say(primaryGroups.length>0 && primaryGroups.every(g=>(g.querySelector('.facet-name')?.textContent?.trim())),
+  'every facet in the front row says what it is',
+  primaryGroups.map(g=>(g.querySelector('.facet-name')?.textContent?.trim())).join(' / '));
+const rowsOf=(nodes)=>new Set(nodes.map(n=>Math.round(n.getBoundingClientRect().top))).size;
+const tierRows=rowsOf([...bar.querySelectorAll('.facets-rows .filterchip')]);
+say(tierRows<=2, 'and the front row wraps to no more than two rows at 1400px', tierRows+' rows');
+say(primaryChips>0 && primaryChips<=14, 'primary tier is small', primaryChips+' chips');
 say(!!toggle, 'drawer toggle present', toggle?.textContent);
 say(!bar.querySelector('.facets-more'), 'drawer closed by default');
 toggle.click(); await sleep(60);
