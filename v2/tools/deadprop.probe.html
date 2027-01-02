@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>running…</title></head>
+<body><pre id="out"></pre>
+<script type="module">
+/*
+ * A DEAD PROPERTY ON A LIVE SELECTOR.
+ *
+ * `tools/check.mjs` resolves every import and href. `tools/classes.mjs`
+ * proves every class the code writes has a rule. `tools/css.mjs` proves
+ * every `var()` resolves and every size is on the scale. `tools/dupes.mjs`
+ * finds the same selector written twice. Not one of them can see a
+ * property that cannot apply to the box it is written on — the selector
+ * resolves, the class exists, the value parses, and nothing happens.
+ *
+ * That is not a hypothetical. `@media (max-width: 860px) { .postwrap {
+ * grid-template-columns: 1fr; } }` sat in `styles.css` next to a rule
+ * that did apply, read like the rule that stacked the detail panel on a
+ * phone, and stacked nothing: `.postwrap` is a flex column and the grid
+ * is `.postcols`, one level in. It cost the star, the partner button and
+ * the overflow menu on every phone that opened a conversation, and it
+ * survived every checker above plus ninety-odd probes.
+ *
+ * So ask the browser. Walk the rules that are actually in force at a
+ * width, find the ones declaring a property that only means something in
+ * a particular kind of box, and check the boxes they match.
+ *
+ * A RULE IS ONLY REPORTED IF EVERY ELEMENT IT MATCHES IS THE WRONG KIND
+ * OF BOX, and it matched at least one. A rule that is live somewhere and
+ * inert here is a rule doing its job under a selector that is broader
+ * than its purpose — noise, not a finding.
+ */
+const out = [];
+const fails = [];
+const line = (t) => { out.push(t); document.getElementById('out').textContent = out.join('\n'); };
+const check = (ok, what) => { if (!ok) fails.push(what); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+window.onerror = (m, src, l) => { line(`UNCAUGHT ${m} @${l}`); fails.push(`the probe threw: ${m}`); };
+
+const { makeSession } = await import('/shared/session.js');
+const { data } = await import('/shared/data/index.js');
+const session = makeSession('enterprise');
+session.clear();
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const SCREENS = [
+  'app/today.html', 'app/dashboard.html', 'app/signals.html', 'app/inbox.html?lane=all',
+  'app/mentions.html', 'app/story-mentions.html', 'app/posts.html', 'app/starred.html',
+  'app/partnerships.html', 'app/person.html?h=%40slowbrewdaily', 'app/workload.html',
+  'app/audit.html', 'app/settings.html', 'app/connections.html', 'app/team.html',
+  'app/replies.html', 'app/billing.html', 'app/account.html', 'app/permissions.html',
+  'app/help.html',
+];
+/* The panel only exists once something is opened, and the rule that
+   started all this lived in a media query on the panel. */
+const OPENS = new Set(['app/posts.html', 'app/mentions.html', 'app/story-mentions.html']);
+
+/*
+ * THE FOUR KINDS OF BOX A PROPERTY CAN ASK FOR.
+ *
+ * Only properties with no meaning at all outside their layout mode are
+ * here. `justify-content`, `align-items` and `order` are left out on
+ * purpose: they mean something in more than one mode, so an element of
+ * the "wrong" kind is not evidence of anything.
+ */
+const GRID_BOX = ['grid-template-columns', 'grid-template-rows', 'grid-template-areas',
+  'grid-template', 'grid-auto-columns', 'grid-auto-rows', 'grid-auto-flow', 'grid'];
+const FLEX_BOX = ['flex-direction', 'flex-wrap', 'flex-flow'];
+const FLEX_ITEM = ['flex', 'flex-grow', 'flex-shrink', 'flex-basis'];
+const GRID_ITEM = ['grid-area', 'grid-column', 'grid-row', 'grid-column-start',
+  'grid-column-end', 'grid-row-start', 'grid-row-end', 'justify-self'];
+const GAPPED = ['gap', 'row-gap', 'column-gap'];
+const WATCHED = new Set([...GRID_BOX, ...FLEX_BOX, ...FLEX_ITEM, ...GRID_ITEM, ...GAPPED]);
+
+const isGrid = (d) => d === 'grid' || d === 'inline-grid';
+const isFlex = (d) => d === 'flex' || d === 'inline-flex';
+const isMulticol = (cs) => cs.columnCount !== 'auto' || cs.columnWidth !== 'auto';
+/* An absolutely positioned child of a flex or grid box is not an item of
+   it, so the item properties do not reach it either. */
+const isItemOf = (cs) => cs.position !== 'absolute' && cs.position !== 'fixed';
+
+const W_LIST = [1440, 360];
+const f = document.createElement('iframe');
+f.style.cssText = 'height:900px;border:0;position:fixed;left:-9999px;top:0';
+document.body.append(f);
+
+const go = async (p, W) => {
+  f.style.width = `${W}px`;
+  f.src = `/${p}`;
+  await new Promise((res) => { f.onload = res; setTimeout(res, 9000); });
+  for (let i = 0; i < 80; i++) { await sleep(140);
+    if (f.contentDocument.querySelector('.card,.panel,.note,.gtile,table')) break; }
+  await sleep(400);
+  const kill = f.contentDocument.createElement('style');
+  kill.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}';
+  f.contentDocument.head.append(kill);
+  await sleep(120);
+  return f.contentDocument;
+};
+
+/* Pseudo-ELEMENTS cannot be queried; a rule written only for one is not
+   about a box we can measure, so it is dropped rather than guessed at. */
+const queryable = (sel) => sel
+  .split(',')
+  .map((s) => s.trim())
+  .filter((s) => !/::/.test(s))
+  .join(', ');
+
+function rulesInForce(win, sheet, acc) {
+  let list;
+  try { list = sheet.cssRules; } catch { return; }
+  for (const rule of list) {
+    if (rule.constructor.name === 'CSSMediaRule') {
+      if (win.matchMedia(rule.conditionText || rule.media.mediaText).matches) rulesInForce(win, rule, acc);
+      continue;
+    }
+    if (rule.constructor.name === 'CSSSupportsRule' || rule.constructor.name === 'CSSLayerBlockRule') {
+      rulesInForce(win, rule, acc); continue;
+    }
+    if (rule.constructor.name !== 'CSSStyleRule') continue;
+    const props = [...rule.style].filter((p) => WATCHED.has(p));
+    if (!props.length) continue;
+    const sel = queryable(rule.selectorText);
+    if (!sel) continue;
+    acc.push([sel, props]);
+  }
+}
+
+/*
+ * READ, AND LIVE SOMEWHERE ELSE.
+ *
+ * "Every element it matched on the screens visited was the wrong kind of
+ * box" is not the same claim as "this rule is dead". A utility that
+ * adapts to its parent is supposed to look inert on a surface where the
+ * parent is a plain block. Each line here has been read and traced to
+ * the surface where it does apply; anything NOT here is new and fails.
+ */
+const READ_AND_LIVE = new Map([
+  ['.ctools { flex }',
+   'live under `.chatbox`, which is a flex row; inert under `.composer-box`, which is not'],
+]);
+
+const found = new Map();
+let screensSeen = 0;
+let rulesSeen = 0;
+
+for (const W of W_LIST) {
+  for (const path of SCREENS) {
+    const d = await go(path, W);
+    if (OPENS.has(path)) {
+      const tile = d.querySelector('.gtile');
+      const open = tile && [...tile.querySelectorAll('button')].find((b) => /^Open/.test(b.textContent.trim()));
+      if (open) { open.click();
+        for (let i = 0; i < 60; i++) { await sleep(140); if (d.querySelector('.postwrap')) break; }
+        await sleep(600); }
+    }
+    const win = f.contentWindow;
+    const acc = [];
+    for (const sheet of d.styleSheets) rulesInForce(win, sheet, acc);
+    screensSeen++;
+    rulesSeen = Math.max(rulesSeen, acc.length);
+
+    for (const [sel, props] of acc) {
+      let nodes;
+      try { nodes = d.querySelectorAll(sel); } catch { continue; }
+      if (!nodes.length) continue;
+      for (const prop of props) {
+        let dead = 0;
+        let why = '';
+        for (const n of nodes) {
+          const cs = win.getComputedStyle(n);
+          const disp = cs.display;
+          if (disp === 'none' || disp === 'contents') { dead = -1; break; }
+          /*
+           * `display: contents` REMOVES THE BOX, NOT THE ELEMENT. A child
+           * of a `contents` parent is laid out by its GRANDPARENT's box,
+           * so that is the box whose kind decides whether an item
+           * property reaches it. Reading `parentElement` alone reported
+           * three live `flex` declarations as dead.
+           */
+          let p = n.parentElement;
+          while (p && win.getComputedStyle(p).display === 'contents') p = p.parentElement;
+          const pd = p ? win.getComputedStyle(p).display : '';
+          if (GRID_BOX.includes(prop)) {
+            if (!isGrid(disp)) { dead++; why = `a ${disp} box`; }
+          } else if (FLEX_BOX.includes(prop)) {
+            if (!isFlex(disp)) { dead++; why = `a ${disp} box`; }
+          } else if (FLEX_ITEM.includes(prop)) {
+            if (!p || !isFlex(pd) || !isItemOf(cs)) { dead++; why = p ? `a child of a ${pd} box` : 'the root'; }
+          } else if (GRID_ITEM.includes(prop)) {
+            if (!p || !isGrid(pd) || !isItemOf(cs)) { dead++; why = p ? `a child of a ${pd} box` : 'the root'; }
+          } else if (GAPPED.includes(prop)) {
+            if (!isGrid(disp) && !isFlex(disp) && !isMulticol(cs)) { dead++; why = `a ${disp} box`; }
+          }
+        }
+        if (dead === nodes.length && dead > 0) {
+          const key = `${sel} { ${prop} }`;
+          const at = found.get(key) || { why, widths: new Set(), where: new Set(), n: 0 };
+          at.widths.add(W); at.where.add(path.split('?')[0].replace('app/', '').replace('.html', ''));
+          at.n = Math.max(at.n, nodes.length);
+          found.set(key, at);
+        }
+      }
+    }
+  }
+}
+
+/*
+ * `flex: 0 0 auto` IS THREE DECLARATIONS TO THE CSSOM. Reporting the
+ * longhands separately turns one rule into three findings and reads as
+ * three times the problem, so the trio is folded back into the
+ * shorthand the stylesheet actually wrote.
+ */
+for (const [key, at] of [...found]) {
+  if (!key.endsWith('{ flex-grow }')) continue;
+  const sel = key.slice(0, key.lastIndexOf('{')).trimEnd();
+  const trio = ['flex-grow', 'flex-shrink', 'flex-basis'].map((p) => `${sel} { ${p} }`);
+  if (!trio.every((k) => found.has(k))) continue;
+  for (const k of trio) found.delete(k);
+  found.set(`${sel} { flex }`, at);
+}
+
+line(`${screensSeen} screen loads, up to ${rulesSeen} layout rules in force at once`);
+line('');
+
+/*
+ * A FINDING HERE IS NOT AUTOMATICALLY A BUG. A selector that only ever
+ * matches the wrong kind of box is a statement the stylesheet is making
+ * and the browser is ignoring, which is worth a human reading it either
+ * way: either the property belongs on a different selector, or it is
+ * dead weight, or the element is supposed to be a different kind of box
+ * and is not.
+ */
+for (const key of found.keys()) { if (READ_AND_LIVE.has(key)) found.delete(key); }
+line(`${READ_AND_LIVE.size} rule(s) read before and live on another surface, not counted:`);
+for (const [k, why] of READ_AND_LIVE) line(`  ${k} — ${why}`);
+line('');
+
+if (!found.size) {
+  line('no rule declares a property its own boxes cannot use');
+} else {
+  line(`${found.size} rule(s) declare a property the boxes they match cannot use:`);
+  for (const [key, at] of [...found].sort()) {
+    line(`  ${key}`);
+    line(`      matches ${at.n} element(s), each ${at.why} — at ${[...at.widths].join('/')}px on ${[...at.where].slice(0, 4).join(', ')}`);
+  }
+}
+check(found.size === 0, `${found.size} rule(s) declare a property the boxes they match cannot use`);
+
+line('');
+line(fails.length ? 'FAILURES:\n  ' + fails.join('\n  ') : 'no failures');
+document.title = fails.length ? `probe:FAIL:${fails.length}` : 'probe:PASS';
+</script></body></html>

@@ -1250,8 +1250,12 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .notice.warn { box-shadow: inset 3px 0 0 var(--warn); }
 .notice.info { box-shadow: inset 3px 0 0 var(--accent); }
 
+/* NO `flex` ON ANY OF THE THREE BELOW. `.notice` is a grid, so its
+   children are grid items and the flex item properties they used to carry
+   — `flex: 0 0 auto` on the tag and the action, `flex: 1` on the body —
+   had no box to act on. `min-width: 0` on the body is doing the work that
+   `flex: 1` was being credited with. */
 .notice-tag {
-  flex: 0 0 auto;
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   letter-spacing: 0.04em;
@@ -1264,13 +1268,12 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .notice-tag.warn { background: var(--warn-soft); color: var(--warn-ink); }
 .notice-tag.info { background: var(--accent-soft); color: var(--accent-ink); }
 
-.notice-body { flex: 1; min-width: 0; }
+.notice-body { min-width: 0; }
 .notice-body strong { display: block; font-size: var(--text-base); }
 .notice-body p { margin: 2px 0 0; font-size: var(--text-md); color: var(--ink-soft); }
 .notice-when { font-size: var(--text-sm); color: var(--ink-faint); }
 
 .notice-go {
-  flex: 0 0 auto;
   font-size: var(--text-md);
   font-weight: var(--weight-semi);
   color: var(--accent-ink);
@@ -1461,7 +1464,13 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 
 @media (max-width: 720px) {
   .acct-who { display: none; }
-  .notice { flex-wrap: wrap; }
+  /* `.notice { flex-wrap: wrap }` was here, and had never once wrapped
+     anything: `.notice` is `display: grid` and has been for as long as it
+     has had four columns. It was the phone treatment for the band, it
+     read like the phone treatment for the band, and the band went on
+     squeezing its sentence into 76px at 375 until a real one was written
+     at 520 against `grid-template-columns`. Found by
+     `tools/deadprop.probe.html`. */
   /* The sidebar's small-screen behaviour moved to shell.css, where it is a
      drawer rather than a wrapped strip — seventeen links wrapped across the
      top of a phone is a block of text, not a nav. */
@@ -1679,14 +1688,30 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * the track is simply the width of the container, which is the one width a
  * single column was always going to be.
  */
-.findings.spread {
+/*
+ * `.twocol`, NOT `.spread`, AND THE RENAME IS THE POINT.
+ *
+ * This was `.findings.spread`, and `.spread` is something else: a flex
+ * row of `.spread-half` chips on the person screen. Two unrelated things
+ * under one name, and the briefing was not merely sharing a word — it
+ * was taking its ROW GAP from that flex utility's `gap: 10px 32px`,
+ * because `.findings.spread` overrode the column gap and the display and
+ * left the row gap behind. Editing the person screen's chip row would
+ * have moved the spacing of Today's briefing, and nothing in either rule
+ * said so. The `display: flex` and `flex-wrap: wrap` landing here and
+ * doing nothing is what `tools/deadprop.probe.html` saw; the silent
+ * coupling underneath is what made it worth renaming rather than
+ * annotating. Both gaps are now written here, in full.
+ */
+.findings.twocol {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
   column-gap: var(--space-14);
+  row-gap: var(--space-5);
   max-width: none;
 }
-.findings.spread > .finding { max-width: var(--measure); }
-.findings.spread > .finding:first-child { grid-column: 1 / -1; }
+.findings.twocol > .finding { max-width: var(--measure); }
+.findings.twocol > .finding:first-child { grid-column: 1 / -1; }
 
 .finding { padding-block: var(--space-10); }
 .finding:first-child { padding-top: var(--space-2); }
@@ -2502,7 +2527,6 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   background: none;
   cursor: col-resize;
   position: relative;
-  flex: none;
   border-radius: var(--radius-full);
 }
 .inboxgrid > [role='separator']::before {
@@ -2829,7 +2853,8 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 }
 /* The scale's smallest circle, set the way the scale sets it: the diameter
    only, so the initials keep the one ratio display.css states. */
-.inboxgrid [role='grid'] button[data-open] > .avatar { --avatar-size: 20px; flex: none; }
+/* `flex: none` was here too: `button[data-open]` is a grid. */
+.inboxgrid [role='grid'] button[data-open] > .avatar { --avatar-size: 20px; }
 .inboxgrid [data-lines] { min-width: 0; display: block; }
 .inboxgrid [data-who] {
   display: flex;

@@ -318,11 +318,12 @@ page(
          */
 
         panel('What we found', null,
-          /* `.spread`, which is what turns this into two columns — see the
-             note at it. The list of outcomes below is NOT spread: it is two
-             rows, and a two-column grid holding a full-width lead and one
-             half-width row beside a hole is worse than a column. */
-          el('ul.findings.spread', brief.findings.map(finding))),
+          /* `.twocol`, which is what turns this into two columns — see the
+             note at it. It was `.spread` until that name turned out to be
+             two unrelated things. The list of outcomes below is NOT two
+             columns: it is two rows, and a grid holding a full-width lead
+             and one half-width row beside a hole is worse than a column. */
+          el('ul.findings.twocol', brief.findings.map(finding))),
 
         /* THE LOOP, ON THE FIRST SCREEN. The published post-mortems on this
          * category all land in the same place: tools raise alarms and never
