@@ -70,8 +70,28 @@
  * and they read `var(--reach-h, 0px)` — which is absent, and therefore
  * zero, on every ordinary session. Nothing about the frame changes for a
  * business because this exists.
+ *
+ * AND IT IS SET ON THE ROOT, BECAUSE ONE OF THOSE FIVE IS NOT IN `.app`.
+ *
+ * It was `.app.reaching { --reach-h: 36px }`, which is where the class is
+ * and reads like the right place. Four of the five pinned correctly. The
+ * drawer's scrim is appended to `document.body` by `attach()` in ui.js —
+ * it is a SIBLING of `.app`, not a descendant — so a custom property
+ * declared on `.app` never reached it and `var(--reach-h, 0px)` quietly
+ * took the fallback.
+ *
+ * Measured at 760px with staff reaching in: band 0..36, bar 36..88, drawer
+ * 88..900, and the scrim starting at 52. The damage is not the seam. The
+ * scrim outranks the bar (59 against 40), so `elementFromPoint` in the
+ * LOWER HALF OF THE APP BAR returned `.side-scrim` — the account button
+ * and the bottom of the search box were not merely tinted, they were
+ * taking presses that closed the drawer.
+ *
+ * `:root:has()` and not a second declaration on the scrim: the next overlay
+ * attached to the body would have inherited the same bug, and a token whose
+ * value depends on where a node was appended is not a token.
  */
-.app.reaching { --reach-h: 36px; }
+:root:has(.app.reaching) { --reach-h: 36px; }
 
 .reachband {
   position: sticky;

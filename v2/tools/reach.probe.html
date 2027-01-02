@@ -80,6 +80,15 @@ say('made-up tokens: all refused');
 
 /* ── 2. THE FAR END LETS A GOOD ONE IN ──────────────────────────────────── */
 const f = document.createElement('iframe');
+/*
+ * A SIZE, BECAUSE THE DEFAULT IS 300x150 AND NOBODY HAS THAT SCREEN.
+ *
+ * Every measurement below had been taken in a 300x150 box, which is under
+ * the 861px rail break and under the 860px drawer break, so "the sidebar
+ * fits" was being asked of a drawer that was off-screen anyway. Set here,
+ * in the style and not the attribute, which is what an iframe obeys.
+ */
+f.style.cssText = 'width:1440px;height:900px;border:0;position:fixed;left:-9999px;top:0';
 f.src = `/reach.html?t=${encodeURIComponent(minted.token)}`;
 document.body.append(f);
 await new Promise((res) => { f.onload = res; setTimeout(res, 5000); });
@@ -237,6 +246,69 @@ if (leave) {
     check(all.findIndex((t) => /left this account/i.test(t))
       < all.findIndex((t) => /reached into this account/i.test(t)),
       'the log has support leaving before they arrived');
+  }
+}
+
+/* ── 7. AND THE DRAWER'S SCRIM PINS AGAINST THE BAND TOO ────────────────── */
+/*
+ * THE ONE PIECE OF THE FRAME THAT IS NOT INSIDE `.app`.
+ *
+ * `--reach-h` is a custom property, so it reaches what is UNDER the element
+ * it is declared on and nothing else. The scrim behind the mobile drawer is
+ * appended to `document.body` by `attach()`, which makes it a sibling of
+ * `.app` rather than a child, so a declaration on `.app` never arrived and
+ * `var(--reach-h, 0px)` took its fallback in silence.
+ *
+ * Nothing threw, nothing looked broken in a screenshot of a wide window,
+ * and the only way to see it is to open the drawer at a drawer width while
+ * reaching in, and then ask what is actually under a point in the app bar.
+ * The answer was `.side-scrim`: it outranks the bar, so the account button
+ * was taking presses that closed the drawer instead.
+ */
+{
+  const minted2 = await data.platform.reachIn({ enterpriseRefId: ENT, reason: REASON });
+  f.style.width = '760px';
+  f.contentWindow.location.href = `/reach.html?t=${encodeURIComponent(minted2.token)}`;
+  await new Promise((res) => { f.onload = res; setTimeout(res, 6000); });
+  for (let i = 0; i < 90; i++) { await sleep(140);
+    if (f.contentWindow.location.pathname.includes('today')) break; }
+  for (let i = 0; i < 80; i++) { await sleep(140); if (f.contentDocument.querySelector('.app')) break; }
+  await sleep(900);
+  const dd = f.contentDocument;
+
+  const toggle = dd.querySelector('.side-toggle');
+  check(Boolean(toggle), 'there is no drawer toggle at 760px, so this section tested nothing');
+  if (toggle) {
+    toggle.click();
+    await sleep(700);
+    const bar = dd.querySelector('.appbar').getBoundingClientRect();
+    const drawer = dd.querySelector('.side').getBoundingClientRect();
+    const scrim = dd.querySelector('.side-scrim');
+    check(Boolean(scrim) && getComputedStyle(scrim).display !== 'none',
+      'the drawer opened without its scrim, so nothing was covering the page');
+    if (scrim) {
+      const sr = scrim.getBoundingClientRect();
+      say(`at 760px: bar ${bar.top.toFixed(0)}..${bar.bottom.toFixed(0)}, `
+        + `drawer from ${drawer.top.toFixed(0)}, scrim from ${sr.top.toFixed(0)}`);
+      check(Math.abs(sr.top - drawer.top) < 1.5,
+        `the scrim starts at ${sr.top.toFixed(0)} and the drawer at ${drawer.top.toFixed(0)}`);
+      check(sr.top >= bar.bottom - 0.5,
+        'the scrim is drawn over the app bar it is supposed to start below');
+    }
+    /*
+     * AND THE GEOMETRY IS THE SYMPTOM, NOT THE FAULT. What matters is
+     * whether the bar still answers a press, so ask the browser rather
+     * than the rectangles.
+     */
+    const mid = Math.round(bar.width / 2);
+    for (const frac of [0.25, 0.75]) {
+      const y = Math.round(bar.top + bar.height * frac);
+      const hit = dd.elementFromPoint(mid, y);
+      const onScrim = Boolean(hit?.closest('.side-scrim'));
+      say(`a press ${frac < 0.5 ? 'high' : 'low'} in the app bar reaches `
+        + `${onScrim ? '.side-scrim' : '.' + (hit?.className || hit?.tagName)}`);
+      check(!onScrim, `the app bar's ${frac < 0.5 ? 'upper' : 'lower'} half is covered by the drawer's scrim`);
+    }
   }
 }
 
