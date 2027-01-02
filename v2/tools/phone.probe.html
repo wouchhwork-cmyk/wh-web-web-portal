@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>phone</title></head>
+<body><pre id="r">running…</pre>
+<script type="module">
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * THE WIDTH NOTHING HAD EVER BEEN MEASURED AT.
+ *
+ * Ninety-six probes in this kit. The narrowest iframe in any of them was
+ * 600px, and exactly one probe used it; everything else ran at 1280, 1400
+ * or 1440. `drawer.probe.html` is about a disclosure inside a card, not the
+ * nav drawer, and runs at 1400 like the rest. So the frame below 860px —
+ * the drawer, the scrim, the single-column grids, every line of text in a
+ * 343px column — had no coverage of any kind.
+ *
+ * Two faults were sitting in it, both on the first screen anybody opens:
+ *
+ *   TODAY COULD NOT FIT ON A PHONE AT ALL. `.findings.spread` is
+ *   `repeat(auto-fit, minmax(380px, 1fr))`. `auto-fit` drops to one column,
+ *   but the surviving track keeps the 380px floor, and a track wider than
+ *   its container overflows rather than shrinking. Measured 396px against
+ *   375, 390 and 360 — between them most of the phones there are. It was
+ *   clean at 420px, which is where `tools/overflow.html` defaults, so the
+ *   one narrow check in the kit had been looking just past it.
+ *
+ *   AND THE NOTIFICATION BAND WAS A RANSOM NOTE. Four columns, three of
+ *   them set by their contents, so every pixel lost came out of the one
+ *   carrying the sentence. At 360px the body was 76px wide and "Nobody has
+ *   replied, and nobody's name is against them" ran to fourteen lines.
+ *
+ * 360px, because it is the narrowest width in mainstream use and a floor
+ * that holds there holds above it. Where a transition rather than a floor
+ * is in question the width is named in the check.
+ * ══════════════════════════════════════════════════════════════════════════
+ */
+const out = []; const line = (s) => { out.push(s); document.getElementById('r').textContent = out.join('\n'); };
+const fails = [];
+const check = (ok, what) => { if (!ok) fails.push(what); return ok; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+window.onerror = (m, src, l) => { line(`UNCAUGHT ${m} @${l}`); fails.push(`the probe threw: ${m}`); };
+
+const { makeSession } = await import('/shared/session.js');
+const { data } = await import('/shared/data/index.js');
+const session = makeSession('enterprise');
+session.clear();
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+line('signed in');
+
+const W = 360;
+const f = document.createElement('iframe');
+f.style.cssText = `width:${W}px;height:900px;border:0;position:fixed;left:-9999px;top:0`;
+document.body.append(f);
+const D = () => f.contentDocument;
+const go = async (p) => {
+  if (f.contentWindow?.location) f.contentWindow.location.href = p; else f.src = p;
+  await new Promise((res) => { f.onload = res; setTimeout(res, 8000); });
+  for (let i = 0; i < 80; i++) { await sleep(140);
+    if (D().querySelector('.card,.panel,.note,.gtile,table')) break; }
+  await sleep(450);
+  /*
+   * AND TIME DOES NOT PASS HERE. Under `--virtual-time-budget` a CSS
+   * transition sits at its first frame for as long as you wait, so the
+   * drawer reported `-240..0` after being opened — the transform had been
+   * set and never ran. Measuring a transition in headless means not having
+   * one.
+   */
+  const kill = D().createElement('style');
+  kill.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}';
+  D().head.append(kill);
+  await sleep(120);
+  return D();
+};
+
+/* ── 1. NOTHING IS WIDER THAN THE PHONE ─────────────────────────────────── */
+/*
+ * `documentElement.scrollWidth` and not a per-element walk: a box drawn
+ * outside its parent is `layout.probe`'s question. This one is only about
+ * whether THE PAGE grew a horizontal scrollbar, which is the thing a person
+ * holding the phone actually meets.
+ */
+const PAGES = ['today', 'dashboard', 'signals', 'inbox', 'partnerships', 'account',
+  'connections', 'replies', 'team', 'audit', 'billing', 'settings', 'help',
+  'workload', 'mentions', 'story-mentions', 'posts', 'starred', 'profile', 'permissions'];
+const wide = [];
+for (const p of PAGES) {
+  const d = await go(`/app/${p}.html`);
+  const sw = d.documentElement.scrollWidth;
+  if (sw > W + 1) wide.push(`${p} is ${sw}px wide in a ${W}px window`);
+}
+line(wide.length ? `${wide.length} screen(s) wider than the phone:` : `all ${PAGES.length} screens fit in ${W}px`);
+for (const s of wide) line(`    ${s}`);
+check(wide.length === 0, `${wide.length} screen(s) make the page scroll sideways on a phone`);
+
+/* ── 2. THE NOTIFICATION BAND IS STILL PROSE ────────────────────────────── */
+/*
+ * Words per line, not pixels. A width is only wrong relative to the type in
+ * it, and the failure this replaces was legible as a measurement long
+ * before anybody would have called 76px a bug.
+ */
+{
+  const d = await go('/app/today.html');
+  const body = d.querySelector('.notice-body');
+  check(Boolean(body), 'there is no notification band on Today, so this section tested nothing');
+  if (body) {
+    const p = body.querySelector('p');
+    const lh = parseFloat(f.contentWindow.getComputedStyle(p).lineHeight);
+    const lines = Math.max(1, Math.round(p.getBoundingClientRect().height / lh));
+    const words = p.textContent.trim().split(/\s+/).length;
+    const per = words / lines;
+    line(`notice body at ${W}px: ${body.getBoundingClientRect().width.toFixed(0)}px, `
+      + `${words} words over ${lines} lines — ${per.toFixed(1)} a line`);
+    check(per >= 3.5, `the notice detail runs ${per.toFixed(1)} words to the line, which is a list and not a sentence`);
+    /* And the action went below it rather than beside it. */
+    const go2 = d.querySelector('.notice-go');
+    if (go2) {
+      const br = body.getBoundingClientRect(), gr = go2.getBoundingClientRect();
+      check(gr.top >= br.bottom - 1, 'the action is still beside the sentence instead of under it');
+    }
+  }
+}
+
+/* ── 3. THE NAV DRAWER OPENS, COVERS AND GIVES THE KEYBOARD UP ──────────── */
+{
+  const d = await go('/app/today.html');
+  const toggle = d.querySelector('.side-toggle');
+  check(Boolean(toggle), 'there is no menu button at phone width, so the nav cannot be reached at all');
+  if (toggle) {
+    check(f.contentWindow.getComputedStyle(toggle).display !== 'none',
+      'the menu button is in the DOM but not drawn');
+    const side = d.querySelector('.side');
+    const before = side.getBoundingClientRect();
+    check(before.right <= 1, 'the drawer is already open before anybody pressed anything');
+    toggle.click();
+    await sleep(700);
+    const after = side.getBoundingClientRect();
+    line(`drawer: ${before.left.toFixed(0)}..${before.right.toFixed(0)} → ${after.left.toFixed(0)}..${after.right.toFixed(0)}`);
+    check(after.left >= -1 && after.width > 100, 'pressing the menu did not bring the drawer on screen');
+    const scrim = d.querySelector('.side-scrim');
+    check(Boolean(scrim) && f.contentWindow.getComputedStyle(scrim).display !== 'none',
+      'the drawer opened with nothing covering the page behind it');
+    /* The keyboard follows it in — a drawer you can open and not type into
+       is a drawer only a pointer can use. */
+    check(side.contains(d.activeElement), 'the drawer opened and the keyboard stayed behind it');
+    /* Every nav row reachable, not just drawn. */
+    const rows = [...side.querySelectorAll('.navlink')];
+    const off = rows.filter((a) => { const b = a.getBoundingClientRect(); return b.right > after.right + 1 || b.left < after.left - 1; });
+    line(`${rows.length} nav rows, ${off.length} outside the drawer`);
+    check(rows.length > 12, `the drawer holds ${rows.length} nav rows, so something collapsed the nav`);
+    check(off.length === 0, `${off.length} nav row(s) are drawn outside the drawer that holds them`);
+  }
+}
+
+line('');
+line(fails.length ? 'FAILURES:\n  ' + fails.join('\n  ') : 'no failures');
+document.title = fails.length ? `probe:FAIL:${fails.length}` : 'probe:PASS';
+</script></body></html>

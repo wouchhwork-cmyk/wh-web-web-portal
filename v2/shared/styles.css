@@ -1254,6 +1254,44 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 }
 .notice-x:hover { background: var(--bg); color: var(--ink); }
 
+/*
+ * AND ON A PHONE THE ACTION TAKES ITS OWN ROW.
+ *
+ * Four columns — tag, body, action, dismiss — and only the body gives.
+ * Three of the four are set by their contents, so every pixel the window
+ * loses comes out of the one column carrying the sentence.
+ *
+ * Measured on Today's notification band, where the widest action reads
+ * "Open the inbox": at 520px the body is 236px and runs 6.5 words to the
+ * line, which is prose. At 375px it is 91px and runs 2.4. At 360px — the
+ * commonest phone width there is — it is 76px, and "Nobody has replied,
+ * and nobody's name is against them" came out as FOURTEEN LINES, most of
+ * them one word. The headline above it took five.
+ *
+ * Dropping the action to its own row hands the body the action's width and
+ * the gap beside it, about 126px, which at 360 is 202px and four to five
+ * words a line, which is where a 360px column lands once a tag is on it.
+ *
+ * The tag stays on that row, and it is not free — it is 70px, so moving
+ * it would buy the body another 81px. It costs a third row to do it, and
+ * the tag is the thing that makes the stack scannable without reading it:
+ * a band of five notices is read by its left edge first. Paying a row per
+ * notice to widen a line that already reads is the wrong trade.
+ *
+ * 520px is where it stops reading rather than where the layout breaks.
+ * Above it the row is still prose and a second row would be vertical space
+ * spent on nothing.
+ */
+@media (max-width: 520px) {
+  .notice { grid-template-columns: auto minmax(0, 1fr) var(--target-min); }
+  .notice-tag { grid-area: 1 / 1; }
+  .notice-body { grid-area: 1 / 2; }
+  .notice-x { grid-area: 1 / 3; }
+  /* To the row below, starting under the sentence rather than under the
+     tag: an action reads as belonging to the text it sits beneath. */
+  .notice-go { grid-area: 2 / 2 / auto / -1; justify-self: start; }
+}
+
 /* --- the account menu --------------------------------------------------- */
 
 .acct { position: relative; flex: 0 0 auto; }
@@ -1581,9 +1619,25 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * width that type would wrap to four lines and the rank would read as a
  * layout accident.
  */
+/*
+ * AND `minmax(380px, ...)` IS A FLOOR THE PHONE CANNOT MEET.
+ *
+ * `auto-fit` drops to one column when two will not fit, which is what it
+ * is for — but the surviving track keeps the 380px minimum, and a track
+ * wider than its container does not shrink, it overflows. Today's content
+ * column is 343px on a 375px phone, so the list was 380px wide inside it
+ * and the WHOLE PAGE scrolled sideways: measured 396px against 375, 360
+ * and 390, which between them are most of the phones there are. It was
+ * clean at 420, which is where the narrow checks had been looking.
+ *
+ * `min(380px, 100%)` is the same 380px wherever there is 380px to have, so
+ * the two-column threshold and everything above it are untouched; below it
+ * the track is simply the width of the container, which is the one width a
+ * single column was always going to be.
+ */
 .findings.spread {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
   column-gap: var(--space-14);
   max-width: none;
 }
