@@ -3931,6 +3931,11 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   white-space: nowrap;
 }
 .linechart { width: 100%; height: auto; display: block; overflow: visible; }
+/* The measured box a chart is drawn to fit — see `fitChart` in ui.js. It
+   fills its column so there is something to measure; the design cap is an
+   inline `max-width` it sets for itself, because the cap differs per
+   caller and a stylesheet cannot know which one drew it. */
+.chartfit { width: 100%; }
 .lc-grid { stroke: var(--line); stroke-width: 1; }
 .lc-ylab, .lc-xlab { fill: var(--ink-faint); font-size: var(--text-xs); font-family: var(--font); font-variant-numeric: tabular-nums; }
 .lc-line { stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }

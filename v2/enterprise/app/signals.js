@@ -57,7 +57,7 @@ import { icon } from '/shared/icons.js';
 import { openDetail, historyTrail } from '/shared/gallery.js';
 import {
   el, mount, panel, count, delta, columns, loading, button, badge,
-  form, input, toast, note, confirmDialog, time, lineChart, compact, explain,
+  form, input, toast, note, confirmDialog, time, lineChart, fitChart, compact, explain,
   focusAfterRemoval, rangeControl, windowLabel, rangeDay,
 } from '/shared/ui.js';
 
@@ -334,7 +334,7 @@ page(
             + 'name under the chart — to lift it out of the rest; press either to open it.',
         },
         read.movers.length
-          ? el('div.wlchart', lineChart(
+          ? el('div.wlchart', fitChart((width) => lineChart(
               read.movers.map((row) => ({
                 label: row.label,
                 values: row.points,
@@ -342,6 +342,7 @@ page(
                 key: row.key,
               })),
               {
+                width,
                 days: read.days,
                 unit: read.grain === 'week' ? 'mentions a week' : 'mentions a day',
                 onPick: (picked) => openMover(
@@ -349,7 +350,7 @@ page(
                   read,
                 ),
               },
-            ))
+            )))
           : el('div.wlchart', note('info', [
               'Nothing was being counted in this stretch. Try a longer range, or add a word under ',
               button('Configure manual signals', () => openManual(), 'link'),
@@ -422,12 +423,16 @@ page(
 
     /** The mark and the mini chart both kinds of detail draw. */
     function detailChart(row, read, fill) {
-      return lineChart([{
+      /* Inside a popup, which is narrower than the page on a phone and
+         narrower again than the column on a desktop — so the width is
+         measured rather than assumed. See `fitChart` in ui.js. */
+      return fitChart((width) => lineChart([{
         label: row.label, values: row.points, fill, ...seriesMark(row.slot),
       }], {
+        width,
         days: read.days,
         unit: read.grain === 'week' ? 'mentions a week' : 'mentions a day',
-      });
+      }));
     }
 
     /**

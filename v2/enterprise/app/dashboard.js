@@ -34,7 +34,7 @@ import { data } from '/shared/data/index.js';
 import { MOODS, moodTone } from '/shared/mood.js';
 import {
   el, mount, panel, count, compact, delta, loading, badge, note, table,
-  money, pct, hours, lineChart, stacked, label, fig, figures,
+  money, pct, hours, lineChart, fitChart, stacked, label, fig, figures,
 } from '/shared/ui.js';
 import { questionRow } from '/shared/finding.js';
 
@@ -102,9 +102,15 @@ const CHART_W = 1100;
  * their own rules now, so there is nothing to override here.
  */
 function trend(series, options) {
-  const node = lineChart(series, { ...options, width: CHART_W });
-  node.style.maxWidth = `${CHART_W}px`;
-  return node;
+  /*
+   * DRAWN TO THE COLUMN IT LANDS IN, capped at the design width. `CHART_W`
+   * used to be the width it was always drawn at, with the cap applied to
+   * the node afterwards — which held the type still on a wide screen and
+   * did nothing at all on a narrow one, where the same viewBox scaled the
+   * 11px labels down to 2.8px. `fitChart` carries both halves: the cap and
+   * the floor. See the note over it in ui.js.
+   */
+  return fitChart((width) => lineChart(series, { ...options, width }), { max: CHART_W });
 }
 
 /*

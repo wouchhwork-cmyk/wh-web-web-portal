@@ -1,0 +1,161 @@
+<!doctype html><meta charset="utf-8"><title>chart fit</title>
+<style>html,body{margin:0}iframe{border:0;position:absolute;left:-99999px;top:0}</style>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * A CHART'S TYPE IS INSIDE ITS viewBox, SO THE viewBox HAS TO BE THE BOX.
+ *
+ * Everything in an SVG viewBox is in viewBox units — the lines, the strokes
+ * and the numbers alike. `.linechart` is `width: 100%`, so the rendered box
+ * is the column and the scale is column ÷ viewBox. Get that ratio wrong and
+ * the chart is not a worse chart, it is a chart with its own type scale.
+ *
+ * It was wrong in both directions, at different times, and only one of them
+ * was ever noticed:
+ *
+ *   TOO WIDE. `lineChart` was authored at 840 and the dashboard showed it at
+ *   1,100 — scale 1.31, 11px labels arriving at 14.4px. Fixed by passing the
+ *   width in so the viewBox matches, and capping the rendered box at the
+ *   design width.
+ *
+ *   TOO NARROW, which a cap cannot reach. At a 320px viewport the dashboard
+ *   column is 277, and a 1,100-unit viewBox in 277px is scale 0.252:
+ *
+ *       11px axis labels   →   2.8px      "27 Dec" was 9.3px wide, 4px tall
+ *       12px annotations   →   3.0px
+ *       2px strokes        →   0.5px
+ *
+ *   Four pixels tall is not small type, it is no type. And the other three
+ *   callers passed no width at all, so they sat at the 840 default and
+ *   scaled to 0.33 on the same phone.
+ *
+ * `fitChart` measures the box and draws to it, so the ratio is 1 at every
+ * width. THAT is what this holds — not "the labels are big enough", which a
+ * cap would also satisfy at one width while failing at the next, but that
+ * the scale is exactly 1 wherever the chart is put.
+ *
+ * Both ends are checked on purpose: 320 is where it was broken, and 1,440 is
+ * where the cap that used to be the whole fix still has to hold. Removing
+ * the cap passes the narrow half of this probe and fails the wide half.
+ * ══════════════════════════════════════════════════════════════════════════
+ */
+import { makeSession } from '/shared/session.js';
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const out = [];
+let bad = 0;
+/* RETURNS `ok`, because one call below guards a `continue`. The first cut
+   of this did not return anything, so `!check(...)` was always true, every
+   chart was skipped after the second assertion, and the probe reported PASS
+   with a 1,100-unit viewBox in a 277px box — the exact bug it was written
+   for. A check that cannot fail is worse than no check: it is a green light
+   over the thing you were watching. */
+const check = (ok, message) => { if (!ok) { bad++; out.push('FAIL  ' + message); } else { out.push('ok    ' + message); } return ok; };
+const note = (line) => out.push('      ' + line);
+const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+/* The screens that draw a trend, and the floor each one's column has. */
+const SCREENS = [
+  { path: '/app/dashboard.html', name: 'Dashboard', least: 2 },
+  { path: '/app/signals.html', name: 'Signals', least: 1 },
+  { path: '/app/account.html', name: 'Account', least: 1 },
+];
+
+/* The design cap the dashboard passes in. A chart may never be drawn wider
+   than this, whatever the column does — that is the half of the fix that
+   existed before `fitChart` and still has to be true. */
+const CAP = 1100;
+/* Below this a label is not small, it is gone. The sheet sets 11px and
+   12px; anything under 9 means the viewBox is scaling type again. */
+const LEGIBLE = 9;
+
+async function openAt(path, width) {
+  const f = document.createElement('iframe');
+  f.width = width; f.height = 1400;
+  f.src = path;
+  document.body.appendChild(f);
+  await new Promise(res => { f.onload = res; setTimeout(res, 8000); });
+  for (let i = 0; i < 140; i++) {
+    await sleep(120);
+    if (f.contentDocument?.querySelector('.chartfit svg')) break;
+  }
+  /* `fitChart` draws on a timeout, not in the same task as the mount, so a
+     probe that measures the moment the screen appears measures an empty box. */
+  await sleep(900);
+  return f;
+}
+
+for (const width of [320, 1440]) {
+  for (const screen of SCREENS) {
+    const f = await openAt(screen.path, width);
+    const d = f.contentDocument, w = f.contentWindow;
+    out.push('', `=== ${screen.name} at ${width}px ===`);
+
+    const boxes = [...d.querySelectorAll('.chartfit')];
+    check(boxes.length >= screen.least,
+      `${screen.name} at ${width}: ${boxes.length} chart(s) drawn, at least ${screen.least} expected`);
+
+    let i = 0;
+    for (const box of boxes) {
+      i += 1;
+      const svg = box.querySelector('svg.linechart');
+      if (!check(!!svg, `${screen.name} chart ${i} at ${width}: the box drew a chart rather than staying empty`)) continue;
+
+      const rect = svg.getBoundingClientRect();
+      const vb = (svg.getAttribute('viewBox') || '').split(/[\s,]+/);
+      const vbW = parseFloat(vb[2]);
+      const scale = rect.width / vbW;
+
+      check(Math.abs(rect.width - vbW) <= 1,
+        `${screen.name} chart ${i} at ${width}: the viewBox is the rendered box — `
+        + `${vbW} units across ${rect.width.toFixed(1)}px, scale ${scale.toFixed(3)}`);
+
+      check(rect.width <= CAP + 1,
+        `${screen.name} chart ${i} at ${width}: drawn at ${rect.width.toFixed(0)}px, `
+        + `within the ${CAP}px design cap`);
+
+      /* The line is what the labels are labelling: a chart with legible
+         axes and no data is still a blank chart. */
+      const paths = box.querySelectorAll('path.lc-line').length;
+      check(paths > 0, `${screen.name} chart ${i} at ${width}: ${paths} line(s) drawn`);
+
+      const small = [];
+      for (const t of svg.querySelectorAll('text')) {
+        const css = parseFloat(w.getComputedStyle(t).fontSize);
+        const effective = css * scale;
+        if (effective < LEGIBLE) small.push(`"${t.textContent.trim().slice(0, 18)}" ${css}px → ${effective.toFixed(1)}px`);
+      }
+      check(small.length === 0,
+        `${screen.name} chart ${i} at ${width}: every label arrives at the size the sheet set it `
+        + `(${small.length} under ${LEGIBLE}px${small.length ? ': ' + small.slice(0, 3).join(', ') : ''})`);
+
+      /* A label wider than the chart is the other way the same mistake
+         shows: it does not shrink with the box, so once the box is small
+         enough it leaves. */
+      const escaped = [];
+      for (const t of svg.querySelectorAll('text')) {
+        const tr = t.getBoundingClientRect();
+        if (!tr.width) continue;
+        if (tr.left < rect.left - 0.5 || tr.right > rect.right + 0.5) {
+          escaped.push(`"${t.textContent.trim().slice(0, 18)}"`);
+        }
+      }
+      check(escaped.length === 0,
+        `${screen.name} chart ${i} at ${width}: every label stays inside the chart `
+        + `(${escaped.length} outside${escaped.length ? ': ' + escaped.slice(0, 3).join(', ') : ''})`);
+
+      note(`chart ${i}: ${rect.width.toFixed(0)}×${rect.height.toFixed(0)} viewBox ${vbW} scale ${scale.toFixed(3)} paths ${paths}`);
+    }
+    f.remove();
+  }
+}
+
+document.getElementById('r').textContent = out.join('\n');
+document.title = bad ? 'probe:FAIL:' + bad : 'probe:PASS';
+</script>

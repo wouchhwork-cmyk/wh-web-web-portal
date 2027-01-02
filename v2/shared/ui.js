@@ -3299,3 +3299,117 @@ export function lineChart(series, {
 
   return wrap;
 }
+
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * A CAP HAS NO FLOOR, AND THE PHONE IS UNDER IT.
+ *
+ * `lineChart` draws its viewBox at the width it is given, so one unit is one
+ * pixel and an 11px label arrives at 11px. That fixed the wide case: a chart
+ * authored at 840 and shown at 1,100 used to magnify its own type to 14.4px,
+ * and the dashboard caps the rendered box to stop it.
+ *
+ * A cap only works downward. Nothing ever asked what happens when the column
+ * is NARROWER than the number passed in, and on a phone it always is. The
+ * dashboard's measured answer, at a 320px viewport:
+ *
+ *   viewBox 1100 rendered into 277px  →  scale 0.252
+ *   11px axis labels            →  2.8px      ("27 Dec" was 9.3px wide)
+ *   12px annotations            →  3.0px      (4px tall, both charts)
+ *   2px strokes                 →  0.5px
+ *
+ * Four pixels tall. Not small — gone. And the other three callers pass no
+ * width at all, so they sat at the 840 default and scaled to 0.33.
+ *
+ * THE BOX HAS TO BE MEASURED, BECAUSE ONLY THE LAYOUT KNOWS. The column is
+ * not a number anybody can write down here: it is a grid track inside a
+ * shell with a drawer, at whatever width the window happens to be. So this
+ * draws once the box has a size, and again whenever that size changes.
+ *
+ * `max` is still the design cap and it now lives on the BOX, not on the
+ * drawn node. That is the half of it that would otherwise be silently lost:
+ * leave the box uncapped and a 1,400px column renders a 1,100-unit viewBox
+ * across 1,400 pixels — the magnification the cap existed to prevent, back
+ * again by another route.
+ * ══════════════════════════════════════════════════════════════════════════
+ */
+export function fitChart(draw, { max = 840, min = 200 } = {}) {
+  const box = el('div.chartfit');
+  /* The cap is the BOX's, so the drawn width and the rendered width are the
+     same number and the scale is exactly 1. See the note above. */
+  box.style.maxWidth = `${max}px`;
+
+  let drawn = 0;
+
+  const paint = () => {
+    const room = Math.round(box.clientWidth);
+    /* Not laid out yet, or in a collapsed section. Drawing into a zero-width
+       box would pick a width off a box that has not been given one; the
+       observer fires again when it gets one. */
+    if (!room) return;
+    const w = Math.max(min, Math.min(max, room));
+    if (w === drawn) return;
+    drawn = w;
+    const node = draw(w);
+    box.replaceChildren(node);
+    /* `lineChart` hands back a `lift(key)` so a list beside the chart can
+       light the matching line. Wrapping the chart would have put that out
+       of reach without anybody being told — and a handle kept on the old
+       node goes stale at the next resize anyway, so the box forwards to
+       whichever chart is currently drawn. Nothing calls it today; it is
+       part of the returned node's surface and does not get to quietly
+       disappear because the node gained a parent. */
+    box.lift = typeof node.lift === 'function' ? (key) => node.lift(key) : null;
+  };
+
+  /*
+   * TWO TRIGGERS, AND THE REASON THERE ARE TWO.
+   *
+   * The observer is for resizes. It cannot be relied on for the FIRST draw:
+   * this node is not in the document when it is built — the caller mounts it
+   * afterwards — and an observer's delivery rides the rendering lifecycle,
+   * which a frame that is not being painted does not run. Measured: in a
+   * headless iframe parked offscreen the box laid out correctly at 277px and
+   * the chart never drew at all, because the `requestAnimationFrame` the
+   * first cut of this used to coalesce redraws was never called. A real tab
+   * in the background is the same situation, and "the chart is blank until
+   * you look at it" is not a thing to ship on the strength of an assumption.
+   *
+   * So a timeout does the first draw — it is a task, not a frame, and it
+   * runs whether or not anybody is painting — and the observer does every
+   * draw after it. Both are idempotent: the width guard above turns the
+   * second of any pair into a no-op.
+   *
+   * THE REDRAW IS DEFERRED OUT OF THE OBSERVER CALLBACK FOR THE SAME REASON
+   * IT IS NOT A FRAME. Drawing changes the box's HEIGHT, so the observer is
+   * notified again; done synchronously inside the callback, Chrome sees the
+   * observed size change during delivery and raises "ResizeObserver loop
+   * completed with undelivered notifications" as a window error. That is
+   * mostly harmless in a browser and is not harmless here — two probes
+   * watch for thrown errors on the dashboard, and both failed on it. A
+   * timeout moves the mutation into the next task, where the notification
+   * has already been delivered and there is no loop to detect.
+   *
+   * The width guard is still what makes the second pass cheap: a
+   * height-only change redraws nothing.
+   *
+   * This product redraws by replacing subtrees, so a chart is discarded
+   * without anybody being told. An observer on a node no longer in the
+   * document would hold it alive: the first firing after removal takes
+   * itself off instead.
+   */
+  let queued = false;
+  const soon = () => {
+    if (queued) return;
+    queued = true;
+    setTimeout(() => { queued = false; paint(); }, 0);
+  };
+
+  soon();
+  const ro = new ResizeObserver(() => {
+    if (!box.isConnected) { ro.disconnect(); return; }
+    soon();
+  });
+  ro.observe(box);
+  return box;
+}

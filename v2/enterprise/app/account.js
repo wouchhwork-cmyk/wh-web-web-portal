@@ -47,7 +47,7 @@ import { data } from '/shared/data/index.js';
 import { MOODS } from '/shared/mood.js';
 import {
   el, mount, card, loading, badge, note, count, compact, time, label,
-  meter, lineChart, delta, dayLabel, explain, avatar,
+  meter, lineChart, fitChart, delta, dayLabel, explain, avatar,
 } from '/shared/ui.js';
 
 
@@ -146,14 +146,14 @@ page(
           `One reading a day since ${dayLabel(a.history.since)}. Nothing before that was kept, so nothing before that is drawn.`,
           a.history.series.length > 1
             ? el('div', [
-                lineChart(
+                fitChart((width) => lineChart(
                   [{
                     label: 'Gained since then',
                     values: a.history.series.map((v) => v - a.history.series[0]),
                     tone: 'accent', fill: true, summary: 'last',
                   }],
-                  { days: a.history.dates, unit: 'followers' },
-                ),
+                  { width, days: a.history.dates, unit: 'followers' },
+                )),
                 el('p.hint', { style: 'margin:14px 0 0' }, [
                   /* THE ONE FIGURE ON THESE SEVEN SCREENS THAT WAS NOT
                    * TABULAR, found by `type.probe.html` and not by eye. It
