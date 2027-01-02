@@ -122,7 +122,7 @@ export function mount(target, ...nodes) {
   const usable = host !== document.body && host !== document.documentElement;
 
   /*
-   * TWO WAYS THE KEYBOARD GETS HERE, AND THEY NEED DIFFERENT CARE.
+   * THREE WAYS THE KEYBOARD GETS HERE, AND THEY NEED DIFFERENT CARE.
    *
    * The plain one: focus is still on a control inside `host`, and this
    * call is about to replace it.
@@ -143,8 +143,31 @@ export function mount(target, ...nodes) {
    * somewhere else in the document is none of this mount's business.
    */
   const orphan = !standing && lastFocus && !lastFocus.isConnected ? lastFocus : null;
-  const had = standing ?? orphan;
-  const ours = Boolean(had) && usable && (standing ? host.contains(had) : true);
+  /*
+   * AND A THIRD WAY, which the two above do not catch between them.
+   *
+   * `heldDown` disables a button for as long as its own request is out, so
+   * two fast presses cannot race. A DISABLED CONTROL CANNOT HOLD FOCUS, so
+   * the browser drops the keyboard the moment that happens — while the
+   * node is still sitting in the document, perfectly connected. `standing`
+   * is `<body>` by then and `orphan` wants a DETACHED node, so both come
+   * back null and this floor never ran at all.
+   *
+   * The two halves were each right and cancelled each other out: `heldDown`
+   * restores focus when it releases, but a handler that redraws its own
+   * screen does it inside the `try`, so the redraw lands first and finds
+   * the node already gone. Pressing the star on Starred therefore unstarred
+   * the item, took the tile away, and left the keyboard on `<body>` with
+   * the next Tab starting at the top of the page.
+   *
+   * A stunned node is SAFER than an orphan, not riskier: it is still in the
+   * document, so `host.contains` settles whose it was, and it gets the
+   * region fallback the orphan is denied.
+   */
+  const stunned = !standing && !orphan && lastFocus && lastFocus.disabled
+    && lastFocus.isConnected ? lastFocus : null;
+  const had = standing ?? stunned ?? orphan;
+  const ours = Boolean(had) && usable && (orphan ? true : host.contains(had));
   const key = ours ? had.dataset?.keep ?? null : null;
 
   host.replaceChildren(...nodes.flat().filter(Boolean));
@@ -157,7 +180,7 @@ export function mount(target, ...nodes) {
     if (back) {
       back.focus();
       lastFocus = back;
-    } else if (standing && host.isConnected) {
+    } else if ((standing || stunned) && host.isConnected) {
       if (!host.hasAttribute('tabindex')) host.setAttribute('tabindex', '-1');
       host.focus();
       lastFocus = host;

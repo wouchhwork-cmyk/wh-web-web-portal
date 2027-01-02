@@ -59,7 +59,7 @@ import { page, param } from '/shared/page.js';
 import { data } from '/shared/data/index.js';
 import {
   el, mount, panel, loading, note, button, toast, time, count,
-  searchBox, select,
+  searchBox, select, focusAfterRemoval,
 } from '/shared/ui.js';
 import {
   mentionTile, storyTile, commentTile, conversationTile, starButton,
@@ -376,7 +376,21 @@ page(
            * straight to a callback is how it one day gets called with
            * somebody else's object. Quiet, because unstarring from the grid
            * is a tidy-up and the card simply goes. */
-          starButton(row.refId, { starred: true, after: () => draw({ quiet: true }) }),
+          /*
+           * AND THE KEYBOARD GOES SOMEWHERE CHOSEN, because on this screen
+           * the press always takes its own tile away. Every other grid in
+           * the product keeps the tile and repaints the star, so the star
+           * gets the keyboard straight back by name; here there is no star
+           * to come back to, and the floor in `mount` can only offer the
+           * whole content column.
+           *
+           * So: the star of the tile that moved up into this one's place,
+           * or the last tile if this was the last, or the panel it was in
+           * when the section empties. Somebody clearing a collection of
+           * twelve presses Space twelve times without once reaching for
+           * the mouse, which is the entire point of the screen.
+           */
+          starButton(row.refId, { starred: true, after: () => afterUnstar(row) }),
           /* No `after`: the handshake repaints itself and every sibling for
            * the same account. A redraw here would also be wrong — unstarring
            * removes the card from this screen and tagging does not, so the
@@ -422,6 +436,47 @@ page(
           'Starring changes nothing about the work: it does not assign it, does not close it, '
           + 'and nobody else on the account is told. It is a way back to something, and that is all.'),
       ]);
+    }
+
+    /*
+     * Where the keyboard lands when a tile leaves the grid under it.
+     *
+     * The index is read BEFORE the redraw, off the live DOM rather than off
+     * the data: the grid is what the person is looking at, and a section
+     * they have narrowed with the search box holds a different set from the
+     * one `result` describes.
+     */
+    async function afterUnstar(row) {
+      const going = host.querySelector(`[data-keep="star:${CSS.escape(row.refId)}"]`);
+      const grid = going?.closest('.grid-gallery') ?? null;
+      const tile = going?.closest('.gtile') ?? null;
+      /*
+       * BOTH POSITIONS ARE READ BEFORE THE REDRAW, AND BOTH ARE NUMBERS,
+       * because every node here is about to be replaced. Holding a
+       * reference would hold a detached one.
+       */
+      const section = grid ? [...host.querySelectorAll('.grid-gallery')].indexOf(grid) : -1;
+      const index = grid && tile ? [...grid.querySelectorAll('.gtile')].indexOf(tile) : -1;
+      await draw({ quiet: true });
+      if (section < 0 || index < 0) return;
+      /*
+       * The section can have emptied and gone with its last tile, taking
+       * every later section's index down by one. Falling back to the last
+       * grid is right, not arbitrary: sections are in a fixed order, so the
+       * one that now sits at the end is the nearest thing above where the
+       * person was.
+       */
+      const grids = [...host.querySelectorAll('.grid-gallery')];
+      const where = grids[section] ?? grids[grids.length - 1] ?? null;
+      focusAfterRemoval({
+        list: where,
+        rowSel: '.gtile',
+        index,
+        colSel: 'button.star',
+        /* Not `host`: the panel is a named place a screen reader can read
+         * out, and the content column is not. */
+        fallback: where?.closest('.panel') ?? host.querySelector('.panel') ?? host,
+      });
     }
 
     async function unstar(row) {

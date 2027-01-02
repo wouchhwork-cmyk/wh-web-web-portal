@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>running…</title>
+<!--
+  CLEARING A COLLECTION WITHOUT REACHING FOR THE MOUSE.
+
+  Every other grid in the product keeps its tile when the star is pressed
+  and repaints it, so the star takes the keyboard straight back by name.
+  Starred is the one screen where the press always takes its own tile away,
+  and there is no star to come back to.
+
+  Three things had to be true and none of them were:
+
+  1. `heldDown` disables the button while its request is out, which drops
+     the keyboard onto <body> with the node still attached. `mount`'s floor
+     knew about a node that had focus and a node that had been detached, and
+     a disabled-but-attached node is neither, so the floor never ran.
+  2. `heldDown` restores focus when it releases, but a handler that redraws
+     its own screen does that inside the `try` — the redraw lands first and
+     release finds the node already gone.
+  3. Even with the floor working, it can only offer the whole content
+     column. Somebody clearing twelve stars wants the next star, not the
+     top of the page twelve times.
+
+  This presses the star four times in a row, which is what clearing a
+  collection is, and asserts the keyboard lands somewhere a person can
+  carry on from every time.
+-->
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+const lines = [];
+let fails = 0;
+const say = (t) => { lines.push(t); document.getElementById('out').textContent = lines.join('\n'); };
+const die = (t) => { fails += 1; say('FAIL  ' + t); };
+const ok = (t) => say('ok    ' + t);
+const done = () => { document.title = fails ? `probe:FAIL:${fails}` : 'probe:PASS'; };
+window.onerror = (m, s, l) => { die(`threw: ${m} @${l}`); done(); };
+addEventListener('unhandledrejection', (e) => { die('rejected: ' + (e.reason?.message ?? e.reason)); done(); });
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const name = (n) => (n ? n.tagName.toLowerCase() + (n.className ? '.' + String(n.className).split(' ')[0] : '') : 'null');
+
+const { makeSession } = await import('/shared/session.js');
+const { data } = await import('/shared/data/index.js');
+const session = makeSession('enterprise');
+session.clear();
+const signedIn = await data.auth.login({ email: 'a@a.com', password: '1234' });
+session.set({
+  me: signedIn.me,
+  enterpriseRefId: signedIn.enterprise?.enterpriseRefId ?? null,
+  accessToken: signedIn.accessToken,
+});
+
+const frame = document.createElement('iframe');
+frame.style.cssText = 'width:1280px;height:900px;border:0';
+frame.src = '/app/starred.html';
+document.body.appendChild(frame);
+await new Promise((r) => { frame.onload = r; });
+const doc = frame.contentDocument;
+for (let i = 0; i < 120 && !doc.querySelector('button.star'); i += 1) await sleep(50);
+
+/*
+ * Settle on the star count, never a fixed sleep.
+ *
+ * TWO EQUAL READINGS ARE NOT ENOUGH ON THEIR OWN, and that was this probe's
+ * own first bug: the press goes through a request and a redraw that land
+ * around 300ms later, so sampling at 0ms and 60ms sees the old count twice
+ * and calls it settled. It then pressed again while the button was still
+ * disabled and reported "the star would not take the keyboard", which was
+ * true and was the probe's fault.
+ *
+ * So `gone` is waited for first when the caller has a node that should be
+ * leaving — a fact about the screen, not a guess about how fast it is.
+ */
+async function settled(gone = null) {
+  if (gone) {
+    for (let i = 0; i < 80 && gone.isConnected; i += 1) await sleep(50);
+    if (gone.isConnected) {
+      die('the pressed star is still on the screen four seconds later \u2014 the '
+        + 'press did not go through, so nothing below is about the keyboard');
+      return -1;
+    }
+  }
+  let was = -1;
+  for (let i = 0; i < 60; i += 1) {
+    const now = doc.querySelectorAll('button.star').length;
+    if (now === was) return now;
+    was = now;
+    await sleep(60);
+  }
+  return doc.querySelectorAll('button.star').length;
+}
+
+const start = await settled();
+if (start < 2) {
+  die(`only ${start} star(s) on the screen — this probe needs a few to clear, `
+    + 'and a fixture with one cannot show the keyboard walking down a grid');
+  done();
+} else {
+  ok(`${start} stars to clear`);
+
+  for (let press = 1; press <= Math.min(4, start); press += 1) {
+    const star = doc.querySelector('button.star');
+    if (!star) { die(`press ${press}: no star left to press`); break; }
+    const was = doc.querySelectorAll('button.star').length;
+    star.focus();
+    if (doc.activeElement !== star) { die(`press ${press}: the star would not take the keyboard`); break; }
+    star.click();
+    /*
+     * WATCH THE WINDOW THE BUG LIVES IN, on the first press only.
+     *
+     * Between the asynchronous blur and the redraw there is a stretch where
+     * the keyboard is on <body> and the pressed control is still attached
+     * and disabled. That is the state `mount`'s two older cases both miss —
+     * `standing` is <body>, and the detached-node case wants a node that
+     * has left the document.
+     *
+     * Observed rather than asserted: it is a fact about how fast a fixture
+     * answers, not about the product. If a future fixture answers before
+     * the blur the window closes, the bug cannot happen, and this says so
+     * instead of going red over a race it does not control.
+     */
+    let sawStunned = false;
+    if (press === 1) {
+      for (let i = 0; i < 80 && star.isConnected; i += 1) {
+        if (doc.activeElement === doc.body && star.disabled && star.isConnected) { sawStunned = true; break; }
+        await sleep(10);
+      }
+      say(sawStunned
+        ? 'ok    stunned window seen: keyboard on <body>, the pressed star still '
+          + 'attached and disabled — neither of mount\u2019s two older cases'
+        : 'note  stunned window not seen this run; the redraw beat the blur');
+    }
+    const now = await settled(star);
+    if (now < 0) break;
+
+    const landed = doc.activeElement;
+    if (!landed || landed === doc.body) {
+      die(`press ${press}: the keyboard is on <body> — the next Tab starts at `
+        + 'the top of the page, and somebody clearing a collection has to '
+        + 'find their place again after every single press');
+    } else if (!doc.contains(landed)) {
+      die(`press ${press}: the keyboard is on a detached ${name(landed)}`);
+    } else {
+      /*
+       * A landing place is not enough: it has to be somewhere a person can
+       * SEE. A node with no box is off the screen or display:none, and
+       * focus parked there is focus nobody can find.
+       */
+      const box = landed.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) {
+        die(`press ${press}: the keyboard is on ${name(landed)}, which has no box on the screen`);
+      } else if (now > 0 && !landed.matches('button.star')) {
+        /*
+         * THE CEILING, NOT THE FLOOR, and checked on EVERY press rather
+         * than once at the end \u2014 which was this probe's second own bug.
+         * With four stars and four presses the grid is empty by the last
+         * one, so an end-of-run check took the "it emptied" branch and the
+         * assertion never fired: reverting the fix left it green.
+         *
+         * Landing on the content column means `mount`'s floor caught the
+         * press and this screen never chose anything. That is a pass for
+         * "not <body>" and a failure here, where the next star is the
+         * obvious place and the entire point of pressing.
+         */
+        die(`press ${press}: ${now} stars still on the screen and the keyboard is on `
+          + `${name(landed)} — that is mount's floor catching it, not this screen `
+          + 'choosing where the person goes next');
+      } else {
+        ok(`press ${press}: ${was} → ${now} stars, keyboard on ${name(landed)}`);
+      }
+    }
+  }
+
+  /*
+   * AND WHERE IT ENDS UP WHEN THERE IS NOTHING LEFT. No star to go to, so
+   * the panel: a named place a screen reader reads out, rather than the
+   * content column or <body>.
+   */
+  const end = doc.activeElement;
+  if (doc.querySelectorAll('button.star').length === 0) {
+    if (end && end !== doc.body && end.closest('.panel')) ok('the grid emptied onto ' + name(end));
+    else die(`the grid emptied and the keyboard went to ${name(end)}, which is not a panel`);
+  }
+
+  /*
+   * ── THE FLOOR, AND WHY IT IS NOT TESTED WITH A FAKE BUTTON ─────────────
+   *
+   * `mount` has a floor for this: a control that held the keyboard, was
+   * DISABLED while its request was out, and was then replaced. The blur is
+   * asynchronous — Chrome leaves the keyboard on the disabled button for
+   * about 80ms and then drops it, with no `relatedTarget` — so by the time
+   * the redraw lands at ~360ms, `<body>` holds the keyboard and the button
+   * is still attached. Neither of mount's two older cases matches that.
+   *
+   * I wrote a synthetic version of this first: make a button, focus it,
+   * disable it, remount. IT DOES NOT REPRODUCE. Two seconds later the bare
+   * button still has the keyboard, while the real star on the real screen
+   * blurs every time at t=80ms. Something the press does is part of the
+   * mechanism and a bare button is not a model of it.
+   *
+   * So the window is OBSERVED WHERE IT HAPPENS instead. Keeping a fake that
+   * passes for the wrong reason would be worse than having no check, and
+   * reporting a browser as not doing something it plainly does would have
+   * cost me the diagnosis.
+   */
+
+  say('');
+  say(`${lines.filter((l) => l.startsWith('ok')).length} ok, ${fails} failed`);
+  done();
+}
+</script>
+</body>
+</html>
