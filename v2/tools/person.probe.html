@@ -326,6 +326,51 @@ if(acts){
     'and the handshake says in words what it does',hs?hs.getAttribute('aria-label'):'none');
 }
 
+/* ════════════════════════════════════════════════════════════════════════
+   THE CHIPS, AT THE NUMBER OF TOPICS A REAL PERSON HAS
+
+   The fixtures give this person two. Two never wrap, and everything
+   below only happens on the second row.
+
+   `span.chip` inside an `li` is an INLINE box, and vertical padding on
+   an inline box paints outside the line without making the line taller.
+   `.topicchips` is a flex row whose `gap: 7px` is measured between the
+   `li` boxes — 21.5px — while the chip inside paints 30px. Measured
+   before the fix: three rows, each overlapping the one above by 1.5px.
+
+   So the count is forced here rather than waited for. A chip list is the
+   one thing on this screen whose length is the customer's, not ours.
+   ════════════════════════════════════════════════════════════════════════ */
+await go('/app/person.html?h=%40slowbrewdaily','.topicchips .chip');
+const ul=D().querySelector('.topicchips');
+say(!!ul,'the topics they keep coming back to are drawn as chips');
+if(ul){
+  const WORDS=['the new packaging','the compostable liner','delivery times','the oat milk',
+    'opening hours','the loyalty card','the new cups','weekend queues','the almond croissant',
+    'parking','the app','gift vouchers'];
+  ul.innerHTML='';
+  for(const w of WORDS){const li=D().createElement('li');const sp=D().createElement('span');
+    sp.className='chip';sp.textContent=w;li.appendChild(sp);ul.appendChild(li);}
+  await sleep(250);
+  const chips=[...ul.querySelectorAll('.chip')];
+  const li0=ul.querySelector('li').getBoundingClientRect().height;
+  const c0=chips[0].getBoundingClientRect().height;
+  say(Math.abs(li0-c0)<=1,'a chip is as tall as the row it sits in',
+    `li ${li0.toFixed(1)} vs chip ${c0.toFixed(1)}`);
+  const rows=new Map();
+  for(const c of chips){const b=c.getBoundingClientRect();const k=Math.round(b.top/5)*5;
+    if(!rows.has(k))rows.set(k,[]); rows.get(k).push(b);}
+  const tops=[...rows.keys()].sort((a,b)=>a-b);
+  say(tops.length>=2,`twelve topics wrap to more than one row`,`${tops.length} rows`);
+  let worst=Infinity;
+  for(let i=1;i<tops.length;i++){
+    worst=Math.min(worst,Math.min(...rows.get(tops[i]).map(b=>b.top))
+      -Math.max(...rows.get(tops[i-1]).map(b=>b.bottom)));
+  }
+  say(!isFinite(worst)||worst>=0,'and no row of chips overlaps the row above it',
+    isFinite(worst)?`closest ${worst.toFixed(1)}px`:'one row');
+}
+
 document.title = window.__f ? ('probe:FAIL:'+window.__f) : 'probe:PASS';
 out.textContent += '\nDONE — '+(window.__f||0)+' failure(s)\n';
 </script></body></html>

@@ -3147,10 +3147,32 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 /* --- people -------------------------------------------------------------- */
 
 .standings { display: flex; gap: 6px; flex-wrap: wrap; }
+/*
+ * `inline-block`, AND THE `width: auto` THAT POINTED AT IT.
+ *
+ * `width: auto` is the initial value, so it did nothing anywhere — which
+ * is how `tools/deadprop.probe.html` caught it, flagging it as a width on
+ * an inline box. The flag was right about the box and wrong about which
+ * property mattered: these chips are `span.chip` inside an `li`, so they
+ * are INLINE, and vertical padding on an inline box does not make the box
+ * taller. It paints outside the line and the line does not know.
+ *
+ * `.topicchips` is a flex row with `gap: 7px`, and that gap is measured
+ * between the `li` boxes — 21.5px tall — while the chip inside paints
+ * 30px. With one row it looks right. The fixture gives this person two
+ * topics. A person with a dozen wraps to three rows and every row
+ * overlaps the one above it by 1.5px, measured.
+ *
+ * `inline-block` rather than `inline-flex`, on purpose: the category chip
+ * is `['Question', ' ', <strong>2</strong>]`, and a flex container drops
+ * an anonymous item that is only whitespace. It would have read
+ * "Question2".
+ */
 .chip {
+  display: inline-block;
   background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
   padding: 6px 12px; font: inherit; font-size: var(--text-md); color: var(--ink-soft);
-  cursor: pointer; width: auto;
+  cursor: pointer;
 }
 .chip:hover { border-color: var(--ink-faint); }
 /* Ink in light, near-white in dark, with the text flipping to match —

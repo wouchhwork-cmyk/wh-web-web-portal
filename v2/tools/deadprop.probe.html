@@ -70,7 +70,21 @@ const FLEX_ITEM = ['flex', 'flex-grow', 'flex-shrink', 'flex-basis'];
 const GRID_ITEM = ['grid-area', 'grid-column', 'grid-row', 'grid-column-start',
   'grid-column-end', 'grid-row-start', 'grid-row-end', 'justify-self'];
 const GAPPED = ['gap', 'row-gap', 'column-gap'];
-const WATCHED = new Set([...GRID_BOX, ...FLEX_BOX, ...FLEX_ITEM, ...GRID_ITEM, ...GAPPED]);
+/*
+ * AND THREE THAT ARE NOT ABOUT FLEX OR GRID AT ALL, but fail the same
+ * silent way — written, parsed, ignored.
+ *
+ *   `z-index` needs a positioned box (or a flex/grid item). On a static
+ *   block it is the classic "I raised it and it did not come forward".
+ *   `position: sticky` with every inset at `auto` has nothing to stick
+ *   TO: it is an ordinary relative box that looks like a decision.
+ *   `width` and `height` on a non-replaced inline box are ignored
+ *   outright, which is why a span given a size is the size of its text.
+ */
+const LAYERED = ['z-index'];
+const SIZED = ['width', 'height'];
+const WATCHED = new Set([...GRID_BOX, ...FLEX_BOX, ...FLEX_ITEM, ...GRID_ITEM,
+  ...GAPPED, ...LAYERED, ...SIZED, 'position']);
 
 const isGrid = (d) => d === 'grid' || d === 'inline-grid';
 const isFlex = (d) => d === 'flex' || d === 'inline-flex';
@@ -78,6 +92,9 @@ const isMulticol = (cs) => cs.columnCount !== 'auto' || cs.columnWidth !== 'auto
 /* An absolutely positioned child of a flex or grid box is not an item of
    it, so the item properties do not reach it either. */
 const isItemOf = (cs) => cs.position !== 'absolute' && cs.position !== 'fixed';
+/* A replaced inline box — an image, an input — does take a width. */
+const REPLACED = new Set(['IMG', 'VIDEO', 'CANVAS', 'SVG', 'IFRAME', 'INPUT',
+  'SELECT', 'TEXTAREA', 'BUTTON', 'OBJECT', 'EMBED']);
 
 const W_LIST = [1440, 360];
 const f = document.createElement('iframe');
@@ -191,6 +208,13 @@ for (const W of W_LIST) {
             if (!p || !isGrid(pd) || !isItemOf(cs)) { dead++; why = p ? `a child of a ${pd} box` : 'the root'; }
           } else if (GAPPED.includes(prop)) {
             if (!isGrid(disp) && !isFlex(disp) && !isMulticol(cs)) { dead++; why = `a ${disp} box`; }
+          } else if (LAYERED.includes(prop)) {
+            if (cs.position === 'static' && !isFlex(pd) && !isGrid(pd)) { dead++; why = 'a static box in a ${pd} parent'.replace('${pd}', pd || 'block'); }
+          } else if (SIZED.includes(prop)) {
+            if (disp === 'inline' && !REPLACED.has(n.tagName)) { dead++; why = 'an inline box'; }
+          } else if (prop === 'position') {
+            if (cs.position === 'sticky' && ['top', 'right', 'bottom', 'left']
+              .every((side) => cs[side] === 'auto')) { dead++; why = 'sticky with no inset to stick at'; }
           }
         }
         if (dead === nodes.length && dead > 0) {
