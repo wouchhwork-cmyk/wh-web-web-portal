@@ -1,0 +1,249 @@
+<!doctype html><meta charset="utf-8"><title>overlay at 320</title>
+<style>html,body{margin:0}iframe{border:0;position:absolute;left:-99999px;top:0}</style>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * WHAT OPENS ON TOP OF A SCREEN IS NARROWER THAN THE SCREEN, AND NOBODY HAD
+ * EVER MEASURED IT.
+ *
+ * The narrow sweep that preceded this one walked all 23 business screens and
+ * all 9 console screens at 320px. Every one of them passed. None of them
+ * opened anything: a detail panel, a date picker, a confirm — the layers
+ * where the product does its work — were all measured at 1,280 or wider, if
+ * at all. Four faults were waiting in them, and three were invisible in the
+ * sense that matters: nothing clipped, nothing scrolled, no page grew wider
+ * than the phone. The layers simply compressed until their contents were
+ * wrong.
+ *
+ *   THE DATE PICKER COULD NOT BE USED AT ALL. `.rangepop` is
+ *   `position: absolute; right: 0` and `.calmonths` was a nowrap row of two
+ *   224px months. At 320 the popup was 522px wide at x = -229..293:
+ *
+ *       month 1   x = -208..16    entirely off the left edge
+ *       month 2   x =   48..272   the only one anybody could see
+ *
+ *   28 day buttons were off-screen. An absolutely positioned box has no
+ *   scroll container, so no gesture reached them, and the visible month
+ *   looked like a working calendar. Picking a custom range on a phone was
+ *   not awkward; it was impossible.
+ *
+ *   A THREE-WORD NAME SET THREE LINES TALL. `.posthead-who` is a baseline
+ *   flex row of handle, name and badge — 119 + name + 56 in 239px — and the
+ *   name lost, ending up 48px wide beside a one-line handle.
+ *
+ *   A BUTTON NARROWER THAN ITS OWN LABEL. 124px of `.btn` around 139px of
+ *   "Open the direct message →", with `overflow: visible`, so the text
+ *   painted outside its own pill.
+ *
+ *   AND THE WAY OUT OF THE LAYER WAS OFF THE SCREEN. `.postbar` held 303px
+ *   of content in 282px and pushed the ✕ to x = 298..322 — two pixels past
+ *   a 320px phone, on the only control that closes something covering the
+ *   whole screen.
+ *
+ * So this opens each layer and asks the questions the screen-level sweep
+ * could not: is the box on the screen, is every control inside it reachable,
+ * does anything sit wider than its own text, and — because `fitChart` draws
+ * to a measured box and a layer is the narrowest box in the product — is the
+ * chart inside still drawn at scale 1.
+ * ══════════════════════════════════════════════════════════════════════════
+ */
+import { makeSession } from '/shared/session.js';
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const out = [];
+let bad = 0;
+const check = (ok, message) => { if (!ok) { bad++; out.push('FAIL  ' + message); } else { out.push('ok    ' + message); } return ok; };
+const note = (line) => out.push('      ' + line);
+const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+const W = 320;
+const LAYER = '.modal, .postback, .rangepop:not([hidden])';
+
+const nm = (el) => {
+  let s = el.tagName.toLowerCase();
+  if (el.className && typeof el.className === 'string') s += '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.');
+  return s;
+};
+
+/* Open a screen at phone width, optionally press something, hand back the
+   frame and whatever layer is now on top. */
+async function layer(path, press) {
+  const f = document.createElement('iframe');
+  f.width = W; f.height = 800;
+  f.src = path;
+  document.body.appendChild(f);
+  await new Promise(res => { f.onload = res; setTimeout(res, 8000); });
+  for (let i = 0; i < 140; i++) {
+    await sleep(120);
+    if (f.contentDocument?.querySelector('.card,.panel,.gtile,.legend-pick,table')) break;
+  }
+  await sleep(900);
+  const d = f.contentDocument;
+  /* Headless runs on virtual time, so a transition sits at frame 1 for ever
+     and a panel measured mid-open is measured part-way in. */
+  const kill = d.createElement('style');
+  kill.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}';
+  d.head.append(kill);
+  await sleep(150);
+  if (press) {
+    const hit = [...d.querySelectorAll('button,a,[role="button"],.gtile,.pipecard')]
+      .find((b) => (b.textContent || '').trim().toLowerCase().includes(press.toLowerCase()));
+    if (hit) { hit.click(); await sleep(1100); }
+  }
+  return { f, d, w: f.contentWindow, box: d.querySelector(LAYER) };
+}
+
+/* ── 1. THE DATE PICKER ───────────────────────────────────────────────── */
+{
+  const { f, d, w, box } = await layer('/app/signals.html', 'Custom');
+  out.push('', '=== the custom range calendar at 320 ===');
+  if (check(!!box, 'the calendar opens')) {
+    const rb = box.getBoundingClientRect();
+    check(rb.left >= -1 && rb.right <= W + 1,
+      `the calendar is on the screen (x=${rb.left.toFixed(0)}..${rb.right.toFixed(0)} in ${W})`);
+
+    /*
+     * EVERY DAY, NOT THE BOX. A popup whose box is on screen can still hold
+     * controls that are not, and a day you cannot press is the whole
+     * feature missing.
+     */
+    const cells = [...box.querySelectorAll('button')];
+    const unreachable = cells.filter((b) => {
+      const r2 = b.getBoundingClientRect();
+      return r2.width && (r2.right <= 0 || r2.left >= W);
+    });
+    check(cells.length > 40, `the calendar drew its days (${cells.length} buttons)`);
+    check(unreachable.length === 0,
+      `every control in the calendar is on the screen (${unreachable.length} off)`);
+
+    const months = [...box.querySelectorAll('.calmonth')];
+    check(months.length === 2, `both months are present (${months.length})`);
+    const offMonths = months.filter((m) => {
+      const r2 = m.getBoundingClientRect();
+      return r2.right <= 0 || r2.left >= W;
+    });
+    check(offMonths.length === 0, `neither month is off the screen (${offMonths.length} off)`);
+    note(`calendar ${rb.width.toFixed(0)}×${rb.height.toFixed(0)} at x=${rb.left.toFixed(0)}..${rb.right.toFixed(0)}`);
+    note(months.map((m, i) => {
+      const r2 = m.getBoundingClientRect();
+      return `month ${i + 1} x=${r2.left.toFixed(0)}..${r2.right.toFixed(0)}`;
+    }).join(', '));
+
+    /*
+     * AND IT STILL NAVIGATES. The initial view has no forward arrow because
+     * the right month is the current one and there is nothing later to show
+     * — correct, and indistinguishable from a broken one until you step
+     * back and find the arrow returns.
+     */
+    const back = [...box.querySelectorAll('.calhead button')]
+      .find((b) => /earlier/i.test(b.getAttribute('aria-label') || b.textContent));
+    if (check(!!back, 'there is a way to earlier months')) {
+      back.click();
+      await sleep(700);
+      const fwd = [...box.querySelectorAll('.calhead button')]
+        .find((b) => /later/i.test(b.getAttribute('aria-label') || b.textContent));
+      check(!!fwd, 'stepping back brings a way forward again');
+      if (fwd) {
+        const fr = fwd.getBoundingClientRect();
+        check(fr.right <= W + 1 && fr.left >= -1,
+          `the forward arrow is on the screen (x=${fr.left.toFixed(0)}..${fr.right.toFixed(0)})`);
+      }
+      const stillOff = [...box.querySelectorAll('button')].filter((b) => {
+        const r2 = b.getBoundingClientRect();
+        return r2.width && (r2.right <= 0 || r2.left >= W);
+      });
+      check(stillOff.length === 0, `nothing leaves the screen after navigating (${stillOff.length})`);
+    }
+  }
+  f.remove();
+}
+
+/* ── 2. A DETAIL LAYER, AND THE ROWS INSIDE IT ───────────────────────── */
+{
+  const { f, d, w, box } = await layer('/app/partnerships.html', '@thecoffeearchive');
+  out.push('', '=== a partnership, opened at 320 ===');
+  if (check(!!box, 'the detail layer opens')) {
+    /*
+     * A CONTROL WIDER THAN ITS OWN BOX. `overflow: visible` means this is
+     * not clipping — the label paints outside the pill — so a probe looking
+     * for cut text would not see it. The box is what is wrong.
+     */
+    const spilling = [...box.querySelectorAll('button,a.btn')].filter((b) => {
+      const cs = w.getComputedStyle(b);
+      if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') return false;
+      return b.clientWidth > 0 && b.scrollWidth > b.clientWidth + 1;
+    });
+    check(spilling.length === 0,
+      `no control is narrower than its own label (${spilling.length}`
+      + `${spilling.length ? ': ' + spilling.slice(0, 2).map((b) => `${nm(b)} "${b.textContent.trim().slice(0, 28)}" ${b.clientWidth}<${b.scrollWidth}` ).join(', ') : ''})`);
+
+    /*
+     * A NAME SET NARROWER THAN ITS WORDS. Three lines for three words beside
+     * a one-line handle is the row refusing to wrap and taking it out of
+     * whichever item has the weakest claim.
+     */
+    const who = box.querySelector('.posthead-who');
+    if (check(!!who, 'the layer names who it is about')) {
+      const tall = [...who.children].filter((c) => {
+        const cr = c.getBoundingClientRect();
+        const lh = parseFloat(w.getComputedStyle(c).lineHeight) || 16;
+        return cr.height > lh * 2.2;
+      });
+      check(tall.length === 0,
+        `nothing in the name row is squeezed past two lines (${tall.length}`
+        + `${tall.length ? ': ' + tall.map((c) => `${nm(c)} "${c.textContent.trim().slice(0, 22)}" ${Math.round(c.getBoundingClientRect().width)}px`).join(', ') : ''})`);
+      note([...who.children].map((c) => {
+        const cr = c.getBoundingClientRect();
+        return `${nm(c)} ${cr.width.toFixed(0)}×${cr.height.toFixed(0)}`;
+      }).join('  '));
+    }
+  }
+  f.remove();
+}
+
+/* ── 3. THE WAY OUT, AND THE CHART INSIDE ────────────────────────────── */
+{
+  const { f, d, w, box } = await layer('/app/signals.html', 'oat milk');
+  out.push('', '=== a signal, opened at 320 ===');
+  if (check(!!box, 'the signal detail opens')) {
+    const bar = box.querySelector('.postbar');
+    if (check(!!bar, 'the layer has its bar')) {
+      check(bar.scrollWidth <= bar.clientWidth + 1,
+        `the bar holds what is in it (${bar.scrollWidth} in ${bar.clientWidth})`);
+      const x = bar.querySelector('.x');
+      if (check(!!x, 'the bar has a close button')) {
+        const xr = x.getBoundingClientRect();
+        check(xr.right <= W + 1 && xr.left >= -1,
+          `the close button is entirely on the screen (x=${xr.left.toFixed(0)}..${xr.right.toFixed(0)} in ${W})`);
+        note(`close button ${xr.width.toFixed(0)}×${xr.height.toFixed(0)} at x=${xr.left.toFixed(0)}`);
+      }
+    }
+
+    /*
+     * A LAYER IS THE NARROWEST BOX A CHART IS EVER PUT IN, so this is the
+     * case `fitChart` most needs to be right about — and the one no width
+     * was ever passed for.
+     */
+    const charts = [...box.querySelectorAll('svg.linechart')];
+    check(charts.length > 0, `the detail draws its chart (${charts.length})`);
+    for (const svg of charts) {
+      const rr = svg.getBoundingClientRect();
+      const vbW = parseFloat((svg.getAttribute('viewBox') || '').split(/[\s,]+/)[2]);
+      const scale = rr.width / vbW;
+      check(Math.abs(scale - 1) <= 0.02,
+        `the chart in the layer is drawn at its own size `
+        + `(${vbW} units across ${rr.width.toFixed(1)}px, scale ${scale.toFixed(3)})`);
+    }
+  }
+  f.remove();
+}
+
+document.getElementById('r').textContent = out.join('\n');
+document.title = bad ? 'probe:FAIL:' + bad : 'probe:PASS';
+</script>

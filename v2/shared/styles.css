@@ -5928,6 +5928,79 @@ label.inline.top { align-items: flex-start; }
 @media (max-width: 560px) {
   /*
    * ───────────────────────────────────────────────────────────────────
+   * AND THE WAY OUT OF THE LAYER WAS OFF THE SCREEN.
+   *
+   * `.postbar` is a nowrap flex row: an actions row, then `.x` pushed right
+   * by `margin-left: auto`. The actions row is `min-width: auto`, so its
+   * floor is the min-content of links like "See it in detail" and "Read
+   * them in the conversation" — which on a phone is wider than the bar.
+   * Measured on the Signals detail at a 320px viewport: 303px of content in
+   * a 282px bar, and the ✕ drawn at x = 298..322.
+   *
+   * Two pixels, on the only control that closes a layer covering the whole
+   * screen. The rest of the overflow is invisible — nothing clips, the page
+   * does not scroll — so the single symptom was a close button sitting hard
+   * against the edge with its corner gone.
+   *
+   * Letting the actions row shrink and wrap gives the ✕ its place back. It
+   * keeps `margin-left: auto`, so it stays at the right end of the first
+   * line rather than moving.
+   * ───────────────────────────────────────────────────────────────────
+   */
+  .postbar > .row { min-width: 0; flex-wrap: wrap; }
+  /*
+   * ───────────────────────────────────────────────────────────────────
+   * TWO ROWS IN THE DETAIL LAYER THAT COULD NOT WRAP, AND SO SQUEEZED.
+   *
+   * On a phone `openDetail` fills the screen, so these are 320px rows
+   * rather than the wide ones they were drawn in. Neither clipped anything,
+   * and neither grew a scrollbar — they just compressed until the contents
+   * were wrong. Measured on a partnership at a 320px viewport:
+   *
+   *   `.posthead-who` is a baseline flex row of handle, name and badge:
+   *   119 + name + 56 in 239px. The name lost, and "The Coffee Archive"
+   *   was set 48px wide and THREE LINES TALL beside a one-line handle.
+   *
+   *   `.postright-head` holds a label and an action. Both shrank, and the
+   *   action shrank past its own text — 124px of button around 139px of
+   *   "Open the direct message →". Its `overflow` is visible, so the label
+   *   was not cut: it painted outside its own pill, which reads as a
+   *   rendering fault rather than a tight fit.
+   *
+   * Wrapping is the answer to both. `flex: none` on the action with it,
+   * because a button that has its own line should be its own width and not
+   * shrink again.
+   * ───────────────────────────────────────────────────────────────────
+   */
+  .posthead-who { flex-wrap: wrap; }
+  .postright-head { flex-wrap: wrap; }
+  .postright-head .btn { flex: none; }
+  /*
+   * ───────────────────────────────────────────────────────────────────
+   * TWO MONTHS SIDE BY SIDE DO NOT FIT ON A PHONE, AND THE HALF THAT DID
+   * NOT FIT WAS NOT CLIPPED — IT WAS PLACED OFF THE SCREEN.
+   *
+   * `.rangepop` is `position: absolute; right: 0`, anchored to `.rangeset`,
+   * and `.calmonths` is a nowrap flex row of two 224px months. Measured at a
+   * 320px viewport: the popup is 522px wide and sits at x = -229..293.
+   *
+   *   month 1   x = -208..16     entirely off the left edge
+   *   month 2   x =   48..272    the only one anybody can see
+   *
+   * 28 day buttons were completely off-screen. Nothing clips them and
+   * nothing scrolls — an absolutely positioned box has no scroll container —
+   * so there is no gesture that reaches them. Picking a custom date range
+   * was not awkward on a phone, it was impossible, and the screen gave no
+   * sign: the visible month looks like a working calendar.
+   *
+   * Wrapping stacks the second month under the first. The popup becomes one
+   * month wide, which fits with room either side, and the range can still be
+   * picked across months because both are still there.
+   * ───────────────────────────────────────────────────────────────────
+   */
+  .calmonths { flex-wrap: wrap; gap: var(--space-7); }
+  /*
+   * ───────────────────────────────────────────────────────────────────
    * THE ROW WRAPS, AND THAT IS WHAT MAKES THE LIST FIT.
    *
    * `.prodlist` is a grid with one implicit column, and an implicit `auto`
