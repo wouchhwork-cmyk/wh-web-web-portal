@@ -20,7 +20,17 @@ import { data } from '/shared/data/index.js';
 
 const out = document.getElementById('r');
 const q = new URL(location.href).searchParams;
-const w = Number(q.get('w') || 420);
+/*
+ * 360 AND NOT 420, WHICH IS WHERE THIS HAD BEEN LOOKING.
+ *
+ * Today's findings grid has a 380px floor — `repeat(auto-fit, minmax(380px,
+ * 1fr))`, whose surviving track keeps its minimum when `auto-fit` drops to
+ * one column. It overflowed at 360, 375 and 390 and was clean at 420, so
+ * the one narrow check in the kit had its default set just past the only
+ * widths that could have shown it. 360 is the narrowest width in
+ * mainstream use; a floor that holds there holds above it.
+ */
+const w = Number(q.get('w') || 360);
 const h = Number(q.get('h') || 900);
 const paths = (q.get('to') || '/app/today.html').split('|').filter(Boolean);
 const portal = q.get('portal') || (location.port === '5175' ? 'staff' : 'enterprise');

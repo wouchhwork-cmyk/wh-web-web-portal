@@ -312,5 +312,56 @@ if (leave) {
   }
 }
 
+/* ── 8. AND ON A PHONE THE WAY OUT IS STILL ON THE SCREEN ───────────────── */
+/*
+ * THE RULE THAT PROTECTED THE BAND'S FACTS IS WHAT REMOVED ITS CONTROL.
+ *
+ * `.reachband-t` was `flex: 0 0 auto`, on the argument that whose portal
+ * this is must survive any width. A flex item that cannot give way does
+ * not survive — it pushes what comes after it off the end. The sentence
+ * is 424px set, so at 360px the band was 349px holding 424px of text and
+ * "Stop reaching in" ran from 482 to 504: 144px past the right edge of the
+ * screen, with the page scrolling sideways to reach it.
+ *
+ * Which is to say a staff member on a phone, four screens into a
+ * stranger's inbox, could not see the control that gets them out of it.
+ * Of everything in this band that is the one thing that has to be there.
+ */
+{
+  const minted3 = await data.platform.reachIn({ enterpriseRefId: ENT, reason: REASON });
+  f.style.width = '360px';
+  f.contentWindow.location.href = `/reach.html?t=${encodeURIComponent(minted3.token)}`;
+  await new Promise((res) => { f.onload = res; setTimeout(res, 6000); });
+  for (let i = 0; i < 90; i++) { await sleep(140);
+    if (f.contentWindow.location.pathname.includes('today')) break; }
+  for (let i = 0; i < 80; i++) { await sleep(140); if (f.contentDocument.querySelector('.reachband')) break; }
+  await sleep(800);
+  const dd = f.contentDocument;
+  const W = f.clientWidth;
+
+  check(dd.documentElement.scrollWidth <= W + 1,
+    `reaching in makes the page ${dd.documentElement.scrollWidth}px wide in a ${W}px phone`);
+
+  const band = dd.querySelector('.reachband');
+  const leave2 = dd.querySelector('.reachband .reach-out');
+  check(Boolean(band) && Boolean(leave2), 'the band or its way out is missing at 360px');
+  if (leave2) {
+    const lr = leave2.getBoundingClientRect();
+    say(`at ${W}px: band "${band.textContent.replace(/\s+/g, ' ').trim()}" · way out ${lr.left.toFixed(0)}..${lr.right.toFixed(0)}`);
+    check(lr.right <= W + 1 && lr.left >= -1,
+      `the way out runs ${lr.left.toFixed(0)}..${lr.right.toFixed(0)} in a ${W}px window`);
+    /* Drawn is not pressable. Ask the browser what is under its middle. */
+    const hit = dd.elementFromPoint(Math.round((lr.left + lr.right) / 2), Math.round((lr.top + lr.bottom) / 2));
+    check(Boolean(hit?.closest('.reach-out')),
+      `a press in the middle of the way out reaches .${hit?.className || hit?.tagName}`);
+    /* And it is not squashed to a sliver that says nothing. */
+    check(lr.width >= 100, `the way out is ${lr.width.toFixed(0)}px wide, too narrow for its own label`);
+  }
+  /* The two facts that must survive any width, in words and not in colour. */
+  const text = band.textContent.replace(/\s+/g, ' ').trim();
+  check(/Brew & Bloom/.test(text), 'at 360px the band no longer names the business');
+  check(/Wouch staff/i.test(text), 'at 360px the band no longer says who you are here as');
+}
+
 done();
 </script>

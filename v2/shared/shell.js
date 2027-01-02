@@ -807,8 +807,21 @@ function reachBand(me, portal) {
   };
   return el('div.reachband', [
     icon('eye', { size: 16, cls: 'reachband-i' }),
+    /*
+     * IN FOUR PIECES: TWO GO AT PHONE WIDTH AND A FOURTH ARRIVES.
+     *
+     * The sentence is 424px set. The band also carries an icon, a gap and
+     * a 114px way out, so one line of it needs about 600px of window —
+     * and below that the sentence could not shrink, so the button was
+     * pushed off the screen. Written as one string there is nothing CSS
+     * can take away; written in parts, the prose goes and the two facts
+     * stay. See `.reachband-role` in css/shell.css.
+     */
     el('span.reachband-t', [
-      'You are inside ', el('strong', name), ' as Wouch staff. They can see that you are here.',
+      el('span.reachband-lead', 'You are inside '),
+      el('strong.reachband-who', name),
+      el('span.reachband-tail', ' as Wouch staff. They can see that you are here.'),
+      el('span.reachband-role', '\u00b7 Wouch staff'),
     ]),
     why ? el('span.reachband-why', ['\u201c', why, '\u201d']) : null,
     el('div.spacer'),

@@ -152,6 +152,50 @@
 }
 
 /*
+ * AND ON A PHONE THE SENTENCE GOES TOO, WHICH IS NOT A TYPOGRAPHIC
+ * PREFERENCE — IT IS THE WAY OUT.
+ *
+ * `.reachband-t` was `flex: 0 0 auto` with the whole sentence in it, on the
+ * argument that whose portal this is must survive any width. It does not
+ * survive by refusing to shrink: a flex item that cannot give way pushes
+ * what is after it off the end. Measured at 360px — sentence 424px in a
+ * 349px band, page 539px wide, and "Stop reaching in" running from 482 to
+ * 504, which is 144px PAST THE RIGHT EDGE OF THE SCREEN.
+ *
+ * So a staff member on a phone, inside a stranger's inbox, had to scroll
+ * the page sideways to find the control that gets them out of it. That is
+ * the one control in this band that has to be there, and the rule meant to
+ * protect the band's facts was what removed it.
+ *
+ * Below 680px the prose goes and the band reads `Brew & Bloom · Wouch
+ * staff`: about 170px, which leaves the button its full 114px on a 360px
+ * screen. 680 and not 600 — the sentence needs roughly 600px of window to
+ * sit beside the button — because a threshold measured to the pixel is a
+ * threshold one font away from being wrong.
+ *
+ * The name is the part allowed to ellipsis. A business called something
+ * long loses the end of its own name before anybody loses the way out.
+ */
+.reachband-role { display: none; }
+
+@media (max-width: 680px) {
+  /* A flex container, so the space that used to separate the name from the
+     role is trimmed off the front of the item — "Brew & Bloom· Wouch
+     staff". The gap is the separator now, and the string no longer carries
+     one of its own. */
+  .reachband-t {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+  .reachband-lead, .reachband-tail { display: none; }
+  .reachband-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reachband-role { display: inline; flex: 0 0 auto; white-space: nowrap; }
+}
+
+/*
  * THE HANDOFF'S FAR END — `enterprise/reach.html`. It has no shell, because
  * until the token is spent there is no session to draw one from, and a page
  * that drew a business's chrome for somebody who has not been let in yet
