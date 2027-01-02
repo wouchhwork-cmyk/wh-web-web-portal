@@ -758,6 +758,56 @@ const totalMood = () =>
  * opinion travels furthest under forty people saying good morning.
  */
 /**
+ * The combined following of the PEOPLE in a set of conversations, counted
+ * once each.
+ *
+ * A FOLLOWER COUNT BELONGS TO A PERSON, NOT TO A CONVERSATION. Summing it per
+ * conversation adds somebody's whole following again every time they write,
+ * so one customer with three open mentions contributed her 184,000 three
+ * times and the tile said 3.6M where the people behind it reach 3.1M. Over by
+ * 17% here, and over by more the busier the week is — which is exactly
+ * backwards, because the figure inflates fastest when the queue is worst and
+ * somebody is actually leaning on it.
+ *
+ * Nothing on these screens ever wanted the other sum. Every sentence that
+ * prints one of these numbers says "between them" or "behind the people
+ * waiting", and the inbox header goes as far as promising "counted once
+ * each" in the copy while the arithmetic underneath it did not.
+ *
+ * IDENTITY IS refId, FALLING BACK TO handle. refId is null for everyone we
+ * hold no record of, and four of the thirty open conversations are strangers
+ * with a handle and nothing else. A row with NEITHER is its own person: we
+ * cannot show it is anybody already counted, and quietly merging strangers
+ * would understate in the same breath as the old bug overstated.
+ *
+ * The handle half of that is DEFENSIVE AND CURRENTLY UNEXERCISED, and
+ * `reachonce.probe.html` says so on every run rather than letting a green
+ * tick imply otherwise. It only changes an answer when one stranger writes
+ * twice; none does today, so dropping it leaves every assertion green. It
+ * stays because two open mentions from the same handle are one person
+ * however little we know about them, and the fixtures are a sample of a
+ * world where strangers do write twice.
+ *
+ * Unknown reach still sums as nought, as everywhere else, and the screens
+ * that print it still have to say the figure is a floor (see
+ * `peopleSummary`). This changes who is counted, not what unknown means.
+ */
+function reachOfPeople(rows, personOf = (row) => row.customer) {
+  const seen = new Set();
+  let total = 0;
+  for (const row of rows) {
+    const who = personOf(row);
+    const id = who?.refId ?? who?.handle ?? null;
+    if (id !== null) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+    }
+    total += who?.followerCount ?? 0;
+  }
+  return total;
+}
+
+/**
  * The window, summarised.
  *
  * Recomputed on every call rather than read off a stored field, because the
@@ -768,7 +818,7 @@ function windowSummary() {
   const rows = state.eyeConversations.map((c) => ({ c, w: F.windowFor(c) }));
   const closing = rows.filter((r) => r.w.state === 'closing');
   const closed = rows.filter((r) => r.w.state === 'closed');
-  const reach = (list) => list.reduce((sum, r) => sum + (r.c.customer?.followerCount ?? 0), 0);
+  const reach = (list) => reachOfPeople(list, (row) => row.c.customer);
   return {
     closingCount: closing.length,
     closingReach: reach(closing),
@@ -799,7 +849,7 @@ function waitingSummary() {
     (c) => c.status === 'open' && (c.waitingSince || c.lastMessageAt));
   const hoursWaiting = (c) =>
     (Date.now() - new Date(c.waitingSince ?? c.lastMessageAt).getTime()) / 3600000;
-  const reach = (list) => list.reduce((sum, c) => sum + (c.customer?.followerCount ?? 0), 0);
+  const reach = (list) => reachOfPeople(list);
   const overdue = rows.filter((c) => hoursWaiting(c) >= CONFIG.service.overdueHours);
   return {
     count: rows.length,
@@ -818,7 +868,7 @@ function unowned() {
     (c) => !c.assignedTo && c.status === 'open' && c.lane !== 'praise' && c.lane !== 'abuse');
   return {
     count: rows.length,
-    reach: rows.reduce((sum, c) => sum + (c.customer?.followerCount ?? 0), 0),
+    reach: reachOfPeople(rows),
   };
 }
 
@@ -8242,9 +8292,7 @@ export const source = {
         sampled: rows.length,
         /* Summed over the whole lane's sample: what is at stake if nobody
          * answers. */
-        reachAtStake: rows
-          .filter((c) => c.waitingSince)
-          .reduce((sum, c) => sum + (c.customer?.followerCount ?? 0), 0),
+        reachAtStake: reachOfPeople(rows.filter((c) => c.waitingSince)),
         assigned: assigned ?? null,
         /* So the header can say what is about to be lost in THIS view rather
          * than across the whole account. */

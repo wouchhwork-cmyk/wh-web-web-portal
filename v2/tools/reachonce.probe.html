@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>running…</title>
+<!--
+  EVERY FOLLOWER FIGURE ON THESE SCREENS IS A COUNT OF PEOPLE, SO EVERY ONE
+  OF THEM MUST COUNT A PERSON ONCE.
+
+  A follower count belongs to a person. Summing it per conversation adds
+  somebody's whole following again every time they write, and the sentences
+  that print these numbers all claim the other thing: "behind the people
+  waiting", "between them", and on the inbox header, in so many words,
+  "counted once each". That sentence was true of the copy and false of the
+  arithmetic under it by 17%.
+
+  This probe recomputes each figure two ways from the same fixtures — once
+  per conversation, once per person — and asserts the product prints the
+  second. It also asserts the two DIFFER, because the day they agree this
+  probe is proving nothing and should say so rather than go quietly green.
+
+  IDENTITY IS refId ?? handle. refId is null for anyone we hold no record of,
+  and four of the thirty open conversations are strangers with a handle and
+  nothing else. Keying on refId alone folds four different people into one
+  and the probe would then demand an UNDERstated figure.
+-->
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+const lines = [];
+let fails = 0;
+const say = (t) => { lines.push(t); document.getElementById('out').textContent = lines.join('\n'); };
+const die = (t) => { fails += 1; say('FAIL  ' + t); };
+const ok = (t) => say('ok    ' + t);
+window.onerror = (m, s, l) => { die(`threw: ${m} @${l}`); finish(); };
+addEventListener('unhandledrejection', (e) => { die('rejected: ' + (e.reason?.message ?? e.reason)); finish(); });
+function finish() {
+  document.title = fails ? `probe:FAIL:${fails}` : 'probe:PASS';
+}
+
+const idOf = (who) => who?.refId ?? who?.handle ?? null;
+
+/* The honest sum: a person's following, once, however often they wrote. */
+function perPerson(rows, personOf = (r) => r.customer) {
+  const seen = new Set();
+  let total = 0;
+  for (const row of rows) {
+    const who = personOf(row);
+    const id = idOf(who);
+    if (id !== null) { if (seen.has(id)) continue; seen.add(id); }
+    total += who?.followerCount ?? 0;
+  }
+  return total;
+}
+/* The old sum, kept only so the probe can prove the two are not the same. */
+const perConversation = (rows, personOf = (r) => r.customer) =>
+  rows.reduce((sum, r) => sum + (personOf(r)?.followerCount ?? 0), 0);
+
+/*
+ * One figure, checked. `got` is what the product prints; `rows` are the
+ * conversations it claims to be about. A figure whose two sums agree is
+ * reported as UNTESTED and fails: a green tick that cannot go red is worse
+ * than no tick, because somebody will read it as cover.
+ */
+function check(name, got, rows, personOf) {
+  const once = perPerson(rows, personOf);
+  const each = perConversation(rows, personOf);
+  if (each === once) {
+    die(`${name}: the two sums agree (${once}) — nobody in this set has two `
+      + 'open conversations, so this assertion cannot fail. Fixtures must keep '
+      + 'at least one repeat customer in every set a screen sums.');
+    return;
+  }
+  if (got !== once) {
+    die(`${name}: printed ${got}, people reach ${once}`
+      + (got === each ? ` — that is the per-conversation sum (${each}), over by ${each - once}`
+                      : ` (per-conversation sum would be ${each})`));
+    return;
+  }
+  ok(`${name}: ${once} — once each, not ${each} (${rows.length} conversations, `
+    + `${((each / once - 1) * 100).toFixed(1)}% if counted per conversation)`);
+}
+
+const { makeSession } = await import('/shared/session.js');
+const { data } = await import('/shared/data/index.js');
+const F = await import('/shared/data/fixtures.js');
+
+const session = makeSession('enterprise');
+session.clear();
+const signedIn = await data.auth.login({ email: 'a@a.com', password: '1234' });
+session.set({
+  me: signedIn.me,
+  enterpriseRefId: signedIn.enterprise?.enterpriseRefId ?? null,
+  accessToken: signedIn.accessToken,
+});
+
+const all = F.EYE_CONVERSATIONS;
+const h = (await data.brief.today()).headline;
+
+/* ── 1. The lead tile on Today ─────────────────────────────────────────── */
+const waiting = all.filter((c) => c.status === 'open' && (c.waitingSince || c.lastMessageAt));
+check('today: followers behind the people waiting', h.waiting.reach, waiting);
+
+/* ── 2. The overdue sentence inside that same tile ─────────────────────── */
+const hoursWaiting = (c) =>
+  (Date.now() - new Date(c.waitingSince ?? c.lastMessageAt).getTime()) / 3600000;
+check('today: followers between the overdue',
+  h.waiting.overdueReach, waiting.filter((c) => hoursWaiting(c) >= h.waiting.overdueHours));
+
+/* ── 3. The unowned tile ───────────────────────────────────────────────── */
+check('today: followers behind the unowned', h.unowned.reach,
+  all.filter((c) => !c.assignedTo && c.status === 'open'
+    && c.lane !== 'praise' && c.lane !== 'abuse'));
+
+/* ── 4. The inbox lane header, which promises "counted once each" ──────── */
+/*
+ * `reachAtStake` is summed over the WHOLE lane sample; `items` is one page of
+ * it. Checking the figure against a single page was this probe's own first
+ * bug — it compared 2.41M against 2.41M and called it a mismatch. Page to the
+ * end, then assert, and assert that we really reached the end.
+ */
+const lane = await data.inbox.list({ lane: 'all' });
+const sample = [];
+for (let next = null, guard = 0; guard < 50; guard += 1) {
+  const page = next === null && guard > 0 ? null : await data.inbox.list({ lane: 'all', cursor: next });
+  if (!page) break;
+  sample.push(...page.items);
+  next = page.pagination?.nextCursor ?? null;
+  if (!next) break;
+}
+if (sample.length !== lane.sampled) {
+  die(`inbox: paged ${sample.length} rows but the lane says it sampled ${lane.sampled} `
+    + '— the check below would be summing a different set from the product');
+} else {
+  check('inbox: reach waiting in the lane', lane.reachAtStake,
+    sample.filter((c) => c.waitingSince));
+}
+
+/*
+ * ── 5. The copy has to keep saying it ──────────────────────────────────
+ * The arithmetic is only half of this. The inbox header earns the reader's
+ * trust with the words "counted once each"; if that phrase is ever edited
+ * out the number stops being claimed and starts being assumed.
+ */
+const inboxSource = await (await fetch('/app/inbox.js')).text();
+if (/counted once each/.test(inboxSource)) ok('inbox: the header still says "counted once each"');
+else die('inbox: the header no longer says "counted once each" — the promise '
+  + 'that justifies the figure is gone');
+
+/*
+ * ── 6. Nothing else sums a following per row ───────────────────────────
+ * One helper does this now. A second hand-rolled reduce over followerCount
+ * is how the first one got away with being wrong for as long as it did.
+ */
+const dataSource = await (await fetch('/shared/data/fixtures.source.js')).text();
+/*
+ * Only sums over CONVERSATIONS. `peopleSummary` reduces the same field over
+ * the audience, where every row is already one person and a Set would be
+ * ceremony — that sum is right by the shape of its input, and a rule that
+ * red-flags it teaches people to ignore the rule.
+ */
+const rolled = dataSource.split('\n')
+  .map((text, i) => ({ text, line: i + 1 }))
+  .filter(({ text }) => /reduce\(/.test(text) && /customer\?\.followerCount/.test(text));
+if (rolled.length === 0) ok('fixtures: no per-conversation follower sum outside reachOfPeople');
+else for (const { text, line } of rolled)
+  die(`fixtures.source.js:${line} sums followerCount by hand — use reachOfPeople: ${text.trim()}`);
+
+/*
+ * ── 7. The handle fallback, and the honest state of it ─────────────────
+ *
+ * A null refId is already counted as its own person, so `refId ?? handle`
+ * and plain `refId` agree on every set above — the fallback only changes an
+ * answer when ONE STRANGER writes TWICE, and no stranger in these fixtures
+ * does. Reverting the helper to refId-only therefore leaves every assertion
+ * above green, which I found by trying it.
+ *
+ * So the branch is stated here rather than implied by a tick it has not
+ * earned. It is not a failure: the branch is right (two open mentions from
+ * the same handle are one person however little we know about them), and the
+ * day a fixture gives a stranger a second conversation the checks above
+ * start covering it with no edit here. What would be wrong is a green run
+ * that reads as though they already do.
+ */
+const strangers = {};
+for (const c of waiting) if (!c.customer?.refId && c.customer?.handle)
+  strangers[c.customer.handle] = (strangers[c.customer.handle] ?? 0) + 1;
+const repeats = Object.entries(strangers).filter(([, n]) => n > 1);
+say(repeats.length
+  ? `ok    identity: ${repeats.length} stranger(s) with more than one open `
+    + 'conversation — the handle fallback is carrying the checks above'
+  : `note  identity: ${Object.keys(strangers).length} stranger(s) waiting, none twice `
+    + '— the refId ?? handle fallback is NOT exercised by these fixtures');
+
+say('');
+say(`${lines.filter((l) => l.startsWith('ok')).length} ok, ${fails} failed`
+  + `, ${lines.filter((l) => l.startsWith('note')).length} noted`);
+finish();
+</script>
+</body>
+</html>
