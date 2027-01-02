@@ -327,15 +327,33 @@ page(
                 + `period — across the period it is ${pct(replyRate)}.`),
             ])),
 
-          el('div.grid.cols-3', [
-            stat(hours(d.sla.medianFirstReplyMinutes / 60), 'median first reply',
-              d.sla.medianFirstReplyMinutes, d.sla.medianFirstReplyPrevious, 'down'),
-            /* The hour, not the API window — see the note on `withinHour`
-             * in the fixtures. The window is our limit; the hour is theirs. */
-            stat(pct(d.sla.withinHour), 'answered inside the hour',
-              Math.round(d.sla.withinHour * 100), Math.round(d.sla.withinHourPrevious * 100), 'up'),
-            stat(pct(d.coverage.flaggedCorrectly), 'of flagged conversations really needed a person', null, null, 'up'),
-          ]),
+          /*
+           * THE ONLY BLOCK ON THIS SCREEN WITHOUT A HEADING, and it held
+           * three figures.
+           *
+           * Seven sections on this page are `panel()`s with a title. This
+           * was a bare `div.grid`, so the page's heading outline skipped
+           * straight from "The share that got an answer" to "Speed, by
+           * lane" over three statistics — and a reader moving by heading,
+           * with a screen reader or with their eye, had nothing to attach
+           * them to.
+           *
+           * Two of the three are speed, and the table directly below is
+           * the same two facts per lane. So they are the overall version
+           * of it and say so: blended first, then by lane, which is the
+           * order somebody reads them in anyway.
+           *
+           * The third went elsewhere — see "What the reading was worth".
+           */
+          panel('How fast you answered', 'Across every lane at once. The table below is the same question per lane, because an hour is not the right target for all of them.',
+            el('div.grid.cols-2', [
+              stat(hours(d.sla.medianFirstReplyMinutes / 60), 'median first reply',
+                d.sla.medianFirstReplyMinutes, d.sla.medianFirstReplyPrevious, 'down'),
+              /* The hour, not the API window — see the note on `withinHour`
+               * in the fixtures. The window is our limit; the hour is theirs. */
+              stat(pct(d.sla.withinHour), 'answered inside the hour',
+                Math.round(d.sla.withinHour * 100), Math.round(d.sla.withinHourPrevious * 100), 'up'),
+            ])),
 
           /*
            * Per lane, because the lanes are not equally urgent and one
@@ -389,10 +407,25 @@ page(
           panel('What the reading was worth',
             'Nothing here replies to anybody. The claim is that everything was read and sorted, and a person only had to open the ones that mattered.',
             el('div', [
-              el('div.grid.cols-3', [
+              /*
+               * FOUR, AND THE FOURTH IS THE ONE THAT WAS HOMELESS.
+               *
+               * This panel's own subtitle promises that "a person only had
+               * to open the ones that mattered", and the figure that says
+               * whether they DID matter — how many of the flagged ones
+               * really needed a person — was seven hundred pixels above
+               * it, in the block with no heading. Recall and precision of
+               * the same reading, separated by three sections.
+               *
+               * In order they are one sentence: this much was read, this
+               * much reached a person, this much never needed one, and of
+               * what did reach one, this much was right to.
+               */
+              el('div.grid.cols-4', [
                 stat(count(d.coverage.read), 'read and sorted'),
                 stat(count(d.coverage.opened), 'a person had to open'),
                 stat(pct(1 - d.coverage.opened / d.coverage.read), 'never needed anybody'),
+                stat(pct(d.coverage.flaggedCorrectly), 'of those really needed a person'),
               ]),
               el('p.hint', { style: 'margin:14px 0 0' },
                 `At a generous ${d.coverage.secondsEach} seconds each, reading the rest by hand would have taken about `
