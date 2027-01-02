@@ -4485,7 +4485,24 @@ export const source = {
         team: F.TEAM_LOAD,
         moodByDay: F.MOOD_BY_DAY,
         pipeline: pipelineTotals(),
-        /* Same filter, same reason as the brief above. */
+        /*
+         * MOMENTS ONLY, as in the brief above and for the same reason: the
+         * case-file store holds watched words too, and a row whose moment is
+         * null would print a case file with nothing behind it.
+         *
+         * BUT NOT THE SAME SET, AND THE DIFFERENCE IS DELIBERATE. The brief
+         * above also drops anything still open, because Today asks "what you
+         * did, and did it move" — a question a thing nobody has finished
+         * cannot answer. This screen asks "EVERY MOMENT OPENED in this
+         * period, and what came of it", which its own heading says out loud,
+         * and the one still sitting open is the row on it most worth seeing.
+         *
+         * The comment here used to read "same filter, same reason as the
+         * brief above". It was not the same filter, and a comment that
+         * claims two pieces of code agree is an instruction to the next
+         * person to make them agree — which here would quietly delete the
+         * untouched row from the only screen that promises to show it.
+         */
         responses: state.responses.map((r) => ({
           ...r, moment: F.MOMENTS.find((m) => m.refId === r.momentRefId) ?? null,
         })).filter((r) => r.moment),

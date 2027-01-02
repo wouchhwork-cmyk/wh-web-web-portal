@@ -510,8 +510,18 @@ function outcomeRow(response) {
       ]),
     ]),
     el('p.finding-headline', response.moment ? response.moment.title : 'A moment'),
+    /*
+     * The fallback, for a closed finding nobody wrote a verdict on. Nought
+     * gets a sentence rather than "0 things recorded against it", which is
+     * the shape of line that tells somebody the screen is counting rather
+     * than reading. Not the Dashboard's wording: that one says "not yet
+     * closed", which is true there and false here — this list is closed
+     * findings only.
+     */
     el('p.finding-detail', response.verdictLine
-      || `${response.actions.length} ${response.actions.length === 1 ? 'thing' : 'things'} recorded against it.`),
+      || (response.actions.length
+        ? `${count(response.actions.length)} ${response.actions.length === 1 ? 'thing' : 'things'} recorded against it.`
+        : 'Closed with nothing recorded against it.')),
     response.moment
       ? el('a.finding-action', { href: `/app/moment.html?m=${response.momentRefId}` },
           ['See what was done', el('span', { 'aria-hidden': 'true' }, ' →')])

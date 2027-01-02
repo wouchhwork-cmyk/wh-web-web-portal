@@ -131,6 +131,66 @@ if (!today.rows.length || !dash.rows.length) {
       + 'this probe exists to catch');
   } else ok(`both states are on screen: ${written} written, ${asking} asking`);
 
+  /*
+   * ── AND ONE PLACE THE TWO SCREENS ARE MEANT TO DISAGREE ────────────────
+   *
+   * "What you did about it" is on both and lists a DIFFERENT SET on each,
+   * on purpose. Today asks "what you did, and did it move" and drops
+   * anything still open, because a thing nobody has finished cannot answer
+   * that. The Dashboard says "every moment opened in this period", which its
+   * own heading promises, and the one still sitting open is the row on it
+   * most worth seeing.
+   *
+   * It is checked here, next to the rows that must MATCH, because the data
+   * layer's comment used to claim the two used the same filter when they did
+   * not. A comment asserting that two pieces of code agree is an instruction
+   * to the next person to make them agree — which here would quietly delete
+   * the untouched row from the only screen that promises to show it.
+   *
+   * So the deliberate difference gets a test of its own, and the day
+   * somebody "fixes" the inconsistency this goes red and says why.
+   */
+  /*
+   * Scoped to the panel by its heading, not `li.finding` across the page:
+   * Today's "What we found" uses the same row, so a page-wide selector
+   * picked up six alarms and compared them against the Dashboard's
+   * outcomes. Which the check duly reported as a mismatch, correctly, about
+   * entirely the wrong thing.
+   */
+  const outcomes = (doc) => {
+    const panel = [...doc.querySelectorAll('.panel')]
+      .find((p) => /^What you did about it/.test(p.querySelector('h2')?.textContent?.trim() ?? ''));
+    if (!panel) return null;
+    return [...panel.querySelectorAll('li.finding')].map((li) => ({
+      title: li.querySelector('.finding-headline')?.textContent?.trim() ?? '',
+      verdict: li.querySelector('.finding-head .badge, .finding-head [class*="badge"]')?.textContent?.trim() ?? '',
+    }));
+  };
+  const mine = outcomes(today.frame.contentDocument);
+  const theirs = outcomes(dash.frame.contentDocument);
+  say(`"What you did about it": Today ${mine?.length ?? 'no panel'} row(s), Dashboard ${theirs?.length ?? 'no panel'}`);
+
+  if (!mine || !theirs) {
+    die(`no "What you did about it" panel on ${!mine ? 'Today' : 'the Dashboard'}`);
+  } else if (!mine.length || !theirs.length) {
+    die('one of the screens lists no outcomes at all');
+  } else {
+    const titles = new Set(mine.map((r) => r.title));
+    const extra = theirs.filter((r) => !titles.has(r.title));
+    const missing = mine.filter((r) => !theirs.some((t) => t.title === r.title));
+    if (missing.length) {
+      die(`Today lists ${missing.map((r) => `"${r.title}"`).join(', ')} and the Dashboard does not — `
+        + 'the Dashboard promises every moment opened, so it cannot hold fewer');
+    } else if (!extra.length) {
+      die('the two lists are identical, so the Dashboard is no longer showing the still-open '
+        + 'rows its heading promises — or the fixture has none, and this check has no subject');
+    } else {
+      ok(`the Dashboard holds ${extra.length} row(s) Today does not `
+        + `(${extra.map((r) => `"${r.title}" — ${r.verdict}`).join(', ')}), which is the `
+        + 'difference between "what you did" and "every moment opened"');
+    }
+  }
+
   say('');
   say(`${lines.filter((l) => l.startsWith('ok')).length} ok, ${fails} failed`);
   done();
