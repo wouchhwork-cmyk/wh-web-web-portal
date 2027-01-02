@@ -134,6 +134,24 @@ function rulesInForce(win, sheet, acc) {
     if (rule.constructor.name === 'CSSSupportsRule' || rule.constructor.name === 'CSSLayerBlockRule') {
       rulesInForce(win, rule, acc); continue;
     }
+    /*
+     * AND THE TEN SHEETS THAT ARE NOT `styles.css`.
+     *
+     * `shared/styles.css` pulls the rest of the kit in with `@import` at
+     * its top, so `document.styleSheets` lists ONE sheet and the other
+     * ten are `CSSImportRule`s inside it. Without this line the walk read
+     * `styles.css` and nothing else — and said so nowhere, because the
+     * rules it did read were real and the count it printed was large.
+     * Caught by a falsification that should have failed and did not:
+     * `grid-auto-flow: column` on `.main`, which is `display: flex`, in
+     * `css/shell.css`. Reported PASS.
+     */
+    if (rule.constructor.name === 'CSSImportRule') {
+      if (rule.styleSheet && (!rule.media.mediaText || win.matchMedia(rule.media.mediaText).matches)) {
+        rulesInForce(win, rule.styleSheet, acc);
+      }
+      continue;
+    }
     if (rule.constructor.name !== 'CSSStyleRule') continue;
     const props = [...rule.style].filter((p) => WATCHED.has(p));
     if (!props.length) continue;
@@ -155,6 +173,8 @@ function rulesInForce(win, sheet, acc) {
 const READ_AND_LIVE = new Map([
   ['.ctools { flex }',
    'live under `.chatbox`, which is a flex row; inert under `.composer-box`, which is not'],
+  ['.avatar { flex }',
+   'live in `.personhead`, a flex row; inert in the inbox grid and inside `.chat-face`, a block'],
 ]);
 
 const found = new Map();
@@ -170,6 +190,19 @@ for (const W of W_LIST) {
       if (open) { open.click();
         for (let i = 0; i < 60; i++) { await sleep(140); if (d.querySelector('.postwrap')) break; }
         await sleep(600); }
+    }
+    /*
+     * AND THE SCREEN HAS TO BE THERE.
+     *
+     * A path this probe cannot reach loads a 404 or an empty shell, every
+     * selector matches nothing, every rule is skipped, and the screen
+     * contributes a clean result indistinguishable from a clean screen.
+     * The first run of the console version listed `app/activity.html`,
+     * which is not a console screen. It passed.
+     */
+    if (!d.querySelector('.app')) {
+      check(false, `${path} did not render an app shell — the screen was not asked anything`);
+      continue;
     }
     const win = f.contentWindow;
     const acc = [];
@@ -256,9 +289,11 @@ line('');
  * and is not.
  */
 for (const key of found.keys()) { if (READ_AND_LIVE.has(key)) found.delete(key); }
-line(`${READ_AND_LIVE.size} rule(s) read before and live on another surface, not counted:`);
-for (const [k, why] of READ_AND_LIVE) line(`  ${k} — ${why}`);
-line('');
+if (READ_AND_LIVE.size) {
+  line(`${READ_AND_LIVE.size} rule(s) read before and live on another surface, not counted:`);
+  for (const [k, why] of READ_AND_LIVE) line(`  ${k} — ${why}`);
+  line('');
+}
 
 if (!found.size) {
   line('no rule declares a property its own boxes cannot use');
