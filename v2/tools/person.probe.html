@@ -351,7 +351,20 @@ if(ul){
   ul.innerHTML='';
   for(const w of WORDS){const li=D().createElement('li');const sp=D().createElement('span');
     sp.className='chip';sp.textContent=w;li.appendChild(sp);ul.appendChild(li);}
-  await sleep(250);
+  /* A FIXED SLEEP IS NOT A MEASUREMENT. This was `sleep(250)`, which is
+     plenty on an idle machine and was not during a hundred-probe sweep:
+     the chips were in the DOM and the web font was not, so the heights
+     below were the fallback face's and the run reported FAIL:2 once and
+     passed four times straight after. Wait for the font, then wait for
+     the geometry to stop moving. */
+  if(D().fonts&&D().fonts.ready) await D().fonts.ready;
+  let last=-1;
+  for(let i=0;i<40;i++){
+    await sleep(60);
+    const h=ul.getBoundingClientRect().height;
+    if(h===last&&h>0) break;
+    last=h;
+  }
   const chips=[...ul.querySelectorAll('.chip')];
   const li0=ul.querySelector('li').getBoundingClientRect().height;
   const c0=chips[0].getBoundingClientRect().height;

@@ -1961,7 +1961,10 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .signal-main { min-width: 0; }
 .signals li:last-child { border-bottom: 0; }
 .signal-head { display: flex; align-items: baseline; gap: 9px; }
-.signal-head strong { font-size: var(--text-lg); }
+/* The signal's own title, written from what customers said about it —
+   "Abuse on the sustainability post". See the note at `.qrow-main
+   strong`. */
+.signal-head strong { font-size: var(--text-lg); overflow-wrap: anywhere; }
 .signal-sub { font-size: var(--text-sm); color: var(--ink-faint); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .signal-mood { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .signal-go { display: flex; flex-direction: column; gap: 6px; text-align: right; justify-self: end; }
@@ -4212,7 +4215,24 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   padding-block: var(--space-8);
 }
 .qrow + .qrow { border-top: 1px solid var(--line); }
-.qrow-main strong { display: block; font-size: var(--text-lg); font-weight: var(--weight-semi); }
+/*
+ * `anywhere`, NOT THE INHERITED `break-word`, BECAUSE THIS IS PROSE
+ * SOMEBODY ELSE WROTE.
+ *
+ * `.app` sets `overflow-wrap: break-word`, which breaks a word once its
+ * box is already too narrow — and on a phone the box never gets there.
+ * Every panel is a flex item of `.page-stack` with `min-width: auto`, so
+ * its floor is its own min-content, and under `break-word` a pasted link
+ * IS one word. Measured at 360px: the page 263px wider than the window.
+ *
+ * `anywhere` also lowers min-content, which collapses that floor and
+ * every floor above it. It is not the root default for exactly that
+ * reason — set globally it split "4 saved" into "save" and a "d" on a
+ * line of its own, on the saved-replies header. Here it is right,
+ * because this is free text and its longest word is not ours.
+ */
+.qrow-main strong { display: block; font-size: var(--text-lg); font-weight: var(--weight-semi);
+  overflow-wrap: anywhere; }
 .qrow-main p { margin: var(--space-2) 0 0; font-size: var(--text-md); color: var(--ink-soft); max-width: var(--measure); }
 .qrow-n { text-align: right; font-variant-numeric: tabular-nums; }
 .qrow-n strong {
@@ -4917,7 +4937,12 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
 .replies { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .replyrow { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .replyrow-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.replyrow-body { margin: 8px 0 0; font-size: var(--text-base); color: var(--ink-soft); white-space: pre-wrap; }
+/* The title the business gave its own saved reply — "Delivery is running
+   late". Free text, so see the note at `.qrow-main strong`. */
+.replyrow-head strong { min-width: 0; overflow-wrap: anywhere; }
+/* A saved reply the business wrote; see the note at `.qrow-main strong`. */
+.replyrow-body { margin: 8px 0 0; font-size: var(--text-base); color: var(--ink-soft);
+  white-space: pre-wrap; overflow-wrap: anywhere; }
 .replyrow-foot { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: var(--text-sm); color: var(--ink-faint); }
 /* The open editor keeps the card's own white: it holds a preview box and a
    row of chips that separate themselves against white and vanish against
@@ -5254,7 +5279,9 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
    a grid of rows with hairlines between them. */
 .posts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .postrow { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.postrow-cap { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-semi); }
+/* A caption the business wrote; see the note at `.qrow-main strong`. */
+.postrow-cap { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-semi);
+  overflow-wrap: anywhere; }
 .postrow-meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: var(--text-sm); color: var(--ink-faint); }
 /* The mood bar is the thing being compared from post to post, so it gets
  * room. At 420px its own counts wrapped onto a second line under every post

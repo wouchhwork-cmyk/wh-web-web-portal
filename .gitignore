@@ -13,3 +13,4 @@ __pycache__/
 # the repo root because a pattern containing a slash is anchored there —
 # `tools/sweep.log` matched nothing and the log showed up untracked.
 v2/tools/sweep.log
+v2/tools/sweep-failures.log

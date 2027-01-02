@@ -46,12 +46,23 @@ const SCREENS = [
 ];
 const OPENS = new Set(['app/posts.html', 'app/mentions.html', 'app/story-mentions.html']);
 
-const W = 1280;
+/*
+ * AT TWO WIDTHS, BECAUSE THE SECOND FIX WAS WIDTH-SHAPED.
+ *
+ * The root `overflow-wrap` is width-independent, but the thing that let
+ * the panel heading push was a flex item's automatic minimum size, and a
+ * minimum only bites once the box is narrow enough to reach it. A laptop
+ * has slack everywhere; a phone has none, and which container runs out
+ * first is a different question at 360px than at 1280.
+ */
+const WIDTHS = [1280, 360];
+let W = WIDTHS[0];
 const f = document.createElement('iframe');
-f.style.cssText = `width:${W}px;height:900px;border:0;position:fixed;left:-9999px;top:0`;
+f.style.cssText = 'height:900px;border:0;position:fixed;left:-9999px;top:0';
 document.body.append(f);
 
 const go = async (p) => {
+  f.style.width = `${W}px`;
   f.src = `/${p}`;
   await new Promise((res) => { f.onload = res; setTimeout(res, 9000); });
   for (let i = 0; i < 80; i++) { await sleep(140);
@@ -88,10 +99,41 @@ const candidates = (d) => {
 const name = (n) => n.tagName.toLowerCase()
   + (String(n.className) ? '.' + String(n.className).trim().split(/\s+/)[0] : '');
 
+/*
+ * OUR OWN VOCABULARY, TRACED ONE AT A TIME.
+ *
+ * The candidate filter asks for a sentence rather than a label — one
+ * text node, fifteen characters, with a space in it — and that
+ * over-collects on purpose, because a selector cannot tell our words
+ * from theirs and guessing is how the real one gets missed.
+ *
+ * Every line here has been read and is a fixed string or a formatted
+ * value: a unit, a date, a permission description, a product blurb, a
+ * variable chip. None of them can contain a link, because nobody
+ * outside this repository writes them. Anything NOT here is new, and
+ * fails.
+ *
+ * They are listed rather than filtered out of the candidate set so that
+ * the claim stays visible. If one of these ever starts carrying what a
+ * customer typed, the line is what says it used not to.
+ */
+const OUR_OWN_WORDS = new Map([
+  ['span.tallies-cap in div.tallies', 'the posts tallies caption — "Where it stands"'],
+  ['span.fig-k in div.mover-reach', 'a figure\'s unit — "estimated reach"'],
+  ['span.varchip in p.replyrow-body', 'the name of a variable a saved reply can take'],
+  ['span.panel-note in div.panel-h', 'a panel\'s own note — a row count and a date range'],
+  ['span in div.kicker', 'the masthead kicker — the date, formatted'],
+  ['p in div.prodrow-main', 'a billing product\'s description — fixed copy, per plan'],
+  ['strong in div.prodrow-main', 'a billing product\'s name — "Connected channels"'],
+  ['li in ul.permlist', 'a permission\'s description — one per code in the shape'],
+]);
+
 const found = new Map();
 let tried = 0;
 
-for (const path of SCREENS) {
+for (const width of WIDTHS) {
+ W = width;
+ for (const path of SCREENS) {
   const d = await go(path);
   if (OPENS.has(path)) {
     const tile = d.querySelector('.gtile');
@@ -109,25 +151,57 @@ for (const path of SCREENS) {
     n.textContent = was;
     tried++;
     if (now > Math.max(base, W) + 1) {
-      const key = name(n);
-      const at = found.get(key) || { by: 0, where: new Set(), said: new Set() };
+      /*
+       * THE KEY CARRIES THE PARENT, because the element alone is not a
+       * place. Four different `strong`s push at 360px — a signal's
+       * title, a saved reply's title, a customer's question and a
+       * billing product's name — and three of those are somebody
+       * else's words while the fourth is ours. Keyed on the tag alone,
+       * excusing the one would have silently excused the three.
+       */
+      const key = `${name(n)} in ${n.parentElement ? name(n.parentElement) : 'the root'}`;
+      const at = found.get(key) || { by: 0, where: new Set(), said: new Set(), widths: new Set() };
       at.by = Math.max(at.by, now - Math.max(base, W));
       at.where.add(path.split('?')[0].replace('app/', '').replace('.html', ''));
       at.said.add(was.trim().slice(0, 52));
+      at.widths.add(W);
+      /*
+       * WHERE THE FLOOR IS, NOT WHERE THE WORD IS. An element pushes
+       * because something ABOVE it refused to shrink: the automatic
+       * minimum size of a flex or grid item is its content, and only an
+       * explicit `min-width` lets it go below that. So the chain up to
+       * the first item whose parent lays it out is what needs reading.
+       */
+      if (!at.chain) {
+        const hops = [];
+        for (let q = n.parentElement; q && !q.classList.contains('main') && hops.length < 8; q = q.parentElement) {
+          const qs = f.contentWindow.getComputedStyle(q);
+          const par = q.parentElement ? f.contentWindow.getComputedStyle(q.parentElement).display : '';
+          const item = /flex|grid/.test(par);
+          hops.push(`${name(q)}[${qs.display}${item ? ` in ${par}, min-w ${qs.minWidth}` : ''}]`);
+        }
+        at.chain = hops.join(' < ');
+      }
       found.set(key, at);
     }
   }
+ }
 }
 
-line(`${tried} places the customer's words land, across ${SCREENS.length} screens at ${W}px`);
+for (const key of found.keys()) { if (OUR_OWN_WORDS.has(key)) found.delete(key); }
+
+line(`${tried} places the customer's words land, across ${SCREENS.length} screens at ${WIDTHS.join('px and ')}px`);
+line(`${OUR_OWN_WORDS.size} read before and holding only our own vocabulary, not counted:`);
+for (const [k, why] of OUR_OWN_WORDS) line(`  ${k} — ${why}`);
 line('');
 if (!found.size) {
   line('one unbreakable link in any of them, and the page holds its width');
 } else {
   line(`${found.size} of them push the page out:`);
   for (const [key, at] of [...found].sort((a, b) => b[1].by - a[1].by)) {
-    line(`  ${key} — by ${at.by}px, on ${[...at.where].slice(0, 5).join(', ')}`);
-    for (const t of [...at.said].slice(0, 3)) line(`        was: "${t}"`);
+    line(`  ${key} — by ${at.by}px at ${[...at.widths].join('/')}px, on ${[...at.where].slice(0, 5).join(', ')}`);
+    for (const t of [...at.said].slice(0, 2)) line(`        was: "${t}"`);
+    if (at.chain) line(`        up:  ${at.chain}`);
   }
 }
 check(found.size === 0, `${found.size} place(s) let one unbreakable link push the page out`);
