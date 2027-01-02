@@ -1548,7 +1548,37 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * because they are a reference list somebody scans for one entry rather than
  * a sequence somebody reads in order.
  */
-.permgroups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px 32px; }
+/*
+ * `min(240px, 100%)` AND NOT A BARE 240px — the trap `.findings.twocol`
+ * already carries a note about, in the fourth of the five places this
+ * sheet uses the pattern.
+ *
+ * `auto-fit` collapses to one column when that is all that fits, and then
+ * the surviving track KEEPS THE FLOOR. A track wider than its container
+ * does not shrink; it overflows. Measured on Permissions at a 320px
+ * viewport: container 235, track 240, every group five pixels past the
+ * card.
+ *
+ * 235 and not 246 because the page is taller than a phone, so it has a
+ * vertical scrollbar, and the scrollbar is 11px of the 320. That is why
+ * this reads as clean in a short test frame and is broken on the device:
+ * the container width the floor has to clear is the one left AFTER the
+ * scrollbar, and nothing on a real phone is ever short enough to avoid it.
+ *
+ * `min(240px, 100%)` says "240, or the whole container if that is less",
+ * which changes nothing at any width where it already fit.
+ *
+ * THE OTHER FOUR GRIDS WRITTEN THIS WAY WERE MEASURED AND LEFT ALONE.
+ * `.grid-gallery` (floor 230) sits in a 277px container on all five screens
+ * that draw it — 47px of room. `.placegrid` (280) and `.donecards` (205)
+ * did not render narrow enough to test. Guarding them too was tried and
+ * taken out again: it could not be shown to fix anything, and a rule nobody
+ * can make fail is a rule nobody can trust. What covers them instead is
+ * `tools/narrowfit.probe.html`, which asserts over EVERY grid on the screen
+ * that its tracks fit its box — so if one of them ever does overflow, it is
+ * reported with numbers rather than prevented in silence.
+ */
+.permgroups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 18px 32px; }
 /*
  * AND THE GROUP NAME IS A WORD SOMEBODY IS SCANNING FOR.
  *
@@ -5391,6 +5421,32 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
  * rectangles on it before a single piece of content. */
 .periods {
   display: inline-flex;
+  /*
+   * WRAP, BECAUSE A SEGMENTED CONTROL CANNOT SHRINK AND WILL NOT ADMIT IT.
+   *
+   * `inline-flex` is shrink-to-fit, and its own `min-width: auto` floor is
+   * its min-content width — the four labels at full size, because a button
+   * is `nowrap`. So as a flex item of `.listcontrols` it reported
+   * `flex: 0 1 auto` and then refused to give up a pixel. Measured on the
+   * dashboard at a 320px viewport: 290px of control inside a 277px row,
+   * hanging 13px into a 16px gutter that every other row on the page
+   * respects.
+   *
+   * It did not overflow the PAGE, which is why `tools/overflow.html` and
+   * the document-scrollWidth check in `phone.probe.html` both said the
+   * screen was fine. Nothing clipped it either — every ancestor is
+   * `overflow: visible`, so it simply sat past where it belonged and the
+   * only symptom was a margin that looked wrong.
+   *
+   * Wrapping is the guarantee and the padding below is the look: the
+   * narrower segments fit on one line at 320, and if a range is ever added,
+   * or a label gets longer, the group takes a second row instead of
+   * reaching into the gutter again. Both were measured separately — without
+   * the wrap the control hangs out to 306 in a row ending at 293; without
+   * the padding it fits, on two lines.
+   */
+  flex-wrap: wrap;
+  min-width: 0;
   gap: 0;
   padding: 2px;
   background: var(--fill);
@@ -5870,6 +5926,54 @@ label.inline.top { align-items: flex-start; }
 
 /* Under 560px the sentence and the way out stop being a row. */
 @media (max-width: 560px) {
+  /*
+   * ───────────────────────────────────────────────────────────────────
+   * THE ROW WRAPS, AND THAT IS WHAT MAKES THE LIST FIT.
+   *
+   * `.prodlist` is a grid with one implicit column, and an implicit `auto`
+   * track never goes below the min-content of what is in it. This row is a
+   * nowrap flex line ending in a fixed 132px column, so its min-content was
+   * 79 + 61 + 132 plus two 12px gaps and 4px of padding — 299.391px, in a
+   * card measuring 235 at a 320px viewport. Every product row ran 64px past
+   * the card, and Billing was the one screen in the portal that grew a
+   * horizontal scrollbar: 336 against 320.
+   *
+   * Wrapping is the fix because it changes that min-content. The name takes
+   * the whole line and the other two drop below it, so the widest the row
+   * has to be is 61 + 132, which fits.
+   *
+   * CAPPING THE TRACK INSTEAD — `grid-template-columns: minmax(0, 1fr)` —
+   * was tried here and taken out again. It does stop the overflow: the
+   * track obeys the card and the row compresses. But compressing is not
+   * fitting. Measured with the cap and without this rule, the probe still
+   * failed: the amounts came to rest at x=126 and x=130, because a squeezed
+   * price is content-sized and the edge below is what the page is for. The
+   * cap made the symptom go away and left the screen wrong, which is worse
+   * than the overflow, because nothing points at it.
+   * ───────────────────────────────────────────────────────────────────
+   */
+  .prodrow { flex-wrap: wrap; }
+  .prodrow-main { flex: 1 1 100%; }
+  /*
+   * AND THE PRICE HAS TO GROW, or the shared edge is lost anyway.
+   *
+   * Wrapping the name away is only half of it. On the second line the price
+   * is content-sized, so "£249.00" and "Free" start together and end apart,
+   * and the state column after them starts at a different x in every row —
+   * which is the exact failure the note over `.prodprice` describes, moved
+   * down a line. Seen in the screenshot before this rule existed: "Active"
+   * at x=117 and "Everyone, always" at x=90.
+   *
+   * Growing the price fills the line up to the fixed state column, and
+   * `text-align: right` then lands every amount on the same edge.
+   */
+  .prodprice { flex: 1 1 auto; }
+  /* 12px either side of the dashboard's three ranges is 72px of air in a
+     277px row — see the note over `.periods`. At 8px the group measures 266
+     instead of 290 and stays on one line, which is what a segmented control
+     is for: the choices are meant to be seen against each other. Without
+     this the wrap above still saves the layout, by taking a second row. */
+  .periods button { padding-inline: var(--space-4); }
   .chatshut { flex-wrap: wrap; }
   .chatshut > button { margin-inline-start: 0; align-self: flex-start; }
 }

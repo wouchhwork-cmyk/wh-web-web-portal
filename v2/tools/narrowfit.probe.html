@@ -1,0 +1,184 @@
+<!doctype html><meta charset="utf-8"><title>narrow fit</title>
+<style>html,body{margin:0}iframe{border:0;position:absolute;left:-99999px;top:0}</style>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * A TRACK WIDER THAN ITS CONTAINER DOES NOT SHRINK. IT OVERFLOWS.
+ *
+ * Two shapes of the same mistake, both of which survived every probe in the
+ * kit because the page itself did not grow a scrollbar — the thing that
+ * `tools/overflow.html` and `phone.probe.html` both look for.
+ *
+ *   `repeat(auto-fit, minmax(240px, 1fr))`. `auto-fit` collapses to one
+ *   column when that is all that fits, and the surviving track KEEPS THE
+ *   FLOOR. Measured on Permissions at a 320px viewport: container 235,
+ *   track 240, every group five pixels past the card. Four grids in the
+ *   sheet were written this way; `.findings.twocol` already carried a note
+ *   about it and the other four had not been changed.
+ *
+ *   A SINGLE IMPLICIT `auto` COLUMN, which never goes below the min-content
+ *   of what is in it. On Billing the row inside it is a nowrap flex line
+ *   ending in a fixed 132px column, so its min-content was 299px in a 235px
+ *   card: a 299.391px track, every product row 64px past the card's edge,
+ *   and the one screen in the portal that did grow a horizontal scrollbar
+ *   (336 against 320).
+ *
+ * 235 AND NOT 246 IS THE WHOLE REASON THIS PROBE USES A SHORT FRAME. These
+ * pages are taller than a phone, so they have a vertical scrollbar, and the
+ * scrollbar is 11px of the 320. The width a floor has to clear is the one
+ * left AFTER it. In a frame tall enough to fit the page there is no
+ * scrollbar, the container is 246, and Permissions measures clean — which is
+ * exactly what the first run of this said before the frame was shortened.
+ *
+ * So: 700px of frame, which no real screen here fits inside, and the
+ * assertion is stated over EVERY grid on the screen rather than over the
+ * four class names that were wrong. The next one written this way is caught
+ * without anybody having to remember to add it.
+ * ══════════════════════════════════════════════════════════════════════════
+ */
+import { makeSession } from '/shared/session.js';
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const out = [];
+let bad = 0;
+const check = (ok, message) => { if (!ok) { bad++; out.push('FAIL  ' + message); } else { out.push('ok    ' + message); } return ok; };
+const note = (line) => out.push('      ' + line);
+const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+const W = 320;
+/* Short on purpose — see the note above. */
+const H = 700;
+
+const SCREENS = [
+  '/app/permissions.html',
+  '/app/partnerships.html',
+  '/app/posts.html',
+  '/app/starred.html',
+  '/app/today.html',
+  '/app/billing.html',
+  '/app/dashboard.html',
+];
+
+async function open(path) {
+  const f = document.createElement('iframe');
+  f.width = W; f.height = H;
+  f.src = path;
+  document.body.appendChild(f);
+  await new Promise(res => { f.onload = res; setTimeout(res, 8000); });
+  for (let i = 0; i < 140; i++) {
+    await sleep(120);
+    if (f.contentDocument?.querySelector('.card,.panel,.note,table')) break;
+  }
+  await sleep(900);
+  return f;
+}
+
+const name = (el) => {
+  let s = el.tagName.toLowerCase();
+  if (el.className && typeof el.className === 'string') s += '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.');
+  return s;
+};
+
+for (const path of SCREENS) {
+  const f = await open(path);
+  const d = f.contentDocument, w = f.contentWindow;
+  out.push('', `=== ${path} at ${W}×${H} ===`);
+
+  /* ── every grid's tracks fit the box they are in ──────────────────────
+   * Resolved `grid-template-columns` is a pixel list, so this is the real
+   * arithmetic the browser did, not a reading of the stylesheet. */
+  const over = [];
+  let grids = 0;
+  for (const el of d.querySelectorAll('*')) {
+    const cs = w.getComputedStyle(el);
+    if (cs.display !== 'grid' && cs.display !== 'inline-grid') continue;
+    if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') continue;  /* meant to be swiped */
+    const cols = cs.gridTemplateColumns.split(' ').map(parseFloat).filter(Number.isFinite);
+    if (!cols.length) continue;
+    grids += 1;
+    const gap = parseFloat(cs.columnGap) || 0;
+    const need = cols.reduce((a, b) => a + b, 0) + gap * (cols.length - 1);
+    if (need > el.clientWidth + 1) {
+      over.push(`${name(el)} needs ${need.toFixed(1)} in ${el.clientWidth}`);
+    }
+  }
+  check(grids > 0, `${path}: ${grids} grid(s) found to measure`);
+  check(over.length === 0,
+    `${path}: every grid's tracks fit the box they are in `
+    + `(${over.length} over${over.length ? ': ' + over.slice(0, 3).join(', ') : ''})`);
+
+  /* ── and the page itself is not wider than the phone ───────────────── */
+  const doc = d.documentElement.scrollWidth;
+  check(doc <= W,
+    `${path}: the page is not wider than the phone (${doc} against ${W})`);
+
+  if (path === '/app/billing.html') {
+    /*
+     * THE ONE ALIGNMENT THE BILLING PAGE EXISTS FOR.
+     *
+     * The note over `.prodprice` in the sheet is emphatic: the amounts share
+     * a right edge, and anything variable-width between the price and the
+     * card edge destroys it. Wrapping the row on a phone put the price and
+     * the state side by side on a second line with the price content-sized,
+     * which lost the edge a different way — measured from a screenshot,
+     * "Active" at x=117 and "Everyone, always" at x=90. Growing the price
+     * puts it back, and this is the assertion that says so.
+     */
+    const rights = [...d.querySelectorAll('.prodprice')].map((p) => Math.round(p.getBoundingClientRect().right));
+    check(rights.length > 1, `billing: ${rights.length} prices to line up`);
+    check(new Set(rights).size === 1,
+      `billing: every amount ends on the same edge (${[...new Set(rights)].join(', ')})`);
+    const cards = [...d.querySelectorAll('.prodlist')];
+    const spill = [];
+    for (const list of cards) {
+      for (const row of list.children) {
+        if (row.getBoundingClientRect().right > list.getBoundingClientRect().right + 1) spill.push(name(row));
+      }
+    }
+    check(spill.length === 0, `billing: no product row reaches past its list (${spill.length})`);
+  }
+
+  if (path === '/app/dashboard.html') {
+    /*
+     * `.periods` is `inline-flex`, so its own `min-width: auto` floor is its
+     * min-content — four labels that a `button` will not break. As a flex
+     * item it reported `flex: 0 1 auto` and then refused to give up a pixel:
+     * 290px of control in a 277px row, hanging 13px into a 16px gutter. It
+     * clipped nothing and scrolled nothing, so the only symptom was a margin
+     * that looked wrong, which is why no probe had ever seen it.
+     */
+    const group = d.querySelector('.periods');
+    if (check(!!group, 'dashboard: the period control is on the screen')) {
+      const row = group.parentElement;
+      const g = group.getBoundingClientRect(), p = row.getBoundingClientRect();
+      check(g.right <= p.right + 1 && g.left >= p.left - 1,
+        `dashboard: the period control sits inside its row `
+        + `(control ${g.left.toFixed(0)}–${g.right.toFixed(0)}, row ${p.left.toFixed(0)}–${p.right.toFixed(0)})`);
+      /*
+       * AND IT IS STILL ONE LINE, which is the other half and a separate
+       * rule. `flex-wrap` alone keeps the control inside the row by taking
+       * a second row of its own — correct, but a segmented control is a set
+       * of choices seen together, so the narrow padding is there to keep
+       * all four on one line at 320. The wrap is the guarantee underneath
+       * it, for a fifth range or a longer word.
+       */
+      const buttons = [...group.querySelectorAll('button')];
+      const tops = new Set(buttons.map((b) => Math.round(b.getBoundingClientRect().top)));
+      check(tops.size === 1,
+        `dashboard: all ${buttons.length} ranges stay on one line at ${W}px `
+        + `(${tops.size} line(s))`);
+      note(`period control ${g.width.toFixed(0)}px in a ${row.clientWidth}px row, ${g.height.toFixed(0)}px tall`);
+    }
+  }
+  f.remove();
+}
+
+document.getElementById('r').textContent = out.join('\n');
+document.title = bad ? 'probe:FAIL:' + bad : 'probe:PASS';
+</script>
