@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>running…</title>
+<!--
+  THE SAME QUESTION MUST NOT GET TWO DIFFERENT ANSWERS ON TWO SCREENS.
+
+  Today and the Dashboard both list the questions nobody answered, sliced
+  differently — Today takes the three with the largest reach, the Dashboard
+  takes every one by how often it was asked. Where the two lists OVERLAP
+  they are describing the same question from the same fixture, and every
+  word on the row has to match.
+
+  They did not. The row has two states, and which one it shows is the only
+  thing on it that asks anybody for anything: a saved reply exists, or
+  somebody needs to write one. The Dashboard read `savedReply` and Today
+  did not, so Today said "Write one answer →" for "What does it cost?" on
+  the same afternoon the Dashboard said the answer was written.
+
+  Nothing caught it because a row whose `savedReply` is `undefined` renders
+  exactly like a row whose saved reply genuinely does not exist. The broken
+  state and the ordinary state are the same pixels — which is the reason
+  this probe compares the two SCREENS rather than either screen against the
+  data it was handed.
+-->
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+const lines = [];
+let fails = 0;
+const say = (t) => { lines.push(t); document.getElementById('out').textContent = lines.join('\n'); };
+const die = (t) => { fails += 1; say('FAIL  ' + t); };
+const ok = (t) => say('ok    ' + t);
+const done = () => { document.title = fails ? `probe:FAIL:${fails}` : 'probe:PASS'; };
+window.onerror = (m, s, l) => { die(`threw: ${m} @${l}`); done(); };
+addEventListener('unhandledrejection', (e) => { die('rejected: ' + (e.reason?.message ?? e.reason)); done(); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const { makeSession } = await import('/shared/session.js');
+const { data } = await import('/shared/data/index.js');
+const session = makeSession('enterprise');
+session.clear();
+const signedIn = await data.auth.login({ email: 'a@a.com', password: '1234' });
+session.set({
+  me: signedIn.me,
+  enterpriseRefId: signedIn.enterprise?.enterpriseRefId ?? null,
+  accessToken: signedIn.accessToken,
+});
+
+/* Read one screen's question rows as a person would: off the page. */
+async function rowsOn(path) {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'width:1440px;height:1200px;border:0';
+  frame.src = path;
+  document.body.appendChild(frame);
+  await new Promise((r) => { frame.onload = r; });
+  const doc = frame.contentDocument;
+  for (let i = 0; i < 200 && !doc.querySelector('li.qrow'); i += 1) await sleep(50);
+  const rows = [...doc.querySelectorAll('li.qrow')].map((li) => ({
+    label: li.querySelector('.qrow-main strong')?.textContent?.trim() ?? '',
+    count: li.querySelector('.qrow-n strong')?.textContent?.trim() ?? '',
+    meta: li.querySelector('.qrow-n span')?.textContent?.trim() ?? '',
+    /* The whole point: written, or asking somebody to write. */
+    fix: li.querySelector('.qrow-fix')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    written: Boolean(li.querySelector('.qrow-fix .badge, .qrow-fix [class*="badge"]')),
+    asks: Boolean(li.querySelector('.qrow-fix a.btn-link')),
+  }));
+  return { rows, frame };
+}
+
+const today = await rowsOn('/app/today.html');
+const dash = await rowsOn('/app/dashboard.html');
+if (!today.rows.length || !dash.rows.length) {
+  die(`question rows: Today ${today.rows.length}, Dashboard ${dash.rows.length} — `
+    + 'one of the screens is not drawing the list at all');
+  done();
+} else {
+  say(`Today lists ${today.rows.length}, Dashboard lists ${dash.rows.length}`);
+
+  /* ── 1. Every row shows exactly one of the two states ─────────────────── */
+  for (const [where, set] of [['Today', today.rows], ['Dashboard', dash.rows]]) {
+    const broken = set.filter((r) => r.written === r.asks);
+    if (broken.length) {
+      die(`${where}: ${broken.length} row(s) show neither state or both — `
+        + broken.map((r) => `"${r.label}" (${r.fix || 'nothing'})`).join('; '));
+    } else ok(`${where}: every row either names the answer or asks for one`);
+  }
+
+  /* ── 2. Where the two lists overlap, they must agree ──────────────────── */
+  const byLabel = new Map(dash.rows.map((r) => [r.label, r]));
+  const shared = today.rows.filter((r) => byLabel.has(r.label));
+  if (!shared.length) {
+    die('the two lists share no question, so nothing here can disagree — '
+      + 'that is not a pass, it means this check has no subject');
+  } else {
+    let clashes = 0;
+    for (const mine of shared) {
+      const theirs = byLabel.get(mine.label);
+      if (mine.written !== theirs.written) {
+        clashes += 1;
+        die(`"${mine.label}": Today ${mine.written ? 'says the answer is written' : `asks somebody to write one ("${mine.fix}")`}`
+          + ` and the Dashboard ${theirs.written ? 'says the answer is written' : `asks somebody to write one ("${theirs.fix}")`}`);
+      } else if (mine.count !== theirs.count) {
+        clashes += 1;
+        die(`"${mine.label}": Today counts ${mine.count} and the Dashboard counts ${theirs.count}`);
+      } else if (mine.meta !== theirs.meta) {
+        clashes += 1;
+        die(`"${mine.label}": Today reads "${mine.meta}" and the Dashboard reads "${theirs.meta}"`);
+      }
+    }
+    if (!clashes) {
+      ok(`${shared.length} question(s) on both screens, and the two screens say the same thing about each: `
+        + shared.map((r) => `"${r.label}" ${r.written ? 'written' : 'to write'}`).join(', '));
+    }
+  }
+
+  /*
+   * ── 3. And at least one of each state is on a screen ──────────────────
+   * If every question were in the same state the comparison above could not
+   * tell a working row from a row that only ever draws one thing — which is
+   * precisely how this shipped.
+   */
+  const all = [...today.rows, ...dash.rows];
+  const written = all.filter((r) => r.written).length;
+  const asking = all.filter((r) => r.asks).length;
+  if (!written || !asking) {
+    die(`every row across both screens is in the same state (${written} written, ${asking} asking) — `
+      + 'a row that can only draw one of its two states is indistinguishable from the bug '
+      + 'this probe exists to catch');
+  } else ok(`both states are on screen: ${written} written, ${asking} asking`);
+
+  say('');
+  say(`${lines.filter((l) => l.startsWith('ok')).length} ok, ${fails} failed`);
+  done();
+}
+</script>
+</body>
+</html>

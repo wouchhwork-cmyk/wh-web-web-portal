@@ -29,7 +29,7 @@
  */
 import {
   el, mount, stacked, meter, count, compact, plural, panel, explain, badge, time,
-  button, form, input, toast, confirmDialog, fig, figures, avatar,
+  button, form, input, toast, confirmDialog, fig, figures, avatar, hours,
 } from '/shared/ui.js';
 import { MOODS } from '/shared/mood.js';
 import {
@@ -1193,4 +1193,69 @@ export function tileBuilders({
 export function workStrip({ picked, people, canAssign, canHandle, onDone }) {
   if (!canAssign && !canHandle) return null;
   return bulkStrip({ picked, people, canAssign, canHandle, noun: 'interactions', onDone });
+}
+
+/**
+ * ──────────────────────────────────────────────────────────────────────────
+ *  A QUESTION NOBODY ANSWERED, ON ONE ROW
+ * ──────────────────────────────────────────────────────────────────────────
+ *
+ * Today and the Dashboard both list these, sliced differently — Today takes
+ * the three with the largest reach behind them, the Dashboard takes every
+ * one by how often it was asked — and the ROW is the same row. It is here
+ * for the reason the rest of this file is here: the last time two screens
+ * drew the same thing from two copies, they drifted.
+ *
+ * THEY HAD ALREADY DRIFTED. The row has two states, and which one it shows
+ * is the only thing on it that asks anybody for anything: a saved reply
+ * exists, or somebody needs to write one. The data layer attaches
+ * `savedReply` to both briefs — it was fixed there once already, with a
+ * comment saying so — and the Dashboard's copy of this function was taught
+ * to read it while Today's was not. So Today told somebody to write an
+ * answer to "What does it cost?" on the same afternoon the Dashboard said
+ * the answer was written, about the same question, from the same fixture.
+ *
+ * Nothing caught it for the same reason nothing caught it the first time:
+ * a row whose `savedReply` is `undefined` renders exactly like a row whose
+ * saved reply genuinely does not exist. The broken state and the ordinary
+ * state are the same pixels.
+ */
+export function questionRow(q) {
+  return el('li.qrow', [
+    el('div.qrow-main', [
+      el('strong', q.label),
+      el('p', q.note),
+    ]),
+    el('div.qrow-n', [
+      el('strong', count(q.count)),
+      el('span', `asked · ${compact(q.reach)} estimated reach`),
+    ]),
+    el('div.qrow-fix', [
+      /* The fix, named on the row. A screen of problems with no verb on any
+       * of them is the thing this whole category is criticised for. */
+      /*
+       * AND "WRITTEN" IS NOT "SENT", which the badge cannot say in two
+       * words and must not be read as saying.
+       *
+       * A saved reply is text somebody prepared, sitting in the replies
+       * screen. It does not go anywhere on its own. So a row can honestly
+       * read "Questions nobody answered … answer written … oldest 2 days",
+       * and somebody skimming a green badge will take it for handled and
+       * move on — which is the one reading that leaves 212 people still
+       * waiting for an answer that exists.
+       *
+       * The badge keeps its two words because the row has no space for
+       * more and `good` is the honest tone: having written it IS better
+       * than not. The sentence says the rest, through the same panel every
+       * other explanation on this product uses.
+       */
+      q.savedReply
+        ? explain(badge('answer written', 'good'),
+          'The answer is written and waiting in your saved replies. It does not send '
+          + 'itself — these people have not had it yet, which is why the question is '
+          + 'still on this list.')
+        : el('a.btn-link', { href: '/app/replies.html' }, 'Write one answer →'),
+      el('span.hint', `oldest ${hours(q.medianAgeHours)}`),
+    ]),
+  ]);
 }

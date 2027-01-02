@@ -36,6 +36,7 @@ import {
   el, mount, panel, count, compact, delta, loading, badge, note, table,
   money, pct, hours, lineChart, stacked, label, fig, figures,
 } from '/shared/ui.js';
+import { questionRow } from '/shared/finding.js';
 
 
 /*
@@ -498,24 +499,6 @@ function stat(value, unit, now, before, goodWhen) {
   ].filter(Boolean));
 }
 
-function questionRow(q) {
-  return el('li.qrow', [
-    el('div.qrow-main', [
-      el('strong', q.label),
-      el('p', q.note),
-    ]),
-    el('div.qrow-n', [
-      el('strong', count(q.count)),
-      el('span', `asked · ${compact(q.reach)} estimated reach`),
-    ]),
-    el('div.qrow-fix', [
-      q.savedReply
-        ? badge('answer written', 'good')
-        : el('a.btn-link', { href: '/app/replies.html' }, 'Write one answer →'),
-      el('span.hint', `oldest ${hours(q.medianAgeHours)}`),
-    ]),
-  ]);
-}
 
 /**
  * One of the five topics furthest from normal.
