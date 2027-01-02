@@ -7,3 +7,9 @@ __pycache__/
 
 # macOS writes one into any folder somebody has opened in Finder.
 .DS_Store
+
+# The sweep writes its log beside the probes it ran. A record of one run
+# on one machine is not a fact about the product. The path is spelled from
+# the repo root because a pattern containing a slash is anchored there —
+# `tools/sweep.log` matched nothing and the log showed up untracked.
+v2/tools/sweep.log
