@@ -237,6 +237,91 @@
 .brand:hover { background: var(--fill); text-decoration: none; }
 
 /*
+ * AND THE NAME IS WHAT GIVES WHEN THE BAR RUNS OUT.
+ *
+ * `white-space: nowrap` above is right — a business name broken across
+ * two lines in a 52px bar is worse than a shortened one — but with
+ * `min-width: auto` it also meant the brand could not shrink past its own
+ * min-content, so the bar had no give left in it at all.
+ *
+ * Measured at 360px once the menu button stopped being squeezed: toggle 32,
+ * brand 180, trigger 28, account 58, five gaps and the padding — 386px of
+ * content in a 360px bar, and the 26px came out of the account, which ran
+ * to 362. Two pixels past the edge of the screen, on every screen.
+ *
+ * Something in that row has to be able to give, and the only honest
+ * candidate is the name: the menu is the way to the nav, the trigger and
+ * the account are already at their icon size, and the chip is four letters.
+ * A business with a long name loses the end of it here rather than pushing
+ * its own account menu off the screen.
+ *
+ * At every width, not behind a query. There is nothing to truncate while
+ * there is room, and the width where a name stops fitting depends on the
+ * name.
+ */
+/*
+ * AND IT IS BOUNDED RATHER THAN SHRINKABLE, WHICH IS NOT THE SAME FIX.
+ *
+ * WHAT THIS IS FOR IS A LONG NAME, and a business name is theirs to
+ * choose. With no cap, "The Bristol Coffee Roasting Company Limited" —
+ * which is an ordinary length for a company — made the brand 332px wide
+ * at 360px and 399px at 521px, and since `white-space: nowrap` above means
+ * its min-content is the whole string, it could not give. The page went to
+ * 515px in a 360px window and THE ACCOUNT MENU ENDED OFF THE SCREEN at
+ * both widths. Measured, with the name set on the session.
+ *
+ * SHRINKING WAS THE WRONG SHAPE OF FIX, and it was tried first. Between
+ * 461 and 860 the command trigger is `width: 100%` with no cap, so its
+ * flex basis is the whole bar against the brand's 173px — and a shrink is
+ * split in proportion to basis. The bar took 17% of the overage out of the
+ * brand, 84px at 521px, and "Brew & Bloom" came out as "B." on a screen
+ * with room to spare.
+ *
+ * So it does not give, and is bounded instead. A proportion and not a
+ * pixel: the bar is the only thing that knows how much of itself a name
+ * may have, and under half leaves the trigger and the account the rest.
+ * Inside the cap a name is drawn whole; past it, the ellipsis — which is
+ * now the rare case it was meant to be rather than the routine outcome it
+ * had just become.
+ */
+.brand {
+  min-width: 0;
+  flex-shrink: 0;
+  max-width: 46%;
+}
+.brand > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.brand > small { flex: 0 0 auto; }
+
+/*
+ * AND ON A PHONE THE CHIP GOES FIRST — WHICH IS ALSO WHAT UNSQUEEZED
+ * THE MENU BUTTON.
+ *
+ * Worth knowing which change did what, because the falsification did not
+ * agree with the first answer. The menu button measured 4px by 32px at
+ * 360px on every screen, and what fixed it was not the `flex: 0 0 auto` in
+ * css/controls.css: it was these 55px. The bar was over its width, the
+ * brand could not shrink and the account would not, so the only item in
+ * the row with `min-width: 0` took the whole overage. Give the row room
+ * and nothing is asked to give.
+ *
+ * The ellipsis above is a safety net, not a plan. With it alone a 360px
+ * bar read "Brew & B… PORTAL" — the business's own name cut short to
+ * make room for a word telling them which of our two products they are
+ * looking at, on the screen they opened themselves.
+ *
+ * The chip is 55px of the 154 the brand gets at that width. Without it the
+ * name fits whole with room over. It is not carrying much either: a
+ * business sees its own name, and platform staff see "Wouchh" plus a
+ * console notice that says what this is in a sentence, plus a purple band
+ * across the top when they are inside somebody else's portal.
+ *
+ * The ellipsis stays for the names this is still not enough for.
+ */
+@media (max-width: 520px) {
+  .brand > small { display: none; }
+}
+
+/*
  * THE PORTAL TAG. On the staff console this is the thing standing between
  * somebody and a change they make to every business at once, so it is not
  * decoration: it inherits the accent, which the staff console remaps

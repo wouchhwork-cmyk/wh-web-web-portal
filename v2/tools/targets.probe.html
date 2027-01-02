@@ -121,8 +121,29 @@ function visibleText(el) {
   return c.textContent.replace(/\s+/g, ' ').trim();
 }
 
-for (const path of SCREENS) {
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * AND THE SECOND PASS IS A PHONE, WHICH IS WHERE A TOUCH TARGET LIVES.
+ *
+ * This ran at 1440px and only 1440px. Success Criterion 2.5.8 is about a
+ * finger, and a finger is on the screen this never looked at: 360px, where
+ * the frame is a drawer, the grids are one column and every control in a
+ * row is competing for a third of the width it had. A 24px minimum checked
+ * exclusively on a desktop is the check pointed away from the case.
+ *
+ * Both passes feed the same tables, so a control that fails at one width
+ * and not the other is listed once, at its smallest box, with `@360` on the
+ * screen name that produced it.
+ * ══════════════════════════════════════════════════════════════════════════
+ */
+const PASSES = [1440, 360].flatMap((w) => SCREENS.map((screen) => [w, screen]));
+
+for (const [VW, path] of PASSES) {
   const f = document.createElement('iframe');
+  /* Set before it is appended: the load has to happen at this width, since
+     headless re-evaluates media queries on a resize without telling anybody
+     and a probe that resizes into a breakpoint is reading a stale frame. */
+  f.style.width = VW + 'px';
   f.src = '/' + path;
   document.body.appendChild(f);
   await new Promise(res => { f.onload = res; setTimeout(res, 4000); });
@@ -304,7 +325,7 @@ for (const path of SCREENS) {
     const key = (el.tagName.toLowerCase() + '.' + (el.className?.baseVal ?? el.className ?? ''))
       .trim().replace(/\s+/g, '.') + (txt ? '' : ' [ICON-ONLY]');
     const rec = into.get(key) ?? { key, w, h, n: 0, where: new Set(), txt };
-    rec.n++; rec.where.add(path.split('?')[0]);
+    rec.n++; rec.where.add(path.split('?')[0] + (VW === 1440 ? '' : `@${VW}`));
     rec.w = Math.min(rec.w, w); rec.h = Math.min(rec.h, h);
     into.set(key, rec);
    }

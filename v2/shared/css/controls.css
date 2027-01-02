@@ -175,10 +175,48 @@ button.xs, .btn.xs { --btn-h: var(--control-xs); --btn-px: var(--space-4); --btn
 button.sm, .btn.sm, a.actbtn.sm { --btn-h: var(--control-sm); --btn-px: var(--space-5); --btn-fs: var(--text-sm); gap: var(--space-3); min-width: 0; }
 button.lg, .btn.lg { --btn-h: var(--control-lg); --btn-px: var(--space-8); --btn-fs: var(--text-base); border-radius: var(--radius-md); gap: var(--space-4); }
 
-/* A button that is only an icon is square, and its label lives in aria. */
+/*
+ * A button that is only an icon is square, and its label lives in aria.
+ *
+ * AND `min-width: 0` IS NOT THE WHOLE SENTENCE. It is here to undo the
+ * 64px floor that `:where(button, .btn, a.actbtn)` puts on every control,
+ * which is right — an icon button should not be 64px wide. But it leaves
+ * `flex-shrink: 1`, and in a flex row that has run out of room the browser
+ * takes the difference out of whatever will give. An icon button with
+ * `min-width: 0` is usually the only thing in the row that will.
+ *
+ * That is how the app bar's menu button — the only way to reach the
+ * navigation on a phone — came to measure 4px by 32px at 360px, on all
+ * twenty screens. Not hidden, not overlapped: drawn, four pixels wide,
+ * narrower than the icon inside it. The brand beside it could not shrink
+ * and the account would not, so the toggle took the whole overage.
+ *
+ * TWO CHANGES LANDED ON THAT BUG AND EITHER ONE ALONE IS ENOUGH, which
+ * took a four-way falsification to establish and is worth writing down
+ * because the first two answers were both wrong.
+ *
+ *   this line alone, brand untouched — the button holds 32px and the
+ *   overage goes to the brand and the page instead.
+ *   the brand changes alone, this line removed — the portal chip goes at
+ *   phone width, which is 55px, so the row stops running out and nothing
+ *   is asked to give.
+ *   both removed — 4px by 32px on twenty screens.
+ *
+ * So this is not load-bearing for the menu button today, and a probe
+ * cannot fail on it alone. It stays for the two reasons that survive
+ * that: it is the true general statement — a square that gives way is
+ * not square — and it is what keeps this button out of the negotiation
+ * the next time something is added to that bar. The other fix protects
+ * the row's total width, which is a different guarantee and not one this
+ * button should be relying on.
+ *
+ * What catches a regression either way is `targets.probe.html`, which
+ * walks 360px now and measures every target against SC 2.5.8.
+ */
 button.icon-only, .btn.icon-only {
   width: var(--btn-h);
   min-width: 0;
+  flex: 0 0 auto;
   padding: 0;
 }
 

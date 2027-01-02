@@ -151,6 +151,70 @@ check(wide.length === 0, `${wide.length} screen(s) make the page scroll sideways
   }
 }
 
+/* ── 4. THE BAR AT EVERY WIDTH IT CHANGES SHAPE, AND A NAME TOO LONG ───── */
+/*
+ * A BUSINESS NAME IS UNBOUNDED, AND THE BAR IS NOT.
+ *
+ * The brand carries a name the business chose, beside a search trigger
+ * that asks for `width: 100%` between 461 and 860 and an account control
+ * that will not shrink. Three claims on one 52px row, and the fixture name
+ * is twelve characters, so every measurement ever taken of that row was
+ * taken on the easy case.
+ *
+ * With no cap, "The Bristol Coffee Roasting Company Limited" made the
+ * brand 332px inside a 360px window and the page 515px wide, with the
+ * account menu ending off the screen at 360 AND at 521. `white-space:
+ * nowrap` means the brand's min-content is the whole string, so it could
+ * not give and the page did.
+ *
+ * The widths here are the ones where this row changes shape: 460/461 is
+ * where the trigger stops being a square icon, 520/521 is where the portal
+ * chip comes back, and 860/861 is the drawer break.
+ */
+{
+  const LONG = 'The Bristol Coffee Roasting Company Limited';
+  for (const [label, useLong] of [['the fixture name', false], ['a long name', true]]) {
+    const r2 = await data.auth.login({ email: 'a@a.com', password: '1234' });
+    if (useLong) r2.me.enterprise = { ...(r2.me.enterprise || {}), name: LONG };
+    session.set({ me: r2.me, enterpriseRefId: r2.enterprise?.enterpriseRefId ?? null, accessToken: r2.accessToken });
+    for (const vw of [360, 460, 461, 520, 521, 860, 861, 1024]) {
+      f.style.width = `${vw}px`;
+      const d = await go('/app/today.html');
+      const bar = d.querySelector('.appbar');
+      const acct = d.querySelector('.acct');
+      const toggle = d.querySelector('.side-toggle');
+      const nameSpan = d.querySelector('.brand > span');
+      const sw = d.documentElement.scrollWidth;
+      check(sw <= vw + 1, `${label} at ${vw}px: the page is ${sw}px wide`);
+      const ar = acct.getBoundingClientRect();
+      check(ar.right <= vw + 1, `${label} at ${vw}px: the account menu ends at ${ar.right.toFixed(0)}`);
+      /* Drawn is not pressable — ask what is actually under it. */
+      const hit = d.elementFromPoint(Math.round(ar.left + ar.width / 2), Math.round(ar.top + ar.height / 2));
+      check(Boolean(hit?.closest('.acct')),
+        `${label} at ${vw}px: a press on the account menu reaches .${hit?.className || hit?.tagName}`);
+      if (toggle && f.contentWindow.getComputedStyle(toggle).display !== 'none') {
+        const tr = toggle.getBoundingClientRect();
+        check(tr.width >= 24 && tr.height >= 24,
+          `${label} at ${vw}px: the menu button is ${tr.width.toFixed(0)}x${tr.height.toFixed(0)}`);
+      }
+      /* The ordinary name is drawn whole. The long one is allowed to
+         truncate — that is what the cap is for — but must not push. */
+      if (!useLong && nameSpan) {
+        check(nameSpan.scrollWidth <= nameSpan.clientWidth + 1,
+          `${label} at ${vw}px: "${nameSpan.textContent}" is cut short with room on the bar`);
+      }
+      if (vw === 360 || vw === 521) {
+        line(`${label} @${vw}: page ${sw}, brand ${d.querySelector('.brand').getBoundingClientRect().width.toFixed(0)}`
+          + `, account ends ${ar.right.toFixed(0)}`);
+      }
+    }
+  }
+  /* Put the ordinary session back for anything added after this. */
+  const back = await data.auth.login({ email: 'a@a.com', password: '1234' });
+  session.set({ me: back.me, enterpriseRefId: back.enterprise?.enterpriseRefId ?? null, accessToken: back.accessToken });
+  f.style.width = `${W}px`;
+}
+
 line('');
 line(fails.length ? 'FAILURES:\n  ' + fails.join('\n  ') : 'no failures');
 document.title = fails.length ? `probe:FAIL:${fails.length}` : 'probe:PASS';
