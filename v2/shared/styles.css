@@ -2976,7 +2976,25 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
    restating the whole track list. It scores (0,4,0) against the narrow
    breakpoint's (0,3,0), so it carries at every width and the breakpoint
    needs no copy of it. */
-.inboxgrid [role='grid'][data-reading] [role='row'] { --col-acc: 0; }
+/*
+ * `--col-acc` IS DECLARED ON THE GRID, NOT ON THE ROW, AND THAT IS LOAD-BEARING.
+ *
+ * `--row-cols` is an inline style on the grid element and its text contains
+ * `var(--col-acc, 128px)`. A custom property has its own `var()` substituted
+ * at computed-value time ON THE ELEMENT THAT DECLARES IT — so the lookup for
+ * `--col-acc` happens against the GRID and the rows inherit a track list that
+ * is already resolved. Both overrides used to be written on `[role='row']`,
+ * one level too low to be read, and nothing said so: the row's computed
+ * `--col-acc` was the value asked for, the column was 128px anyway.
+ *
+ * What it cost was the phone. At 320px the row measured
+ * `16px 20px 128px 24px 24px 24px` — 128px of accessory column holding one
+ * `55m`, because the rule below had already hidden the other three, against
+ * 20px for the handle. Every row on the screen was a tick, an avatar, a chip
+ * and a time: no @handle and no subject, on the list whose whole job is to
+ * say who is waiting and what about.
+ */
+.inboxgrid [role='grid'][data-reading] { --col-acc: 0; }
 
 /* ─── THE TWO CONTROLS ───────────────────────────────────────────────────
  *
@@ -3142,13 +3160,29 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  * the colour it carries everywhere else.
  */
 @media (max-width: 720px) {
-.inboxgrid [role='grid'] [role='row'] { --col-acc: 40px; }
+.inboxgrid [role='grid'] { --col-acc: 40px; }
 .inboxgrid [role='grid'] [data-acc] { grid-template-rows: 1fr; }
 .inboxgrid [role='grid'] [data-acc] > [data-r='1'],
 .inboxgrid [role='grid'] [data-acc] .waitclock,
 .inboxgrid [role='grid'] [data-acc] [data-reach] { display: none; }
 .inboxgrid [data-head] { padding-inline: var(--space-5); }
 .inboxgrid [data-body] { padding-inline: var(--space-5); }
+/*
+ * THE HANDLE OUTRANKS THE STANDING, AND AT THIS WIDTH ONLY ONE FITS.
+ *
+ * `[data-who]` is avatar, handle, then whatever chips the row carries, and
+ * a chip is `flex: none` because a clipped `Champ…` is worse than no chip.
+ * That is right until the cell is 72px: the chip takes its width off the
+ * top and the handle, which CAN shrink, takes what is left. At 320px that
+ * was `Champion` and nothing else — a row in a list of people waiting, with
+ * no name on it.
+ *
+ * So the standing goes and the band stays. The band is what this list can
+ * be ordered by and it is two characters wide; the standing is a fact about
+ * the person that the conversation itself states in full. Same reasoning as
+ * the accessories above: keep what the order is built on.
+ */
+.inboxgrid [role='grid'] [data-who] > .badge:not([data-band]) { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

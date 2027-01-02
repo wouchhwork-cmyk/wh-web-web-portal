@@ -1,0 +1,167 @@
+<!doctype html><meta charset="utf-8"><title>narrow row</title>
+<style>html,body{margin:0}iframe{border:0;position:absolute;left:-99999px;top:0}</style>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * A PHONE-WIDTH INBOX ROW STILL SAYS WHO IS WAITING.
+ *
+ * This exists because of two faults that were both invisible at the only
+ * width anybody measured, and both of which deleted the one thing the row
+ * is for — the handle.
+ *
+ * THE FIRST WAS A CUSTOM PROPERTY READ ONE LEVEL TOO LOW. The row's track
+ * list comes from `--row-cols`, an inline style on the GRID, and its text
+ * contains `var(--col-acc, 128px)`. A custom property has its own `var()`
+ * substituted at computed-value time on the element that DECLARES it — so
+ * that lookup happens against the grid, and the rows inherit a track list
+ * that is already resolved. Both overrides were written on `[role='row']`:
+ * the narrow one and the reading one. Each computed to exactly the value
+ * asked for when you inspected the row, and neither ever reached a column.
+ * At 320px the row measured `16px 20px 128px 24px 24px 24px` — 128px of
+ * accessory column holding one `55m`, because the same media block had
+ * already hidden the other three, against 20px for the handle. Nothing was
+ * drawn in it.
+ *
+ * THE SECOND WAS A CHIP THAT COULD NOT SHRINK. `[data-who]` is avatar,
+ * handle, chips; a chip is `flex: none` because a clipped `Champ…` is
+ * worse than no chip, and the handle is the only child that CAN give. With
+ * the track fixed the who-cell is 72px at 320px, and `Champion` is 68 of
+ * them: one row in the list read `AN  Champion  10h` and named nobody.
+ *
+ * SO THIS MEASURES THE ROW AT A PHONE WIDTH AND AT A DESK WIDTH, and holds
+ * both ends: the handle is drawn and legible at 320, the standing chip is
+ * gone there and present at 1000, and the accessory column is the width the
+ * stylesheet asks for rather than the width the fallback happens to be.
+ *
+ * It is measured in an IFRAME on purpose. Headless Chrome on macOS clamps a
+ * window to 500px, so a `--window-size=320` screenshot is a 500px render
+ * cropped, and a media query that turns at 720 would look fine in it.
+ */
+import { makeSession } from '/shared/session.js';
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const out = [];
+let bad = 0;
+const check = (ok, message) => { if (!ok) { bad++; out.push('FAIL  ' + message); } else { out.push('ok    ' + message); } };
+const note = (line) => out.push('      ' + line);
+const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+async function openAt(width) {
+  const f = document.createElement('iframe');
+  f.width = width; f.height = 1200;
+  f.src = '/app/inbox.html';
+  document.body.appendChild(f);
+  await new Promise(res => { f.onload = res; setTimeout(res, 6000); });
+  for (let i = 0; i < 120; i++) { await sleep(120); if (f.contentDocument?.querySelector('[data-who]')) break; }
+  await sleep(900);
+  return f;
+}
+
+const seen = {};
+
+for (const width of [320, 1000]) {
+  const f = await openAt(width);
+  const d = f.contentDocument, w = f.contentWindow;
+  out.push('', `=== ${width}px ===`);
+
+  check(w.matchMedia(`(max-width: 720px)`).matches === (width <= 720),
+    `the iframe really is ${width}px wide — the narrow media query is `
+    + `${w.matchMedia('(max-width: 720px)').matches ? 'on' : 'off'}`);
+
+  const rows = [...d.querySelectorAll('[role="rowgroup"] [role="row"]')];
+  check(rows.length > 0, `there are rows to measure (${rows.length})`);
+  if (!rows.length) { f.remove(); continue; }
+
+  /* The accessory column, measured as a BOX rather than read off the track
+     list: the track count changes with two permissions, so an index into it
+     is a different column for a different reader. */
+  const accCell = rows[0].querySelector('[data-acc]')?.parentElement;
+  const accWidth = accCell ? Math.round(accCell.getBoundingClientRect().width) : -1;
+  const want = width <= 720 ? 40 : 128;
+  check(accWidth === want,
+    `the accessory column is ${want}px, so \`--col-acc\` reached the track list `
+    + `(measured ${accWidth}px)`);
+  note(`tracks: ${w.getComputedStyle(rows[0]).gridTemplateColumns}`);
+
+  let nameless = 0, narrow = 0, standings = 0, bands = 0;
+  const widths = [];
+  for (const row of rows) {
+    const b = row.querySelector('[data-who] > b');
+    const text = (b?.textContent ?? '').trim();
+    const bw = b ? b.getBoundingClientRect().width : 0;
+    widths.push(Math.round(bw));
+    if (!text || bw < 1) nameless++;
+    /* 24px is about three characters at this size: below that the handle is
+       an ellipsis with a letter in front of it, which names nobody either. */
+    else if (bw < 24) narrow++;
+    for (const chip of row.querySelectorAll('[data-who] .badge')) {
+      if (!chip.getBoundingClientRect().width) continue;
+      if (chip.hasAttribute('data-band')) bands++; else standings++;
+    }
+  }
+  seen[width] = { standings, bands };
+
+  check(nameless === 0,
+    `every one of the ${rows.length} rows draws its handle (${nameless} drew nothing)`);
+  check(narrow === 0,
+    `no handle is crushed below 24px — about three characters — (${narrow} were)`);
+  note(`handle widths: ${widths.join(' ')}`);
+  note(`chips in [data-who]: ${standings} standing, ${bands} band`);
+  f.remove();
+}
+
+/*
+ * THE READING LIST, WHICH IS THE OTHER HALF OF THE SAME FAULT.
+ *
+ * `[data-reading]` sets `--col-acc: 0` and was written on the row too, so it
+ * never reached a column either. The accessories beside it are `display:
+ * none` in this state — that rule DID work — so what was left was 128px of
+ * nothing between the handle and the controls, on the narrowest list in the
+ * product: while you read one conversation the list is a place-keeper, and
+ * it was keeping a quarter of its width for four facts it had stopped
+ * drawing.
+ */
+out.push('', '=== reading a conversation ===');
+{
+  const f = await openAt(1000);
+  const d = f.contentDocument, w = f.contentWindow;
+  const rows = [...d.querySelectorAll('[role="rowgroup"] [role="row"]')];
+  const before = Math.round(rows[0].querySelector('[data-who]').getBoundingClientRect().width);
+  rows[0].querySelector('button[data-open]')?.click();
+  await sleep(1400);
+  const grid = d.querySelector('[role="grid"]');
+  check(grid?.hasAttribute('data-reading'),
+    'opening a conversation puts the grid in its reading state');
+  const row = d.querySelector('[role="rowgroup"] [role="row"]');
+  const accCell = row.querySelector('[data-acc]')?.parentElement;
+  const accWidth = accCell ? Math.round(accCell.getBoundingClientRect().width) : -1;
+  check(accWidth === 0,
+    'the accessory column collapses to 0 while the pane is open — the facts in '
+    + `it are already hidden, so the width was empty (measured ${accWidth}px)`);
+  const after = Math.round(row.querySelector('[data-who]').getBoundingClientRect().width);
+  check(after > before,
+    `the handle and subject take the width back (${before}px → ${after}px)`);
+  note(`tracks: ${w.getComputedStyle(row).gridTemplateColumns}`);
+  f.remove();
+}
+
+out.push('', '=== the rule is scoped to the phone ===');
+check(seen[320]?.standings === 0,
+  `no standing chip is drawn at 320px, where it costs the handle `
+  + `(${seen[320]?.standings} were)`);
+check(seen[1000]?.standings > 0,
+  `the standing chip is still drawn at 1000px, where there is room for both `
+  + `(${seen[1000]?.standings} drawn)`);
+check(seen[320]?.bands > 0 && seen[320]?.bands === seen[1000]?.bands,
+  `the band chip survives the narrow rule — it is what the list can be ordered `
+  + `by — and the same number is drawn at both widths `
+  + `(${seen[320]?.bands} at 320, ${seen[1000]?.bands} at 1000)`);
+
+document.getElementById('r').textContent = out.join('\n');
+document.title = bad ? 'probe:FAIL:' + bad : 'probe:PASS';
+</script>

@@ -3739,7 +3739,20 @@ const PRIORITY_TONE = { P0: 'bad', P1: 'warn', P2: null, P3: null };
 
 export function priorityChip(band) {
   if (!band || band === 'P2') return null;
-  return badge(band, PRIORITY_TONE[band] ?? null);
+  const chip = badge(band, PRIORITY_TONE[band] ?? null);
+  /*
+   * `data-band` SO A STYLESHEET CAN TELL THIS CHIP FROM THE ONE BESIDE IT.
+   *
+   * On an inbox row the band sits in `[data-who]` next to the standing —
+   * `Verified`, `Critic`, `Champion` — and both are a plain `.badge`. At
+   * phone width there is not room for the handle AND a chip, and which of
+   * the two yields is a product decision, not a coin toss: the band is what
+   * the list can be ordered by, the standing is something you can read on
+   * the conversation. Without a hook the rule could only say "every badge
+   * in here", which would take the band with it.
+   */
+  chip.setAttribute('data-band', band);
+  return chip;
 }
 
 /*
