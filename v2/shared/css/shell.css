@@ -12,7 +12,39 @@
  * page, and neither ever changes width because of what is inside it.
  */
 
-.app { min-height: 100vh; }
+/*
+ * ONE INHERITED RULE, AND NOT A LIST OF SELECTORS.
+ *
+ * A word with no space in it cannot be broken across lines unless the
+ * stylesheet says it may, and the customer chooses the longest word on
+ * the screen: a tracking link pasted into a direct message, a product
+ * URL with a campaign tag, a forty-character handle. Six rules in the
+ * kit already said `overflow-wrap: anywhere` on six surfaces, and
+ * nothing said whether those six were the ones that needed it — the
+ * fixtures could not have told us, because the longest word any of them
+ * contains is "collaboration".
+ *
+ * `tools/longword.probe.html` put one real link into each of 526 places
+ * the customer's words land and measured the page after every one.
+ * Three pushed it out: `.fig-d`, which quotes the customer verbatim
+ * ("What does it cost?" — asked by accounts with 1.9M followers), and
+ * two that carry only our own vocabulary today.
+ *
+ * Fixing the three named is the wrong shape of fix. Model-written prose
+ * runs through this product's headlines, details, bodies and quotes, and
+ * which of those happens to hold a customer's word this week is not a
+ * property of the stylesheet. So the default goes at the root and is
+ * inherited: text breaks rather than pushes.
+ *
+ * `break-word` AND NOT `anywhere`, deliberately. `anywhere` also counts
+ * toward min-content, so it shrinks the intrinsic width of every flex
+ * and grid item in the app and would have quietly re-laid-out screens
+ * that had nothing wrong with them. `break-word` changes nothing until a
+ * word would otherwise overflow. The six `anywhere` rules stay: they are
+ * on the message surfaces, where breaking early is the right answer and
+ * a narrow bubble is the point.
+ */
+.app { min-height: 100vh; overflow-wrap: break-word; }
 
 /* ═══ THE BAR ═══════════════════════════════════════════════════════════ */
 

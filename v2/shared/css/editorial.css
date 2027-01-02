@@ -361,6 +361,18 @@ a.fig:focus-visible { outline-offset: -3px; }
   font-size: var(--text-xl);
   font-weight: var(--weight-semi);
   letter-spacing: var(--track-snug);
+  /*
+   * A FLEX ITEM WILL NOT SHRINK BELOW ITS OWN LONGEST WORD unless it is
+   * told it may, and `overflow-wrap: break-word` does not reduce that
+   * floor — it only breaks a word once the box is already narrower. So
+   * the floor has to go first.
+   *
+   * Most panel titles are our vocabulary and could not cause this.
+   * `workload.js` draws `panel(`${person.name}'s open work`)`, and a
+   * name is not ours. Measured with one unbreakable string: the page
+   * 118px wider than the window on Today and on the dashboard.
+   */
+  min-width: 0;
 }
 
 /*

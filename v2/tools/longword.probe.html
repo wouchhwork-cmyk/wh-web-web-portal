@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>running…</title></head>
+<body><pre id="out"></pre>
+<script type="module">
+/*
+ * THE CUSTOMER CHOOSES THE LONGEST WORD ON THE SCREEN.
+ *
+ * Every fixture in this product is written by us, and we write like
+ * people who know the layout. The customer does not. They paste a
+ * tracking link into a direct message, or a handle forty characters
+ * long, or a product URL with a campaign tag on the end, and a string
+ * with no space in it cannot be broken across lines unless the
+ * stylesheet says it may.
+ *
+ * Six rules in the kit say it may. Nothing said whether those six are
+ * the places that need it, and the fixtures could never have told us —
+ * the longest word any of them contains is "collaboration".
+ *
+ * So the token goes in, one element at a time, and the page is measured
+ * after each. An element allowed to break gives a taller paragraph and
+ * the page holds its width; one that is not pushes the page out.
+ */
+const out = [];
+const fails = [];
+const line = (t) => { out.push(t); document.getElementById('out').textContent = out.join('\n'); };
+const check = (ok, what) => { if (!ok) fails.push(what); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+window.onerror = (m, src, l) => { line(`UNCAUGHT ${m} @${l}`); fails.push(`the probe threw: ${m}`); };
+
+const { makeSession } = await import('/shared/session.js');
+const { data } = await import('/shared/data/index.js');
+const session = makeSession('enterprise');
+session.clear();
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+/* A real one: a link with a campaign tag, which is what actually arrives. */
+const TOKEN = 'https://shop.example.com/collections/compostable-liners-refill-pack?utm_source=instagram_story_reply';
+
+const SCREENS = [
+  'app/today.html', 'app/dashboard.html', 'app/signals.html', 'app/inbox.html?lane=all',
+  'app/mentions.html', 'app/story-mentions.html', 'app/posts.html', 'app/starred.html',
+  'app/partnerships.html', 'app/person.html?h=%40slowbrewdaily', 'app/workload.html',
+  'app/audit.html', 'app/connections.html', 'app/team.html', 'app/replies.html',
+  'app/billing.html', 'app/account.html', 'app/permissions.html',
+];
+const OPENS = new Set(['app/posts.html', 'app/mentions.html', 'app/story-mentions.html']);
+
+const W = 1280;
+const f = document.createElement('iframe');
+f.style.cssText = `width:${W}px;height:900px;border:0;position:fixed;left:-9999px;top:0`;
+document.body.append(f);
+
+const go = async (p) => {
+  f.src = `/${p}`;
+  await new Promise((res) => { f.onload = res; setTimeout(res, 9000); });
+  for (let i = 0; i < 80; i++) { await sleep(140);
+    if (f.contentDocument.querySelector('.card,.panel,.note,.gtile,table')) break; }
+  await sleep(400);
+  const kill = f.contentDocument.createElement('style');
+  kill.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}';
+  f.contentDocument.head.append(kill);
+  await sleep(120);
+  return f.contentDocument;
+};
+
+/*
+ * WHAT COUNTS AS A PLACE THE CUSTOMER'S WORDS LAND.
+ *
+ * A sentence, not a label: one text node, at least fifteen characters,
+ * with a space in it. Our own chrome — the nav, the app bar, a button —
+ * is written by us and its length is ours to choose, so it is skipped.
+ * Anything already holding the token (a retry) is skipped too.
+ */
+const CHROME = 'nav, .side, .appbar, .brand, .acct, button, a.btn-link, th, .label, .badge, select, option';
+const candidates = (d) => {
+  const seen = [];
+  for (const n of d.querySelectorAll('p, span, strong, em, li, td, div, h1, h2, h3, h4, blockquote, q, figcaption')) {
+    if (n.closest(CHROME)) continue;
+    if (n.childNodes.length !== 1 || n.firstChild.nodeType !== 3) continue;
+    const t = n.textContent.trim();
+    if (t.length < 15 || !/\s/.test(t)) continue;
+    seen.push(n);
+  }
+  return seen;
+};
+
+const name = (n) => n.tagName.toLowerCase()
+  + (String(n.className) ? '.' + String(n.className).trim().split(/\s+/)[0] : '');
+
+const found = new Map();
+let tried = 0;
+
+for (const path of SCREENS) {
+  const d = await go(path);
+  if (OPENS.has(path)) {
+    const tile = d.querySelector('.gtile');
+    const open = tile && [...tile.querySelectorAll('button')].find((b) => /^Open/.test(b.textContent.trim()));
+    if (open) { open.click();
+      for (let i = 0; i < 60; i++) { await sleep(140); if (d.querySelector('.postwrap')) break; }
+      await sleep(600); }
+  }
+  const base = d.documentElement.scrollWidth;
+  const list = candidates(d);
+  for (const n of list) {
+    const was = n.textContent;
+    n.textContent = TOKEN;
+    const now = d.documentElement.scrollWidth;
+    n.textContent = was;
+    tried++;
+    if (now > Math.max(base, W) + 1) {
+      const key = name(n);
+      const at = found.get(key) || { by: 0, where: new Set(), said: new Set() };
+      at.by = Math.max(at.by, now - Math.max(base, W));
+      at.where.add(path.split('?')[0].replace('app/', '').replace('.html', ''));
+      at.said.add(was.trim().slice(0, 52));
+      found.set(key, at);
+    }
+  }
+}
+
+line(`${tried} places the customer's words land, across ${SCREENS.length} screens at ${W}px`);
+line('');
+if (!found.size) {
+  line('one unbreakable link in any of them, and the page holds its width');
+} else {
+  line(`${found.size} of them push the page out:`);
+  for (const [key, at] of [...found].sort((a, b) => b[1].by - a[1].by)) {
+    line(`  ${key} — by ${at.by}px, on ${[...at.where].slice(0, 5).join(', ')}`);
+    for (const t of [...at.said].slice(0, 3)) line(`        was: "${t}"`);
+  }
+}
+check(found.size === 0, `${found.size} place(s) let one unbreakable link push the page out`);
+
+line('');
+line(fails.length ? 'FAILURES:\n  ' + fails.join('\n  ') : 'no failures');
+document.title = fails.length ? `probe:FAIL:${fails.length}` : 'probe:PASS';
+</script></body></html>
