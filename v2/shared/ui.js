@@ -864,7 +864,28 @@ export function table(columns, rows, options = {}) {
       } : {});
       for (const c of columns) {
         const value = c.cell(row);
-        tr.append(el(`td${c.class ? '.' + c.class : ''}`, value instanceof Node ? [value] : String(value ?? '—')));
+        /*
+         * THE COLUMN'S NAME TRAVELS WITH THE CELL.
+         *
+         * A table head is a promise that every cell under it can be read by
+         * looking up. On a phone that promise is void: the head scrolls out
+         * of the port with the column, and Workload's ten columns put 1,173
+         * of 1,419px past the right-hand edge of a 246px card — one column
+         * readable, nine reachable only by swiping away the one thing that
+         * said what they were.
+         *
+         * A cell cannot be stacked under its own label unless it is carrying
+         * the label, and CSS can only read one off an attribute. So every
+         * cell gets `data-head`, and the narrow layout is a stylesheet
+         * problem from there. This is inert on its own — no table changes
+         * shape because of this line.
+         *
+         * Only a column that HAS a name: the action column's head is the
+         * empty string, and `::before` with nothing in it still draws a box.
+         */
+        const cell = el(`td${c.class ? '.' + c.class : ''}`, value instanceof Node ? [value] : String(value ?? '—'));
+        if (typeof c.head === 'string' && c.head.trim()) cell.setAttribute('data-head', c.head);
+        tr.append(cell);
       }
       return tr;
     }),
@@ -1863,7 +1884,29 @@ export function confirmDialog({
     dialog.showModal();
     /* The safe button, not the dangerous one, holds the focus a stray Enter
      * would land on. With no cancel there is nothing dangerous to land on. */
-    (cancelButton || confirmButton).focus();
+    /*
+     * AND FOCUSING IT MUST NOT SCROLL THE DIALOG TO ITS OWN FOOTER.
+     *
+     * A plain `.focus()` brings the focused element into view, and the
+     * safe button is the LAST thing in the dialog. On a laptop the whole
+     * dialog fits and nothing moves. On a phone it does not fit, so the
+     * browser scrolled the dialog to the bottom before the person had
+     * seen any of it.
+     *
+     * Measured on "Hand over from …" at 320×568: 920px of content in a
+     * 532px box, opening at scrollTop 388 of 388 — the floor. The title,
+     * the sentence saying where the work goes, and THE PICKER THAT SAYS
+     * WHO GETS IT were all above the top edge, at y=-274, with nothing on
+     * screen to suggest they existed. The dialog opened on its own
+     * footer, on the one screen in the product whose entire question is
+     * "who".
+     *
+     * `preventScroll` keeps the focus decision and drops the side effect;
+     * the explicit reset covers a dialog that something else has already
+     * moved. Every long dialog on a phone gets this, not just this one.
+     */
+    (cancelButton || confirmButton).focus({ preventScroll: true });
+    dialog.scrollTop = 0;
   });
 }
 

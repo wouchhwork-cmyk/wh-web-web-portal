@@ -416,6 +416,45 @@ a.fig:focus-visible { outline-offset: -3px; }
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * AND ON A PHONE IT STOPS RIDING WITH IT AND GOES UNDER IT.
+ *
+ * `min-width: 0` on the h2 above is there so one unbreakable name cannot
+ * push the page wider than the window. It does that, and it also lets the
+ * heading shrink to nothing at all, which is the failure mode nobody
+ * looked for: a flex row that never wraps, so the note or the search box
+ * beside the title keeps its width and the TITLE pays for the window.
+ *
+ * Measured at 320px, where each of these is a two- or three-word title:
+ *
+ *   "What moved"              87px, TWO lines, 31% of its row
+ *   "How they moved"         120px, two lines, 43%
+ *   "Everything we published" 89px, FOUR LINES, 32%, beside a 144px
+ *                             search box that did not give up a pixel
+ *
+ * A three-word heading set four lines tall next to a control that stayed
+ * whole is the layout saying the search box matters more than the name of
+ * the thing being searched.
+ *
+ * So below 440 the row wraps and the title takes it: the note or the
+ * control drops underneath, where it reads as belonging to the heading
+ * rather than competing with it. The spacer goes with them — its whole
+ * job is to push the note to the far end of a shared line, and on a line
+ * of its own that would right-align a caption under a left-aligned
+ * heading for no reason.
+ *
+ * 440 and not wider: at 440 every title in the product except one is
+ * already on a single line, and wrapping the row there would buy a row of
+ * height for nothing. The exception — "Everything we published" — is two
+ * lines at every width up to 560, which is not a squeeze, it is a long
+ * heading being a long heading.
+ */
+@media (max-width: 439px) {
+  .panel > .panel-h { flex-wrap: wrap; }
+  .panel > .panel-h > h2 { flex: 1 1 100%; }
+  .panel > .panel-h .spacer { display: none; }
+}
+
 .panel > .hint {
   color: var(--ink-soft);
   font-size: var(--text-md);

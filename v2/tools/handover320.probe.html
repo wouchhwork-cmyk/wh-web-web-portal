@@ -1,0 +1,207 @@
+<!doctype html><meta charset="utf-8"><title>handover at 320</title>
+<style>html,body{margin:0}iframe{border:0;position:absolute;left:-99999px;top:0}</style>
+<pre id="r">running…</pre>
+<script type="module">
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * ASSIGNING WORK, ON A PHONE — THE TABLE THAT SAID NOTHING AND THE DIALOG
+ * THAT OPENED ON ITS OWN FOOTER.
+ *
+ * Two surfaces, one job: deciding who carries what. Both measured clean by
+ * every probe in the kit and neither could be used.
+ *
+ *   WORKLOAD'S TABLE. Ten columns, and the sheet had decided — correctly,
+ *   for a laptop — to let them scroll sideways rather than cut any. At
+ *   320px that is a 1,419px table in a 246px card: 1,173px and NINE OF TEN
+ *   COLUMNS past the right-hand edge, with the head that named them
+ *   scrolling away first. The screen whose job is "what is each person
+ *   carrying" showed a name and a button. Nothing overflowed the page, so
+ *   nothing flagged it.
+ *
+ *   THE HAND-OVER DIALOG. `confirmDialog` focuses the safe button so a
+ *   stray Enter cannot fire the dangerous one — right, and the safe button
+ *   is the last thing in the dialog. `.focus()` scrolls what it focuses
+ *   into view, so at 320×568 a 920px dialog in a 532px box opened at
+ *   scrollTop 388 of 388: its own footer. The title, the sentence saying
+ *   where the work goes, and the picker that says WHO GETS IT were all
+ *   above the top edge. On the one screen whose entire question is "who".
+ *
+ * WHAT THIS ASSERTS, in both cases, is that the thing is READABLE and not
+ * merely present: every column's name on the screen beside its value, and
+ * a dialog opening at its beginning with its first control in view.
+ * Containment was never the problem.
+ * ══════════════════════════════════════════════════════════════════════════
+ */
+import { makeSession } from '/shared/session.js';
+const session = makeSession('enterprise');
+session.clear();
+const { data } = await import('/shared/data/index.js');
+const r = await data.auth.login({ email: 'a@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const out = [];
+let bad = 0;
+/* Returns `ok` — a call site guarding a `continue` on an undefined return
+ * skips every assertion after it, which is how one probe in this kit spent
+ * a day reporting PASS while testing nothing. */
+const check = (ok, message) => { out.push((ok ? 'ok    ' : 'FAIL  ') + message); if (!ok) bad++; return ok; };
+const note = (line) => out.push('      ' + line);
+const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+const W = 320;
+
+async function open(path, height, ready) {
+  const f = document.createElement('iframe');
+  f.width = W; f.height = height;
+  f.src = path;
+  document.body.appendChild(f);
+  await new Promise(res => { f.onload = res; setTimeout(res, 9000); });
+  for (let i = 0; i < 140; i++) {
+    await sleep(120);
+    if (f.contentDocument?.querySelector(ready)) break;
+  }
+  await sleep(800);
+  /* Headless runs on virtual time: a transition sits at frame 1 for ever. */
+  f.contentDocument.head.insertAdjacentHTML('beforeend',
+    '<style>*,*::before,*::after{animation:none!important;transition:none!important}</style>');
+  return f;
+}
+
+/* ───────────────────────────── the table ──────────────────────────────── */
+for (const path of ['/app/workload.html', '/app/dashboard.html']) {
+  const f = await open(path, 2000, '.slatable table');
+  const d = f.contentDocument, w = f.contentWindow;
+  out.push('', `=== ${path}: the people table at ${W}px ===`);
+
+  const slate = d.querySelector('.slatable');
+  if (!check(!!slate, `${path}: there is a .slatable to measure`)) continue;
+
+  const wrap = slate.querySelector('.table-wrap') || slate;
+  const tbl = slate.querySelector('table');
+  if (!check(!!tbl, `${path}: it has a table`)) continue;
+
+  /* THE POINT: no sideways scroll at all, because a swipe is not a read. */
+  const over = Math.round(tbl.getBoundingClientRect().width - wrap.getBoundingClientRect().width);
+  check(over <= 1, `${path}: the table does not run past its card (${over}px over)`);
+  check(wrap.scrollWidth <= wrap.clientWidth + 1,
+    `${path}: nothing is hidden behind a sideways scroll (${wrap.scrollWidth} in ${wrap.clientWidth})`);
+
+  /* Every column that has a name must still be saying it, beside its own
+   * value — which is the half a scrolling table loses first. */
+  const heads = [...tbl.querySelectorAll('thead th')]
+    .map(th => (th.textContent || '').trim()).filter(Boolean);
+  const row = tbl.querySelector('tbody tr');
+  if (!check(!!row && heads.length > 0, `${path}: there is a row and ${heads.length} named column(s)`)) continue;
+
+  const labelled = [...row.querySelectorAll('td[data-head]')].map(td => td.getAttribute('data-head'));
+  const missing = heads.filter(h => !labelled.includes(h));
+  check(missing.length === 0,
+    `${path}: every named column travels with its cell `
+    + `(${labelled.length}/${heads.length}${missing.length ? ', missing ' + missing.join(', ') : ''})`);
+
+  /*
+   * AND NOTHING IS CLIPPED. `tbody td { height: 40px }` is a MINIMUM on a
+   * real table cell and an exact height the moment the cell is a flex box,
+   * so four of eleven cells were drawn 40px tall over content up to 94 and
+   * painted on top of the label beneath them. It overflowed nothing — not
+   * the row, not the card, not the page.
+   */
+  const clipped = [];
+  for (const td of row.querySelectorAll('td')) {
+    const box = td.getBoundingClientRect();
+    if (!box.height) continue;
+    if (td.scrollHeight > Math.ceil(box.height) + 1) {
+      clipped.push(`${td.getAttribute('data-head') || '(action)'} ${td.scrollHeight} in ${Math.round(box.height)}`);
+    }
+    if (td.scrollWidth > Math.ceil(box.width) + 1) {
+      clipped.push(`${td.getAttribute('data-head') || '(action)'} ${td.scrollWidth}w in ${Math.round(box.width)}`);
+    }
+  }
+  check(clipped.length === 0,
+    `${path}: no cell is clipped to less than its content `
+    + `(${clipped.length}${clipped.length ? ': ' + clipped.slice(0, 3).join(', ') : ''})`);
+
+  /* Rows do not sit on top of each other — the symptom the clipping had. */
+  const cells = [...row.querySelectorAll('td')].map(td => td.getBoundingClientRect());
+  let laps = 0;
+  for (let i = 1; i < cells.length; i++) {
+    if (cells[i].top < cells[i - 1].bottom - 1) laps++;
+  }
+  check(laps === 0, `${path}: no cell is drawn over the one above it (${laps} overlap(s))`);
+  note(`${heads.length} columns, row ${Math.round(row.getBoundingClientRect().height)}px tall, table ${Math.round(tbl.getBoundingClientRect().width)}px in ${Math.round(wrap.getBoundingClientRect().width)}px`);
+  f.remove();
+}
+
+/* ───────────────────────────── the dialog ─────────────────────────────── */
+/*
+ * 568 is the shortest phone still in the charts and the height that makes
+ * this fail; at 900 the dialog fits whole and the bug is invisible, which
+ * is exactly why it survived.
+ */
+for (const H of [568, 640]) {
+  const f = await open('/app/mentions.html', H, 'button.menu-open');
+  const d = f.contentDocument, w = f.contentWindow;
+  out.push('', `=== the hand-over dialog at ${W}×${H} ===`);
+
+  const menu = d.querySelector('button.menu-open');
+  if (!check(!!menu, `${H}: a row has a menu to open`)) { f.remove(); continue; }
+  menu.click();
+  await sleep(700);
+
+  const seen = (n) => { const b = n.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
+  const item = [...d.querySelectorAll('[role=menuitem],button,a')]
+    .filter(seen)
+    .find(b => /^(assign|hand to)/i.test((b.textContent || '').trim()));
+  if (!check(!!item, `${H}: the menu offers the hand-over`)) { f.remove(); continue; }
+  item.click();
+  await sleep(1400);
+
+  const dlg = d.querySelector('dialog.modal[open], dialog[open]');
+  if (!check(!!dlg, `${H}: the dialog opened`)) { f.remove(); continue; }
+
+  const scrolls = dlg.scrollHeight > dlg.clientHeight + 1;
+  note(`${dlg.scrollHeight}px of dialog in ${dlg.clientHeight}px${scrolls ? ' — it scrolls' : ''}`);
+
+  /* IT OPENS AT ITS BEGINNING. */
+  check(dlg.scrollTop === 0,
+    `${H}: the dialog opens at the top, not at its footer `
+    + `(scrollTop ${dlg.scrollTop} of ${dlg.scrollHeight - dlg.clientHeight})`);
+
+  /* AND ITS FIRST CONTROL IS ON THE SCREEN. In a hand-over that control is
+   * the only question being asked. */
+  const box = dlg.getBoundingClientRect();
+  const first = dlg.querySelector('input, select, textarea, .pickerlist');
+  if (check(!!first, `${H}: the dialog has a first control`)) {
+    const fb = first.getBoundingClientRect();
+    check(fb.top >= box.top - 1 && fb.bottom <= box.bottom + 1,
+      `${H}: the person picker is inside the dialog's visible box `
+      + `(y ${Math.round(fb.top)}..${Math.round(fb.bottom)} against ${Math.round(box.top)}..${Math.round(box.bottom)})`);
+    check(fb.top >= 0,
+      `${H}: the person picker is not above the top of the phone (y ${Math.round(fb.top)})`);
+  }
+
+  /* The title is what says which of the two questions this is — giving work
+   * out, or taking it off somebody. It cannot start out of view either. */
+  const title = dlg.querySelector('h1, h2, h3, strong');
+  if (check(!!title, `${H}: the dialog has a title`)) {
+    const tb = title.getBoundingClientRect();
+    check(tb.top >= box.top - 1 && tb.top >= 0,
+      `${H}: the title is on screen when it opens `
+      + `("${(title.textContent || '').trim().slice(0, 28)}" at y ${Math.round(tb.top)})`);
+  }
+
+  /* And the dialog itself is on the phone, both edges. */
+  check(Math.round(box.left) >= 0 && Math.round(box.right) <= W,
+    `${H}: the dialog is on the screen (x ${Math.round(box.left)}..${Math.round(box.right)} in ${W})`);
+
+  /* Whatever the focus is, it has to be inside — `preventScroll` must not
+   * have been traded for losing the focus altogether. */
+  check(dlg.contains(d.activeElement),
+    `${H}: the focus is inside the dialog (${d.activeElement ? d.activeElement.tagName.toLowerCase() : 'none'})`);
+  f.remove();
+}
+
+document.getElementById('r').textContent = out.join('\n');
+document.title = bad ? 'probe:FAIL:' + bad : 'probe:PASS';
+</script>

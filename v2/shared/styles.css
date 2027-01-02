@@ -3882,6 +3882,49 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   .mover-chart { grid-column: 1; width: min(100%, 260px); justify-self: start; }
   .mover-reach { grid-column: 2; grid-row: 1; align-self: start; }
 }
+
+/*
+ * AND ON A PHONE "ONE COLUMN FOR THE READING" HAS TO MEAN ONE COLUMN.
+ *
+ * The rule above says it drops the card to one column and puts the chart
+ * under the text. It does not. Leaving the reach figure in column 2 leaves
+ * the card a TWO-column grid, and column 2 is a constant 98px at every
+ * width — "3.4M / estimated reach" with a nowrap caption under it, 46px
+ * tall, holding a column down the whole height of a 548px card.
+ *
+ * What that 98px costs, measured on the first mover of the Signals list:
+ *
+ *        column 2 kept (above)        column 2 gone (here)
+ *   w    text   chart   card          text   chart   card    saved
+ *   320  119px  119px   548px         233px  233px   410px   138px
+ *   360  159px  159px   477px         273px  260px   408px    69px
+ *   440  239px  239px   349px         353px  260px   298px    51px
+ *   520  319px  260px   313px         433px  260px   298px    15px
+ *   540  339px  260px   286px         453px  260px   298px   −12px
+ *   600  399px  260px   237px         513px  260px   298px   −61px
+ *
+ * TWO THINGS WERE WRONG, not one. The sentence is the obvious half — at
+ * 320 a text column of 119px, which is 2.2 words to the line and a
+ * two-line headline. The other half is the chart, and it is the rule
+ * above's own intent being silently dropped: `width: min(100%, 260px)`
+ * asks for 260 and a 119px column gives it 119, so the week of bars the
+ * card exists to show was drawn at under half its size from 320 all the
+ * way to 480. Nothing flagged it, because `min()` asking for less than it
+ * wants is not an error — it is what `min()` is for.
+ *
+ * 520 is where the trade turns over: the stack is 15px shorter there and
+ * 12px taller one step up, so the figure keeps its corner beside the head
+ * at every width where the corner is affordable. Below it the figure takes
+ * the top line of the card on its own, right-aligned — still the first
+ * thing read, still in the corner, which is what the rule above was
+ * protecting when it refused to put it at the bottom.
+ */
+@media (max-width: 520px) {
+  .mover { grid-template-columns: minmax(0, 1fr); }
+  .mover-reach { grid-column: 1; grid-row: 1; justify-self: end; }
+  .mover-main  { grid-column: 1; grid-row: 2; }
+  .mover-chart { grid-column: 1; grid-row: 3; }
+}
 @media (max-width: 720px) {
   .loadrow { grid-template-columns: 1fr; gap: 4px; }
   .watchrow { grid-template-columns: minmax(0, 1fr) auto; }
@@ -5596,18 +5639,155 @@ tr.spot td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
  * reader has no reason to push the columns under it. A line says there
  * is something behind this.
  */
-.slatable td.act,
-.slatable th.act {
-  position: sticky;
-  right: 0;
-  background: var(--surface);
-  border-left: 1px solid var(--line);
+/*
+ * ...AND ONLY WHILE THERE IS A SCROLLER TO RIDE. Below 560 the table is a
+ * stack of cards and nothing scrolls sideways, so a pinned cell is pinned
+ * to an edge that has gone — and `z-index` on a box that is no longer
+ * positioned is a declaration that cannot do anything, which
+ * `tools/deadprop.probe.html` reports as a failure. Turning it off in the
+ * narrow block does not help: `z-index: auto` is still `z-index` on a
+ * static box, and the probe counted two dead rules instead of one. The
+ * honest shape is for the pin never to exist below the width that needs
+ * it.
+ */
+@media (min-width: 561px) {
+  .slatable td.act,
+  .slatable th.act {
+    position: sticky;
+    right: 0;
+    background: var(--surface);
+    border-left: 1px solid var(--line);
+  }
+  .slatable td.act { z-index: 1; }
+  .slatable th.act { z-index: 2; }
 }
-.slatable td.act { z-index: 1; }
-.slatable th.act { z-index: 2; }
 .slatable td .bar span { display: block; height: 100%; border-radius: 3px; background: var(--good); }
 .slatable td .bar span.warn { background: var(--warn); }
 .slatable td .bar span.bad { background: var(--bad); }
+
+/*
+ * AND ON A PHONE THE TABLE STOPS BEING A TABLE.
+ *
+ * The note above chose to let ten columns scroll sideways rather than cut
+ * any of them, and pinned the one button so it could not be lost behind
+ * the scroll. That is the right call on a laptop. It is not a call that
+ * survives a phone, and nobody went back to check what it turned into
+ * there.
+ *
+ * Measured on Workload at 320px: a 1,419px table inside a 246px card.
+ * 1,173px of it — NINE COLUMNS OF TEN — sat past the right-hand edge, and
+ * the one thing that said what any of them were was the head, which
+ * scrolls away with them. The screen whose whole job is "what each person
+ * is carrying" showed a name and a button.
+ *
+ *   on    Who                  151px
+ *   OFF   Direct chats         222px
+ *   OFF   Urgent               116px
+ *   OFF   Oldest                73px
+ *   OFF   Tags and stories     267px
+ *   OFF   Given / Finished     133px
+ *   OFF   Median first reply   131px
+ *   OFF   In time               68px
+ *   OFF   What kind            157px
+ *
+ * A SWIPE IS NOT A READ. The product has already written down, twice, that
+ * reachable is not the same as present. Four screens of sideways scrolling
+ * per row, with the column names gone after the first, is the most
+ * literal case of it in the product.
+ *
+ * So below 560 each row becomes a card and each cell sits under its own
+ * column name, which travels with it in `data-head` (see `table` in
+ * ui.js). Nothing is dropped — all ten measures are still there, in the
+ * order the table put them, which is the order the screen argues in.
+ *
+ * 560 and not wider because the sideways read is still workable while you
+ * can see enough columns to know a row has more: at 560 the card is 486px
+ * and shows two of ten, at 720 it shows four. Below 560 it is one.
+ *
+ * The scroll shadows come off with it — they are an invitation to swipe,
+ * and there is nothing behind the edge any more. So does the pin on the
+ * action column: nothing is held against the edge of a scroller that has
+ * stopped scrolling.
+ */
+@media (max-width: 560px) {
+  .slatable,
+  .slatable .table-wrap { background: none; max-width: none; }
+  .slatable .table-wrap { overflow-x: visible; }
+  .slatable table,
+  .slatable tbody,
+  .slatable tbody tr,
+  .slatable tbody td { display: block; width: auto; }
+  .slatable thead { display: none; }
+
+  .slatable tbody tr {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: var(--space-7);
+    margin-bottom: var(--space-7);
+  }
+  .slatable tbody tr:hover { background: none; }
+  .slatable tbody tr:last-child { margin-bottom: 0; }
+
+  .slatable tbody td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-7);
+    /* The label and the value share a line WHERE THEY FIT, and the value
+       takes the next one where they do not. Measured: "Direct chats"
+       against "3 open / stranded", a 198px value and a 70px label in a
+       205px card — the one cell in either table where the value is a
+       phrase rather than a figure, and the only one that needed the
+       second line. Without this it was cut by 7px. */
+    flex-wrap: wrap;
+    border-bottom: 0;
+    padding-block: var(--space-3);
+    padding-inline: 0;
+    text-align: left;
+    /*
+     * AND `height` STOPS MEANING "AT LEAST".
+     *
+     * `tbody td { height: 40px }` in css/display.css is a minimum, because
+     * that is what `height` means on a table cell and nowhere else. The
+     * moment the cell is a flex box it is an exact height, and every cell
+     * here whose value is taller than one line — the bar with its chips at
+     * 59px, "3 tags · 2 stories · 4 open · 2 reopened" at 88, the lane bar
+     * at 71 — was clipped to 40 and painted over the label beneath it.
+     *
+     * It did not overflow its ROW and it did not overflow the card, so the
+     * page measured clean at 320 with four of the eleven cells drawn on
+     * top of each other. A screenshot, again.
+     */
+    height: auto;
+  }
+  .slatable tbody td::before {
+    content: attr(data-head);
+    flex: 0 1 auto;
+    min-width: 0;
+    color: var(--ink-faint);
+    font-size: var(--text-md);
+    font-weight: var(--weight-normal);
+  }
+
+  /* The person is the card's heading, not a field with a label on it —
+     "Who: Sam Okafor" is a sentence no screen has ever needed to say. */
+  .slatable tbody td:first-child {
+    display: block;
+    height: auto;
+    padding-block: 0 var(--space-6);
+    margin-bottom: var(--space-6);
+    border-bottom: 1px solid var(--line);
+  }
+  .slatable tbody td:first-child::before { content: none; }
+
+  /* Nothing to say about position or z-index here — the rule that set
+     them does not exist at this width any more. See the note on it. */
+  .slatable tbody td.act {
+    justify-content: flex-start;
+    padding-top: var(--space-7);
+  }
+  .slatable tbody td.tight { width: auto; white-space: normal; }
+}
 
 /* --- responsive ----------------------------------------------------------- */
 @media (max-width: 1100px) {
