@@ -775,6 +775,22 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   background: var(--surface); color: var(--ink-soft); cursor: pointer;
   font-family: inherit; font-weight: var(--weight-normal); }
 .targetpick:hover { border-color: var(--ink-faint); }
+/*
+ * `align-items: flex-start` LEFT EVERY CHILD AT MAX-CONTENT WIDTH.
+ *
+ * The cross-axis default is `stretch`, and stretching is what normally
+ * hands a block child the column's width to wrap inside. Start-aligning
+ * them — which is what puts the dot, the diagram, the name and the line
+ * against the left edge instead of spread across the button — takes that
+ * away, so each one sizes to its own longest line and runs out of the
+ * button with nothing to stop it. Measured at 360px: a one-sentence
+ * `.hint` 453px wide inside a 279px button, 207px of it past the edge,
+ * clipped by the panel and never drawn.
+ *
+ * It read as a phone bug and is not one. The same button on a laptop has
+ * the same fault and only wide columns had been hiding it.
+ */
+.targetpick > * { max-width: 100%; }
 .targetpick strong { font-size: var(--text-md); color: var(--ink); }
 /* 11px at --ink-faint is 3.2:1, under the 4.5 small text is held to, and
    this is the line that says where a reply will be published. */
@@ -891,9 +907,37 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
  */
 .postright > .igc { flex: 1 1 auto; min-height: 0; overflow: auto;
   margin-top: 0; padding: 0 16px 10px; border-top: 0; }
+/*
+ * THE PANEL STACKED ON A PHONE — and for a long time it only said so.
+ *
+ * This query named `.postwrap`, which is a flex column and has been since
+ * the composer was moved to the bottom. `grid-template-columns` on a flex
+ * box does nothing, so the rule read like a stacking rule, passed every
+ * review, and stacked nothing. The grid is `.postcols`, one level in.
+ *
+ * What that cost: at 360px the panel is 324px wide and was still cutting
+ * itself into a 170px column and a 154px column. A post, its picture, its
+ * census and a comment thread on one side; the reply target, the composer
+ * and the action row on the other. The action row then ran 38px past the
+ * panel's own edge, where `overflow: hidden` ate it — so on a phone the
+ * star, the partner button and the overflow menu were simply not there.
+ *
+ * Stacked, the two columns are two rows and `.postcols` becomes the one
+ * scroller for the whole panel. The inner scrollers have to let go: two
+ * nested scrolling boxes on a touch screen is a panel you cannot get to
+ * the bottom of.
+ */
 @media (max-width: 860px) {
-  .postwrap { grid-template-columns: 1fr; }
-  .postleft { border-right: 0; border-bottom: 1px solid var(--line); }
+  .postcols {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    overflow: auto;
+    overscroll-behavior-y: contain;
+  }
+  .postleft { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  .postright-body,
+  .postright > .chatbody,
+  .postright > .igc { overflow: visible; }
 }
 
 /* A row's mix of lanes, so a volume column cannot make the person on the

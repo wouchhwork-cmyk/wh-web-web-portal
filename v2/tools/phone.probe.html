@@ -215,6 +215,169 @@ check(wide.length === 0, `${wide.length} screen(s) make the page scroll sideways
   f.style.width = `${W}px`;
 }
 
+/* ── 5. AND THE PANEL WHERE THE WORK ACTUALLY HAPPENS ───────────────────── */
+/*
+ * EVERY NARROW CHECK SO FAR HAS BEEN OF A LIST.
+ *
+ * A person does not spend their day on the list screens. They open a post
+ * or a mention and read a conversation, and that panel carries the densest
+ * thing in the product: a picture, a thread, a composer, a row of actions
+ * and the way up. `layout.probe.html` opens those three panels — at
+ * 1440px, where they have a column each.
+ */
+for (const [page, what] of [['posts.html', 'a post'], ['mentions.html', 'a mention'],
+                            ['story-mentions.html', 'a story mention']]) {
+  const d = await go(`/app/${page}`);
+  const tile = d.querySelector('.gtile');
+  const open = tile && [...tile.querySelectorAll('button')].find((b) => /^Open/.test(b.textContent.trim()));
+  if (!open) { line(`${what}: nothing to open`); check(false, `${what} has no way in at ${W}px`); continue; }
+  open.click();
+  for (let i = 0; i < 70; i++) { await sleep(140); if (d.querySelector('.postwrap')) break; }
+  await sleep(700);
+
+  const sw = d.documentElement.scrollWidth;
+  line(`${what} open at ${W}px: page ${sw}`);
+  check(sw <= W + 1, `${what} open makes the page ${sw}px wide in a ${W}px window`);
+
+  /*
+   * AND A PANEL IS NOT A SCREEN — its own box must hold its own content.
+   *
+   * THE FIRST VERSION OF THIS CHECK COULD NOT FAIL, and it took a
+   * falsification to find that out. It walked every ancestor up to and
+   * INCLUDING `.postwrap` looking for one that clips, and excused the
+   * element if it found one. `.postwrap` sets `overflow: hidden` on
+   * itself — so the first ancestor examined always clipped, every
+   * descendant was excused, and the list of spills was empty by
+   * construction. Forcing a 520px paragraph into the panel still
+   * reported PASS.
+   *
+   * Stopping the walk AT `wrap` also turns the question the right way
+   * round. The panel clips, so nothing here can draw over the screen;
+   * what it can do is eat its own content. Anything past the panel's
+   * right edge is a picture cut in half or a button with no right side,
+   * and `overflow: hidden` is what makes it silent.
+   */
+  const name = (q) => q.tagName.toLowerCase() + (String(q.className) ? '.' + String(q.className).split(' ')[0] : '');
+  const wrap = d.querySelector('.postwrap');
+  if (wrap) {
+    const pr = wrap.getBoundingClientRect();
+    const spills = [];
+    for (const n of wrap.querySelectorAll('*')) {
+      const cs = f.contentWindow.getComputedStyle(n);
+      if (cs.position === 'absolute' || cs.position === 'fixed' || cs.position === 'sticky') continue;
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      /* A parent that clips or scrolls is allowed to hold something bigger. */
+      let clipped = false;
+      for (let q = n.parentElement; q && q !== wrap; q = q.parentElement) {
+        const qs = f.contentWindow.getComputedStyle(q);
+        if (qs.overflowX !== 'visible' || qs.overflowY !== 'visible') { clipped = true; break; }
+      }
+      if (clipped) continue;
+      const b = n.getBoundingClientRect();
+      if (!b.width) continue;
+      if (b.right > pr.right + 1) {
+        const up = n.parentElement && n.parentElement !== wrap ? ` in ${name(n.parentElement)}` : '';
+        spills.push(`${name(n)}${up} by ${(b.right - pr.right).toFixed(0)}px`);
+      }
+    }
+    const seen = [...new Set(spills)];
+    if (seen.length) { line(`    ${seen.length} spilling: ${seen.slice(0, 4).join(', ')}`); }
+    check(seen.length === 0, `${what}: ${seen.length} element(s) cut off by the panel's own edge — ${seen.slice(0, 3).join(', ')}`);
+  }
+
+  /*
+   * AND THE TWO COLUMNS HAVE TO BE TWO ROWS.
+   *
+   * The spill above was a symptom. `.postcols` is the grid and the rule
+   * meant to collapse it named `.postwrap`, which is a flex box — so the
+   * panel had been splitting a 324px phone into a 170px column and a
+   * 154px column, and the rule said otherwise in a stylesheet nobody had
+   * reason to doubt. Asked directly here, of the rendered boxes, because
+   * a stacking rule that stacks nothing is indistinguishable from one
+   * that works until something is measured.
+   */
+  const left = d.querySelector('.postleft');
+  const right = d.querySelector('.postright');
+  if (left && right) {
+    const lb = left.getBoundingClientRect();
+    const rb = right.getBoundingClientRect();
+    line(`    rows: left ${lb.width.toFixed(0)}px, right ${rb.width.toFixed(0)}px`);
+    check(rb.top >= lb.bottom - 1,
+      `${what}: the panel is still two columns at ${W}px — left ends at ${lb.bottom.toFixed(0)}, right starts at ${rb.top.toFixed(0)}`);
+    check(Math.abs(lb.width - rb.width) <= 2,
+      `${what}: stacked rows should be the same width, got ${lb.width.toFixed(0)} and ${rb.width.toFixed(0)}`);
+  }
+
+  /*
+   * ONE SCROLLER, NOT THREE. Stacked, the panel is a single column of
+   * content and `.postcols` is what moves. A thread or a comment list
+   * still scrolling inside that is a box a thumb cannot get out of, and
+   * the reason the story thumbnail was cut in half with nothing to say
+   * the rest of it was below.
+   */
+  const cols = d.querySelector('.postcols');
+  if (cols) {
+    const nested = [...cols.querySelectorAll('*')]
+      .filter((n) => n.tagName !== 'TEXTAREA')
+      .filter((n) => /auto|scroll/.test(f.contentWindow.getComputedStyle(n).overflowY))
+      .filter((n) => n.scrollHeight > n.clientHeight + 1)
+      .map(name);
+    if (nested.length) line(`    nested scrollers: ${[...new Set(nested)].join(', ')}`);
+    check(nested.length === 0,
+      `${what}: ${nested.length} box(es) scroll inside the stacked panel — ${[...new Set(nested)].slice(0, 3).join(', ')}`);
+  }
+
+  /*
+   * AND A LINE LONGER THAN THE FIXTURE'S — because the fixture's fits.
+   *
+   * `.targetpick` start-aligns its children, which takes away the
+   * stretch that would otherwise hand each one the button's width to
+   * wrap inside, so every child sizes to its own longest line. At the
+   * 154px column this panel used to have, a reply-target line was 453px
+   * wide and 207px of it was outside the button. Stacking the panel
+   * widened the column enough to hide it again, which is the whole
+   * reason to ask with a string the fixtures do not happen to carry:
+   * the fault is in the rule, not in the sentence.
+   */
+  const picks = [...d.querySelectorAll('.targetpick')];
+  if (picks.length) {
+    const LONG = 'Published as a public reply under the original comment on Instagram, where everyone who follows the account can read it';
+    const back = picks.map((pk) => {
+      const h = pk.querySelector('.hint');
+      const was = h && h.textContent;
+      if (h) h.textContent = LONG;
+      return [h, was];
+    });
+    await sleep(200);
+    const over = [];
+    for (const pk of picks) {
+      const pb = pk.getBoundingClientRect();
+      for (const c of pk.children) {
+        const cs = f.contentWindow.getComputedStyle(c);
+        if (cs.position === 'absolute' || cs.position === 'fixed') continue;
+        const cb = c.getBoundingClientRect();
+        if (cb.width && cb.right > pb.right + 1) over.push(`${name(c)} by ${(cb.right - pb.right).toFixed(0)}px`);
+      }
+    }
+    for (const [h, was] of back) { if (h) h.textContent = was; }
+    if (over.length) line(`    ${over.length} past the pick's edge: ${[...new Set(over)].slice(0, 3).join(', ')}`);
+    check(over.length === 0,
+      `${what}: a long reply-target line runs outside its own button — ${[...new Set(over)].slice(0, 3).join(', ')}`);
+  }
+
+  /* The way out of a panel has to be on the screen, same as the way out
+     of somebody else's portal. */
+  const close = wrap && [...wrap.querySelectorAll('button')]
+    .find((b) => /close|back|^\u00d7$/i.test(b.getAttribute('aria-label') || b.textContent.trim()));
+  line(`    way out: ${close ? `"${close.getAttribute('aria-label') || close.textContent.trim()}"` : 'NONE FOUND'}`);
+  check(Boolean(close), `${what}: no way out of the panel could be found to measure`);
+  if (close) {
+    const cr = close.getBoundingClientRect();
+    check(cr.right <= W + 1 && cr.left >= -1 && cr.width >= 24 && cr.height >= 24,
+      `${what}: the way out is ${cr.width.toFixed(0)}x${cr.height.toFixed(0)} at ${cr.left.toFixed(0)}..${cr.right.toFixed(0)}`);
+  }
+}
+
 line('');
 line(fails.length ? 'FAILURES:\n  ' + fails.join('\n  ') : 'no failures');
 document.title = fails.length ? `probe:FAIL:${fails.length}` : 'probe:PASS';
