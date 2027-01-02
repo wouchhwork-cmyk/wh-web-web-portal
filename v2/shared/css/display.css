@@ -767,3 +767,84 @@ tr.clickable:focus-visible { outline-offset: -2px; }
 .stack { display: flex; flex-direction: column; gap: var(--space-4); }
 .stack.tight { gap: var(--space-2); }
 .stack.wide { gap: var(--space-7); }
+
+/*
+ * ──────────────────────────────────────────────────────────────────────────
+ *  THE PAGE THAT IS NOT THERE
+ * ──────────────────────────────────────────────────────────────────────────
+ *
+ * Signed in, the 404 sits in the ordinary shell and needs almost nothing
+ * here. Signed OUT there is no shell at all, so this is the only thing
+ * standing between the page and the browser's default serif on the left
+ * margin — which is exactly what the old `<h1>404</h1>` was.
+ *
+ * Centred in the viewport rather than floated at the top, because there is
+ * nothing else on the screen to align to and a lone card pinned under the
+ * top edge reads as the first item of a list that failed to load.
+ */
+.notfound {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-7);
+}
+
+.notfound > .card {
+  max-width: var(--measure);
+  width: 100%;
+}
+
+/* The card's contents centre on the drawing above them. */
+.notfound-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-4);
+}
+
+.notfound-card > * { margin: 0; }
+
+.notfound h1 {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semi);
+  letter-spacing: var(--track-snug);
+  /* A renamed screen can be one long word. */
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.notfound-line { max-width: 44ch; }
+
+/*
+ * THE DRAWING. It carries no information the words do not, so it recedes:
+ * the sentence is the message and this is the room around it. The opacity
+ * is on the whole figure rather than per stroke, so the parts keep their
+ * relationship to each other at any weight.
+ */
+.notfound-art {
+  display: block;
+  opacity: 0.72;
+  /*
+   * A WIDTH, BECAUSE AN SVG WITHOUT ONE IS 300x150 AND THEN ISN'T.
+   * With only a viewBox the browser falls back to its own default box, so
+   * the drawing's size is whatever the replaced-element rules work out
+   * rather than anything anybody chose, and it changes shape the first
+   * time the viewBox does. `min()` keeps it whole on a narrow phone.
+   */
+  width: min(220px, 100%);
+  height: auto;
+}
+
+/* Signed out the drawing is the first thing on the page and there is
+   nothing above it, so it carries more of the weight. */
+.notfound-card .notfound-art { width: min(300px, 100%); }
+
+/* Signed in there is a heading and a subtitle above already, so the drawing
+   sits left with the rest of the screen rather than centred in it. */
+.notfound-in {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-6);
+}

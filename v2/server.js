@@ -48,6 +48,40 @@ function resolveWithin(base, path) {
   return target === base || target.startsWith(base + sep) ? target : null;
 }
 
+/**
+ * A missing address gets the portal's own 404 page.
+ *
+ * WHAT THIS REPLACED was `<h1>404</h1>`: the server's status line handed to
+ * a person as though it were a sentence, in the browser's default serif.
+ *
+ * ONLY FOR DOCUMENTS. A missing stylesheet or module must not come back as
+ * a page of HTML — the status is what the browser acts on, and a script tag
+ * handed an HTML body reports a syntax error somewhere in the middle of the
+ * markup, which sends whoever is debugging it a long way from the missing
+ * file. So anything with an extension that is not `.html` keeps the short
+ * answer it always had.
+ *
+ * THE STATUS STAYS 404 either way. A pretty page served as 200 is the one
+ * version of this that is worse than no page at all: every crawler, link
+ * checker and fetch in the world then believes the address works.
+ */
+async function notFound(portal, path, response) {
+  const ext = extname(path);
+  if (ext && ext !== '.html') {
+    response.writeHead(404, { 'content-type': TYPES['.html'] }).end('<h1>404</h1>');
+    return;
+  }
+  try {
+    const body = await readFile(join(portal.root, '404.html'));
+    response.writeHead(404, { 'content-type': TYPES['.html'], 'cache-control': 'no-store' });
+    response.end(body);
+  } catch {
+    /* The 404 page itself is missing. Say so plainly rather than recursing
+     * into the thing that is not there. */
+    response.writeHead(404, { 'content-type': TYPES['.html'] }).end('<h1>404</h1>');
+  }
+}
+
 function serve(portal) {
   return createServer(async (request, response) => {
     const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
@@ -71,7 +105,7 @@ function serve(portal) {
       });
       response.end(body);
     } catch {
-      response.writeHead(404, { 'content-type': TYPES['.html'] }).end('<h1>404</h1>');
+      await notFound(portal, path, response);
     }
   });
 }

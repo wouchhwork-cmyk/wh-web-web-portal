@@ -72,6 +72,51 @@ for (const path of SCREENS) {
   const d = await go(path);
   const main = d.querySelector('.main') || d.body;
   check(Boolean(d.querySelector('.app')), `${path} did not render an app shell`);
+  /*
+   * AND THE SHELL IS NOT THE SCREEN.
+   *
+   * A screen whose body throws still renders `.app` — the shell is mounted
+   * before the page's own module runs — so the check above passes, the
+   * screen contributes nought blocks, and the run goes green having
+   * examined nothing. Found by breaking a screen on purpose and watching
+   * this probe report PASS with one fewer block than the line before.
+   *
+   * A screen with a heading and no content is the shape of that failure,
+   * so both are required. Cheap, and it turns "we looked and found
+   * nothing" into "we could not look".
+   */
+  check(Boolean(main.querySelector('h1')), `${path} rendered no h1 — the screen did not draw`);
+  /*
+   * THE SCREEN MUST NOT BE SHOWING ITS OWN FAILURE STATE.
+   *
+   * Three wrong answers preceded this one, and each was found by running
+   * the check rather than by reasoning about it:
+   *
+   *   1. `.app` rendered. The shell mounts before the screen's module runs,
+   *      so a screen that threw still has one. It passed with nought blocks
+   *      and examined nothing.
+   *   2. "has a card, panel, note or table". The shell's notification strip
+   *      is a `.note` inside `.main`, so that passed too.
+   *   3. "has one of those, excluding `section.notices`". Also passed —
+   *      because a screen that throws is not blank. `page()` catches it and
+   *      draws `div.retry` holding a `.note.bad.failed` saying the screen
+   *      did not finish loading. Good product behaviour, and it looks like
+   *      content to anything counting boxes.
+   *
+   * Dropping `.note` entirely was a fourth wrong answer, caught on its
+   * first run: the console's Permissions screen is ENTIRELY a note, on
+   * purpose — "you hold none, your reach is set by your staff roles" —
+   * and a correct empty state is not a broken screen.
+   *
+   * So ask the question directly. The screens say when they have failed;
+   * `note('bad', …)` plus `.failed` and `role="alert"` is the signature,
+   * drawn by `page()` and by `loading()`, which between them are how every
+   * screen in this list gets its data.
+   */
+  const failed = main.querySelector('.retry .failed, .note.failed');
+  check(!failed, `${path} is showing its own failure state — `
+    + `"${failed?.textContent?.trim().slice(0, 60) ?? ''}" — so every check below `
+    + 'examined a screen that never loaded');
 
   /*
    * ONLY A PANEL'S HEADING OPENS A SECTION, and that is this codebase's

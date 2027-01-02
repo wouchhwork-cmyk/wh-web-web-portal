@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>running…</title>
+<!--
+  THE PAGE THAT IS NOT THERE, AND THE FIVE WAYS IT CAN BE WRONG.
+
+  What was here was `<h1>404</h1>` — the server's status line handed to a
+  person as a sentence. The replacement has to earn its place, and the ways
+  a 404 goes wrong are specific:
+
+    1. IT LIES ABOUT THE STATUS. A pretty page served as 200 is worse than
+       no page: every crawler and link checker then believes the address
+       works, and the broken link is never found.
+    2. IT ANSWERS FOR THINGS THAT ARE NOT PAGES. A missing module handed an
+       HTML body reports a syntax error in the middle of markup, which
+       sends whoever is debugging it a long way from the missing file.
+    3. IT TALKS. THIS IS THE ONE THIS PROBE EXISTS FOR. The first build of
+       this page listed four real screens by name, read live off the nav so
+       they could never go stale, and quoted the requested path back — to
+       ANYBODY, signed in or not. A 404 takes no session, survives every
+       rate limit, and answers every address that does not exist, so it is
+       the cheapest page in the product to interrogate. Whatever it knows
+       it tells the world. Most of section 3 below is one assertion written
+       five ways: SIGNED OUT, IT KNOWS NOTHING.
+    4. IT LINKS TO ANOTHER 404. The worst page on any site.
+    5. IT DEMANDS A PASSWORD. Booting through `page()` would redirect
+       anybody without a session to sign-in, and the one fact the page
+       exists to deliver would be the one thing it never said.
+
+  THE SCREEN NAMES ARE NOT LISTED HERE. They are read off the nav of the
+  signed-in page in the same run and then looked for in the signed-out one,
+  so a screen added next year is covered the day it is added, and a probe
+  nobody has reread still means what it says.
+-->
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+const lines = [];
+let fails = 0;
+const say = (t) => { lines.push(t); document.getElementById('out').textContent = lines.join('\n'); };
+const die = (t) => { fails += 1; say('FAIL  ' + t); };
+const ok = (t) => say('ok    ' + t);
+const note = (t) => say('note  ' + t);
+const done = () => { document.title = fails ? `probe:FAIL:${fails}` : 'probe:PASS'; };
+window.onerror = (m, s, l) => { die(`threw: ${m} @${l}`); done(); };
+addEventListener('unhandledrejection', (e) => { die('rejected: ' + (e.reason?.message ?? e.reason)); done(); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const PORTAL = 'enterprise';
+const SIGNIN = { email: 'a@a.com', password: '1234' };
+/*
+ * A MADE-UP PATH WITH A WORD IN IT THAT APPEARS NOWHERE ELSE. Every echo
+ * check below is a search for this string, so it has to be one that cannot
+ * turn up by coincidence in the page's own sentences.
+ */
+const SECRET = 'zqx-no-such-screen';
+const MISSING = `/app/${SECRET}.html`;
+
+/* ── 1. The status, which is the part machines read ───────────────────── */
+const res = await fetch(MISSING);
+if (res.status !== 404) {
+  die(`${MISSING} answered ${res.status}, not 404 — a 404 page served as anything `
+    + 'else tells every crawler and link checker that the broken link works');
+} else ok('an unknown screen answers 404');
+
+const html = await res.text();
+if (/<h1>404<\/h1>/.test(html) && html.length < 64) {
+  die('the answer is still the bare <h1>404</h1> — the server is not serving the page');
+} else ok(`the body is the 404 page, not a status line (${html.length} bytes)`);
+
+/*
+ * THE BYTES ON THE WIRE, BEFORE ANY SCRIPT RUNS. The checks further down
+ * read the rendered DOM, which is the right place to catch the module
+ * talking; this one catches the SERVER talking. A future `notFound()` that
+ * helpfully interpolates the path it could not find into the body would
+ * leak to everything that never executes JavaScript at all.
+ */
+if (html.includes(SECRET)) {
+  die('the served bytes quote the requested path back before a line of script has '
+    + 'run — the server itself is echoing, which reaches crawlers and curl too');
+} else ok('the served bytes do not mention the address that was asked for');
+
+/* ── 2. Not for things that are not pages ─────────────────────────────── */
+for (const [what, path] of [['module', '/shared/no-such-module.js'], ['stylesheet', '/shared/no-such.css']]) {
+  const r = await fetch(path);
+  const body = await r.text();
+  if (r.status !== 404) die(`a missing ${what} answered ${r.status}, not 404`);
+  else if (body.length > 64) {
+    die(`a missing ${what} was answered with ${body.length} bytes of HTML — a script tag `
+      + 'handed markup reports a syntax error inside it, nowhere near the missing file');
+  } else ok(`a missing ${what} gets the short answer, still 404`);
+}
+
+/* ── The page itself, both ways round ─────────────────────────────────── */
+const { makeSession } = await import('/shared/session.js');
+const { data } = await import('/shared/data/index.js');
+
+async function load(signedIn) {
+  const session = makeSession(PORTAL);
+  session.clear();
+  if (signedIn) {
+    const r = await data.auth.login(SIGNIN);
+    session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+  }
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'width:1280px;height:800px;border:0';
+  frame.src = MISSING;
+  document.body.appendChild(frame);
+  await new Promise((r) => { frame.onload = r; });
+  for (let i = 0; i < 80 && !frame.contentDocument.querySelector('h1'); i += 1) await sleep(50);
+  await sleep(250);
+  return frame.contentDocument;
+}
+
+/*
+ * SIGNED OUT FIRST, and it must still be here afterwards. `page()` would
+ * have sent this to sign-in; if anything ever reintroduces that, the
+ * document we are holding is the sign-in screen and says nothing about a
+ * missing address.
+ */
+const out = await load(false);
+if (/signin/.test(out.location.pathname)) {
+  die('signed out, the 404 redirected to sign-in — somebody following a dead link is '
+    + 'asked for a password and then dropped somewhere that works, never learning the '
+    + 'address was wrong');
+} else ok('signed out, it stays put and says so');
+
+if (out.querySelector('.appbar, .side, a.navlink')) {
+  die('signed out, it drew the app shell — which is the whole nav, by name, handed to '
+    + 'somebody we have never identified');
+} else ok('signed out, no shell');
+
+const outH1 = out.querySelectorAll('h1');
+if (outH1.length !== 1) die(`signed out, ${outH1.length} h1 elements`);
+else ok(`signed out, one heading: "${outH1[0].textContent.trim()}"`);
+
+/* Signed in now, because section 3 needs its nav to know what a screen
+ * name even is. */
+const inDoc = await load(true);
+
+if (!inDoc.querySelector('.appbar, .side, a.navlink')) {
+  die('signed in, there is no shell — the nav is the real answer to "how do I get out '
+    + 'of here", and this is the one reader entitled to it');
+} else ok('signed in, the whole shell with the nav');
+
+/*
+ * ── 3. SIGNED OUT, IT KNOWS NOTHING ───────────────────────────────────
+ *
+ * The screen names come from the signed-in page's own nav, so this does
+ * not need editing when a screen is added, and cannot quietly stop
+ * covering the screen that was added last.
+ */
+const navNames = [...inDoc.querySelectorAll('a.navlink .navlink-t')]
+  .map((n) => n.textContent.trim()).filter(Boolean);
+const navPaths = [...inDoc.querySelectorAll('a.navlink')]
+  .map((a) => a.getAttribute('href')).filter(Boolean);
+
+if (navNames.length < 3) {
+  die(`only ${navNames.length} nav names were read off the signed-in page, so the leak `
+    + 'checks below are searching for almost nothing — the selector has gone stale');
+} else note(`${navNames.length} screen names read off the nav: ${navNames.join(', ')}`);
+
+const outText = out.body.textContent.replace(/\s+/g, ' ').trim();
+const outHrefs = [...out.querySelectorAll('[href], [src], [action]')]
+  .map((n) => n.getAttribute('href') ?? n.getAttribute('src') ?? n.getAttribute('action'));
+
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const named = navNames.filter((n) => new RegExp(`\\b${esc(n)}\\b`, 'i').test(outText));
+if (named.length) {
+  die(`signed out, the page names ${named.length} real screen${named.length === 1 ? '' : 's'} — `
+    + `${named.join(', ')} — to somebody who has not signed in. Whoever is typing addresses `
+    + 'to find out what this product is made of just got the list for free');
+} else ok('signed out, it names no screen');
+
+const linked = outHrefs.filter((h) => h && (h.startsWith('/app/') || navPaths.includes(h)));
+if (linked.length) {
+  die(`signed out, it links into the app: ${linked.join(', ')} — an href is a screen name `
+    + 'with the spelling confirmed');
+} else ok('signed out, it links nowhere inside the app');
+
+if (outText.includes(SECRET) || outHrefs.some((h) => h && h.includes(SECRET))) {
+  die('signed out, it quotes the requested address back — which turns the 404 into a '
+    + 'reflector: whatever is put in the URL comes back out on the page');
+} else ok('signed out, it does not repeat the address that was asked for');
+
+/*
+ * NO PRODUCT INTERNALS EITHER. "The platform console" is not a screen name,
+ * and it was still in the first signed-out copy on the staff portal. A
+ * stranger does not need to learn that there is a console.
+ */
+const internals = ['console', 'platform', 'enterprise', 'staff', 'admin', 'internal', 'fixture']
+  .filter((w) => new RegExp(`\\b${w}\\b`, 'i').test(outText));
+if (internals.length) {
+  die(`signed out, it uses words that only mean anything inside the company: ${internals.join(', ')}`);
+} else ok('signed out, no product internals');
+
+/*
+ * ── 4. ONE WAY OUT, AND IT IS A DOOR, NOT ANOTHER 404 ─────────────────
+ *
+ *   "just make a design of 404 and give a button to land back in the
+ *    landing page"
+ *
+ * One. A list of places to try is the helpful-404 mistake wearing a
+ * different hat, and on the one page strangers reach, the list IS the leak.
+ */
+const ways = [...out.querySelectorAll('a[href]')];
+if (ways.length !== 1) {
+  die(`signed out, ${ways.length} links out, not one: `
+    + `${ways.map((a) => `"${a.textContent.trim()}" → ${a.getAttribute('href')}`).join(', ') || '(none)'}`);
+} else ok(`signed out, exactly one way out: "${ways[0].textContent.trim()}"`);
+
+for (const a of ways) {
+  const href = a.getAttribute('href');
+  const r = await fetch(href);
+  if (!r.ok) {
+    die(`the way out "${a.textContent.trim()}" points at ${href}, which answers ${r.status} — `
+      + 'a 404 linking to a 404 is the worst page on any site');
+  } else ok(`the way out lands on ${href}, which answers ${r.status}`);
+}
+
+/*
+ * AN ANCHOR, NOT A BUTTON WITH `location.href` INSIDE IT. The two look
+ * identical and behave differently: only one can be middle-clicked,
+ * previewed in the status bar, or followed by the crawler trying to work
+ * out what replaced the dead link that brought somebody here.
+ */
+const outButtons = [...out.querySelectorAll('button')];
+if (outButtons.length) {
+  die(`signed out, the way out is a <button> (${outButtons.map((b) => `"${b.textContent.trim()}"`).join(', ')}) `
+    + '— no middle-click, no new tab, no address before you commit, and nothing for a '
+    + 'crawler reconciling the link that brought somebody here');
+} else ok('signed out, the way out is a real link');
+
+/*
+ * ── 5. ONE HEADING, NOT TWO ───────────────────────────────────────────
+ * The first build wrapped the body in `panel(copy.title, …)` under a shell
+ * whose title was already `copy.title`, so the page said it twice, forty
+ * pixels apart, in two sizes. No probe caught it; a screenshot did.
+ */
+const heads = [...inDoc.querySelectorAll('h1, h2')].map((h) => h.textContent.trim());
+const dupes = heads.filter((h, i) => heads.indexOf(h) !== i);
+if (dupes.length) {
+  die(`signed in, the same heading appears twice: ${dupes.map((d) => `"${d}"`).join(', ')}`);
+} else ok(`signed in, no heading is repeated (${heads.length}: ${heads.map((h) => `"${h}"`).join(', ')})`);
+
+/*
+ * ── 6. THE WORDS ──────────────────────────────────────────────────────
+ * "Something went wrong" and "not found" lead to opposite actions: one is
+ * a link to check, the other is a thing to wait for. And the product's
+ * vocabulary holds here as everywhere else.
+ */
+for (const [who, doc] of [['signed out', out], ['signed in', inDoc]]) {
+  const text = doc.body.textContent.replace(/\s+/g, ' ');
+  if (/something went wrong|unexpected error|oops/i.test(text)) {
+    die(`${who}, it says something went wrong, which sends half the people who read it `
+      + 'to wait for a screen that was never coming');
+  } else ok(`${who}, it does not claim anything is broken`);
+
+  const banned = ['users', 'ticket', 'tickets'].filter((w) => new RegExp(`\\b${w}\\b`, 'i').test(text));
+  if (banned.length) die(`${who}, product vocabulary: it says ${banned.join(', ')}`);
+  else ok(`${who}, product vocabulary holds`);
+}
+
+say('');
+say(`${lines.filter((l) => l.startsWith('ok')).length} ok, ${fails} failed`);
+done();
+</script>
+</body>
+</html>

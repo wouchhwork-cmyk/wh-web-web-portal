@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="probe-port" content="5175"><title>running…</title></head>
+<body><pre id="out"></pre>
+<script type="module">
+/*
+ * A BLOCK OF FIGURES WITH NOTHING ABOVE IT THAT NAMES IT.
+ *
+ * The dashboard is seven sections, each a `panel()` with a heading, and
+ * between two of them sat a bare `div.grid` holding three statistics:
+ * the median first reply, the share answered inside the hour, and how
+ * often a flagged conversation really needed a person. Nothing named
+ * them. The page's heading outline went straight from "The share that
+ * got an answer" to "Speed, by lane" across three numbers, so anybody
+ * moving by heading — with a screen reader, or with their eye down the
+ * left margin — had nowhere to attach them.
+ *
+ * It is not a thing a reviewer sees. On screen they are three perfectly
+ * good figures with white space above them, and white space above a
+ * figure is what this design does everywhere else on purpose.
+ *
+ * THE RULE. Every block of figures is named by the nearest heading above
+ * it, and "nearest heading above it" has to mean the heading of the
+ * section it is IN. A block whose nearest preceding heading belongs to
+ * some earlier section is stranded behind that section's title, which is
+ * the fault. The one exception is the page's own lead: a figures row
+ * before any `h2` belongs to the `h1` at the top, which is the screen's
+ * name, and that is a different and correct relationship.
+ */
+const out = [];
+const fails = [];
+const line = (t) => { out.push(t); document.getElementById('out').textContent = out.join('\n'); };
+const check = (ok, what) => { if (!ok) fails.push(what); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+window.onerror = (m, src, l) => { line(`UNCAUGHT ${m} @${l}`); fails.push(`the probe threw: ${m}`); };
+
+const { makeSession } = await import('/shared/session.js');
+const { data } = await import('/shared/data/index.js');
+const session = makeSession('staff');
+session.clear();
+const r = await data.auth.login({ email: 'staff@a.com', password: '1234' });
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const SCREENS = [
+  'app/overview.html', 'app/businesses.html', 'app/staff.html',
+  'app/model-health.html', 'app/ai-credentials.html', 'app/rate-limits.html',
+  'app/permissions.html', 'app/profile.html', 'app/platform-ai.html',
+];
+
+const f = document.createElement('iframe');
+f.style.cssText = 'width:1440px;height:900px;border:0;position:fixed;left:-9999px;top:0';
+document.body.append(f);
+const go = async (p) => {
+  f.src = `/${p}`;
+  await new Promise((res) => { f.onload = res; setTimeout(res, 9000); });
+  for (let i = 0; i < 80; i++) { await sleep(140);
+    if (f.contentDocument.querySelector('.card,.panel,.note,.gtile,table')) break; }
+  await sleep(400);
+  return f.contentDocument;
+};
+
+const name = (n) => n.tagName.toLowerCase()
+  + (String(n.className) ? '.' + String(n.className).trim().split(/\s+/).join('.') : '');
+
+let blocks = 0;
+let inLead = 0;
+const stranded = [];
+
+for (const path of SCREENS) {
+  const d = await go(path);
+  const main = d.querySelector('.main') || d.body;
+  check(Boolean(d.querySelector('.app')), `${path} did not render an app shell`);
+  /*
+   * AND THE SHELL IS NOT THE SCREEN.
+   *
+   * A screen whose body throws still renders `.app` — the shell is mounted
+   * before the page's own module runs — so the check above passes, the
+   * screen contributes nought blocks, and the run goes green having
+   * examined nothing. Found by breaking a screen on purpose and watching
+   * this probe report PASS with one fewer block than the line before.
+   *
+   * A screen with a heading and no content is the shape of that failure,
+   * so both are required. Cheap, and it turns "we looked and found
+   * nothing" into "we could not look".
+   */
+  check(Boolean(main.querySelector('h1')), `${path} rendered no h1 — the screen did not draw`);
+  /*
+   * THE SCREEN MUST NOT BE SHOWING ITS OWN FAILURE STATE.
+   *
+   * Three wrong answers preceded this one, and each was found by running
+   * the check rather than by reasoning about it:
+   *
+   *   1. `.app` rendered. The shell mounts before the screen's module runs,
+   *      so a screen that threw still has one. It passed with nought blocks
+   *      and examined nothing.
+   *   2. "has a card, panel, note or table". The shell's notification strip
+   *      is a `.note` inside `.main`, so that passed too.
+   *   3. "has one of those, excluding `section.notices`". Also passed —
+   *      because a screen that throws is not blank. `page()` catches it and
+   *      draws `div.retry` holding a `.note.bad.failed` saying the screen
+   *      did not finish loading. Good product behaviour, and it looks like
+   *      content to anything counting boxes.
+   *
+   * Dropping `.note` entirely was a fourth wrong answer, caught on its
+   * first run: the console's Permissions screen is ENTIRELY a note, on
+   * purpose — "you hold none, your reach is set by your staff roles" —
+   * and a correct empty state is not a broken screen.
+   *
+   * So ask the question directly. The screens say when they have failed;
+   * `note('bad', …)` plus `.failed` and `role="alert"` is the signature,
+   * drawn by `page()` and by `loading()`, which between them are how every
+   * screen in this list gets its data.
+   */
+  const failed = main.querySelector('.retry .failed, .note.failed');
+  check(!failed, `${path} is showing its own failure state — `
+    + `"${failed?.textContent?.trim().slice(0, 60) ?? ''}" — so every check below `
+    + 'examined a screen that never loaded');
+
+  /*
+   * ONLY A PANEL'S HEADING OPENS A SECTION, and that is this codebase's
+   * own distinction rather than one invented here: `card()` is for a
+   * thing somebody would call one item — a notification, a person, a
+   * post — and `panel()` is a section of a page. It is written out in
+   * `dashboard.js`, at the rule that turned the lane table from a card
+   * into a panel.
+   *
+   * It matters because the account screen has an `h2` saying
+   * "@brewandbloom" inside the account's own box, and the three figures
+   * under it — followers, following, posts — are the page's lead,
+   * belonging to the `h1` that says "Your account". Counting that `h2`
+   * as a section heading made them look stranded. They are not: nothing
+   * has opened a section yet.
+   *
+   * Everything else is in document order, so "the heading above this" is
+   * a position rather than a guess about nesting.
+   */
+  const marks = [...main.querySelectorAll('h1, h2, .figures, .grid')];
+  const heads = [];
+  for (const n of marks) {
+    if (n.tagName === 'H1') { heads.push(n); continue; }
+    if (n.tagName === 'H2') { if (n.closest('.panel')) heads.push(n); continue; }
+    const holdsFigures = [...n.children].some((c) => c.classList.contains('stat') || c.classList.contains('fig'));
+    if (!holdsFigures) continue;
+    blocks++;
+
+    const above = heads[heads.length - 1] || null;
+    const section = n.closest('.panel');
+    /* No section opened yet, or only the page's own name above it: the
+       block is part of the lead and the `h1` is what names it. */
+    const lead = !above || above.tagName === 'H1';
+    if (lead) inLead++;
+    const ok = lead ? true : Boolean(section && section.contains(above));
+    if (!ok) {
+      stranded.push(`${path.split('?')[0].replace('app/', '').replace('.html', '')}: `
+        + `${name(n)} (${n.children.length} figures) — the last section opened above it is `
+        + `"${above.textContent.trim().slice(0, 42)}", and it is not in that section`);
+    }
+  }
+}
+
+line(`${blocks} blocks of figures across ${SCREENS.length} screens`);
+line(`  ${inLead} under the page's own name, ${blocks - inLead} under a section heading`);
+line('');
+if (!stranded.length) {
+  line('every one of them is named by the heading of the section it is in');
+} else {
+  line(`${stranded.length} stranded behind an earlier section's heading:`);
+  for (const s of stranded) line(`  ${s}`);
+}
+check(stranded.length === 0, `${stranded.length} block(s) of figures have no heading of their own`);
+
+line('');
+line(fails.length ? 'FAILURES:\n  ' + fails.join('\n  ') : 'no failures');
+document.title = fails.length ? `probe:FAIL:${fails.length}` : 'probe:PASS';
+</script></body></html>
