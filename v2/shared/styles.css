@@ -1381,6 +1381,54 @@ select.tiny { width: auto; flex: 0 0 auto; padding: 3px 22px 3px 9px;
   .notice-go { grid-area: 2 / 2 / auto / -1; justify-self: start; }
 }
 
+/*
+ * AND BELOW 420 THE TAG GOES UP, BECAUSE THE TRADE ABOVE DOES NOT EXIST.
+ *
+ * The block above costed its decision instead of measuring it: "the tag is
+ * 70px ... it costs a third row to do it", and a row was judged too dear to
+ * buy a wider line. Both halves of that are wrong on the console's own
+ * notification band, where the widest tag reads NEEDS YOU.
+ *
+ * The tag is 83px, not 70. So the body column the block above predicted at
+ * 360 — "about 202px, four to five words a line" — is really 162px, and the
+ * headline it was protecting sets on three lines there and FOUR at 320:
+ *
+ *        inline (above)                    stacked (here)
+ *   w    body   headline   height          height   saved
+ *   320  122px  4 lines    385px           281px    104px
+ *   360  162px  3 lines    325px           261px     64px
+ *   380  182px  3 lines    306px           261px     45px
+ *   400  202px  2 lines    285px           242px     43px
+ *   420  222px  2 lines    246px           242px      4px
+ *   440  242px  2 lines    246px           242px      4px
+ *   480  282px  2 lines    226px           221px      5px
+ *   520  322px  2 lines    207px           201px      6px
+ *
+ * THE EXTRA ROW IS NEVER A COST. It is 11px, and below 420 the lines it
+ * stops wrapping are worth four to nine times that, so the notice comes out
+ * SHORTER — 104px shorter at 320. There was no width to buy and no row to
+ * pay with; the inline tag was simply losing on both. From 420 up the two
+ * are within 6px of each other, a wash, and there the tag beside the
+ * sentence is the better read, so that is where this stops.
+ *
+ * What the block above was really protecting is kept: the tag has not left
+ * the top-left corner, so a stack of notices is still read down its left
+ * edge without reading the words. It sits above the sentence instead of
+ * beside it.
+ *
+ * None of this was visible to the geometry probes — nothing overflowed,
+ * nothing was cut, every box was inside its parent. It took reading a
+ * 320px screenshot, which is the third time this session that has been
+ * the only thing that worked.
+ */
+@media (max-width: 419px) {
+  .notice { grid-template-columns: minmax(0, 1fr) var(--target-min); }
+  .notice-tag  { grid-area: 1 / 1; justify-self: start; }
+  .notice-x    { grid-area: 1 / 2; }
+  .notice-body { grid-area: 2 / 1 / auto / -1; }
+  .notice-go   { grid-area: 3 / 1 / auto / -1; justify-self: start; }
+}
+
 /* --- the account menu --------------------------------------------------- */
 
 .acct { position: relative; flex: 0 0 auto; }

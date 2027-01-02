@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="probe-port" content="5175"><title>running…</title></head>
+<body><pre id="out"></pre>
+<script type="module">
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * A HEADLINE ON FOUR LINES, INSIDE A BOX NOTHING OVERFLOWED.
+ *
+ * The notice row is a four-column grid — tag, sentence, action, dismiss —
+ * and three of those four are sized by their contents, so every pixel the
+ * window loses comes out of the one column carrying the words. A rule at
+ * 520px drops the action to its own row to give that column the action's
+ * width back. It was measured at 360 and costed by arithmetic, and the
+ * arithmetic used 70px for a tag that is 83, so the body column it
+ * predicted at 202px is really 162 — and at 320 it is 122, which sets a
+ * nine-word headline on FOUR LINES and the sentence under it on eleven.
+ *
+ * NOT ONE GEOMETRY PROBE COULD SEE THIS. Nothing overflowed. Nothing was
+ * cut. Every box sat inside its parent, the page never grew a scrollbar,
+ * and `narrowfit` — which exists to catch a track wider than its box —
+ * correctly reported the grid as fitting, because it did fit. A column can
+ * be the right size for the layout and the wrong size for a sentence, and
+ * the only instrument that has ever caught that here is a screenshot.
+ *
+ * So this probe measures the sentence, not the box: how wide the column
+ * actually is, and how many lines the headline takes in it. Those are the
+ * two numbers a screenshot would have shown, stated as assertions so the
+ * next person does not have to look.
+ *
+ * WHY THE CONSOLE AND NOT THE PORTAL. The rule is in `shared/styles.css`
+ * and the bar is drawn by `shared/shell.js`, so both portals get the same
+ * layout. The console is where the widest tag lives (NEEDS YOU, 83px), so
+ * it is the harder case: whatever passes here passes on Today's band.
+ *
+ * AND THE BOUNDARY IS PART OF THE ASSERTION. A breakpoint that fixes 320
+ * by making 420 worse has moved the bug rather than fixed it, so 419 and
+ * 420 are both measured and required to land within a few pixels of each
+ * other, with the headline on two lines on both sides.
+ * ══════════════════════════════════════════════════════════════════════════
+ */
+const { makeSession } = await import('/shared/session.js');
+const { data } = await import('/shared/data/index.js');
+const session = makeSession('staff');
+session.clear();
+const r = await data.auth.login({ email: 'staff@a.com', password: '1234' });
+if (r.outcome !== 'authenticated') { throw new Error(r.outcome); }
+session.set({ me: r.me, enterpriseRefId: r.enterprise?.enterpriseRefId ?? null, accessToken: r.accessToken });
+
+const out = [];
+let bad = 0;
+/* RETURNS `ok`. A call site that guards a `continue` on this silently skips
+ * every assertion after it when the helper returns undefined — which is how
+ * `chartfit` spent a day reporting PASS while testing nothing. */
+const check = (ok, message) => { out.push((ok ? 'ok    ' : 'FAIL  ') + message); if (!ok) bad++; return ok; };
+const note = (line) => out.push('      ' + line);
+const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+
+async function band(width) {
+  const f = document.createElement('iframe');
+  f.width = width; f.height = 1200;
+  f.style.cssText = 'border:0;position:absolute;left:-99999px;top:0';
+  f.src = '/app/overview.html';
+  document.body.appendChild(f);
+  await new Promise(res => { f.onload = res; setTimeout(res, 8000); });
+  for (let i = 0; i < 140; i++) {
+    await sleep(120);
+    if (f.contentDocument?.querySelector('li.notice')) break;
+  }
+  await sleep(700);
+  const d = f.contentDocument, w = f.contentWindow;
+  /* Headless runs on virtual time, so a transition sits at frame 1 for ever
+   * and a measured height can be the one it started from. */
+  d.head.insertAdjacentHTML('beforeend',
+    '<style>*,*::before,*::after{animation:none!important;transition:none!important}</style>');
+  return { d, w, f };
+}
+
+/* Lines, not pixels: a height means nothing without the line box it is made
+ * of, and `line-height` is the only thing that converts one to the other. */
+const lines = (node, w) => {
+  const lh = parseFloat(w.getComputedStyle(node).lineHeight);
+  if (!Number.isFinite(lh) || lh <= 0) return null;
+  return Math.round(node.getBoundingClientRect().height / lh);
+};
+
+const MIN_COLUMN = 200;   /* below this the headline stops fitting on two */
+const MAX_HEAD   = 2;     /* lines a notice headline may take */
+
+for (const W of [320, 360, 419]) {
+  const { d, w } = await band(W);
+  out.push('', `=== the console's notice band at ${W}px ===`);
+
+  const rows = [...d.querySelectorAll('li.notice')];
+  if (!check(rows.length > 0, `${W}: the band has notices to measure (${rows.length})`)) continue;
+
+  for (const li of rows) {
+    const body = li.querySelector('.notice-body');
+    const head = li.querySelector('.notice-body strong');
+    const tag  = li.querySelector('.notice-tag');
+    const x    = li.querySelector('.notice-x');
+    const label = (head?.textContent || '').trim().slice(0, 28);
+
+    if (!check(!!body && !!head, `${W}: "${label}" has a sentence and a headline`)) continue;
+
+    const bw = Math.round(body.getBoundingClientRect().width);
+    check(bw >= MIN_COLUMN,
+      `${W}: "${label}" — the sentence gets ${bw}px, at least ${MIN_COLUMN}`);
+
+    const hl = lines(head, w);
+    check(hl !== null && hl <= MAX_HEAD,
+      `${W}: "${label}" — the headline takes ${hl} line(s), at most ${MAX_HEAD}`);
+
+    /* The tag is what makes a stack of notices scannable without reading
+     * it, so it has to stay at the left edge wherever it moves to. */
+    if (tag) {
+      const t = tag.getBoundingClientRect(), b = body.getBoundingClientRect();
+      check(Math.round(t.left) <= Math.round(b.left) + 1,
+        `${W}: "${label}" — the tag is still at the left edge (${Math.round(t.left)} against ${Math.round(b.left)})`);
+    }
+
+    /* Everything still inside the phone, including the dismiss, which is
+     * the control this layout moves. */
+    const r2 = li.getBoundingClientRect();
+    check(Math.round(r2.right) <= W,
+      `${W}: "${label}" — the row ends inside the phone (${Math.round(r2.right)} against ${W})`);
+    if (x) {
+      const xr = x.getBoundingClientRect();
+      check(Math.round(xr.right) <= W && Math.round(xr.left) >= 0,
+        `${W}: "${label}" — the dismiss is on screen (${Math.round(xr.left)}..${Math.round(xr.right)})`);
+    }
+    note(`${label}: column ${bw}px, headline ${hl} line(s), row ${Math.round(r2.height)}px tall`);
+  }
+}
+
+/*
+ * THE BOUNDARY. 419 is the last width the stacked layout is used at and 420
+ * the first the inline one is, so this is where a breakpoint would show if
+ * it had moved the problem instead of solving it.
+ */
+out.push('', '=== the 419/420 boundary ===');
+const heights = {};
+for (const W of [419, 420]) {
+  const { d, w } = await band(W);
+  const li = d.querySelector('li.notice');
+  const head = li?.querySelector('.notice-body strong');
+  if (!check(!!li && !!head, `${W}: the first notice is there to measure`)) continue;
+  heights[W] = Math.round(li.getBoundingClientRect().height);
+  const hl = lines(head, w);
+  check(hl !== null && hl <= MAX_HEAD,
+    `${W}: the headline takes ${hl} line(s) on this side of the boundary, at most ${MAX_HEAD}`);
+}
+if (heights[419] && heights[420]) {
+  const step = Math.abs(heights[420] - heights[419]);
+  check(step <= 12,
+    `one pixel of window does not change the row's height by more than 12 `
+    + `(419 is ${heights[419]}px, 420 is ${heights[420]}px, a ${step}px step)`);
+}
+
+document.getElementById('out').textContent = out.join('\n');
+document.title = bad ? 'probe:FAIL:' + bad : 'probe:PASS';
+</script></body></html>
